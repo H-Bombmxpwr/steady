@@ -24,6 +24,25 @@ struct WorkoutFormView: View {
     @State private var showExercisePicker = false
     @State private var showPresetPicker = false
 
+    /// Which set box has the keyboard — drives the keyboard's Next/Previous.
+    enum SetField: Hashable {
+        case reps(UUID), weight(UUID)
+    }
+    @FocusState private var focusedField: SetField?
+
+    /// Every set box in reading order: reps then weight, set by set,
+    /// exercise by exercise.
+    private var fieldOrder: [SetField] {
+        entries.flatMap { $0.sets.flatMap { [SetField.reps($0.id), .weight($0.id)] } }
+    }
+
+    private func move(by step: Int) {
+        guard let current = focusedField,
+              let i = fieldOrder.firstIndex(of: current),
+              fieldOrder.indices.contains(i + step) else { return }
+        focusedField = fieldOrder[i + step]
+    }
+
     struct SetEntry: Identifiable {
         let id = UUID()
         var reps: Int
@@ -93,20 +112,26 @@ struct WorkoutFormView: View {
 
             ForEach($entries) { $entry in
                 Section {
+                    // Column labels once, so each row is just two big boxes.
+                    HStack(spacing: 12) {
+                        Text("Set").frame(width: 34, alignment: .leading)
+                        Text("Reps").frame(maxWidth: .infinity)
+                        Text("Weight (lb)").frame(maxWidth: .infinity)
+                    }
+                    .font(.caption.bold())
+                    .foregroundStyle(.secondary)
                     ForEach(Array($entry.sets.enumerated()), id: \.element.id) { index, $set in
-                        HStack {
-                            Text("Set \(index + 1)")
+                        HStack(spacing: 12) {
+                            Text("\(index + 1)")
+                                .font(.headline.monospacedDigit())
                                 .foregroundStyle(.secondary)
-                                .frame(width: 52, alignment: .leading)
-                            TextField("reps", value: $set.reps, format: .number)
-                                .keyboardType(.numberPad)
-                                .multilineTextAlignment(.trailing)
-                            Text("reps ×").font(.caption).foregroundStyle(.secondary)
-                            TextField("bw", value: $set.weight, format: .number)
-                                .keyboardType(.decimalPad)
-                                .multilineTextAlignment(.trailing)
-                            Text("lb").font(.caption).foregroundStyle(.secondary)
+                                .frame(width: 34, alignment: .leading)
+                            NumberBox(int: $set.reps, placeholder: "Reps",
+                                      focus: $focusedField, field: .reps(set.id))
+                            NumberBox(value: $set.weight, placeholder: "BW",
+                                      focus: $focusedField, field: .weight(set.id))
                         }
+                        .padding(.vertical, 2)
                     }
                     .onDelete { idx in entry.sets.remove(atOffsets: idx) }
                     HStack {
@@ -147,7 +172,31 @@ struct WorkoutFormView: View {
                 .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
         .themedForm()
-        .keyboardDoneButton()
+        .toolbar {
+            // Replaces the shared Done-only bar here: number pads have no
+            // return key, so this is the only way to step through the sets.
+            ToolbarItemGroup(placement: .keyboard) {
+                if let current = focusedField, let i = fieldOrder.firstIndex(of: current) {
+                    Button { move(by: -1) } label: { Image(systemName: "chevron.up") }
+                        .disabled(i == 0)
+                        .accessibilityLabel("Previous field")
+                    Button { move(by: 1) } label: { Image(systemName: "chevron.down") }
+                        .disabled(i == fieldOrder.count - 1)
+                        .accessibilityLabel("Next field")
+                }
+                Spacer()
+                if let current = focusedField, let i = fieldOrder.firstIndex(of: current),
+                   i < fieldOrder.count - 1 {
+                    Button("Next") { move(by: 1) }
+                        .fontWeight(.semibold)
+                }
+                Button("Done") {
+                    focusedField = nil
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
+                                                    to: nil, from: nil, for: nil)
+                }
+            }
+        }
         .navigationTitle("Add Workout")
         .sheet(isPresented: $showExercisePicker) {
             ExercisePickerView(plan: plan) { exercise in

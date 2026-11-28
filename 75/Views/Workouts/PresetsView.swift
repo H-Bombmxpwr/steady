@@ -628,10 +628,8 @@ struct PresetExerciseEditor: View {
                 HStack {
                     Text("Weight")
                     Spacer()
-                    TextField("bodyweight", value: $exercise.weightLbs, format: .number)
-                        .keyboardType(.decimalPad)
-                        .multilineTextAlignment(.trailing)
-                        .frame(width: 100)
+                    StandaloneNumberBox(value: $exercise.weightLbs, placeholder: "Bodyweight")
+                        .frame(width: 130)
                     Text("lb").foregroundStyle(.secondary)
                 }
             } header: {
