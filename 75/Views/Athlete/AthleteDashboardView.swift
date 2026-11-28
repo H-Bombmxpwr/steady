@@ -50,6 +50,7 @@ struct AthleteDashboardView: View {
 
                     FuelTodayCard(targets: athleteTargets, day: todayLog)
                     FriendsCard(plan: plan, profile: profile)
+                    SleepCard(plan: plan)
 
                     HydrationCard(plan: plan,
                                   day: todayLog,

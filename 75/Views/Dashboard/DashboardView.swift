@@ -227,6 +227,7 @@ struct DashboardView: View {
 
                     TodayCard(day: todayLog, targets: todayTargets, plan: plan)
                     FriendsCard(plan: plan, profile: profile)
+                    SleepCard(plan: plan)
 
                     if !plan.sessions(on: today).isEmpty {
                         FuelCard(plan: plan)

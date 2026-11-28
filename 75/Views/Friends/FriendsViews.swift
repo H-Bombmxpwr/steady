@@ -480,14 +480,18 @@ struct FriendDetailView: View {
                 } label: {
                     Label("Send a cheer", systemImage: "hands.clap.fill")
                 }
+                .disabled(!social.canMessage(friend))
                 if !status.closedAllGoals(today: today) {
                     Button {
                         composing = .nudge
                     } label: {
-                        Label(social.canNudge(friend) ? "Nudge" : "Nudged today",
-                              systemImage: "hand.point.right.fill")
+                        Label("Nudge", systemImage: "hand.point.right.fill")
                     }
-                    .disabled(!social.canNudge(friend))
+                    .disabled(!social.canMessage(friend))
+                }
+                if !social.canMessage(friend) {
+                    Text("You've sent \(SocialService.dailyMessageLimit) messages today — the limit resets tomorrow.")
+                        .font(.caption).foregroundStyle(Theme.textDim)
                 }
                 if let sent {
                     Text(sent).font(.caption).foregroundStyle(Theme.accent)
@@ -559,7 +563,7 @@ private struct MessageComposer: View {
                 Text(kind == .nudge ? "Nudge \(friendName)" : "Cheer on \(friendName)")
             } footer: {
                 HStack {
-                    if kind == .nudge { Text("One nudge a day.") }
+                    Text("Up to \(SocialService.dailyMessageLimit) messages a day per friend.")
                     Spacer()
                     Text("\(text.count)/\(Self.limit)").monospacedDigit()
                 }

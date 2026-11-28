@@ -22,7 +22,7 @@ Friends works across every mode. Because everyone is scored against their own ta
 ## What you see
 
 - **Today** — each friend's rings for the goals they track, and their streak.
-- **Cheers & nudges** — write your own message (or start from a suggestion) and send a cheer any time, or one nudge a day to a friend who hasn't closed their goals yet. They arrive as notifications; nudges and cheers each have their own switch in Friends settings, both on by default.
+- **Cheers & nudges** — write your own message (or start from a suggestion) and send a cheer, or nudge a friend who hasn't closed their goals yet — up to 30 messages a day per friend. They arrive as notifications; nudges and cheers each have their own switch in Friends settings, both on by default.
 - **This week** — a leaderboard where each day is worth up to 100 points: the share of your own goals you hit.
 - **Challenges** — pick friends, a length (rest of the week, 7, 14, or 30 days), and a goal: *most goal points* or *most perfect days*.
 - **Notifications** when a friend closes every goal or hits a streak milestone. Each kind can be switched off in Friends settings.

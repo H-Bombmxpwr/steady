@@ -36,6 +36,8 @@ struct GeneralHealthDashboardView: View {
 
                     GeneralHealthCard(plan: plan, day: todayLog)
 
+                    SleepCard(plan: plan)
+
                     MovementCard(plan: plan, day: todayLog)
 
                     if profile.cycleTracking {

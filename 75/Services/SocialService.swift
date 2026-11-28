@@ -630,13 +630,26 @@ final class SocialService {
 
     // MARK: Cheers & nudges
 
-    /// Nudges are once per friend per day; nobody wants to be nagged.
-    func canNudge(_ friend: Friend) -> Bool {
-        !(defaults.stringArray(forKey: Keys.nudged) ?? []).contains("\(friend.id)|\(DayKey.string(Date()))")
+    /// Cheers and nudges together, per friend per day — plenty for a real
+    /// conversation, a ceiling on spam.
+    static let dailyMessageLimit = 30
+
+    /// Messages sent to this friend today.
+    func messagesSentToday(to friendID: String) -> Int {
+        let key = "\(friendID)|\(DayKey.string(Date()))"
+        return (defaults.stringArray(forKey: Keys.nudged) ?? []).filter { $0 == key }.count
+    }
+
+    func canMessage(_ friend: Friend) -> Bool {
+        messagesSentToday(to: friend.id) < Self.dailyMessageLimit
     }
 
     func send(_ kind: CheerMessage.Kind, text: String, to friendID: String) async {
         guard let myID else { return }
+        guard messagesSentToday(to: friendID) < Self.dailyMessageLimit else {
+            lastError = "That's \(Self.dailyMessageLimit) messages to them today — save some for tomorrow."
+            return
+        }
         let record = CKRecord(recordType: RecordType.cheer)
         record["to"] = friendID as CKRecordValue
         record["fromID"] = myID as CKRecordValue
@@ -645,11 +658,10 @@ final class SocialService {
         record["text"] = text as CKRecordValue
         do {
             _ = try await publicDB.modifyRecords(saving: [record], deleting: [])
-            if kind == .nudge {
-                let today = DayKey.string(Date())
-                let kept = (defaults.stringArray(forKey: Keys.nudged) ?? []).filter { $0.hasSuffix(today) }
-                defaults.set(kept + ["\(friendID)|\(today)"], forKey: Keys.nudged)
-            }
+            // Count it toward today's limit; older days' counts are dropped.
+            let today = DayKey.string(Date())
+            let kept = (defaults.stringArray(forKey: Keys.nudged) ?? []).filter { $0.hasSuffix(today) }
+            defaults.set(kept + ["\(friendID)|\(today)"], forKey: Keys.nudged)
         } catch {
             lastError = Self.describe(error)
         }

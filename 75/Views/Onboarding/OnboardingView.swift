@@ -90,6 +90,7 @@ struct OnboardingView: View {
     // Hydration
     @State private var waterGoal = 96
     @State private var waterStep = 8
+    @State private var sleepGoal = 8.0
 
     // Photo privacy — optional backup PIN for the Face ID lock
     @State private var pin = ""
@@ -541,6 +542,13 @@ struct OnboardingView: View {
                 Stepper("Log step: \(waterStep) oz", value: $waterStep, in: 1...128)
             }
             Section {
+                Stepper("\(SleepCard.hoursText(sleepGoal)) a night", value: $sleepGoal, in: 5...11, step: 0.5)
+            } header: {
+                Text("Sleep")
+            } footer: {
+                Text("If Apple Health has your sleep, the dashboard shows last night against this. Most adults do best with 7–9 hours.")
+            }
+            Section {
                 Button("Continue") { advance() }
             }
         }
@@ -724,6 +732,7 @@ struct OnboardingView: View {
         plan.streakMode = streakMode
         plan.eatAtMaintenance = eatAtMaintenance
         plan.weatherAwareFueling = automaticWeather
+        plan.sleepGoalHours = sleepGoal
         let trimmedFeed = feedURL.trimmingCharacters(in: .whitespacesAndNewlines)
         if mode == .athlete, !trimmedFeed.isEmpty {
             plan.trainingPeaksFeedURL = trimmedFeed

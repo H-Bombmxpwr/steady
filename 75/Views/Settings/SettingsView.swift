@@ -250,6 +250,8 @@ struct SettingsView: View {
                             value: $plan.proteinTargetGrams, in: 40...400, step: 5)
                     Stepper("Water goal: \(plan.waterGoalOunces) oz",
                             value: $plan.waterGoalOunces, in: 32...256, step: 8)
+                    Stepper("Sleep goal: \(SleepCard.hoursText(plan.sleepGoalHours)) a night",
+                            value: $plan.sleepGoalHours, in: 5...11, step: 0.5)
                     Stepper(value: Binding(
                         get: { max(1, plan.waterStepOunces) },
                         set: { plan.waterStepOunces = max(1, min($0, 256)) }

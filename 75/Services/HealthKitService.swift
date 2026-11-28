@@ -163,12 +163,29 @@ final class HealthKitService {
             }
             store.execute(q)
         }
-        var out: [Date: Double] = [:]
+        // A Watch and the iPhone (or a sleep app) often record the same night;
+        // summing both would double it. Merge overlapping asleep intervals
+        // per night, then total them.
+        var intervals: [Date: [(Date, Date)]] = [:]
         for s in samples {
             guard HKCategoryValueSleepAnalysis.allAsleepValues
                 .contains(HKCategoryValueSleepAnalysis(rawValue: s.value) ?? .inBed) else { continue }
-            let day = cal.startOfDay(for: s.endDate)
-            out[day, default: 0] += s.endDate.timeIntervalSince(s.startDate) / 3600
+            intervals[cal.startOfDay(for: s.endDate), default: []].append((s.startDate, s.endDate))
+        }
+        var out: [Date: Double] = [:]
+        for (day, spans) in intervals {
+            var total: TimeInterval = 0
+            var current: (Date, Date)?
+            for span in spans.sorted(by: { $0.0 < $1.0 }) {
+                if let c = current, span.0 <= c.1 {
+                    current = (c.0, max(c.1, span.1))
+                } else {
+                    if let c = current { total += c.1.timeIntervalSince(c.0) }
+                    current = span
+                }
+            }
+            if let c = current { total += c.1.timeIntervalSince(c.0) }
+            out[day] = total / 3600
         }
         return out
     }

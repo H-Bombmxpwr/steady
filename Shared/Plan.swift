@@ -68,6 +68,10 @@ final class Plan {
     /// them. See `enabledGoals`.
     var disabledGoalsRaw: [String] = []
 
+    /// Hours of sleep to aim for each night (Settings → Daily Targets, and
+    /// setup). The dashboard's sleep card compares last night against it.
+    var sleepGoalHours: Double = 8
+
     @Relationship(deleteRule: .cascade) var days: [DayLog]
     @Relationship(deleteRule: .cascade) var presets: [WorkoutPreset]
     @Relationship(deleteRule: .cascade) var schedule: [WorkoutScheduleEntry]
