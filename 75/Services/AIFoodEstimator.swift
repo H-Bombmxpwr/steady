@@ -468,9 +468,38 @@ enum AIFoodEstimator {
 
     /// Week-level coach: looks for patterns across the last 7 days and
     /// suggests the swaps that would have moved the needle most.
+    /// One line per calendar week: averages plus the foods eaten most.
+    private static func weeklyLines(_ logged: [DayLog]) -> String {
+        let cal = Calendar.current
+        let weeks = Dictionary(grouping: logged) {
+            cal.dateInterval(of: .weekOfYear, for: $0.date)?.start ?? $0.date
+        }
+        return weeks.keys.sorted().map { start -> String in
+            let days = weeks[start] ?? []
+            let n = Double(max(1, days.count))
+            let facts = days.map(\.totalFacts)
+            func avg(_ f: (NutritionFacts) -> Double) -> Int { Int(facts.reduce(0) { $0 + f($1) } / n) }
+            let cal = Int(Double(days.reduce(0) { $0 + $1.totalCalories }) / n)
+            let protein = Int(Double(days.reduce(0) { $0 + $1.totalProtein }) / n)
+            let top = Dictionary(grouping: days.flatMap(\.foods), by: \.name)
+                .mapValues(\.count).sorted { $0.value > $1.value }.prefix(3)
+                .map { "\($0.key) ×\($0.value)" }.joined(separator: ", ")
+            var line = "- Week of \(start.formatted(.dateTime.month().day())) (\(days.count) days): "
+            line += "avg \(cal) cal, \(protein) g protein, \(avg { $0.sodiumMg }) mg sodium, "
+            line += "\(avg { $0.saturatedFatGrams }) g sat fat, \(avg { $0.addedSugarGrams }) g added sugar, "
+            line += "\(avg { $0.fiberGrams }) g fiber"
+            if !top.isEmpty { line += "; most eaten: \(top)" }
+            return line
+        }.joined(separator: "\n")
+    }
+
+    /// Review a stretch of eating — a week by default, or whatever `period`
+    /// names ("MONTH", "90 DAYS", "YEAR SO FAR"…). Long stretches are rolled
+    /// up into weekly averages so a year of logs stays a short prompt.
     static func reviewWeek(days: [DayLog], targets: DailyTargets,
                            labs: LabSnapshot? = nil,
-                           preferences: FoodPreferences = .empty) async throws -> DayReview {
+                           preferences: FoodPreferences = .empty,
+                           period: String = "WEEK") async throws -> DayReview {
         struct PayloadSuggestion: Decodable {
             let issue: String?
             let swap: String?
@@ -482,7 +511,7 @@ enum AIFoodEstimator {
         }
 
         let logged = days.filter { $0.totalCalories > 0 }.sorted { $0.date < $1.date }
-        let dayLines = logged.map { d -> String in
+        let dayLines = logged.count > 45 ? weeklyLines(logged) : logged.map { d -> String in
             let facts = d.totalFacts
             let biggest = d.foods.sorted { $0.calories > $1.calories }.prefix(3)
                 .map { "\($0.name) (\($0.calories))" }
@@ -510,17 +539,17 @@ enum AIFoodEstimator {
             labSection = ""
         }
         let prompt = """
-        You are a supportive nutrition coach reviewing a WEEK of eating. \
+        You are a supportive nutrition coach reviewing a \(period) of eating. \
         Look for repeating patterns (a daily soda, heavy weekend meals, low \
         protein at breakfast) rather than one-off slips. Be specific and \
         practical, never preachy. Suggestions must be substitutions into \
         foods that were actually eaten repeatedly.\(preferences.promptSection)\(labSection)
         Daily targets: \(targets.calories) cal, \(targets.proteinGrams) g protein.
-        The week (\(logged.count) logged day\(logged.count == 1 ? "" : "s")):
+        The \(period.lowercased()) (\(logged.count) logged day\(logged.count == 1 ? "" : "s")\(logged.count > 45 ? ", summarized by week" : "")):
         \(dayLines)
         Respond with only JSON:
-        {"headline": "<one sentence verdict on the week>", \
-        "wins": ["<1-3 short things that went well this week>"], \
+        {"headline": "<one sentence verdict on the \(period.lowercased())>", \
+        "wins": ["<1-3 short things that went well>"], \
         "suggestions": [{"issue": "<the recurring pattern to improve, tied to specific foods>", \
         "swap": "<the concrete substitution and roughly what it saves per week>"}]}
         Give 2-4 suggestions.

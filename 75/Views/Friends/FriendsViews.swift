@@ -11,6 +11,7 @@ extension DailyGoal {
         case .water: Theme.waterTint
         case .photo: Theme.photoTint
         case .workout: Theme.weightTint
+        case .supplements: Theme.supplementTint
         }
     }
 }
@@ -90,6 +91,58 @@ private struct StreakBadge: View {
     }
 }
 
+// MARK: - In-app banner
+
+/// Slides down when a cheer or nudge arrives while the app is open; goes
+/// away on its own after a few seconds, or on a tap.
+struct FriendMessageBanner: View {
+    let message: CheerMessage
+    let onDismiss: () -> Void
+
+    var body: some View {
+        Button(action: onDismiss) {
+            HStack(spacing: 12) {
+                Image(systemName: message.kind.icon)
+                    .font(.title3)
+                    .foregroundStyle(.white)
+                    .frame(width: 38, height: 38)
+                    .background(Circle().fill(Theme.gradient))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(message.kind == .nudge ? "\(message.fromName) nudged you"
+                         : message.kind == .challenge ? "\(message.fromName) challenged you"
+                         : "\(message.fromName) cheered you on")
+                        .font(.subheadline.bold())
+                    Text(message.text)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(12)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Dismisses")
+        .task(id: message.id) {
+            try? await Task.sleep(nanoseconds: 4_500_000_000)
+            onDismiss()
+        }
+    }
+}
+
+extension CheerMessage.Kind {
+    var icon: String {
+        switch self {
+        case .cheer: "hands.clap.fill"
+        case .nudge: "hand.point.right.fill"
+        case .challenge: "trophy.fill"
+        }
+    }
+}
+
 // MARK: - Dashboard card
 
 /// A row of friends' faces, each ringed with how far through today's goals
@@ -137,16 +190,28 @@ struct FriendsCard: View {
                                 }
                             }
                         }
-                        if social.unreadCount > 0 {
-                            Text("\(social.unreadCount)")
-                                .font(.caption.bold())
-                                .padding(6)
-                                .background(Circle().fill(Theme.danger))
-                                .foregroundStyle(.white)
-                                .accessibilityLabel("\(social.unreadCount) new cheers")
-                        }
                         Image(systemName: "chevron.right").foregroundStyle(Theme.textDim)
                     }
+                }
+                // The newest cheer or nudge you haven't opened Friends to see.
+                if social.enabled, let message = social.latestUnread {
+                    HStack(spacing: 8) {
+                        Image(systemName: message.kind.icon).foregroundStyle(Theme.accent)
+                        Text("\(message.fromName): ").font(.footnote.bold())
+                            + Text(message.text).font(.footnote)
+                        Spacer(minLength: 0)
+                        if social.unreadCount > 1 {
+                            Text("+\(social.unreadCount - 1)")
+                                .font(.caption2.bold())
+                                .padding(.horizontal, 6).padding(.vertical, 2)
+                                .background(Capsule().fill(Theme.danger))
+                                .foregroundStyle(.white)
+                        }
+                    }
+                    .lineLimit(2)
+                    .padding(10)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Theme.accent.opacity(0.1)))
+                    .accessibilityElement(children: .combine)
                 }
             }
         }
@@ -227,7 +292,7 @@ struct FriendsView: View {
                 Section("Cheers") {
                     ForEach(social.inbox.prefix(5)) { message in
                         HStack(alignment: .top) {
-                            Image(systemName: icon(for: message.kind)).foregroundStyle(Theme.accent)
+                            Image(systemName: message.kind.icon).foregroundStyle(Theme.accent)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(message.fromName).font(.subheadline.bold())
                                 Text(message.text).font(.subheadline)

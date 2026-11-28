@@ -15,6 +15,9 @@ final class Plan {
     /// Strict = the streak needs the day's goals met (75% of checks);
     /// relaxed (default) = showing up and logging anything keeps it alive.
     var strictStreak: Bool = false
+    /// `StreakMode` raw value; nil on plans from before there were three
+    /// options (see `streakMode`).
+    var streakModeRaw: String? = nil
     /// Adaptive budget: once there's enough logged history, the TDEE is
     /// learned from actual intake vs the weight trend instead of relying on
     /// the Mifflin-St Jeor formula alone (Settings → Daily Targets).

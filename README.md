@@ -143,12 +143,12 @@ Logged into **meals** (breakfast, snacks, lunch, dinner, dessert; time-of-day de
 
 ### Daily goals & friends
 
-- **Choose your goals** (Settings → Daily Goals): calories, protein, water, progress photo, workout. Only the ones that are on count toward the daily score, strict streak, and calendar.
+- **Choose your goals** (Settings → Daily Goals): calories, protein, water, progress photo, workout. Only the ones that are on count toward the daily score, streak, and calendar.
 - **Friends** (opt-in, dashboard card): CloudKit zone sharing with invite links, mutual via a public-database handshake; cheers/nudges/challenge invites as CloudKit query-subscription pushes; leaderboard and challenges scored as each person's daily % of their *own* goals, so modes compare fairly. See [docs/friends.md](docs/friends.md) for the one-time CloudKit index setup.
 
 ### Streak
 
-- The dashboard flame counts **any day you log something** by default (food, water, weight, workout, photo). Switch to a **strict streak** (must meet the day's goals) at onboarding or in Settings.
+- The streak counts a day when you **meet at least one goal** by default. Switch to **all goals** or **log anything** at onboarding or in Settings.
 - Recomputed from data every time, so **backfilling a missed day** (Calendar → that day → log anything) reconnects it retroactively.
 
 ### Stats

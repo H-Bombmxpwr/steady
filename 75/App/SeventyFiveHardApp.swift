@@ -1,4 +1,5 @@
 
+import CloudKit
 import SwiftUI
 import SwiftData
 import UserNotifications
@@ -369,7 +370,13 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
 
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .sound]
+        // A friend's cheer or nudge while the app is open: skip the system
+        // banner and show our own once the message has been fetched.
+        if CKNotification(fromRemoteNotificationDictionary: notification.request.content.userInfo) != nil {
+            await SocialService.shared.refresh()
+            return []
+        }
+        return [.banner, .sound]
     }
 }
 

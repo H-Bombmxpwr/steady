@@ -1,44 +1,97 @@
 import SwiftUI
 import SwiftData
 
-/// "Wrapped"-style month recap: one poster of the month's numbers, private
-/// by default, shareable as an image. Chevrons walk back through history.
+/// "Wrapped"-style recap of whatever range Stats has selected — a week,
+/// 30 days, 90 days, the year so far — as one poster, private by default,
+/// shareable as an image. Chevrons step back one period at a time (whole
+/// earlier years for YTD).
 struct MonthlyWrapView: View {
     @Environment(\.dismiss) private var dismiss
     var plan: Plan
     var profile: UserProfile
+    var range: StatsRange = .month
+    var customInterval: (Date, Date)? = nil
 
-    /// First day of the displayed month.
-    @State private var month = Calendar.current.date(
-        from: Calendar.current.dateComponents([.year, .month], from: Date()))!
+    /// How many periods back from the current one.
+    @State private var offset = 0
     @State private var shareItem: UIImage?
     @State private var presentShare = false
 
     private var cal: Calendar { Calendar.current }
-    private var canGoForward: Bool {
-        cal.date(byAdding: .month, value: 1, to: month)! <= Date()
+    private var today: Date { cal.startOfDay(for: Date()) }
+
+    /// Ranges with a fixed length can be stepped through; All and Custom can't.
+    private var steppable: Bool { ![.all, .custom].contains(range) }
+
+    private var period: (start: Date, end: Date) {
+        func back(_ days: Int) -> (Date, Date) {
+            let end = cal.date(byAdding: .day, value: -days * offset, to: today)!
+            return (cal.date(byAdding: .day, value: -(days - 1), to: end)!, end)
+        }
+        switch range {
+        case .day: return back(1)
+        case .week: return back(7)
+        case .month: return back(30)
+        case .quarter: return back(90)
+        case .ytd:
+            let year = cal.component(.year, from: today) - offset
+            let start = cal.date(from: DateComponents(year: year, month: 1, day: 1))!
+            let end = offset == 0 ? today : cal.date(from: DateComponents(year: year, month: 12, day: 31))!
+            return (start, end)
+        case .all: return (plan.historyStart, today)
+        case .custom:
+            let (s, e) = customInterval ?? (today, today)
+            return (cal.startOfDay(for: s), cal.startOfDay(for: e))
+        }
     }
-    private var canGoBack: Bool {
-        cal.date(byAdding: .month, value: 1, to: month)! > plan.historyStart
+
+    private var title: String {
+        if range == .ytd && offset > 0 {
+            return "\(cal.component(.year, from: period.start)) in Review"
+        }
+        return range.reviewTitle
     }
+
+    /// "this week" now, "that week" once you've stepped back.
+    private var phrase: String {
+        guard offset > 0 else { return range.periodPhrase }
+        switch range {
+        case .ytd: return "that year"
+        case .day: return "that day"
+        default: return range.periodPhrase.replacingOccurrences(of: "this ", with: "that ")
+                                           .replacingOccurrences(of: "these ", with: "those ")
+        }
+    }
+
+    private var spanText: String {
+        let (s, e) = period
+        if s == e { return s.formatted(.dateTime.weekday(.wide).month().day()) }
+        if range == .ytd && offset > 0 { return String(cal.component(.year, from: s)) }
+        return "\(s.formatted(.dateTime.month(.abbreviated).day())) – \(e.formatted(.dateTime.month(.abbreviated).day().year()))"
+    }
+
+    private var canGoForward: Bool { steppable && offset > 0 }
+    private var canGoBack: Bool { steppable && period.start > plan.historyStart }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
                     HStack {
-                        Button {
-                            month = cal.date(byAdding: .month, value: -1, to: month)!
-                        } label: { Image(systemName: "chevron.left") }
-                        .disabled(!canGoBack)
+                        if steppable {
+                            Button { offset += 1 } label: { Image(systemName: "chevron.left") }
+                                .disabled(!canGoBack)
+                                .accessibilityLabel("Previous period")
+                        }
                         Spacer()
-                        Text(month.formatted(.dateTime.month(.wide).year()))
+                        Text(spanText)
                             .font(.headline)
                         Spacer()
-                        Button {
-                            month = cal.date(byAdding: .month, value: 1, to: month)!
-                        } label: { Image(systemName: "chevron.right") }
-                        .disabled(!canGoForward)
+                        if steppable {
+                            Button { offset -= 1 } label: { Image(systemName: "chevron.right") }
+                                .disabled(!canGoForward)
+                                .accessibilityLabel("Next period")
+                        }
                     }
                     .font(.title3.bold())
                     .padding(.horizontal, 4)
@@ -64,7 +117,7 @@ struct MonthlyWrapView: View {
                 .padding()
             }
             .brandBackground()
-            .navigationTitle("Month in Review")
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -82,7 +135,7 @@ struct MonthlyWrapView: View {
     // MARK: - Poster
 
     private var poster: some View {
-        let s = MonthSummary(plan: plan, profile: profile, month: month)
+        let s = MonthSummary(plan: plan, profile: profile, start: period.start, end: period.end)
         return VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 10) {
                 Image(systemName: "chart.line.downtrend.xyaxis")
@@ -92,9 +145,11 @@ struct MonthlyWrapView: View {
                     .background(RoundedRectangle(cornerRadius: 11, style: .continuous)
                         .fill(.white.opacity(0.22)))
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(month.formatted(.dateTime.month(.wide).year()))
+                    Text(spanText)
                         .font(.system(.title3, design: .rounded).bold())
-                    Text("Month in Review")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Text(title)
                         .font(.caption)
                         .opacity(0.85)
                 }
@@ -102,14 +157,14 @@ struct MonthlyWrapView: View {
             }
 
             if s.daysLogged == 0 {
-                Text("Nothing logged this month.")
+                Text("Nothing logged \(phrase).")
                     .font(.subheadline)
                     .opacity(0.9)
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(String(format: "%+.1f", s.trendDelta))
                         .font(.system(size: 48, weight: .heavy, design: .rounded))
-                    Text("lb this month")
+                    Text("lb \(phrase)")
                         .font(.headline)
                         .opacity(0.85)
                 }
@@ -164,7 +219,7 @@ struct MonthlyWrapView: View {
     }
 }
 
-/// Everything the poster shows, computed from one month of logs.
+/// Everything the poster shows, computed from one period of logs.
 private struct MonthSummary {
     let trendDelta: Double
     let daysLogged: Int
@@ -178,11 +233,9 @@ private struct MonthSummary {
     let photos: Int
     let drinks: Double
 
-    init(plan: Plan, profile: UserProfile, month: Date) {
+    init(plan: Plan, profile: UserProfile, start: Date, end requestedEnd: Date) {
         let cal = Calendar.current
-        let start = month
-        let end = min(cal.date(byAdding: DateComponents(month: 1, day: -1), to: month)!,
-                      cal.startOfDay(for: Date()))
+        let end = min(requestedEnd, cal.startOfDay(for: Date()))
         let days = plan.days
             .filter { $0.date >= start && $0.date <= end }
             .sorted { $0.date < $1.date }

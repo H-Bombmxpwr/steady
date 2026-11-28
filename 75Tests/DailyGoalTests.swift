@@ -26,7 +26,7 @@ final class DailyGoalTests: XCTestCase {
                         paceLbsPerWeek: 1, proteinTargetGrams: 150)
         plan.setTracking(.calories, false)
         plan.setTracking(.photo, false)
-        XCTAssertEqual(plan.enabledGoals, [.protein, .water, .workout])
+        XCTAssertEqual(plan.enabledGoals, [.protein, .water, .workout, .supplements])
         XCTAssertEqual(CalorieEngine.completionFraction(day: day(), plan: plan, targets: targets), 1)
         XCTAssertTrue(CalorieEngine.dayMet(day: day(), plan: plan, targets: targets))
     }
@@ -35,9 +35,9 @@ final class DailyGoalTests: XCTestCase {
         let plan = Plan(startDate: Date(), startingWeight: 200, goalWeight: 180,
                         paceLbsPerWeek: 1, proteinTargetGrams: 150)
         for goal in DailyGoal.allCases { plan.setTracking(goal, false) }
-        XCTAssertEqual(plan.enabledGoals, [.workout])
+        XCTAssertEqual(plan.enabledGoals, [.supplements])
         plan.setTracking(.water, true)
-        XCTAssertEqual(plan.enabledGoals, [.water, .workout])
+        XCTAssertEqual(plan.enabledGoals, [.water, .supplements])
     }
 
     func testAWorkoutOnlyRestDayAsksNothing() {
@@ -96,6 +96,7 @@ final class BackfillTests: XCTestCase {
         let plan = Plan(startDate: today, startingWeight: 200, goalWeight: 180,
                         paceLbsPerWeek: 1, proteinTargetGrams: 150)
         let targets = DailyTargets(calories: 2000, proteinGrams: 150, waterOunces: 100)
+        plan.streakMode = .anything   // this is about backfilling, not which days count
         XCTAssertEqual(plan.historyStart, today)
 
         // Installed today, then went back and logged the three days before.
@@ -146,5 +147,77 @@ final class WidgetLayoutTests: XCTestCase {
         XCTAssertEqual(WidgetLayout.defaults(for: .medium, trackedGoals: ["protein", "photo"]),
                        [.protein, .weight, .carbs])
         XCTAssertEqual(WidgetLayout.defaults(for: .large, trackedGoals: nil).count, 6)
+    }
+}
+
+final class StreakModeTests: XCTestCase {
+    private let targets = DailyTargets(calories: 2000, proteinGrams: 150, waterOunces: 100)
+
+    private func plan() -> Plan {
+        Plan(startDate: Date(), startingWeight: 200, goalWeight: 180, paceLbsPerWeek: 1, proteinTargetGrams: 150)
+    }
+
+    func testDefaultIsOneGoal() {
+        XCTAssertEqual(plan().streakMode, .oneGoal)
+        let old = plan()
+        old.strictStreak = true
+        XCTAssertEqual(old.streakMode, .allGoals, "old strict plans keep a strict streak")
+    }
+
+    func testEachModeCountsTheRightDays() {
+        let plan = plan()
+        let waterOnly = DayLog(date: Date())
+        waterOnly.waterOunces = 120          // water met, nothing else
+        let notesOnly = DayLog(date: Date())
+        notesOnly.notes = "rough day"        // logged, no goal met
+        let all = DayLog(date: Date())
+        all.caloriesEaten = 1800; all.proteinGrams = 160; all.waterOunces = 120
+        plan.setTracking(.photo, false)      // so "all" is reachable without a photo
+
+        plan.streakMode = .anything
+        XCTAssertTrue(CalorieEngine.dayCounts(day: waterOnly, plan: plan, targets: targets))
+        XCTAssertTrue(CalorieEngine.dayCounts(day: notesOnly, plan: plan, targets: targets))
+
+        plan.streakMode = .oneGoal
+        XCTAssertTrue(CalorieEngine.dayCounts(day: waterOnly, plan: plan, targets: targets))
+        XCTAssertFalse(CalorieEngine.dayCounts(day: notesOnly, plan: plan, targets: targets))
+
+        plan.streakMode = .allGoals
+        XCTAssertFalse(CalorieEngine.dayCounts(day: waterOnly, plan: plan, targets: targets))
+        XCTAssertTrue(CalorieEngine.dayCounts(day: all, plan: plan, targets: targets))
+    }
+}
+
+final class SupplementGoalTests: XCTestCase {
+    func testSupplementsGoalCountsOnlyWhatsDue() {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+        let plan = Plan(startDate: today, startingWeight: 200, goalWeight: 180,
+                        paceLbsPerWeek: 1, proteinTargetGrams: 150)
+        let targets = DailyTargets(calories: 2000, proteinGrams: 150, waterOunces: 100)
+        let day = DayLog(date: today)
+        plan.days.append(day)
+
+        // Nothing set up: the goal doesn't apply.
+        XCTAssertNil(CalorieEngine.goalProgress(day: day, plan: plan, targets: targets)
+                        .first { $0.goal == .supplements })
+
+        plan.supplements.append(Supplement(name: "Creatine"))
+        plan.supplements.append(Supplement(name: "Vitamin D"))
+        let otherDay = (cal.component(.weekday, from: today) % 7) + 1
+        plan.supplements.append(Supplement(name: "Fish oil", frequency: .weekly, weekday: otherDay))
+
+        day.takenSupplements = ["Creatine"]
+        var g = CalorieEngine.goalProgress(day: day, plan: plan, targets: targets).first { $0.goal == .supplements }
+        XCTAssertEqual(g?.progress, 0.5, "fish oil isn't due today")
+        XCTAssertEqual(g?.met, false)
+
+        day.takenSupplements = ["Creatine", "Vitamin D"]
+        g = CalorieEngine.goalProgress(day: day, plan: plan, targets: targets).first { $0.goal == .supplements }
+        XCTAssertEqual(g?.met, true)
+
+        plan.setTracking(.supplements, false)
+        XCTAssertNil(CalorieEngine.goalProgress(day: day, plan: plan, targets: targets)
+                        .first { $0.goal == .supplements })
     }
 }

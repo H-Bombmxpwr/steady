@@ -86,8 +86,10 @@ final class SocialTests: XCTestCase {
         day.caloriesEaten = 1234
         plan.days.append(day)
 
-        let built = FriendStatus.build(plan: plan, profile: profile, name: "Me",
+        var built = FriendStatus.build(plan: plan, profile: profile, name: "Me",
                                        shareGoals: true, shareStreak: false)
+        // A fixed timestamp: the real one's digits could contain a "secret".
+        built.updatedAt = Date(timeIntervalSinceReferenceDate: 0)
         XCTAssertFalse(built.goals.map(\.goal).contains(.water))
         XCTAssertTrue(built.goals.contains { $0.goal == .protein && $0.met })
         XCTAssertNil(built.streak)

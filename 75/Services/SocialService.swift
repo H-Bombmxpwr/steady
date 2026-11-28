@@ -73,6 +73,17 @@ final class SocialService {
     private(set) var friends: [Friend] = []
     private(set) var challenges: [Challenge] = []
     private(set) var inbox: [CheerMessage] = []
+    /// A cheer or nudge that just arrived while the app is open, shown as an
+    /// in-app banner instead of a system notification.
+    var banner: CheerMessage?
+
+    /// The newest message not yet seen on the Friends screen — the dashboard
+    /// card previews it.
+    var latestUnread: CheerMessage? {
+        let seen = defaults.object(forKey: Keys.seenInbox) as? Date ?? .distantPast
+        return inbox.first { $0.sentAt > seen }
+    }
+
     /// People who accepted my invite but whose share I haven't joined yet,
     /// so they see me and I don't see them. Names when iCloud will give them.
     private(set) var waitingOn: [String] = []
@@ -450,7 +461,16 @@ final class SocialService {
             postEvents(old: friends, new: fetched)
             friends = fetched.sorted { $0.status.name.localizedCaseInsensitiveCompare($1.status.name) == .orderedAscending }
             challenges = allChallenges.sorted { $0.start > $1.start }
+            let before = Set(inbox.map(\.id))
             inbox = try await fetchInbox(myID: myID)
+            // Something new while the app is open: banner it in the app.
+            let bannered = defaults.object(forKey: "social.banner.last") as? Date ?? .distantPast
+            if UIApplication.shared.applicationState == .active,
+               let newest = inbox.first(where: { !before.contains($0.id) && $0.sentAt > bannered }),
+               !before.isEmpty || Date().timeIntervalSince(newest.sentAt) < 120 {
+                banner = newest
+                defaults.set(newest.sentAt, forKey: "social.banner.last")
+            }
             lastError = nil
             saveCache()
         } catch {

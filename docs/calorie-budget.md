@@ -66,7 +66,7 @@ Everything is editable at any time in **Settings** — goal weight, pace, protei
 
 The dashboard flame counts **any day you logged something** — food, water, weight, a workout, or a photo. The point is showing up, not perfection.
 
-If you'd rather hold yourself to the harder standard, **strict streak** mode only counts days where you actually met the day's goals. You can switch modes during onboarding or in Settings.
+You choose what keeps the streak going: **I meet at least one goal** (the default), **I meet all my goals** (every one of them), or **I log anything** (any food, water, weight, workout, or photo). Switch during setup or in Settings.
 
 Either way the streak is **recomputed from your data every time**, never stored as a counter. That means backfilling works: open the Calendar tab, tap a day you missed, log anything, and the streak reconnects retroactively. Forgetting to open the app isn't the same as not doing the work.
 

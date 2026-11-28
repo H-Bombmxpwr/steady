@@ -106,6 +106,18 @@ struct MainTabView: View {
                 Task { await SocialService.shared.refresh() }
             }
         }
+        // A cheer or nudge that arrives while you're in the app.
+        .overlay(alignment: .top) {
+            if let message = SocialService.shared.banner {
+                FriendMessageBanner(message: message) {
+                    withAnimation(.spring(response: 0.35)) { SocialService.shared.banner = nil }
+                }
+                .padding(.horizontal, 12)
+                .transition(.move(edge: .top).combined(with: .opacity))
+                .id(message.id)
+            }
+        }
+        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: SocialService.shared.banner?.id)
         // Opening an invite link always ends in a visible answer.
         .alert("Friends", isPresented: Binding(
             get: { SocialService.shared.inviteResult != nil },

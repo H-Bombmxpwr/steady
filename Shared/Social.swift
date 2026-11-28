@@ -49,6 +49,7 @@ struct FriendStatus: Codable, Equatable {
         } else if shareGoals {
             goals = plan.enabledGoals
                 .filter { $0 != .workout || plan.isWorkoutScheduled(on: today) }
+                .filter { $0 != .supplements || !plan.supplementsDue(on: today).isEmpty }
                 .map { GoalProgress(goal: $0, progress: 0, met: false) }
         }
 

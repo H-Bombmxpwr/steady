@@ -122,6 +122,18 @@ struct DayDetailView: View {
                         .accessibilityHint("Double-tap to \(done ? "uncheck" : "check off") this scheduled workout")
                     }
                 }
+                if plan.tracks(.supplements) {
+                    let due = plan.supplementsDue(on: date)
+                    if !due.isEmpty {
+                        let taken = due.filter(day.takenSupplements.contains).count
+                        HStack {
+                            statusDot(taken == due.count)
+                            Text("Supplements taken")
+                            Spacer()
+                            Text("\(taken) / \(due.count)").foregroundStyle(.secondary)
+                        }
+                    }
+                }
                 if plan.tracks(.photo) {
                     HStack {
                         statusDot(!day.photos.isEmpty)

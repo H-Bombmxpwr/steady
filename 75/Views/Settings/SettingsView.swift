@@ -152,9 +152,11 @@ struct SettingsView: View {
                             }
                         }
                     }
-                    Picker("Streak counts when", selection: $plan.strictStreak) {
-                        Text("I log anything").tag(false)
-                        Text("I hit my goals").tag(true)
+                    Picker("Streak counts when", selection: Binding(
+                        get: { plan.streakMode },
+                        set: { plan.streakMode = $0 }
+                    )) {
+                        ForEach(StreakMode.allCases) { Text($0.label).tag($0) }
                     }
                 }
 

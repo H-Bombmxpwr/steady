@@ -12,6 +12,58 @@ enum StatsRange: String, CaseIterable, Identifiable {
     case custom = "Custom"
 
     var id: String { rawValue }
+
+    /// "Week in Review", "90 Days in Review"… — the review follows the range.
+    var reviewTitle: String {
+        switch self {
+        case .day: "Today in Review"
+        case .week: "Week in Review"
+        case .month: "Month in Review"
+        case .quarter: "90 Days in Review"
+        case .ytd: "YTD in Review"
+        case .all: "All-Time in Review"
+        case .custom: "Your Range in Review"
+        }
+    }
+
+    /// For sentences: "lb this week", "patterns from the last 90 days".
+    var periodPhrase: String {
+        switch self {
+        case .day: "today"
+        case .week: "this week"
+        case .month: "this month"
+        case .quarter: "these 90 days"
+        case .ytd: "this year"
+        case .all: "all time"
+        case .custom: "in this range"
+        }
+    }
+
+    /// "Your week", "Your 90 days"… for the recap card's blurb.
+    var recapNoun: String {
+        switch self {
+        case .day: "Today"
+        case .week: "Your week"
+        case .month: "Your month"
+        case .quarter: "Your 90 days"
+        case .ytd: "Your year so far"
+        case .all: "Your whole history"
+        case .custom: "Your range"
+        }
+    }
+
+    /// What the AI coach is told it's reviewing.
+    var coachPeriod: String {
+        switch self {
+        case .day: "DAY"
+        case .week: "WEEK"
+        case .month: "MONTH"
+        case .quarter: "90 DAYS"
+        case .ytd: "YEAR SO FAR"
+        case .all: "FULL HISTORY"
+        case .custom: "PERIOD"
+        }
+    }
 }
 
 enum StatsTab: String, CaseIterable, Identifiable {
@@ -109,13 +161,12 @@ struct StatsView: View {
             .task { await loadHealth() }
             .onChange(of: range) { _ in Task { await loadHealth() } }
             .sheet(isPresented: $showWeekReport) {
-                let cal = Calendar.current
-                let today = cal.startOfDay(for: Date())
-                let weekAgo = cal.date(byAdding: .day, value: -6, to: today)!
-                let days = plan.days.filter { $0.date >= weekAgo && $0.date <= today }
+                let days = daysInRange
                 let labs = labsEnabled ? AIFoodEstimator.LabSnapshot(labs: plan.latestLabs) : nil
-                CoachReviewSheet(title: "Week in Review") { [targets] in
-                    try await AIFoodEstimator.reviewWeek(days: days, targets: targets, labs: labs)
+                let period = range.coachPeriod
+                CoachReviewSheet(title: range.reviewTitle) { [targets] in
+                    try await AIFoodEstimator.reviewWeek(days: days, targets: targets, labs: labs,
+                                                         period: period)
                 }
                 .themedRoot()
             }
@@ -124,7 +175,8 @@ struct StatsView: View {
                     .themedRoot()
             }
             .sheet(isPresented: $showMonthWrap) {
-                MonthlyWrapView(plan: plan, profile: profile)
+                MonthlyWrapView(plan: plan, profile: profile, range: range,
+                                customInterval: (customStart, customEnd))
                     .themedRoot()
             }
         }
@@ -187,8 +239,8 @@ struct StatsView: View {
                 Image(systemName: "party.popper.fill")
                     .font(.title3.bold())
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Month in Review").font(.headline)
-                    Text("Your month as one shareable card — pounds, streaks, workouts, wins")
+                    Text(range.reviewTitle).font(.headline)
+                    Text("\(range.recapNoun) as one shareable card — pounds, streaks, workouts, wins")
                         .font(.caption)
                         .opacity(0.9)
                 }
@@ -209,8 +261,8 @@ struct StatsView: View {
                 Image(systemName: "sparkles")
                     .font(.title3.bold())
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Week in Review").font(.headline)
-                    Text("Patterns from the last 7 days, and the swaps that matter most")
+                    Text(range.reviewTitle).font(.headline)
+                    Text("Eating patterns from \(range.periodPhrase), and the swaps that matter most")
                         .font(.caption)
                         .opacity(0.9)
                 }

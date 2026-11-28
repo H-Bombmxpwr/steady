@@ -9,7 +9,7 @@ summary: Add friends who use Steady and keep each other on track — rings, stre
 
 ## Your daily goals
 
-Under **Settings → Daily Goals** you choose which goals count: calories, protein, water, progress photo, and workout (on days you've scheduled one). Turn off the ones you don't care about. Your daily score, strict streak, calendar, and what friends see all count only the goals that are on. At least one goal always stays on.
+Under **Settings → Daily Goals** you choose which goals count: calories, protein, water, progress photo, and workout (on days you've scheduled one). Turn off the ones you don't care about. Your daily score, streak, calendar, and what friends see all count only the goals that are on. At least one goal always stays on.
 
 ## Adding friends
 

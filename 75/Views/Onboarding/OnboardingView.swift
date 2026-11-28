@@ -44,7 +44,7 @@ struct OnboardingView: View {
     @State private var generalHealth = false
 
     // Streak style — relaxed (any logging) is the default
-    @State private var strictStreak = false
+    @State private var streakMode: StreakMode = .oneGoal
 
     // AI assist (optional own Gemini key; a shared one is bundled)
     @AppStorage(AIFoodEstimator.apiKeyKey) private var geminiKey = ""
@@ -309,15 +309,14 @@ struct OnboardingView: View {
                 .labelsHidden()
             }
             Section {
-                Picker("Streak counts when", selection: $strictStreak) {
-                    Text("I log anything").tag(false)
-                    Text("I hit my goals").tag(true)
+                Picker("Streak counts when", selection: $streakMode) {
+                    ForEach(StreakMode.allCases) { Text($0.shortLabel).tag($0) }
                 }
                 .pickerStyle(.segmented)
             } header: {
                 Text("Streak Style")
             } footer: {
-                Text("Relaxed keeps the flame alive any day you log something — food, water, weight, a workout, a photo. Strict requires meeting the day's goals. Changeable anytime in Settings.")
+                Text("\(streakMode.detail) Changeable anytime in Settings.")
             }
             Section {
                 Button("Continue") { advance() }
@@ -383,15 +382,14 @@ struct OnboardingView: View {
             }
 
             Section {
-                Picker("Streak counts when", selection: $strictStreak) {
-                    Text("I log anything").tag(false)
-                    Text("I hit my goals").tag(true)
+                Picker("Streak counts when", selection: $streakMode) {
+                    ForEach(StreakMode.allCases) { Text($0.shortLabel).tag($0) }
                 }
                 .pickerStyle(.segmented)
             } header: {
                 Text("Streak Style")
             } footer: {
-                Text("Relaxed keeps the flame alive any day you log something — food, water, weight, a workout, a photo. Strict requires meeting the day's goals. Changeable anytime in Settings.")
+                Text("\(streakMode.detail) Changeable anytime in Settings.")
             }
 
             Section {
@@ -432,9 +430,8 @@ struct OnboardingView: View {
             }
 
             Section {
-                Picker("Streak counts when", selection: $strictStreak) {
-                    Text("I log anything").tag(false)
-                    Text("I hit my goals").tag(true)
+                Picker("Streak counts when", selection: $streakMode) {
+                    ForEach(StreakMode.allCases) { Text($0.shortLabel).tag($0) }
                 }
                 .pickerStyle(.segmented)
             } header: {
@@ -724,7 +721,7 @@ struct OnboardingView: View {
                         waterGoalOunces: waterGoal,
                         waterStepOunces: waterStep,
                         proteinTargetGrams: CalorieEngine.proteinTargetGrams(goalWeightLbs: g))
-        plan.strictStreak = strictStreak
+        plan.streakMode = streakMode
         plan.eatAtMaintenance = eatAtMaintenance
         plan.weatherAwareFueling = automaticWeather
         let trimmedFeed = feedURL.trimmingCharacters(in: .whitespacesAndNewlines)
