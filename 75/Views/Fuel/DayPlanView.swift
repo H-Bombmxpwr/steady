@@ -96,6 +96,11 @@ struct DayPlanView: View {
     }
 
     @State private var cache: PlanCache?
+    /// Bumped every few minutes while today's plan is on screen. The plan
+    /// depends on the clock — meals that have passed lock, a workout whose
+    /// slot went by unlogged moves to now — so the cache key carries the
+    /// quarter-hour, and this is what makes the view look at it again.
+    @State private var clockTick = 0
 
     /// Everything the plan is built from, cheaply. Counts and totals rather
     /// than the objects themselves — a food edited in place still moves the
@@ -134,6 +139,14 @@ struct DayPlanView: View {
         }
         parts.append(cyclePhase?.rawValue ?? "")
         parts.append(profile.mode.rawValue)
+        // Workout times and starts too, not just the count: a log moved to
+        // when it really happened moves the meals around it.
+        parts.append(d.workouts.map { "\($0.minutesOfDay)" }.sorted().joined(separator: ","))
+        _ = clockTick   // read, so the tick re-evaluates this; the key only moves per quarter-hour
+        if Calendar.current.isDateInToday(date) {
+            let c = Calendar.current.dateComponents([.hour, .minute], from: Date())
+            parts.append("t\(((c.hour ?? 0) * 60 + (c.minute ?? 0)) / 15)")
+        }
         return parts.joined(separator: "|")
     }
 
@@ -188,6 +201,13 @@ struct DayPlanView: View {
                     scrollToNow(plan: dayPlan, proxy: proxy)
                 }
                 .onChange(of: planSignature) { _, _ in refreshCache() }
+                .task(id: isToday) {
+                    guard isToday else { return }
+                    while !Task.isCancelled {
+                        try? await Task.sleep(for: .seconds(300))
+                        clockTick += 1
+                    }
+                }
             }
             .brandBackground()
             .navigationTitle("")
@@ -1254,6 +1274,18 @@ private struct SessionPlanRow: View {
                         .font(.caption2)
                         .foregroundStyle(Theme.textDim)
                 }
+            }
+
+            if let from = block.session.rescheduledFrom, !block.isSkipped {
+                let was = Calendar.current.date(from: DateComponents(hour: from / 60, minute: from % 60))
+                    .map { $0.formatted(date: .omitted, time: .shortened) } ?? ""
+                Label(block.session.completed
+                      ? "Planned for \(was) — you did it at \(block.session.timeString), so the meals around it follow."
+                      : "Planned for \(was), not logged yet — the plan has it coming up next. Log it when you train and it moves to the real time.",
+                      systemImage: "clock.arrow.circlepath")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             if block.isSkipped {

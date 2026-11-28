@@ -157,7 +157,8 @@ struct MainTabView: View {
                     DayDetailView(plan: plan, profile: profile,
                                   date: Calendar.current.startOfDay(for: Date()))
                 case .food:
-                    FoodSearchView(day: ensureDay(plan: plan, date: Date()))
+                    let today = ensureDay(plan: plan, date: Date())
+                    FoodSearchView(day: today, meal: plan.suggestedMeal(for: today))
                 case .workout:
                     WorkoutFormView(day: ensureDay(plan: plan, date: Date()), plan: plan)
                 }

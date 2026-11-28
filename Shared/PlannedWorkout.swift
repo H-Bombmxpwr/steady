@@ -111,6 +111,11 @@ struct TrainingSession: Identifiable, Hashable {
     /// launch anyway. Name plus time plus length is specific enough that two
     /// sessions on one day don't collide in practice.
     let skipKey: String
+    /// Where this session sat on the plan, in minutes of the day, when it has
+    /// moved: done at another time (`completed`), or overdue and not logged
+    /// yet, so the day plan assumes it's still to come. Nil when it's where
+    /// the plan put it.
+    var rescheduledFrom: Int? = nil
 
     var timeString: String {
         let comps = DateComponents(hour: hour, minute: minute)
@@ -229,8 +234,82 @@ struct TrainingSession: Identifiable, Hashable {
 
     /// The same session, marked done.
     var asCompleted: TrainingSession {
-        TrainingSession(id: id, name: name, minutes: minutes, hour: hour, minute: minute,
-                        category: category, intensity: intensity, details: details, tss: tss,
-                        distanceMiles: distanceMiles, origin: origin, completed: true, skipKey: skipKey)
+        var copy = TrainingSession(id: id, name: name, minutes: minutes, hour: hour, minute: minute,
+                                   category: category, intensity: intensity, details: details, tss: tss,
+                                   distanceMiles: distanceMiles, origin: origin, completed: true,
+                                   skipKey: skipKey)
+        copy.rescheduledFrom = rescheduledFrom
+        return copy
+    }
+
+    /// The same session at another start time, keeping its identity — id and
+    /// skip key — so skipping, deleting, and checking off still find it.
+    func moved(toMinutesOfDay start: Int, minutes newMinutes: Int? = nil,
+               intensity newIntensity: WorkoutIntensity? = nil, completed done: Bool? = nil) -> TrainingSession {
+        let original = hour * 60 + minute
+        var copy = TrainingSession(id: id, name: name, minutes: newMinutes ?? minutes,
+                                   hour: start / 60, minute: start % 60,
+                                   category: category, intensity: newIntensity ?? intensity,
+                                   details: details, tss: tss, distanceMiles: distanceMiles,
+                                   origin: origin, completed: done ?? completed, skipKey: skipKey)
+        let from = rescheduledFrom ?? original
+        copy.rescheduledFrom = from == start ? nil : from
+        return copy
+    }
+
+    /// The planned session as it actually happened: the log's start time,
+    /// length, and effort, so the day plan, the budget, and the fueling all
+    /// work from the workout you did rather than the one on the calendar.
+    func performed(as log: WorkoutLog) -> TrainingSession {
+        // A one-tap check-off copies the plan, so it has nothing new to say
+        // about effort; a full log asked "how hard", and that answer wins.
+        let checkedOff = log.scheduledKey == skipKey
+        return moved(toMinutesOfDay: log.minutesOfDay,
+                     minutes: log.minutes > 0 ? log.minutes : minutes,
+                     intensity: checkedOff ? intensity : log.intensity,
+                     completed: true)
+    }
+
+    /// Pair the day's logged workouts with what was planned.
+    ///
+    /// The plan says 9:00; you went at 11:00 and logged it then. Without this
+    /// the two never met: the plan kept the session at 9:00, and breakfast at
+    /// 10:00 got filed as the recovery meal for a workout you hadn't done
+    /// yet. Pairing goes from surest to loosest — the explicit link a
+    /// check-off leaves, then the same name, then the same kind of training,
+    /// nearest in time — and each planned session takes at most one log.
+    /// Logs that match nothing are returned as extras: a bonus workout.
+    static func reconciled(_ planned: [TrainingSession],
+                           with logs: [WorkoutLog]) -> (sessions: [TrainingSession], unmatched: [WorkoutLog]) {
+        var result = planned
+        var open = Array(planned.indices)
+        var pending = logs.sorted { $0.minutesOfDay < $1.minutesOfDay }
+
+        func claim(_ match: (TrainingSession, WorkoutLog) -> Bool, nearest: Bool = false) {
+            var stillPending: [WorkoutLog] = []
+            for log in pending {
+                let candidates = open.filter { match(planned[$0], log) }
+                let pick = nearest
+                    ? candidates.min { abs(planned[$0].hour * 60 + planned[$0].minute - log.minutesOfDay)
+                                     < abs(planned[$1].hour * 60 + planned[$1].minute - log.minutesOfDay) }
+                    : candidates.first
+                if let i = pick {
+                    result[i] = planned[i].performed(as: log)
+                    open.removeAll { $0 == i }
+                } else {
+                    stillPending.append(log)
+                }
+            }
+            pending = stillPending
+        }
+
+        func normalized(_ name: String) -> String {
+            name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        }
+
+        claim { session, log in log.scheduledKey == session.skipKey }
+        claim { session, log in !normalized(log.name).isEmpty && normalized(log.name) == normalized(session.name) }
+        claim({ session, log in log.scheduledKey == nil && log.category == session.category }, nearest: true)
+        return (result, pending)
     }
 }

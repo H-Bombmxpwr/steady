@@ -30,6 +30,12 @@ struct DayDetailView: View {
 
     /// Food chosen for this date. Shown beside what was eaten, never in it.
     @Query(sort: \MealAssignment.createdAt) private var allAssignments: [MealAssignment]
+    /// The meal food logged from here goes under: the schedule's pick
+    /// today, the clock's on any other day.
+    private var nowMeal: Meal {
+        Calendar.current.isDateInToday(date) ? plan.suggestedMeal(for: day) : Meal.suggested()
+    }
+
     private var plannedFood: [MealAssignment] {
         allAssignments.filter {
             Calendar.current.isDate($0.date, inSameDayAs: date) && $0.status == .planned && !$0.occurrenceKey.hasPrefix("now-")
@@ -109,9 +115,12 @@ struct DayDetailView: View {
                 if workoutScheduled && plan.tracks(.workout) {
                     // One tap to say "did it" — no need to log it in full.
                     ForEach(plan.sessions(on: date)) { session in
-                        let done = day.isCheckedOff(session)
+                        let checkedOff = day.isCheckedOff(session)
+                        // Logged in full counts too — it's paired with this
+                        // session — but only a check-off can be unchecked here.
+                        let done = checkedOff || session.completed
                         Button {
-                            withAnimation { day.setCheckedOff(session, !done) }
+                            withAnimation { day.setCheckedOff(session, !checkedOff) }
                             try? context.save()
                         } label: {
                             HStack {
@@ -120,13 +129,16 @@ struct DayDetailView: View {
                                     .foregroundStyle(done ? Theme.accent : .secondary)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(session.name).foregroundStyle(.primary)
-                                    Text(done ? "Done — checked off" : "Scheduled · \(session.minutes) min · \(session.timeString)")
+                                    Text(checkedOff ? "Done — checked off"
+                                         : done ? "Done — logged · \(session.minutes) min at \(session.timeString)"
+                                         : "Scheduled · \(session.minutes) min · \(session.timeString)")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }
                                 Spacer()
                             }
                         }
+                        .disabled(done && !checkedOff)
                         .accessibilityLabel("\(session.name), \(done ? "done" : "not done yet")")
                         .accessibilityHint("Double-tap to \(done ? "uncheck" : "check off") this scheduled workout")
                     }
@@ -158,14 +170,14 @@ struct DayDetailView: View {
             // ===== Food — add at the top, meals grouped below
             Section {
                 NavigationLink {
-                    FoodSearchView(day: day)
+                    FoodSearchView(day: day, meal: nowMeal)
                 } label: {
                     HStack(spacing: 12) {
                         Image(systemName: "plus.circle.fill")
                             .font(.title2)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Add Food").font(.headline)
-                            Text("Logging \(Meal.suggested().label.lowercased()) right now")
+                            Text("Logging \(nowMeal.label.lowercased()) right now")
                                 .font(.caption)
                                 .opacity(0.9)
                         }

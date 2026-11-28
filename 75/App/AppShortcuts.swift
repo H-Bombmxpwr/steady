@@ -46,7 +46,7 @@ struct LogMealIntent: AppIntent {
             return .result(dialog: "Couldn't estimate that meal — check your connection and try again.")
         }
         let day = ensureDay(plan: plan, date: Date())
-        let meal = Meal.suggested()
+        let meal = plan.suggestedMeal(for: day)
         for item in breakdown.items {
             day.addFood(FoodLog(name: item.name,
                                 calories: item.calories,

@@ -372,6 +372,12 @@ enum MealPlanEngine {
         var advisories: [String] = []
         if isToday {
             lockPastMeals(&entries, day: day, nowMinutes: nowMinutes, blocks: blocks)
+            // Locking moves meals to when they were really eaten, which can
+            // change which one fuelled the session and which one recovered
+            // from it — breakfast eaten at ten, before an eleven o'clock
+            // workout, is the pre-session meal however the schedule had it.
+            reassignSessionRoles(&entries, blocks: blocks, day: day,
+                                 baseLead: max(15, plan.preSessionLeadMinutes))
         }
         for i in entries.indices {
             entries[i].eatenCalories = day.calories(for: entries[i].meal)
@@ -931,6 +937,40 @@ enum MealPlanEngine {
     /// Who's the pre-session meal, who's recovery, who's the big one.
     private static func assignRoles(_ entries: inout [Entry], blocks: [SessionBlock],
                                     bigMeal: Meal?, baseLead: Int) {
+        assignSessionRoles(&entries, blocks: blocks, baseLead: baseLead)
+        if let bigMeal, let i = entries.firstIndex(where: { $0.meal == bigMeal && !$0.skipped }) {
+            entries[i].isBig = true
+            entries[i].weight *= bigMealWeightFactor
+        }
+    }
+
+    /// Roles again, from the day as it was actually eaten. An invented
+    /// pre-session or recovery slot that no longer has a job — a real meal
+    /// now lands in its window — comes out, unless food was logged to it.
+    private static func reassignSessionRoles(_ entries: inout [Entry], blocks: [SessionBlock],
+                                             day: DayLog, baseLead: Int) {
+        for i in entries.indices {
+            entries[i].role = .normal
+            entries[i].carbFloor = 0
+            entries[i].proteinFloor = 0
+        }
+        assignSessionRoles(&entries, blocks: blocks, baseLead: baseLead)
+        entries.removeAll {
+            $0.isSynthetic && $0.role == .normal && !$0.isLocked && day.calories(for: $0.meal) == 0
+        }
+        // An invented slot that kept its food is named for the job it does
+        // now, not the one it was invented for.
+        for i in entries.indices where entries[i].isSynthetic {
+            switch entries[i].role {
+            case .preWorkout: entries[i].label = "Pre-Session Fuel"
+            case .recovery: entries[i].label = "Recovery Snack"
+            default: entries[i].label = entries[i].meal.label
+            }
+        }
+    }
+
+    private static func assignSessionRoles(_ entries: inout [Entry], blocks: [SessionBlock],
+                                           baseLead: Int) {
         for block in blocks {
             let start = block.minutesOfDay
             let end = block.endMinutesOfDay
@@ -965,11 +1005,6 @@ enum MealPlanEngine {
                     entries[i].proteinFloor = max(entries[i].proteinFloor, Double(block.fuel.recoveryProtein))
                 }
             }
-        }
-
-        if let bigMeal, let i = entries.firstIndex(where: { $0.meal == bigMeal && !$0.skipped }) {
-            entries[i].isBig = true
-            entries[i].weight *= bigMealWeightFactor
         }
     }
 
@@ -1233,6 +1268,54 @@ enum MealPlanEngine {
 extension MealPlanEngine {
     /// Build the day plan from everything the app already knows.
     ///
+    /// Today's sessions whose time has come and gone without a log.
+    ///
+    /// A session still sitting at 9:00 at half ten, with nothing logged, is
+    /// the plan describing a morning that didn't happen — and everything
+    /// after it gets planned around a workout in the past: breakfast at ten
+    /// becomes its "recovery". So once a session's slot is over (or food went
+    /// in during it, which says you weren't training), it slides to now —
+    /// still to come — and the meals re-plan around that. Logging it later
+    /// moves it again, to when you really did it.
+    ///
+    /// Only today, only live unlogged sessions, and only while there's room
+    /// left in the day; several overdue sessions queue up rather than stack.
+    static func runningLate(_ sessions: [TrainingSession], day: DayLog,
+                            date: Date, now: Date) -> [TrainingSession] {
+        let calendar = Calendar.current
+        guard calendar.isDate(date, inSameDayAs: now) else { return sessions }
+        let c = calendar.dateComponents([.hour, .minute], from: now)
+        let nowMinutes = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+
+        func ateDuring(_ start: Int, _ end: Int) -> Bool {
+            day.foods.contains {
+                guard calendar.isDate($0.occurredAt, inSameDayAs: date) else { return false }
+                let f = calendar.dateComponents([.hour, .minute], from: $0.occurredAt)
+                let m = (f.hour ?? 0) * 60 + (f.minute ?? 0)
+                return m >= start && m < end
+            }
+        }
+
+        var cursor = snapped(nowMinutes, .up)
+        var result = sessions
+        let order = sessions.indices.sorted {
+            (sessions[$0].hour, sessions[$0].minute) < (sessions[$1].hour, sessions[$1].minute)
+        }
+        for i in order {
+            let s = sessions[i]
+            guard !s.completed, !day.isWorkoutSkipped(s.skipKey) else { continue }
+            let start = s.hour * 60 + s.minute
+            let end = start + s.minutes
+            let overdue = nowMinutes >= end || (nowMinutes > start && ateDuring(start, min(end, nowMinutes + 1)))
+            guard overdue else { continue }
+            let newStart = max(cursor, snapped(nowMinutes, .up))
+            guard newStart + s.minutes <= 23 * 60 else { continue }   // too late to still happen
+            result[i] = s.moved(toMinutesOfDay: newStart)
+            cursor = snapped(newStart + s.minutes + 15, .up)
+        }
+        return result
+    }
+
     /// Sessions come from the training plan when there is one; when there
     /// isn't, the day's *logged* workouts stand in, so the plan bends around
     /// the training someone actually did even if they never scheduled it.
@@ -1256,16 +1339,19 @@ extension MealPlanEngine {
                                cyclePhase: cyclePhase)
         }
 
-        var everything = planModel.allSessions(on: date)
-        if everything.isEmpty {
-            everything = day.workouts
-                .filter { $0.minutes > 0 }
-                .map(TrainingSession.init)
-                .sorted { ($0.hour, $0.minute) < ($1.hour, $1.minute) }
-        }
-        let sessions = everything.filter { !day.isWorkoutSkipped($0.skipKey) }
+        // What was planned, moved to when it was actually done; plus anything
+        // logged that wasn't planned, at its own time. So a 9:00 session done
+        // at 11:00 sits at 11:00, and the meals around it follow.
+        let paired = TrainingSession.reconciled(planModel.bookedSessions(on: date), with: day.workouts)
+        var everything = paired.sessions
+            + paired.unmatched.filter { $0.minutes > 0 }.map(TrainingSession.init)
+        everything = runningLate(everything, day: day, date: date, now: now)
+            .sorted { ($0.hour, $0.minute) < ($1.hour, $1.minute) }
+        // Done is done: a logged session can't be called off.
+        let isOff: (TrainingSession) -> Bool = { !$0.completed && day.isWorkoutSkipped($0.skipKey) }
+        let sessions = everything.filter { !isOff($0) }
         let skipped = everything
-            .filter { day.isWorkoutSkipped($0.skipKey) }
+            .filter(isOff)
             .map { SessionBlock(id: $0.id, session: $0, fuel: fuel($0), isSkipped: true) }
 
         let fuels = sessions.map(fuel)

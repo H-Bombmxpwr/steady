@@ -987,6 +987,117 @@ final class MealPlanEngineTests: XCTestCase {
                                          sessions: [], fuels: [], iron: finding, now: noon)
         XCTAssertTrue(result.meals.allSatisfy { !$0.isIronFocus })
     }
+
+    // MARK: - Planned at one time, done at another
+
+    private func today(_ hour: Int, _ minute: Int = 0) -> Date {
+        Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: Date())!
+    }
+
+    /// A 9:00 run on today's weekly schedule.
+    private func planWithMorningRun() -> Plan {
+        let p = plan()
+        let weekday = Calendar.current.component(.weekday, from: Date())
+        p.schedule.append(WorkoutScheduleEntry(weekday: weekday, name: "Run", minutes: 45,
+                                               hour: 9, category: .cardio, intensity: .moderate))
+        return p
+    }
+
+    private func breakfast(at date: Date) -> FoodLog {
+        let f = FoodLog(name: "Eggs and toast", calories: 500, proteinGrams: 30, meal: .breakfast,
+                        facts: NutritionFacts(carbsGrams: 45, fatGrams: 20))
+        f.eatenAt = date
+        f.createdAt = date
+        return f
+    }
+
+    func testALoggedWorkoutTakesOverThePlannedSessionsTime() {
+        let planned = TrainingSession(id: "a", name: "Push Day", minutes: 45, hour: 9, minute: 0,
+                                      category: .strength, intensity: .moderate)
+        let log = WorkoutLog(name: "push day", minutes: 60, category: .strength,
+                             intensity: .hard, startHour: 11, startMinute: 0)
+        let paired = TrainingSession.reconciled([planned], with: [log])
+        let s = paired.sessions[0]
+        XCTAssertEqual(s.hour, 11)
+        XCTAssertEqual(s.minutes, 60)
+        XCTAssertEqual(s.intensity, .hard, "a full log's effort wins")
+        XCTAssertTrue(s.completed)
+        XCTAssertEqual(s.rescheduledFrom, 9 * 60)
+        XCTAssertEqual(s.skipKey, planned.skipKey, "identity survives the move")
+        XCTAssertTrue(paired.unmatched.isEmpty)
+    }
+
+    func testPairingFallsBackToTheSameKindOfTrainingAndLeavesTheRestAsBonus() {
+        let lift = TrainingSession(id: "a", name: "Push Day", minutes: 45, hour: 9, minute: 0,
+                                   category: .strength, intensity: .moderate)
+        let upper = WorkoutLog(name: "Upper body", minutes: 50, category: .strength,
+                               startHour: 17, startMinute: 0)
+        let walk = WorkoutLog(name: "Walk", minutes: 30, category: .cardio,
+                              startHour: 19, startMinute: 0)
+        let paired = TrainingSession.reconciled([lift], with: [upper, walk])
+        XCTAssertEqual(paired.sessions[0].hour, 17)
+        XCTAssertEqual(paired.unmatched.map(\.name), ["Walk"])
+    }
+
+    /// The reported case: run planned at 9, breakfast at 10, run actually at
+    /// 11. Breakfast is breakfast — the meal before the run — not its recovery.
+    func testBreakfastBeforeALateWorkoutIsNotItsRecovery() {
+        let p = planWithMorningRun()
+        let day = DayLog(date: today(12))
+        day.foods.append(breakfast(at: today(10)))
+        day.workouts.append(WorkoutLog(name: "Run", minutes: 45, category: .cardio,
+                                       startHour: 11, startMinute: 0))
+
+        let result = MealPlanEngine.plan(for: day.date, day: day, plan: p, profile: profile(),
+                                         targets: targets(), now: today(12))
+        let run = result.sessions.first!
+        XCTAssertEqual(run.minutesOfDay, 11 * 60, "the run sits where it happened")
+        XCTAssertTrue(run.session.completed)
+
+        let eaten = result.meals.first { $0.meal == .breakfast }!
+        XCTAssertEqual(eaten.minutesOfDay, 10 * 60)
+        XCTAssertNotEqual(eaten.role, .recovery)
+        XCTAssertFalse(result.meals.contains { $0.isSynthetic && $0.minutesOfDay < 11 * 60 && $0.role == .recovery },
+                       "no recovery snack for a workout that hadn't happened yet")
+        XCTAssertTrue(result.meals.contains { $0.role == .recovery && $0.minutesOfDay >= 11 * 60 + 45 },
+                      "recovery lands after the run as done")
+    }
+
+    /// Same morning, before the run is logged: the 9:00 slot went by with
+    /// breakfast eaten in it, so the run is still to come.
+    func testAnOverdueUnloggedSessionMovesToNow() {
+        let p = planWithMorningRun()
+        let day = DayLog(date: today(10, 30))
+        day.foods.append(breakfast(at: today(10)))
+
+        let result = MealPlanEngine.plan(for: day.date, day: day, plan: p, profile: profile(),
+                                         targets: targets(), now: today(10, 30))
+        let run = result.sessions.first!
+        XCTAssertEqual(run.minutesOfDay, 10 * 60 + 30)
+        XCTAssertFalse(run.session.completed)
+        XCTAssertEqual(run.session.rescheduledFrom, 9 * 60)
+        XCTAssertNotEqual(result.meals.first { $0.meal == .breakfast }?.role, .recovery)
+    }
+
+    func testAStillUpcomingSessionStaysPut() {
+        let p = planWithMorningRun()
+        let day = DayLog(date: today(8))
+        let result = MealPlanEngine.plan(for: day.date, day: day, plan: p, profile: profile(),
+                                         targets: targets(), now: today(8))
+        XCTAssertEqual(result.sessions.first?.minutesOfDay, 9 * 60)
+        XCTAssertNil(result.sessions.first?.session.rescheduledFrom)
+    }
+
+    /// Food logged "now" at 10:00 with breakfast still uneaten is breakfast,
+    /// not the clock's morning snack.
+    func testLoggingNowFilesUnderTheUneatenPlannedMeal() {
+        let p = plan()
+        let day = DayLog(date: today(10))
+        XCTAssertEqual(Meal.suggested(at: today(10)), .morningSnack, "the clock alone gets it wrong")
+        XCTAssertEqual(p.suggestedMeal(for: day, at: today(10)), .breakfast)
+        day.foods.append(breakfast(at: today(10)))
+        XCTAssertEqual(p.suggestedMeal(for: day, at: today(12, 15)), .lunch)
+    }
 }
 
 // MARK: - Iron thresholds

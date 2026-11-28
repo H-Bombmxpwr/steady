@@ -204,7 +204,8 @@ final class Plan {
     func sessions(on date: Date) -> [TrainingSession] {
         let all = allSessions(on: date)
         guard let day = dayLog(on: date), !day.skippedWorkoutsRaw.isEmpty else { return all }
-        return all.filter { !day.isWorkoutSkipped($0.skipKey) }
+        // Something you did can't be called off — the calories were spent.
+        return all.filter { $0.completed || !day.isWorkoutSkipped($0.skipKey) }
     }
 
     /// Everything on the books for a date, called off or not. Only the day
@@ -213,15 +214,27 @@ final class Plan {
     func allSessions(on date: Date) -> [TrainingSession] {
         // A Rest Day is never a session. Dated entries (even just a rest
         // marker) override the weekly schedule for that date.
+        let sessions = bookedSessions(on: date)
+        // Logged — checked off, or logged in full at whatever time it really
+        // happened: the session takes the log's time and length.
+        guard let day = dayLog(on: date), !day.workouts.isEmpty else { return sessions }
+        return TrainingSession.reconciled(sessions, with: day.workouts).sessions
+    }
+
+    /// Logged workouts that don't answer to anything planned that day.
+    func bonusWorkouts(on date: Date) -> [WorkoutLog] {
+        guard let day = dayLog(on: date), !day.workouts.isEmpty else { return [] }
+        return TrainingSession.reconciled(bookedSessions(on: date), with: day.workouts).unmatched
+    }
+
+    /// What's on the calendar for a date, exactly as booked — before any
+    /// log moves it. A dated plan wins outright over the weekly slot, and a
+    /// Rest Day is never a session.
+    func bookedSessions(on date: Date) -> [TrainingSession] {
         let dated = plannedWorkouts(on: date)
-        let sessions = dated.isEmpty
+        return dated.isEmpty
             ? scheduledWorkouts(on: date).filter { !$0.isRest }.map(TrainingSession.init)
             : dated.filter { !$0.isRest }.map(TrainingSession.init)
-        // Checked off on the Day screen: show it as done.
-        guard let day = dayLog(on: date) else { return sessions }
-        let checked = Set(day.workouts.compactMap(\.scheduledKey))
-        guard !checked.isEmpty else { return sessions }
-        return sessions.map { checked.contains($0.skipKey) ? $0.asCompleted : $0 }
     }
 
     func dayLog(on date: Date) -> DayLog? {
@@ -247,6 +260,49 @@ final class Plan {
 
     /// Slots that are actually part of the day.
     var activeMealSlots: [MealSlot] { orderedMealSlots.filter(\.enabled) }
+
+    /// Which meal "log food now" should file under.
+    ///
+    /// The clock alone says 10:00 is a morning snack — so breakfast eaten
+    /// late, after a workout that also ran late, landed in the snack slot the
+    /// day plan had turned into a Recovery Snack, while the real breakfast
+    /// sat empty. The schedule knows better: whatever you were just logging
+    /// keeps going (a second item for the same meal); otherwise a planned
+    /// meal you're running late for and haven't eaten or skipped; otherwise
+    /// the next one coming up. Only with nothing like that does the clock decide.
+    func suggestedMeal(for day: DayLog?, at date: Date = Date()) -> Meal {
+        let calendar = Calendar.current
+        let c = calendar.dateComponents([.hour, .minute], from: date)
+        let now = (c.hour ?? 12) * 60 + (c.minute ?? 0)
+
+        if let day, calendar.isDate(day.date, inSameDayAs: date),
+           let recent = day.foods.max(by: { $0.createdAt < $1.createdAt }),
+           date.timeIntervalSince(recent.createdAt) < 45 * 60,
+           let meal = recent.meal {
+            return meal
+        }
+
+        let open = activeMealSlots.filter { slot in
+            guard let day else { return true }
+            return !day.isSkipped(slot.meal) && day.calories(for: slot.meal) == 0
+        }
+        let upcoming = open.filter { $0.minutesOfDay > now }.min { $0.minutesOfDay < $1.minutesOfDay }
+
+        // The meal you're late for comes first — breakfast at ten is still
+        // breakfast — as long as nothing later has been eaten already and the
+        // next meal isn't nearly due.
+        let late = open
+            .filter { $0.minutesOfDay <= now && now - $0.minutesOfDay <= 240 }
+            .min { $0.minutesOfDay < $1.minutesOfDay }
+        if let late,
+           upcoming.map({ $0.minutesOfDay - now > 45 }) ?? true,
+           !activeMealSlots.contains(where: { $0.minutesOfDay > late.minutesOfDay
+                                              && (day?.calories(for: $0.meal) ?? 0) > 0 }) {
+            return late.meal
+        }
+        if let upcoming, upcoming.minutesOfDay - now <= 180 { return upcoming.meal }
+        return Meal.suggested(at: date)
+    }
 
     /// Install the default schedule if this plan has none. Idempotent, so it's
     /// safe to call on every launch and from any screen that needs a schedule.
