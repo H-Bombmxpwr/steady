@@ -25,6 +25,45 @@ final class SavedMeal {
 
     @Relationship(deleteRule: .cascade) var items: [SavedMealItem] = []
 
+    // MARK: Recipe details (food planning)
+    //
+    // All optional or defaulted, so every meal saved before planning existed
+    // is still a perfectly good quick-log template. A saved meal only becomes
+    // a *cooking* recipe once it has ingredients you'd buy — and that's never
+    // invented from its calories. `items` stays the one nutrition source.
+
+    /// Stable identity for plans and batches to point at. Assigned lazily
+    /// (see `ensureUID`) so existing rows don't all share one default value.
+    var uidRaw: String?
+    /// False for recipes a meal plan generated that nobody chose to keep.
+    /// They stay out of Saved Meals until saved, but remain readable while a
+    /// plan uses them.
+    var inLibrary: Bool = true
+    var summary: String?
+    var ingredientsData: Data?
+    var steps: [String] = []
+    var activeMinutes: Int?
+    var totalMinutes: Int?
+    var freezes: Bool?
+    var packable: Bool?
+    /// Thrown together just before eating: no prep session, no leftover clock.
+    var makeFresh: Bool = false
+    var crockPot: Bool = false
+    var serveRaw: String?
+    var storageNotes: String?
+    var packNotes: String?
+    var imageURL: String?
+    var sourceName: String?
+    /// "imported", "ai", "adapted", "manual", "eatright", "saved".
+    var originRaw: String?
+    var tags: [String] = []
+    var equipment: [String] = []
+    /// Bumped on every edit to the recipe, so a plan can say it changed.
+    var revision: Int = 1
+    /// Only macros are known (calories, protein, carbs, fat, fiber); every
+    /// other nutrient is "not provided" rather than zero.
+    var partialNutrition: Bool = false
+
     init(name: String, servings: Double = 1, sourceURL: String? = nil,
          notes: String? = nil, defaultMeal: Meal? = nil) {
         self.name = name
@@ -44,7 +83,7 @@ final class SavedMeal {
         set { defaultMealRaw = newValue?.rawValue }
     }
 
-    var isRecipe: Bool { servings > 1 || !(sourceURL ?? "").isEmpty }
+    var isRecipe: Bool { servings > 1 || !(sourceURL ?? "").isEmpty || hasRecipeDetails }
 
     /// Totals for the whole batch as stored.
     var totalCalories: Int { items.reduce(0) { $0 + $1.calories } }
@@ -92,7 +131,11 @@ final class SavedMeal {
     /// calories, protein, the whole micronutrient panel — scales together.
     func makeLogs(servings count: Double, meal: Meal?) -> [FoodLog] {
         let f = factor(forServings: count)
-        return orderedItems.map { $0.makeLog(scaledBy: f, meal: meal) }
+        return orderedItems.map {
+            let log = $0.makeLog(scaledBy: f, meal: meal)
+            log.partialNutrition = partialNutrition
+            return log
+        }
     }
 
     /// "Serves 4 · 520 cal each"

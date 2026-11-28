@@ -53,6 +53,7 @@ Modes <modes>
 Getting started <getting-started>
 Your calorie budget <calorie-budget>
 Food logging <food-logging>
+Meal planning & prep <meal-planning>
 AI features <ai-features>
 Workouts & fueling <workouts-and-fueling>
 Tracking & stats <tracking-and-stats>

@@ -49,6 +49,9 @@ final class Plan {
     /// Foods to never suggest. Dislikes, allergies, "I'm not eating that" —
     /// the app doesn't need to know which, only that it's off the table.
     var dislikedFoods: [String] = []
+    /// Meal-planning preferences (`FoodPlanningPreferences`) as JSON, so the
+    /// planner's settings can grow without a schema change per field.
+    var foodPlanningData: Data? = nil
     /// Athlete protein at 1 g per pound of bodyweight rather than the
     /// load-based g/kg bands. On by default in athlete mode.
     var proteinPerPoundTarget: Bool = true

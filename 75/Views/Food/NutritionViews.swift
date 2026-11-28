@@ -291,6 +291,15 @@ struct DayNutritionView: View {
                 SectionHeader(icon: "flame.fill", title: "Energy")
             }
 
+            if day.foods.contains(where: \.partialNutrition) {
+                Section {
+                    Label("Some of today's food only lists calories and macros, so sodium, sugar, iron and the rest are incomplete totals — not zeros.",
+                          systemImage: "info.circle")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
             Section {
                 TargetRow(label: "Protein", value: Double(day.totalProtein),
                           target: Double(targets.proteinGrams), unit: "g")

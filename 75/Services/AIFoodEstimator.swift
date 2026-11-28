@@ -584,6 +584,22 @@ enum AIFoodEstimator {
         /// How to order it so the numbers hold — "no crema, dressing on the
         /// side". The whole trick of eating out well is in this line.
         var order: String? = nil
+        /// The menu page the dish was found on, when the search gave one.
+        var menuURL: String? = nil
+        /// The restaurant's own numbers for this exact order, rather than an
+        /// estimate. A modified order is always an estimate.
+        var publishedNutrition: Bool = false
+        /// When a nearby result was looked up — it's a snapshot, not a
+        /// promise the dish is on today's menu or the place is open.
+        var retrievedAt: Date? = nil
+    }
+
+    /// Only http(s) links, and only ones that parse — model output is data.
+    static func validLink(_ text: String?) -> String? {
+        guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty,
+              let url = URL(string: text), let scheme = url.scheme?.lowercased(),
+              scheme == "https" || scheme == "http", url.host != nil else { return nil }
+        return url.absoluteString
     }
 
     /// The specific meal being planned, when the ask came from the day plan
@@ -660,6 +676,8 @@ enum AIFoodEstimator {
             let assumed: String?
             let restaurant: String?
             let order: String?
+            let basis: String?
+            let menu_url: String?
             let food: FoodPayload?
         }
         struct Payload: Decodable {
@@ -703,7 +721,7 @@ enum AIFoodEstimator {
             information — only name places that really exist there, and only \
             dishes that are really on their menu. If you can't verify a place \
             has the dish, leave it out rather than guessing.
-            \(targetLine) \(eatenLine)\(avoidLine)\(preferences.promptSection)\(labSection)
+            \(targetLine) \(eatenLine)\(avoidLine)\(preferences.exclusionsSection)\(labSection)
             Prefer things that are ordinary orders rather than obscure \
             hacks, and say plainly how to order each one so the numbers hold \
             (what to leave off, what to ask for on the side, what size).
@@ -717,7 +735,11 @@ enum AIFoodEstimator {
             "order": "<one short sentence: how to order it>", \
             "why": "<one short sentence: why this fits right now>", \
             "assumed": "<short: published numbers, or what you estimated from>", \
+            "basis": "<'published' if these are the restaurant's own numbers for this exact order, otherwise 'estimated'>", \
+            "menu_url": "<the page you found the dish on, or empty>", \
             "food": {\(nutritionSchema)}}]}
+            If ordering changes (no sauce, a different size) mean the published \
+            numbers no longer apply, the basis is 'estimated'.
             """
         } else {
             prompt = """
@@ -757,7 +779,10 @@ enum AIFoodEstimator {
                                   density: food.density,
                                   assumed: s.assumed,
                                   restaurant: s.restaurant,
-                                  order: s.order)
+                                  order: s.order,
+                                  menuURL: Self.validLink(s.menu_url),
+                                  publishedNutrition: nearby != nil && s.basis?.lowercased() == "published",
+                                  retrievedAt: nearby != nil ? Date() : nil)
         }
         guard !suggestions.isEmpty else { throw EstimatorError.badResponse }
         return suggestions
@@ -1447,6 +1472,145 @@ extension AIFoodEstimator {
                 "swap": "<the concrete substitution and roughly what it saves or adds>"}]}
                 Give 2-4 suggestions.
                 """),
+            PromptInfo(
+                id: "plan",
+                title: "Plan Meals",
+                whenUsed: "When you tap Plan with AI, or ask for a Cook or Buy idea for one meal.",
+                sends: "Each picked meal's date, label and calorie/macro target; how often you cook; work-lunch setup; your stores, exclusions, allergies and diet; dishes you rated; and recipe titles from the bundled catalog. Never your weight, logs, health data or location.",
+                grounded: false,
+                template: """
+                You plan meal prep for someone using a fitness app.
+                THE MEALS TO FILL — each has its own target; size one portion to it:
+                ‹each meal: date, label, calories, protein, carbs, fat›
+                COOKING — ‹how many recipes per meal, and which meals each batch feeds›
+                FOOD — ‹diet, allergies, exclusions, stores›
+                ‹dishes you loved or don't want again›
+                Reply with recipes (ingredients as bought, steps, nutrition per portion)                 and a schedule. The app checks every reply against your restrictions,                 portions, and storage before you review it.
+                """),
+            PromptInfo(
+                id: "restaurants",
+                title: "Eat Out",
+                whenUsed: "When you search for a meal at restaurants in an area.",
+                sends: "The area you typed (or a neighbourhood name worked out once from your location), the meal's target, and your exclusions. Not your grocery stores.",
+                grounded: true,
+                template: """
+                Find ‹n› good ‹meal› options on the menus of real restaurants in or                 near ‹area›… say how to order each so the numbers hold, whether the                 numbers are the restaurant's published ones or an estimate, and the                 menu page you found it on.
+                """),
+            PromptInfo(
+                id: "recipe-import",
+                title: "Add a Recipe",
+                whenUsed: "When you add a recipe from a link or pasted text in Saved meals & recipes.",
+                sends: "The recipe text (from the page's recipe data, or what you pasted). Page content is treated as data, not instructions.",
+                grounded: false,
+                template: """
+                Turn the recipe between the markers into structured JSON. Keep the                 dish exactly as written… ‹recipe text›
+                """),
+            PromptInfo(
+                id: "prices",
+                title: "Estimate Grocery Prices",
+                whenUsed: "Only when you tap Estimate prices on the grocery list.",
+                sends: "Your store names and the items still to buy with amounts.",
+                grounded: true,
+                template: """
+                Estimate typical current grocery prices at these stores… for enough                 whole packages to cover each amount. These are estimates; don't claim stock.
+                """),
         ]
+    }
+}
+
+// MARK: - Shared transport for food planning
+
+extension AIFoodEstimator {
+    /// A web page the model cited when it ran with search.
+    struct CitedSource: Codable, Hashable {
+        let title: String
+        let uri: String
+    }
+
+    struct RawReply {
+        let text: String
+        let sources: [CitedSource]
+        let grounded: Bool
+    }
+
+    /// The one Gemini transport the meal planner uses — same key, same
+    /// invalid-key fallback, same quota handling and error messages as every
+    /// other AI feature, so there's one credential setup and one set of
+    /// retry rules rather than two apps' worth.
+    ///
+    /// `grounded` attaches Google Search. That can't be combined with JSON
+    /// mode, so grounded replies come back as text with JSON inside; callers
+    /// parse either way.
+    static func rawGenerate(prompt: String, grounded: Bool = false, temperature: Double = 0.4,
+                            interactive: Bool = false, preferFullModel: Bool = false,
+                            keyOverride: String? = nil) async throws -> RawReply {
+        let key = keyOverride ?? apiKey
+        guard !key.isEmpty else { throw EstimatorError.noKey }
+        if grounded && groundingIsCoolingDown { throw EstimatorError.quotaExhausted(grounded: true) }
+
+        let modelName = preferFullModel ? "gemini-flash-latest" : model
+        var request = URLRequest(url: URL(string:
+            "https://generativelanguage.googleapis.com/v1beta/models/\(modelName):generateContent")!)
+        request.timeoutInterval = interactive ? 35 : (grounded ? 90 : 75)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(key, forHTTPHeaderField: "x-goog-api-key")
+
+        var body: [String: Any] = ["contents": [["parts": [["text": prompt]]]]]
+        if grounded {
+            body["tools"] = [["google_search": [String: String]()]]
+            body["generationConfig"] = ["temperature": temperature]
+        } else {
+            body["generationConfig"] = ["responseMimeType": "application/json", "temperature": temperature]
+        }
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await URLSession.shared.data(for: request)
+        } catch {
+            throw transportFailure(error)
+        }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == 200 else {
+            let error = failure(status: status, data: data, grounded: grounded)
+            if case .quotaExhausted = error, grounded { parkGrounding() }
+            if case .invalidKey = error, keyOverride == nil, usingUserKey, !bundledKey.isEmpty {
+                return try await rawGenerate(prompt: prompt, grounded: grounded, temperature: temperature,
+                                             interactive: interactive, preferFullModel: preferFullModel,
+                                             keyOverride: bundledKey)
+            }
+            throw error
+        }
+
+        struct Reply: Decodable {
+            struct Candidate: Decodable {
+                struct Content: Decodable {
+                    struct Part: Decodable { let text: String? }
+                    let parts: [Part]?
+                }
+                struct Grounding: Decodable {
+                    struct Chunk: Decodable {
+                        struct Web: Decodable { let uri: String?; let title: String? }
+                        let web: Web?
+                    }
+                    let groundingChunks: [Chunk]?
+                }
+                let content: Content?
+                let groundingMetadata: Grounding?
+            }
+            let candidates: [Candidate]?
+        }
+        guard let decoded = try? JSONDecoder().decode(Reply.self, from: data),
+              let candidate = decoded.candidates?.first else { throw EstimatorError.badResponse }
+        let text = (candidate.content?.parts ?? []).compactMap(\.text).joined()
+        guard !text.isEmpty else { throw EstimatorError.badResponse }
+        var seen = Set<String>()
+        let sources = (candidate.groundingMetadata?.groundingChunks ?? []).compactMap { chunk -> CitedSource? in
+            guard let web = chunk.web, let uri = web.uri, seen.insert(uri).inserted else { return nil }
+            return CitedSource(title: web.title ?? uri, uri: uri)
+        }
+        return RawReply(text: text, sources: sources, grounded: grounded)
     }
 }

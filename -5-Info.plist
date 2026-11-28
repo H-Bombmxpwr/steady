@@ -19,19 +19,5 @@
 	<array>
 		<string>remote-notification</string>
 	</array>
-	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
-	<string>To add your planned workouts to your calendar as repeating events.</string>
-	<key>NSHealthShareUsageDescription</key>
-	<string>To read steps, sleep, and weigh-ins from your devices (including Garmin via Apple Health) for your stats and trends.</string>
-	<key>NSHealthUpdateUsageDescription</key>
-	<string>To save your logged weight, water, nutrition, and workouts to Apple Health.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Two things ask for this, both only when you use them: the temperature and humidity where you're training, so your hydration and sodium targets match the conditions, and finding healthy things to eat at restaurants near you. Your location is used for that lookup and nothing else — never stored, never shared.</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>To dictate your meal so AI can estimate its calories and protein.</string>
-	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>To turn your spoken meal description into text for the AI estimate.</string>
-	<key>NSSupportsLiveActivities</key>
-	<true/>
 </dict>
 </plist>

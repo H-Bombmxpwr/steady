@@ -22,6 +22,7 @@ struct MainTabView: View {
     @State private var link: DeepLink?
     @State private var pending: DeepLink?
     @State private var readyForLinks = false
+    @State private var foodLink: FoodDestination?
 
     enum DeepLink: String, Identifiable {
         case food, workout, today
@@ -84,6 +85,10 @@ struct MainTabView: View {
             switch url.host {
             case "day-plan": tab = 1; return
             case "calendar": tab = 3; return
+            // Grocery widget and food-planning links open over Day Plan.
+            case "groceries": tab = 1; foodLink = .groceries; return
+            case "prep": tab = 1; foodLink = .prep; return
+            case "plan-meals": tab = 1; foodLink = .plan; return
             default: break
             }
             guard let incoming = DeepLink(host: url.host) else { return }
@@ -103,6 +108,8 @@ struct MainTabView: View {
             // already running when the widget was tapped) presents it now.
             if phase == .active {
                 presentPendingLinkIfReady()
+                let food = FoodPlanningStore(context: context, plan: plan)
+                ShoppingPublisher.applyWidgetCommands(store: food)
                 Task { await SocialService.shared.refresh() }
             }
         }
@@ -139,6 +146,9 @@ struct MainTabView: View {
                     .navigationBarTitleDisplayMode(.inline)
             }
             .themedRoot()
+        }
+        .sheet(item: $foodLink) { destination in
+            FoodDestinationView(destination: destination, plan: plan, profile: profile)
         }
         .sheet(item: $link) { destination in
             NavigationStack {

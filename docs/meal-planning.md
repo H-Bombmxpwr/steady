@@ -1,0 +1,40 @@
+# Meal planning & prep
+
+Steady can help with three related questions: *what could I eat for this meal*, *what should I buy or cook so the next few meals are easy*, and *what do I already have ready*. It all hangs off one **Food** menu on Day Plan, and none of it is required — if you only log food, nothing else changes.
+
+```{note}
+Steady replaces the separate EatRight meal-prep app. Everything EatRight did now lives here, built on Steady's own targets and logging.
+```
+
+## Choosing a meal
+
+Tap a meal on Day Plan, then **Choose** (or **Change** if something's already planned). Pick where it comes from:
+
+- **Ready** — leftovers you've cooked that aren't promised to another meal, and your saved meals, closest to this meal's target first.
+- **Cook** — full recipes sized to this meal, filtered by how soon you need it and whether it has to be good cold for work.
+- **Buy** — grocery-store meals with little or no prep, from the kinds of things your stores usually sell.
+- **Eat out** — real menu items at restaurants near an area you type, or near you (your location is used once). Each result says whether its numbers are the restaurant's own or an estimate.
+
+**Add to lunch** plans it — nothing is counted as eaten. **Log** records it now.
+
+## Planning several meals
+
+**Food → Plan meals**: pick the days and meals (three work lunches, or a full week), how often you'll cook each, and whether you're cooking for others too. Then either **Choose recipes myself** — no AI needed — or **Plan with AI**, which drafts recipes against each meal's own target. You review portions, cooking time, groceries, and anything it couldn't satisfy before anything is saved. A meal that would break an allergy or exclusion is left open, not accepted with a warning.
+
+## Prep and leftovers
+
+**Food → Prep & leftovers** shows what to cook and when. **Finished cooking** records how much you actually made; portions for meals more than three days out go to the freezer, and you'll get an evening reminder to move them to the fridge. Prepared food is inventory, not intake — your calories, rings and streak don't move until you log a meal.
+
+Leftovers are best eaten within 3–4 days or frozen (USDA guidance). Steady's reminders are a convenience, not a food-safety guarantee.
+
+## Logging a planned meal
+
+**Log meal** confirms the portion, meal and time, then adds ordinary, editable food to your day — exactly once, even if you tap twice — and takes the portion out of your leftovers. **Undo log** puts both back. **Someone else ate this** removes it from your leftovers without adding anything to your nutrition.
+
+## Groceries
+
+One list covers everything still to be made or bought, minus what you have (tap an item to enter a partial amount) and what you've already bought. Purchases are kept, so if your plan changes after shopping you'll see what you already have rather than losing track. Add your stores in **Settings → Food Preferences** to group the list by store, note aisles, and get optional price estimates — always labelled as estimates, and shown as incomplete when some items have no price. Add the **Grocery List** widget, or turn on **Show list on Lock Screen** while you shop.
+
+## Recipes
+
+**Food → Saved meals & recipes** holds your quick-log meals and full recipes in one place. **Discover** has real recipes people are making, with links to their sources; **+** adds one from a link or pasted text. Rate what you cook and future plans lean toward what you liked.

@@ -1,29 +1,20 @@
 import SwiftUI
 import SwiftData
 
-/// "What should I eat?" — Gemini suggests meals that fit, and each idea logs
-/// with one tap as a normal editable FoodLog.
+/// "What should I eat?" for one meal — from what's already made, something
+/// to cook, something to buy, or a real restaurant nearby.
 ///
-/// "Fit" means one of two things. Opened from the day plan, it means this
-/// meal's own target — its calories, carbs, protein, and fat, plus whether
-/// it's feeding a session in an hour — which is a far sharper question than
-/// the one this screen used to ask. Opened from anywhere else, it falls back
-/// to what's left of the day.
+/// Opened from the day plan it aims at this meal's own target (its calories,
+/// carbs, protein and fat, and whether it feeds a session soon). Opened from
+/// anywhere else it falls back to what's left of the day.
 ///
-/// Either way the suggestions are bounded by what the user can actually buy
-/// and will actually eat (Settings → Food Preferences), and steered by labs
-/// when those are shared.
+/// Two different actions, kept apart on purpose:
+/// - **Add to lunch** chooses food for later. It's a plan, not a log —
+///   today's intake, rings, HealthKit and streak don't move.
+/// - **Log** records it as eaten, as an ordinary editable FoodLog.
 ///
-/// Three things make the ideas usable rather than decorative:
-///
-/// - **Eating out.** "Cook this at home" is the wrong answer when you're
-///   already in the car. Tapping Restaurants asks for location *then*, turns
-///   one fix into a neighbourhood name, and searches real menus near it.
-/// - **Refresh, one at a time.** Three ideas where you like two is the normal
-///   case. Each row can be swapped on its own, and the ones on screen are sent
-///   as a do-not-repeat list so a refresh is genuinely different.
-/// - **Keeping one.** An idea worth eating twice belongs in Saved Meals, so it
-///   logs in a tap next time rather than being re-asked for.
+/// Every source is bounded by Food Preferences (stores, exclusions and
+/// allergies), checked locally as well as in the prompt.
 struct MealIdeasView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
@@ -35,94 +26,136 @@ struct MealIdeasView: View {
     var meal: Meal = .suggested()
     /// The specific meal target, when the ask came from the day plan.
     var brief: AIFoodEstimator.MealBrief?
+    /// Present when food can be planned as well as logged.
+    var plan: Plan?
+    var target: MealPickTarget?
 
-    /// Where the ideas are coming from.
-    private enum Source: Hashable {
-        case home
-        /// Restaurants near a resolved place name.
-        case nearby(String)
-
-        var isNearby: Bool { if case .nearby = self { return true } else { return false } }
-        var placeName: String? { if case .nearby(let p) = self { return p } else { return nil } }
+    enum Source: String, CaseIterable, Identifiable {
+        case ready, cook, buy, eatOut
+        var id: String { rawValue }
+        var label: String {
+            switch self {
+            case .ready: return "Ready"
+            case .cook: return "Cook"
+            case .buy: return "Buy"
+            case .eatOut: return "Eat out"
+            }
+        }
+        var icon: String {
+            switch self {
+            case .ready: return "checkmark.seal.fill"
+            case .cook: return "frying.pan.fill"
+            case .buy: return "cart.fill"
+            case .eatOut: return "fork.knife"
+            }
+        }
     }
 
-    @State private var source: Source = .home
-    @State private var suggestions: [AIFoodEstimator.MealSuggestion] = []
-    @State private var loading = false
+    @State private var source: Source = .ready
     @State private var error: String?
-    @State private var loggedIDs: Set<UUID> = []
-    @State private var savedIDs: Set<UUID> = []
-    /// Rows waiting on their own replacement.
-    @State private var refreshingIDs: Set<UUID> = []
+    @State private var loading = false
+    @State private var done: Set<String> = []
+    @State private var refreshing: Set<String> = []
+    @State private var expanded: Set<String> = []
+
+    // Cook
+    @State private var cookIdeas: [DraftRecipe] = []
+    @State private var timeLimit = 0
+    @State private var mood = ""
+
+    // Buy
+    @State private var storeMeals: [StoreMealOption] = []
+
+    // Eat out
+    @State private var restaurantIdeas: [AIFoodEstimator.MealSuggestion] = []
+    @State private var area = ""
+    @State private var searchedArea: String?
     @State private var locating = false
     @State private var showLocationExplainer = false
+    @AppStorage("ideas.lastArea") private var lastArea = ""
+
+    @Query(sort: \SavedMeal.createdAt, order: .reverse) private var savedMeals: [SavedMeal]
+    @Query(sort: \PreparedBatch.preparedAt, order: .reverse) private var batches: [PreparedBatch]
+    @Query private var assignments: [MealAssignment]
+
+    @State private var toast: String?
+    @State private var lastLogged: MealAssignment?
 
     private var remainingCalories: Int { max(0, targets.calories - day.totalCalories) }
     private var remainingProtein: Int { max(0, targets.proteinGrams - day.totalProtein) }
+    private var aimCalories: Int { target?.calories ?? brief?.calories ?? remainingCalories }
+    private var aimProtein: Int { target?.protein ?? brief?.proteinGrams ?? remainingProtein }
+    private var mealLabel: String { target?.label ?? brief?.label ?? meal.label }
+    private var store: FoodPlanningStore? { plan.map { FoodPlanningStore(context: context, plan: $0) } }
+    private var canPlan: Bool { plan != nil && target != nil }
+    private var restrictions: FoodRestrictions {
+        plan.map(FoodRestrictions.init(plan:)) ?? FoodRestrictions(avoid: preferences.dislikes, allergies: [], diets: [])
+    }
+    private var slot: PlannedMealSlot {
+        target?.slot ?? PlannedMealSlot(date: day.date, meal: meal, occurrenceKey: FoodOccurrence.key(for: meal),
+                                        label: mealLabel, minutesOfDay: meal.typicalMinutesOfDay, role: brief?.role,
+                                        calories: aimCalories, proteinGrams: aimProtein,
+                                        carbGrams: brief?.carbGrams ?? 0, fatGrams: brief?.fatGrams ?? 0,
+                                        remainingCalories: aimCalories, isWorkDay: false, isPast: false,
+                                        minutesBeforeSession: brief?.minutesBeforeSession)
+    }
+    private var isWorkLunch: Bool {
+        guard let plan, meal == .lunch else { return false }
+        return plan.foodPlanning.isWorkDay(target?.date ?? day.date)
+    }
 
     var body: some View {
         NavigationStack {
             Form {
                 targetSection
-                sourceSection
+                Section {
+                    Picker("Where from", selection: $source) {
+                        ForEach(Source.allCases) { Label($0.label, systemImage: $0.icon).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("ideas.source")
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
 
-                if !suggestions.isEmpty {
-                    Section {
-                        ForEach(suggestions) { s in
-                            suggestionRow(s)
-                        }
-                    } header: {
-                        Text(source.isNearby ? "Near You" : "Ideas That Fit")
-                    } footer: {
-                        Text(source.isNearby
-                             ? "Menus and nutrition change and chains vary by location — treat these as a starting point and fix any number after logging. Tap ↻ on one you don't fancy."
-                             : "Estimates — every number stays editable after logging. Tap ↻ on one you don't fancy.")
-                    }
-                } else if let error {
-                    Section {
-                        Text(error).foregroundStyle(.secondary)
-                        Button {
-                            self.error = nil
-                            Task { await load(reset: true) }
-                        } label: {
-                            Label("Try Again", systemImage: "arrow.clockwise")
-                        }
-                    }
-                } else {
-                    Section {
-                        HStack(spacing: 12) {
-                            ProgressView()
-                            Text(loadingLine).foregroundStyle(.secondary)
-                        }
-                        .padding(.vertical, 8)
-                    }
+                switch source {
+                case .ready: readySections
+                case .cook: cookSections
+                case .buy: buySections
+                case .eatOut: eatOutSections
                 }
             }
             .themedForm()
-            .navigationTitle("What Should I Eat?")
+            .keyboardDoneButton()
+            .navigationTitle(canPlan ? "Choose \(mealLabel.lowercased())" : "What Should I Eat?")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            .overlay(alignment: .bottom) {
+                if let toast {
+                    UndoToast(text: toast) { undoLast() }
+                        .padding(.bottom, 8)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
-            .confirmationDialog("Find food near you?",
-                                isPresented: $showLocationExplainer,
-                                titleVisibility: .visible) {
-                Button("Use My Location Once") {
-                    Task { await loadNearby() }
-                }
+            .confirmationDialog("Find food near you?", isPresented: $showLocationExplainer, titleVisibility: .visible) {
+                Button("Use My Location Once") { Task { await searchNearMe() } }
                 Button("Not Now", role: .cancel) {}
             } message: {
-                Text("Steady checks where you are once, right now, to work out the neighbourhood to search — that neighbourhood name is all that's sent. Your location isn't saved, isn't kept in history, and never leaves the device.")
+                Text("Steady checks where you are once to work out the neighbourhood to search. That neighbourhood name is sent with the request; your exact location isn't saved or sent. You can also type an area instead.")
             }
-            .task { await load() }
+            .onAppear {
+                if area.isEmpty { area = lastArea }
+                if readyChoices.isEmpty && freeBatches.isEmpty { source = .cook }
+            }
+            .onChange(of: source) { _, new in Task { await loadIfNeeded(new) } }
+            .task { await loadIfNeeded(source) }
         }
     }
 
-    // MARK: - Sections
+    // MARK: Target
 
-    @ViewBuilder
     private var targetSection: some View {
         Section {
             HStack(spacing: 16) {
@@ -134,140 +167,381 @@ struct MealIdeasView: View {
                     stat("\(remainingCalories)", "cal left", tint: Theme.foodTint)
                     stat("\(remainingProtein) g", "protein to go", tint: Theme.workoutTint)
                 }
-                stat(brief?.label ?? meal.label,
-                     brief == nil ? "up next" : "this meal",
-                     tint: meal.color)
+                stat(mealLabel, target.map { $0.dayName } ?? (brief == nil ? "up next" : "this meal"), tint: meal.color)
                 Spacer()
             }
             .padding(.vertical, 2)
         } footer: {
-            if !preferences.isEmpty {
+            if canPlan {
+                Text("“Add” plans it for \(target?.dayName ?? "later") without counting it as eaten. “Log” records it now.")
+            } else if !preferences.isEmpty {
                 Text(preferenceFooter)
             }
         }
     }
 
-    @ViewBuilder
-    private var sourceSection: some View {
-        Section {
-            Button {
-                Haptics.tap()
-                if source.isNearby {
-                    // Already out — this is "look again".
-                    Task { await loadNearby() }
-                } else if PlaceLocator.shared.needsPermission {
-                    showLocationExplainer = true
-                } else {
-                    Task { await loadNearby() }
-                }
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "mappin.and.ellipse")
-                        .font(.headline)
-                        .foregroundStyle(source.isNearby ? Theme.accent : Theme.foodTint)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(source.isNearby ? "Look again near you" : "Feeling restaurants?")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.primary)
-                        Text(source.placeName.map { "Searching menus around \($0)" }
-                             ?? "Healthy orders at real places near you, sized to this meal")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer()
-                    if locating { ProgressView() }
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(locating || loading)
-            .accessibilityIdentifier("ideas.restaurants")
+    // MARK: Ready
 
-            if source.isNearby {
-                Button {
-                    Haptics.tap()
-                    source = .home
-                    Task { await load(reset: true) }
-                } label: {
-                    Label("Back to at-home ideas", systemImage: "house")
-                        .font(.caption.bold())
+    private var freeBatches: [(PreparedBatch, Double)] {
+        guard let store else { return [] }
+        return batches.filter { $0.finishedAt == nil && !$0.isEmpty }
+            .map { ($0, store.freePortions(in: $0)) }
+            .filter { $0.1 >= 0.25 }
+    }
+
+    /// Saved meals that fit this meal best, closest first.
+    private var readyChoices: [SavedMeal] {
+        let library = savedMeals.filter(\.inLibrary).filter { !restrictions.isEmpty ? restrictions.conflict(in: [$0.name]) == nil : true }
+        let aim = max(1, aimCalories)
+        return library.sorted { abs($0.caloriesPerServing - aim) < abs($1.caloriesPerServing - aim) }.prefix(10).map { $0 }
+    }
+
+    @ViewBuilder
+    private var readySections: some View {
+        if !freeBatches.isEmpty {
+            Section {
+                ForEach(freeBatches, id: \.0.uid) { batch, free in
+                    let servings = min(free, PortionFit.servings(for: aimCalories, perServing: batch.perServing.calories))
+                    readyRow(id: "batch-\(batch.uid)", title: batch.title,
+                             reason: "Already made · \(QuantityFormatter.servings(free)) free \(free == 1 ? "portion" : "portions") \(batch.freezerPortions > 0 && batch.fridgePortions < servings ? "in the freezer" : "in the fridge") · cooked \(ReadinessExplainer.dayWord(-batch.daysOld()))",
+                             nutrition: batch.perServing.scaled(by: servings), servings: servings,
+                             imageURL: batch.imageURL) {
+                        store?.choice(for: batch, servings: servings)
+                    }
                 }
+            } header: {
+                SectionHeader(icon: "refrigerator.fill", title: "Already made", tint: Theme.supplementTint)
+            } footer: {
+                Text("Leftovers that aren't promised to another meal.")
             }
-        } footer: {
-            Text(source.isNearby
-                 ? "Location was used once to name the neighbourhood and wasn't stored."
-                 : "Location is only ever checked when you tap this, and never saved.")
+        }
+        if readyChoices.isEmpty && freeBatches.isEmpty {
+            Section {
+                Text("Nothing saved or cooked yet. Try Cook, Buy, or Eat out — anything you like can be saved for next time.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        } else if !readyChoices.isEmpty {
+            Section {
+                ForEach(readyChoices) { saved in
+                    let servings = saved.isRecipe ? PortionFit.servings(for: aimCalories, perServing: saved.caloriesPerServing) : 1
+                    readyRow(id: "saved-\(saved.persistentModelID.hashValue)", title: saved.name,
+                             reason: saved.hasRecipeDetails ? "Your recipe · cook it" : "Saved meal · log as is",
+                             nutrition: saved.servingNutrition.scaled(by: servings), servings: servings,
+                             imageURL: saved.imageURL) {
+                        store?.choice(for: saved, servings: servings)
+                    }
+                }
+            } header: {
+                SectionHeader(icon: "bookmark.fill", title: "Saved meals & recipes", tint: Theme.accent)
+            }
         }
     }
 
-    private func suggestionRow(_ s: AIFoodEstimator.MealSuggestion) -> some View {
+    private func readyRow(id: String, title: String, reason: String, nutrition: ServingNutrition,
+                          servings: Double, imageURL: String?, choice: @escaping () -> FoodPlanningStore.Choice?) -> some View {
         VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                FoodImage(url: imageURL).frame(width: 44, height: 44)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.subheadline.weight(.semibold))
+                    Text(reason).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text("\(QuantityFormatter.servings(servings)) portion · \(nutrition.calories) cal · \(nutrition.protein) g protein")
+                        .font(.caption2).foregroundStyle(Theme.textDim)
+                }
+            }
+            actionRow(id: id, save: nil, refresh: nil) {
+                guard let c = choice() else { return nil }
+                return c
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    // MARK: Cook
+
+    @ViewBuilder
+    private var cookSections: some View {
+        Section {
+            Picker("Ready within", selection: $timeLimit) {
+                Text("Any time").tag(0)
+                Text("15 min").tag(15)
+                Text("30 min").tag(30)
+                Text("45 min").tag(45)
+            }
+            TextField("In the mood for… (optional)", text: $mood)
+                .onSubmit { Task { await loadCook(reset: true) } }
+            if isWorkLunch, plan?.foodPlanning.workHasMicrowave == false {
+                Label("Work day with no microwave — ideas are good cold.", systemImage: "snowflake")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Button { Task { await loadCook(reset: true) } } label: {
+                Label(cookIdeas.isEmpty ? "Find recipes" : "New ideas", systemImage: "sparkles")
+            }
+            .disabled(loading)
+        } header: {
+            SectionHeader(icon: "frying.pan.fill", title: "Cook something", tint: Theme.foodTint)
+        }
+        resultsState(empty: cookIdeas.isEmpty) {
+            Section {
+                ForEach(cookIdeas) { recipe in cookRow(recipe) }
+            } footer: {
+                Text("Full recipes with ingredients, so adding one builds your grocery list and a prep step. Nutrition is estimated — every number stays editable after logging.")
+            }
+        }
+    }
+
+    private func cookRow(_ r: DraftRecipe) -> some View {
+        let servings = PortionFit.servings(for: aimCalories, perServing: r.perPortion.calories)
+        let n = r.perPortion.scaled(by: servings)
+        let id = r.id.uuidString
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(r.name).font(.subheadline.weight(.semibold))
+                Spacer()
+                Text("\(n.calories) cal · \(n.protein) g").font(.caption).foregroundStyle(.secondary)
+            }
+            if !r.summary.isEmpty { Text(r.summary).font(.caption).foregroundStyle(.secondary) }
+            HStack(spacing: 10) {
+                Label("\(r.activeMinutes) min hands-on", systemImage: "hand.raised")
+                if let total = r.totalMinutes, total > r.activeMinutes + 5 {
+                    Label("ready in \(FoodPlanningStore.duration(total))", systemImage: "clock")
+                }
+                if r.makeFresh { Label("make fresh", systemImage: "leaf") }
+            }
+            .font(.caption2).foregroundStyle(Theme.textDim)
+            Text("\(QuantityFormatter.servings(servings)) of \(r.servings) portions · Created by Steady's AI")
+                .font(.caption2).foregroundStyle(.tertiary)
+            if let fit = PortionFit.describe(PortionFit.fit(calories: n.calories, protein: n.protein,
+                                                            targetCalories: aimCalories, targetProtein: aimProtein)) {
+                Text(fit).font(.caption2).foregroundStyle(Theme.warn)
+            }
+            DisclosureGroup(isExpanded: Binding(get: { expanded.contains(id) },
+                                                set: { if $0 { expanded.insert(id) } else { expanded.remove(id) } })) {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(r.ingredients) { item in
+                        Text("• \(item.name)\(item.quantity.map { " — " + QuantityFormatter.string($0, item.unit, in: plan?.foodPlanning.unitSystem ?? .us) } ?? "")")
+                    }
+                    ForEach(Array(r.steps.enumerated()), id: \.offset) { i, step in Text("\(i + 1). \(step)") }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            } label: {
+                Text("Ingredients and method").font(.caption.weight(.semibold))
+            }
+            actionRow(id: id, save: { saveDraft(r) }, refresh: { Task { await refreshCook(r) } }) {
+                let saved = r.makeSavedMeal(inLibrary: false)
+                context.insert(saved)
+                var choice = store?.choice(for: saved, servings: servings)
+                    ?? FoodPlanningStore.Choice(source: .cook, title: r.name, nutrition: r.perPortion, servings: servings)
+                choice.recipe = saved
+                return choice
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    // MARK: Buy
+
+    @ViewBuilder
+    private var buySections: some View {
+        Section {
+            Button { Task { await loadBuy(reset: true) } } label: {
+                Label(storeMeals.isEmpty ? "Find something to buy" : "New ideas", systemImage: "cart")
+            }
+            .disabled(loading)
+        } header: {
+            SectionHeader(icon: "cart.fill", title: "Buy it ready", tint: Theme.foodTint)
+        } footer: {
+            Text(preferences.stores.isEmpty
+                 ? "Things sold at most supermarkets. Add your stores in Food Preferences for ideas that match them."
+                 : "From what \(preferences.stores.joined(separator: ", ")) usually sell — stock varies by branch.")
+        }
+        resultsState(empty: storeMeals.isEmpty) {
+            Section {
+                ForEach(storeMeals) { option in buyRow(option) }
+            }
+        }
+    }
+
+    private func buyRow(_ o: StoreMealOption) -> some View {
+        let id = o.id.uuidString
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(o.name).font(.subheadline.weight(.semibold))
+                Spacer()
+                Text("\(o.nutrition.calories) cal · \(o.nutrition.protein) g").font(.caption).foregroundStyle(.secondary)
+            }
+            if !o.why.isEmpty { Text(o.why).font(.caption).foregroundStyle(.secondary) }
+            ForEach(o.items, id: \.self) { Text("• \($0)").font(.caption).foregroundStyle(.secondary) }
+            Label(o.availability, systemImage: "storefront").font(.caption2).foregroundStyle(Theme.textDim)
+            actionRow(id: id, save: { saveBuy(o) }, refresh: nil) {
+                let saved = buyRecipe(o, inLibrary: false)
+                context.insert(saved)
+                var choice = FoodPlanningStore.Choice(source: .buy, title: o.name, nutrition: o.nutrition, recipe: saved)
+                choice.notes = o.store.map { "From \($0)" }
+                return choice
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    /// A store meal as a tiny recipe: its items become grocery rows.
+    private func buyRecipe(_ o: StoreMealOption, inLibrary: Bool) -> SavedMeal {
+        let saved = SavedMeal.recipe(name: o.name, servings: 1, perPortion: o.nutrition,
+                                     ingredients: o.items.map { RecipeIngredient(name: $0, quantity: 1, unit: .count) },
+                                     steps: [])
+        saved.makeFresh = true
+        saved.activeMinutes = 0
+        saved.sourceName = o.store
+        saved.origin = .ai
+        saved.inLibrary = inLibrary
+        saved.summary = o.why
+        return saved
+    }
+
+    // MARK: Eat out
+
+    @ViewBuilder
+    private var eatOutSections: some View {
+        Section {
+            HStack {
+                TextField("Neighbourhood, town or ZIP", text: $area)
+                    .textInputAutocapitalization(.words)
+                    .submitLabel(.search)
+                    .onSubmit { Task { await searchArea(area) } }
+                    .accessibilityIdentifier("ideas.area")
+                Button("Search") { Task { await searchArea(area) } }
+                    .disabled(area.trimmingCharacters(in: .whitespaces).isEmpty || loading)
+            }
+            Button {
+                Haptics.tap()
+                if PlaceLocator.shared.needsPermission { showLocationExplainer = true } else { Task { await searchNearMe() } }
+            } label: {
+                HStack {
+                    Label("Use my location once", systemImage: "location")
+                    Spacer()
+                    if locating { ProgressView() }
+                }
+            }
+            .disabled(locating || loading)
+            .accessibilityIdentifier("ideas.restaurants")
+        } header: {
+            SectionHeader(icon: "fork.knife", title: "Eat out", tint: Theme.accent)
+        } footer: {
+            Text(searchedArea.map { "Real menus around \($0), found with web search. Menus, prices and opening hours change — check with the restaurant, especially for allergies." }
+                 ?? "Healthy orders at real places, sized to this meal. Type an area, or use your location once — it isn't saved.")
+        }
+        resultsState(empty: restaurantIdeas.isEmpty) {
+            Section {
+                ForEach(restaurantIdeas) { s in restaurantRow(s) }
+            }
+        }
+    }
+
+    private func restaurantRow(_ s: AIFoodEstimator.MealSuggestion) -> some View {
+        let id = s.id.uuidString
+        return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text(s.name).font(.subheadline.weight(.semibold))
                 Spacer()
-                Text("\(s.calories) cal · \(s.proteinGrams) g")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text("\(s.calories) cal · \(s.proteinGrams) g").font(.caption).foregroundStyle(.secondary)
             }
             if let restaurant = s.restaurant, !restaurant.isEmpty {
-                Label(restaurant, systemImage: "fork.knife")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(Theme.accent)
+                Label(restaurant, systemImage: "fork.knife").font(.caption.weight(.medium)).foregroundStyle(Theme.accent)
             }
             if let order = s.order, !order.isEmpty {
-                Label(order, systemImage: "hand.raised")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Label(order, systemImage: "hand.raised").font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if !s.why.isEmpty {
-                Text(s.why).font(.caption).foregroundStyle(.secondary)
-            }
-            if let assumed = s.assumed, !assumed.isEmpty {
-                Text(assumed).font(.caption2).foregroundStyle(.tertiary)
-            }
+            if !s.why.isEmpty { Text(s.why).font(.caption).foregroundStyle(.secondary) }
             HStack(spacing: 8) {
-                Button {
-                    log(s)
-                } label: {
-                    Label(loggedIDs.contains(s.id) ? "Logged" : "Log to \(meal.label)",
-                          systemImage: loggedIDs.contains(s.id) ? "checkmark.circle.fill" : "plus.circle.fill")
+                Label(s.publishedNutrition ? "Published numbers" : "Estimated numbers",
+                      systemImage: s.publishedNutrition ? "checkmark.seal" : "questionmark.circle")
+                if let at = s.retrievedAt { Text("Looked up \(at.formatted(.relative(presentation: .named)))") }
+            }
+            .font(.caption2).foregroundStyle(Theme.textDim)
+            if let link = s.menuURL.flatMap(URL.init(string:)) {
+                Link(destination: link) { Label("Menu", systemImage: "arrow.up.right.square") }.font(.caption)
+            }
+            actionRow(id: id, save: { saveRestaurant(s) }, refresh: { Task { await refreshRestaurant(s) } }) {
+                var choice = FoodPlanningStore.Choice(source: .eatOut, title: s.name,
+                                                      nutrition: ServingNutrition(calories: s.calories, protein: s.proteinGrams,
+                                                                                  facts: s.facts, partial: false))
+                choice.restaurant = s.restaurant
+                choice.orderNote = s.order
+                choice.sourceURL = s.menuURL
+                choice.notes = s.publishedNutrition ? "Restaurant's published numbers" : "Estimated — \(s.assumed ?? "from the ingredients")"
+                return choice
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    // MARK: Shared pieces
+
+    @ViewBuilder
+    private func resultsState<Content: View>(empty: Bool, @ViewBuilder content: () -> Content) -> some View {
+        if loading && empty {
+            Section {
+                HStack(spacing: 12) {
+                    ProgressView()
+                    Text(locating ? "Working out what's around you…" : "Thinking about what fits…").foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 8)
+            }
+        } else if let error, empty {
+            Section { RetryRow(message: error) { self.error = nil; Task { await loadIfNeeded(source, force: true) } } }
+        } else {
+            content()
+        }
+    }
+
+    /// Add / Log / Save / ↻ — Add only when there's a meal to plan into.
+    private func actionRow(id: String, save: (() -> Void)?, refresh: (() -> Void)?,
+                           choice: @escaping () -> FoodPlanningStore.Choice?) -> some View {
+        HStack(spacing: 8) {
+            if canPlan {
+                Button { add(id: id, choice()) } label: {
+                    Label(done.contains("add-\(id)") ? "Added" : "Add to \(mealLabel.lowercased())",
+                          systemImage: done.contains("add-\(id)") ? "checkmark.circle.fill" : "calendar.badge.plus")
                         .font(.caption.bold())
                 }
-                .buttonStyle(.bordered)
-                .tint(loggedIDs.contains(s.id) ? .green : Theme.accent)
-                .disabled(loggedIDs.contains(s.id))
-
+                .buttonStyle(.borderedProminent)
+                .tint(done.contains("add-\(id)") ? .green : Theme.accent)
+                .disabled(done.contains("add-\(id)"))
+            }
+            Button { logNow(id: id, choice()) } label: {
+                Label(done.contains("log-\(id)") ? "Logged" : "Log",
+                      systemImage: done.contains("log-\(id)") ? "checkmark.circle.fill" : "plus.circle.fill")
+                    .font(.caption.bold())
+            }
+            .buttonStyle(.bordered)
+            .tint(done.contains("log-\(id)") ? .green : Theme.foodTint)
+            .disabled(done.contains("log-\(id)"))
+            if let save {
                 Button {
-                    save(s)
+                    save()
+                    done.insert("save-\(id)")
+                    Haptics.success()
                 } label: {
-                    Label(savedIDs.contains(s.id) ? "Saved" : "Save",
-                          systemImage: savedIDs.contains(s.id) ? "bookmark.fill" : "bookmark")
-                        .font(.caption.bold())
+                    Image(systemName: done.contains("save-\(id)") ? "bookmark.fill" : "bookmark").font(.caption.bold())
                 }
                 .buttonStyle(.bordered)
-                .tint(savedIDs.contains(s.id) ? .green : Theme.foodTint)
-                .disabled(savedIDs.contains(s.id))
-
-                Button {
-                    Task { await refresh(s) }
-                } label: {
-                    if refreshingIDs.contains(s.id) {
-                        ProgressView()
-                    } else {
-                        Image(systemName: "arrow.clockwise")
-                            .font(.caption.bold())
-                    }
+                .tint(Theme.foodTint)
+                .disabled(done.contains("save-\(id)"))
+                .accessibilityLabel("Save for next time")
+            }
+            if let refresh {
+                Button(action: refresh) {
+                    if refreshing.contains(id) { ProgressView() } else { Image(systemName: "arrow.clockwise").font(.caption.bold()) }
                 }
                 .buttonStyle(.bordered)
                 .tint(Theme.textDim)
-                .disabled(refreshingIDs.contains(s.id) || loading)
+                .disabled(refreshing.contains(id) || loading)
                 .accessibilityLabel("Swap this idea for another")
             }
-            .padding(.top, 2)
         }
-        .padding(.vertical, 4)
+        .padding(.top, 2)
     }
 
     private func stat(_ value: String, _ label: String, tint: Color) -> some View {
@@ -277,130 +551,197 @@ struct MealIdeasView: View {
         }
     }
 
-    private var loadingLine: String {
-        if locating { return "Working out what's around you…" }
-        return source.isNearby ? "Reading menus near you…" : "Thinking about what fits…"
-    }
-
     private var preferenceFooter: String {
         var parts: [String] = []
-        if !preferences.stores.isEmpty {
-            parts.append("Shopping at \(preferences.stores.joined(separator: ", "))")
-        }
-        if !preferences.dislikes.isEmpty {
-            parts.append("skipping \(preferences.dislikes.joined(separator: ", "))")
-        }
+        if !preferences.stores.isEmpty { parts.append("Shopping at \(preferences.stores.joined(separator: ", "))") }
+        if !preferences.dislikes.isEmpty { parts.append("skipping \(preferences.dislikes.joined(separator: ", "))") }
         return parts.joined(separator: " · ") + "."
     }
 
     // MARK: - Actions
 
-    private func log(_ s: AIFoodEstimator.MealSuggestion) {
-        let food = FoodLog(name: logName(s), calories: s.calories,
-                           proteinGrams: s.proteinGrams, grams: s.grams,
-                           source: "ai", density: s.density, facts: s.facts)
-        day.addFood(food, meal: meal)
-        loggedIDs.insert(s.id)
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
-    }
-
-    /// Keep it for next time. One item, one serving — the same shape as a meal
-    /// snapshotted off a day's log, so it lands in Saved Meals and logs in a
-    /// tap from Add Food.
-    private func save(_ s: AIFoodEstimator.MealSuggestion) {
-        let saved = SavedMeal(name: logName(s), servings: 1, defaultMeal: meal)
-        saved.notes = [s.order, s.assumed].compactMap { $0 }
-            .filter { !$0.isEmpty }
-            .joined(separator: " · ")
-        saved.items.append(SavedMealItem(name: logName(s),
-                                         orderIndex: 0,
-                                         calories: s.calories,
-                                         proteinGrams: s.proteinGrams,
-                                         grams: s.grams,
-                                         source: "ai",
-                                         density: s.density,
-                                         facts: s.facts))
-        context.insert(saved)
-        try? context.save()
-        savedIDs.insert(s.id)
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
-    }
-
-    /// "Chicken bowl — Sweetgreen (Ballard)" reads better in a log than either
-    /// half on its own, and a month later it's the only thing that says where
-    /// the numbers came from.
-    private func logName(_ s: AIFoodEstimator.MealSuggestion) -> String {
-        guard let restaurant = s.restaurant, !restaurant.isEmpty else { return s.name }
-        return "\(s.name) — \(restaurant)"
-    }
-
-    /// Swap one idea for something else, telling the model what's already on
-    /// screen so it doesn't hand back the same thing in a different order.
-    private func refresh(_ s: AIFoodEstimator.MealSuggestion) async {
-        refreshingIDs.insert(s.id)
-        defer { refreshingIDs.remove(s.id) }
+    private func add(id: String, _ choice: FoodPlanningStore.Choice?) {
+        guard let choice, let target, let store else { return }
         do {
-            let replacements = try await ask(count: 1,
-                                             avoid: suggestions.map(\.name),
-                                             nearby: source.placeName)
-            guard let replacement = replacements.first,
-                  let index = suggestions.firstIndex(where: { $0.id == s.id }) else { return }
-            withAnimation(.easeInOut(duration: 0.2)) {
-                suggestions[index] = replacement
-            }
+            try store.assign(choice, date: target.date, meal: target.meal, occurrenceKey: target.occurrenceKey,
+                             label: target.label, targetCalories: target.calories, targetProtein: target.protein)
+            done.insert("add-\(id)")
             Haptics.success()
         } catch {
             self.error = error.localizedDescription
         }
     }
 
-    private func load(reset: Bool = false) async {
-        if reset {
-            suggestions = []
-            loggedIDs = []
-            savedIDs = []
-        }
-        guard suggestions.isEmpty, !loading else { return }
-        loading = true
-        defer { loading = false }
-        do {
-            suggestions = try await ask(count: 3, avoid: [], nearby: source.placeName)
-            error = nil
-        } catch {
-            self.error = error.localizedDescription
+    /// Log now, through the same bridge a planned meal uses, so it gets Undo
+    /// and (for leftovers) takes the portion out of the batch.
+    private func logNow(id: String, _ choice: FoodPlanningStore.Choice?) {
+        guard let choice else { return }
+        if let store {
+            do {
+                let when = target?.date ?? day.date
+                let a = try store.assign(choice, date: when, meal: meal,
+                                         occurrenceKey: "now-\(UUID().uuidString.prefix(8))", label: mealLabel,
+                                         targetCalories: aimCalories, targetProtein: aimProtein, resync: false)
+                try store.log(a, meal: meal)
+                lastLogged = a
+                done.insert("log-\(id)")
+                showToast("Logged to \(meal.label)")
+            } catch {
+                self.error = error.localizedDescription
+            }
+        } else {
+            let n = choice.nutrition.scaled(by: choice.servings)
+            let food = FoodLog(name: choice.restaurant.map { "\(choice.title) — \($0)" } ?? choice.title,
+                               calories: n.calories, proteinGrams: n.protein, source: "ai", facts: n.facts)
+            food.partialNutrition = n.partial
+            day.addFood(food, meal: meal)
+            done.insert("log-\(id)")
+            Haptics.success()
         }
     }
 
-    /// Ask where you are — once — and then ask for menus around there.
-    private func loadNearby() async {
+    private func undoLast() {
+        guard let a = lastLogged, let store else { return }
+        try? store.undoLog(a)
+        try? store.remove(a)
+        lastLogged = nil
+        done = done.filter { !$0.hasPrefix("log-") }
+        withAnimation { toast = nil }
+    }
+
+    private func showToast(_ text: String) {
+        Haptics.success()
+        withAnimation { toast = text }
+        Task {
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            withAnimation { if toast == text { toast = nil } }
+        }
+    }
+
+    private func saveDraft(_ r: DraftRecipe) {
+        context.insert(r.makeSavedMeal(inLibrary: true))
+        try? context.save()
+    }
+
+    private func saveBuy(_ o: StoreMealOption) {
+        context.insert(buyRecipe(o, inLibrary: true))
+        try? context.save()
+    }
+
+    private func saveRestaurant(_ s: AIFoodEstimator.MealSuggestion) {
+        let name = s.restaurant.map { "\(s.name) — \($0)" } ?? s.name
+        let saved = SavedMeal(name: name, servings: 1, defaultMeal: meal)
+        // Saved orders are records, not fresh menu results — the note says so.
+        saved.notes = (["Saved order", s.order, s.assumed].compactMap { $0 }.filter { !$0.isEmpty }).joined(separator: " · ")
+        saved.sourceURL = s.menuURL
+        saved.items.append(SavedMealItem(name: name, calories: s.calories, proteinGrams: s.proteinGrams,
+                                         grams: s.grams, source: "ai", density: s.density, facts: s.facts))
+        context.insert(saved)
+        try? context.save()
+    }
+
+    // MARK: - Loading
+
+    private func loadIfNeeded(_ source: Source, force: Bool = false) async {
+        switch source {
+        case .ready: break
+        case .cook: if cookIdeas.isEmpty || force { await loadCook(reset: true) }
+        case .buy: if storeMeals.isEmpty || force { await loadBuy(reset: true) }
+        case .eatOut:
+            if force, let place = searchedArea { await searchArea(place) }
+            else if restaurantIdeas.isEmpty, !lastArea.isEmpty, searchedArea == nil { await searchArea(lastArea) }
+        }
+    }
+
+    private var planner: MealPlannerAI { MealPlannerAI() }
+    private var taste: TasteProfile {
+        let prefs = plan?.foodPlanning
+        return TasteProfile(ratings: prefs?.ratings ?? [], rejectedIdeas: prefs?.rejectedIdeas ?? [])
+    }
+
+    private func loadCook(reset: Bool) async {
+        guard !loading else { return }
+        loading = true
+        defer { loading = false }
+        do {
+            cookIdeas = try await planner.cookIdeas(for: slot, count: 3, maxMinutes: timeLimit == 0 ? nil : timeLimit,
+                                                    noMicrowave: isWorkLunch && plan?.foodPlanning.workHasMicrowave == false,
+                                                    restrictions: restrictions, stores: preferences.stores,
+                                                    avoid: reset ? [] : cookIdeas.map(\.name), taste: taste, note: mood)
+            error = nil
+        } catch { self.error = error.localizedDescription }
+    }
+
+    private func refreshCook(_ r: DraftRecipe) async {
+        refreshing.insert(r.id.uuidString)
+        defer { refreshing.remove(r.id.uuidString) }
+        if let next = try? await planner.cookIdeas(for: slot, count: 1, maxMinutes: timeLimit == 0 ? nil : timeLimit,
+                                                   noMicrowave: isWorkLunch && plan?.foodPlanning.workHasMicrowave == false,
+                                                   restrictions: restrictions, stores: preferences.stores,
+                                                   avoid: cookIdeas.map(\.name), taste: taste, note: mood).first,
+           let index = cookIdeas.firstIndex(where: { $0.id == r.id }) {
+            withAnimation { cookIdeas[index] = next }
+        }
+    }
+
+    private func loadBuy(reset: Bool) async {
+        guard !loading else { return }
+        loading = true
+        defer { loading = false }
+        do {
+            storeMeals = try await planner.storeMeals(for: slot, stores: preferences.stores, restrictions: restrictions,
+                                                      count: 3, avoid: reset ? [] : storeMeals.map(\.name))
+            error = nil
+        } catch { self.error = error.localizedDescription }
+    }
+
+    private func searchNearMe() async {
         locating = true
         error = nil
         do {
             let place = try await PlaceLocator.shared.nearbyPlaceName()
             locating = false
-            source = .nearby(place)
-            suggestions = []
-            loggedIDs = []
-            savedIDs = []
-            loading = true
-            defer { loading = false }
-            suggestions = try await ask(count: 3, avoid: [], nearby: place)
+            area = place
+            await searchArea(place)
         } catch {
             locating = false
-            self.error = error.localizedDescription
+            self.error = error.localizedDescription + " You can type an area instead."
         }
     }
 
-    private func ask(count: Int, avoid: [String],
-                     nearby: String?) async throws -> [AIFoodEstimator.MealSuggestion] {
+    private func searchArea(_ place: String) async {
+        let place = place.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !place.isEmpty, !loading else { return }
+        searchedArea = place
+        lastArea = place
+        restaurantIdeas = []
+        loading = true
+        defer { loading = false }
+        do {
+            restaurantIdeas = try await askRestaurants(count: 3, avoid: [], nearby: place)
+            error = nil
+        } catch { self.error = error.localizedDescription }
+    }
+
+    private func refreshRestaurant(_ s: AIFoodEstimator.MealSuggestion) async {
+        guard let place = searchedArea else { return }
+        refreshing.insert(s.id.uuidString)
+        defer { refreshing.remove(s.id.uuidString) }
+        if let next = try? await askRestaurants(count: 1, avoid: restaurantIdeas.map(\.name), nearby: place).first,
+           let index = restaurantIdeas.firstIndex(where: { $0.id == s.id }) {
+            withAnimation { restaurantIdeas[index] = next }
+        }
+    }
+
+    private func askRestaurants(count: Int, avoid: [String], nearby: String) async throws -> [AIFoodEstimator.MealSuggestion] {
         try await AIFoodEstimator.suggestMeals(
-            meal: (brief?.label ?? meal.label).lowercased(),
+            meal: mealLabel.lowercased(),
             remainingCalories: remainingCalories,
             remainingProtein: remainingProtein,
             eatenToday: day.foods.map(\.name),
             labs: labs,
             preferences: preferences,
-            brief: brief,
+            brief: brief ?? (target != nil ? slot.brief : nil),
             count: count,
             avoid: avoid,
             nearby: nearby)

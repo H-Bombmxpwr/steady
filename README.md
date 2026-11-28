@@ -19,6 +19,7 @@ Steady started life as a 75 Hard tracker and grew into a general weight-loss app
   - [Modes](#modes)
   - [Plan & adaptive budget](#plan--adaptive-budget)
   - [Food logging](#food-logging)
+  - [Meal planning & prep](#meal-planning--prep)
   - [AI (Gemini)](#ai-gemini)
   - [Workouts & fueling](#workouts--fueling)
   - [Athlete mode](#athlete-mode)
@@ -91,6 +92,19 @@ Logged into **meals** (breakfast, snacks, lunch, dinner, dessert; time-of-day de
 - **Calorie-density colors** (🟢 <1 cal/g · 🟠 1–2.4 · 🔴 >2.4), computed locally from kcal ÷ grams — tag foods everywhere.
 - **Nutrition Report** grades the day Noom-style: macro split, FDA "keep under" limits, "get enough" goals, density mix, per-meal breakdown.
 - **Fully editable** — tap any logged food to fix its name, meal, portion, or any nutrient in place; swipe to delete; every change saves immediately.
+
+### Meal planning & prep
+
+> **Steady replaces EatRight.** EatRight (the separate meal-prep app) is being retired. Everything it did — recipes, weekly planning, batch cooking, prep and thaw reminders, grocery lists with store routing and aisle notes, price estimates, recipe discovery, ratings, and the Lock Screen shopping list — now lives in Steady, built on Steady's own targets, logging, and design. EatRight had no real users, so nothing is migrated from it; only its ideas came across.
+
+Planning adds to food logging without changing it: someone who only logs food sees one extra menu on Day Plan and nothing else.
+
+- **Choose a meal** from Day Plan — *Ready* (leftovers and saved meals), *Cook* (full recipes filtered by time and work-lunch setup), *Buy* (grocery-store meals), or *Eat out* (real menus near a typed area or your location once). **Add to lunch** plans it; **Log** records it. Planning never counts as eating.
+- **Plan meals** for any dates and meals — three work lunches or a whole week. Pick recipes yourself (no AI, works offline) or let the AI draft them against each meal's own Steady target, then review portions, cooking time, groceries, and anything it couldn't satisfy before saving. Allergies and exclusions are checked locally and block a meal rather than warn.
+- **Prep** — cooking sessions are derived from what's planned and how often you cook; *Finished cooking* records the real yield and time; portions eaten beyond the fridge window go to the freezer with a thaw reminder; work lunches get a packing reminder. Prepared food is inventory, not intake.
+- **Log meal** turns a planned portion into ordinary, editable FoodLogs exactly once, takes it out of the batch, and can be undone. "Someone else ate this" reduces leftovers without touching your nutrition.
+- **Groceries** — one list from everything still to be made or bought, minus what you have (including partial amounts) and what you've bought. Purchases are kept as history, so a changed plan shows the difference. Optional store routing, aisle notes, price estimates (labeled with their basis, never presented as complete when they aren't), a Home Screen widget, and a Lock Screen list while you shop.
+- **Saved meals & recipes** — one library for quick-log meals and full recipes, plus *Discover* (a bundled catalog of real, sourced recipes) and import from a link or pasted text. Ratings steer future plans.
 
 ### AI (Gemini)
 
@@ -204,7 +218,11 @@ Widgets/       WidgetKit extension (home + lock screen, interactive logging)
   App/         Entry point, photo lock (Face ID + PIN), launch/privacy
                screens, Theme (colors, cards, haptics, button styles)
   Resources/   Exercises.json (free-exercise-db), Secrets.plist (git-ignored)
-  Services/    Backup, FoodDatabase (Open Food Facts), ExerciseDatabase,
+  Services/    FoodPlanning/ — planning core: FoodPlanningStore (every
+               planned/cooked/bought/eaten mutation, incl. the logging bridge),
+               GroceryPlanner, PrepPlanner, CookSplit, MealPlannerAI,
+               RecipeDiscovery, FoodNotifications, FoodBackup
+               Backup, FoodDatabase (Open Food Facts), ExerciseDatabase,
                AIFoodEstimator (Gemini), HealthKit, InsightsEngine
                (on-device patterns), Notifications, CalendarSync, Timelapse
   Views/
@@ -212,7 +230,8 @@ Widgets/       WidgetKit extension (home + lock screen, interactive logging)
     Dashboard/   Rings, trend chart, streak, fuel card, tab bar (+ Settings)
     Stats/       Time-range charts for every tracked series
     Day/         Day detail logging + workout form
-    Food/        Search, portion picker, describe/photo/recipe, barcode
+    Food/        Search, portion picker, describe/photo/recipe, barcode;
+                 Planning/ — plan meals, review, groceries, prep, recipes
     Calendar/    Custom month grid history
     Photos/      Gallery, viewer, compare, timelapse (Face ID gated)
     Workouts/    Builder, exercise picker + history, templates, schedule, fuel

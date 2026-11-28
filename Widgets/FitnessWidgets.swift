@@ -170,7 +170,7 @@ private func hex(_ value: UInt32) -> Color {
 /// Widgets follow the in-app accent palette — the app mirrors its theme
 /// choice into the App Group defaults and reloads timelines on change.
 /// Hues match ThemePalette in the app's Theme.swift.
-private var accents: (Color, Color) {
+var accents: (Color, Color) {
     switch UserDefaults(suiteName: appGroupID)?.string(forKey: "theme.palette") ?? "emerald" {
     case "ocean":  return (hex(0x38BDF8), hex(0x6366F1))
     case "sunset": return (hex(0xFB923C), hex(0xF43F5E))
@@ -179,8 +179,8 @@ private var accents: (Color, Color) {
     default:       return (hex(0x34D399), hex(0x22D3EE))   // emerald
     }
 }
-private var accent: Color { accents.0 }
-private var accent2: Color { accents.1 }
+var accent: Color { accents.0 }
+var accent2: Color { accents.1 }
 private var gradient: LinearGradient {
     LinearGradient(colors: [accent, accent2],
                    startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -190,7 +190,7 @@ private let widgetBG = Color(red: 0.055, green: 0.067, blue: 0.086)
 /// Deep base with an accent-tinted corner wash, so the themed color reads
 /// even on a fresh day with nothing logged (when the ring/stat fills are
 /// empty and would otherwise leave the widget looking grey).
-private var widgetBackground: some View {
+var widgetBackground: some View {
     ZStack {
         widgetBG
         LinearGradient(colors: [accent.opacity(0.28), accent2.opacity(0.12), .clear],
@@ -644,5 +644,7 @@ struct FitnessWidgetsBundle: WidgetBundle {
     var body: some Widget {
         TodayWidget()
         FitnessLiveActivity()
+        ShoppingListWidget()
+        ShoppingLiveActivity()
     }
 }

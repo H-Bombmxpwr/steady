@@ -25,6 +25,17 @@ struct BackupPayload: Codable {
         let proteinGrams: Int
         let grams: Double?
         let source: String
+        // Version 3: the whole log, not just its headline numbers. Optional
+        // so older backups still decode.
+        var mealRaw: String? = nil
+        var createdAt: Date? = nil
+        var eatenAt: Date? = nil
+        var density: String? = nil
+        var favorite: Bool? = nil
+        var facts: NutritionFacts? = nil
+        var partialNutrition: Bool? = nil
+        /// Links a log to the planned meal it came from.
+        var planningOpID: String? = nil
     }
     struct BDay: Codable {
         let date: Date
@@ -91,10 +102,14 @@ struct BackupPayload: Codable {
     let presets: [BPreset]
     let schedule: [BScheduleEntry]
     let supplements: [BSupplement]
+    /// Recipes, meal plans, prepared food, groceries and planning
+    /// preferences (version 3+).
+    var food: FoodBackup? = nil
 }
 
 enum BackupService {
     /// Builds a single JSON file containing profile, plan, days, presets, and embedded photos.
+    @MainActor
     static func exportJSON(profile: UserProfile, plan: Plan) throws -> URL {
         let sortedDays = plan.days.sorted { $0.date < $1.date }
 
@@ -112,7 +127,9 @@ enum BackupService {
             }
             let foods: [BackupPayload.BFood] = d.foods.map {
                 .init(name: $0.name, calories: $0.calories, proteinGrams: $0.proteinGrams,
-                      grams: $0.grams, source: $0.source)
+                      grams: $0.grams, source: $0.source, mealRaw: $0.mealRaw, createdAt: $0.createdAt,
+                      eatenAt: $0.eatenAt, density: $0.density, favorite: $0.favorite, facts: $0.facts,
+                      partialNutrition: $0.partialNutrition, planningOpID: $0.planningOpID)
             }
             return .init(
                 date: d.date,
@@ -139,7 +156,7 @@ enum BackupService {
         }
 
         let payload = BackupPayload(
-            version: 2,
+            version: 3,
             exportedAt: Date(),
             createdAt: plan.createdAt,
             startDate: plan.startDate,
@@ -162,7 +179,8 @@ enum BackupService {
             },
             supplements: plan.supplements.map {
                 .init(name: $0.name, hour: $0.hour, minute: $0.minute, remind: $0.remind)
-            }
+            },
+            food: plan.modelContext.map { FoodBackup.export(plan: plan, context: $0) }
         )
 
         // Encode JSON

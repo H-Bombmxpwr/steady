@@ -49,7 +49,19 @@ enum NotificationManager {
     /// Clears and re-schedules the repeating reminders from settings + plan.
     static func rescheduleAll(plan: Plan) {
         let center = UNUserNotificationCenter.current()
-        center.removeAllPendingNotificationRequests()
+        // Only this manager's own repeating reminders. Clearing everything
+        // used to also erase meal-prep reminders (`food.` ids) and the streak
+        // guard's one-offs, which are scheduled by other code.
+        let ownPrefixes = ["weighin", "hydration", "workout-", "supplement-"]
+        center.getPendingNotificationRequests { pending in
+            let mine = pending.map(\.identifier).filter { id in ownPrefixes.contains { id.hasPrefix($0) } }
+            center.removePendingNotificationRequests(withIdentifiers: mine)
+            // Back on the main thread: `plan` is a SwiftData model.
+            DispatchQueue.main.async { scheduleRepeating(plan: plan) }
+        }
+    }
+
+    private static func scheduleRepeating(plan: Plan) {
         let d = UserDefaults.standard
 
         // Morning weigh-in

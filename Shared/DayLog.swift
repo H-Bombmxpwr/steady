@@ -306,6 +306,32 @@ final class DayLog {
         WidgetSnapshot.refreshTotals(from: self)
     }
 
+    /// Several foods at once, committed by the caller in one save — the path
+    /// for logging a multi-item recipe as a single operation. Same date and
+    /// meal semantics as `addFood`; nothing here saves, so a failure can roll
+    /// the whole thing back rather than leave half a meal logged.
+    func appendFoods(_ logs: [FoodLog], meal: Meal?, at time: Date? = nil) {
+        for (offset, log) in logs.enumerated() {
+            if let meal { log.meal = meal }
+            let cal = Calendar.current
+            if let time {
+                log.setEatenTime(cal.date(byAdding: .minute, value: offset, to: time) ?? time, onDayOf: date)
+            } else if !cal.isDate(date, inSameDayAs: Date()) {
+                let typical = (log.meal ?? .lunch).typicalMinutesOfDay + offset
+                log.eatenAt = cal.date(bySettingHour: typical / 60, minute: typical % 60,
+                                       second: 0, of: cal.startOfDay(for: date))
+            }
+            foods.append(log)
+        }
+    }
+
+    /// Detach foods without saving, for the same transactional callers.
+    func detachFoods(_ logs: [FoodLog]) {
+        let ids = Set(logs.map(\.persistentModelID))
+        foods.removeAll { ids.contains($0.persistentModelID) }
+        logs.forEach { $0.modelContext?.delete($0) }
+    }
+
     /// Move everything logged under one meal to a clock time — the "I logged
     /// lunch at three, it was one" correction in a single gesture. The spread
     /// within the meal is kept: items stay in order, a minute apart.
@@ -438,6 +464,13 @@ final class FoodLog {
     /// "when it was logged"; setting this corrects it without touching
     /// `createdAt`, which is still the audit trail.
     var eatenAt: Date? = nil
+    /// The meal-planning operation that logged this, when it came from a
+    /// planned meal. Links the log to the portion it consumed so a retry
+    /// can't log twice and Undo can put the portion back.
+    var planningOpID: String? = nil
+    /// True when the source only knew macros — micronutrients below are
+    /// "not provided", not measured zeros.
+    var partialNutrition: Bool = false
 
     // Micronutrients for this portion (all 0 when the source didn't know).
     var carbsGrams: Double = 0

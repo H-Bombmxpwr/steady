@@ -388,6 +388,16 @@ struct RootRouterView: View {
     var body: some View {
         if let plan = plans.first, let profile = profiles.first {
             MainTabView(plan: plan, profile: profile)
+                .overlay(alignment: .top) {
+                    if let note = PersistenceController.shared.recoveryNote {
+                        Text(note)
+                            .font(.caption)
+                            .padding(10)
+                            .background(RoundedRectangle(cornerRadius: 12).fill(Theme.danger.opacity(0.9)))
+                            .foregroundStyle(.white)
+                            .padding()
+                    }
+                }
                 .task {
                     if plan.removeSetupPlaceholderWorkouts() > 0 { try? context.save() }
                     if !plan.presets.contains(where: \.isRestDay) {
@@ -396,6 +406,11 @@ struct RootRouterView: View {
                     }
                     _ = await NotificationManager.requestAuthorization()
                     NotificationManager.rescheduleAll(plan: plan)
+                    // Meal planning: pick up grocery checks made from the
+                    // widget, then refresh prep reminders and the list.
+                    let food = FoodPlanningStore(context: context, plan: plan)
+                    ShoppingPublisher.applyWidgetCommands(store: food)
+                    FoodSideEffects.publish(store: food)
                     // Seed the widget cache on launch too, so widgets have
                     // numbers before the app ever hits the background.
                     let today = Calendar.current.startOfDay(for: Date())

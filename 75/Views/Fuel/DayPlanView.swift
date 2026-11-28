@@ -40,6 +40,31 @@ struct DayPlanView: View {
     /// hand you off to the Today screen to answer "what did I eat there?".
     @State private var mealDetail: MealDetailRequest?
 
+    // Food planning: what's chosen for each meal, and what it needs next.
+    @Query(sort: \MealAssignment.createdAt) private var allAssignments: [MealAssignment]
+    @Query private var sessions: [PrepSession]
+    @Query private var batches: [PreparedBatch]
+    @State private var foodDestination: FoodDestination?
+    @State private var logging: MealAssignment?
+    @State private var detailAssignment: MealAssignment?
+    @State private var cooking: PrepSession?
+    @State private var foodError: String?
+
+    private var foodStore: FoodPlanningStore { FoodPlanningStore(context: context, plan: plan) }
+
+    /// Planned food for the date on screen. Quick "log now" picks from Meal
+    /// Ideas are already ordinary logs and aren't shown twice.
+    private var dayAssignments: [MealAssignment] {
+        let cal = Calendar.current
+        return allAssignments.filter { cal.isDate($0.date, inSameDayAs: date) && !$0.occurrenceKey.hasPrefix("now-") }
+    }
+
+    private func assignment(for target: MealPlanEngine.MealTarget) -> MealAssignment? {
+        let key = FoodOccurrence.key(for: target)
+        let mine = dayAssignments.filter { $0.occurrenceKey == key }
+        return mine.first { $0.status == .planned } ?? mine.last
+    }
+
     private var day: DayLog { ensureDay(plan: plan, date: date) }
 
     private var cyclePhase: CyclePhase? {
@@ -183,6 +208,20 @@ struct DayPlanView: View {
                     }
                     .accessibilityIdentifier("dayplan.adjust")
                 }
+                // Meal planning, groceries, prep and recipes: one compact menu,
+                // so someone who only logs food sees nothing new on the screen.
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button { foodDestination = .plan } label: { Label("Plan meals", systemImage: "calendar.badge.plus") }
+                        Button { foodDestination = .groceries } label: { Label("Groceries", systemImage: "cart") }
+                        Button { foodDestination = .prep } label: { Label("Prep & leftovers", systemImage: "frying.pan") }
+                        Button { foodDestination = .library } label: { Label("Saved meals & recipes", systemImage: "book.closed") }
+                    } label: {
+                        Label("Food", systemImage: "fork.knife.circle")
+                            .font(.headline)
+                    }
+                    .accessibilityIdentifier("dayplan.food")
+                }
             }
             .sheet(isPresented: $showShapeSheet) {
                 DayShapeSheet(plan: plan, day: day)
@@ -199,9 +238,27 @@ struct DayPlanView: View {
                               labs: labSnapshot,
                               preferences: FoodPreferences(plan: plan),
                               meal: request.target.meal,
-                              brief: request.brief)
+                              brief: request.brief,
+                              plan: plan,
+                              target: request.pick)
                     .themedRoot()
             }
+            .sheet(item: $foodDestination) { destination in
+                FoodDestinationView(destination: destination, plan: plan, profile: profile, startDate: date)
+            }
+            .sheet(item: $logging) { assignment in
+                LogPlannedMealSheet(assignment: assignment, plan: plan).themedRoot()
+            }
+            .sheet(item: $detailAssignment) { assignment in
+                NavigationStack { PlannedMealDetailView(assignment: assignment, plan: plan, profile: profile) }
+                    .themedRoot()
+            }
+            .sheet(item: $cooking) { session in
+                FinishCookingSheet(session: session, plan: plan).themedRoot()
+            }
+            .alert("Couldn't do that", isPresented: Binding(get: { foodError != nil }, set: { if !$0 { foodError = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: { Text(foodError ?? "") }
             .sheet(item: $mealDetail) { request in
                 NavigationStack {
                     MealDetailView(day: day, meal: request.meal,
@@ -244,7 +301,16 @@ struct DayPlanView: View {
                 AdvisoryRow(text: advisory)
             }
 
+            if isToday {
+                let tasks = foodStore.agenda()
+                if !tasks.isEmpty {
+                    FoodTasksCard(items: tasks, onAct: act, onOpenPrep: { foodDestination = .prep })
+                }
+            }
+
             timeline(today, log: log, proxy: proxy)
+
+            unplacedFood(today)
 
             // Weight lives under the day, not over it: opening this screen
             // should land you on the plan, and the weigh-in is something you
@@ -353,7 +419,10 @@ struct DayPlanView: View {
 
     private func timeline(_ p: MealPlanEngine.DayPlan, log: DayLog,
                           proxy: ScrollViewProxy) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let drift = foodStore.driftNotes(on: date, targets: p.items.compactMap {
+            if case .meal(let m) = $0 { return m } else { return nil }
+        })
+        return VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(p.items.enumerated()), id: \.element.id) { index, item in
                 TimelineRow(isFirst: index == 0,
                             isLast: index == p.items.count - 1,
@@ -361,11 +430,12 @@ struct DayPlanView: View {
                     switch item {
                     case .meal(let target):
                         MealPlanRow(target: target,
+                                    planned: plannedLine(for: target, drift: drift),
                                     logged: log.foods(for: target.meal),
                                     isExpanded: expanded.contains(target.id),
                                     onToggle: { toggle(target.id) },
                                     onLog: { foodEntry = FoodEntryRequest(meal: target.meal) },
-                                    onIdeas: { ideasRequest = MealIdeasRequest(target: target, brief: brief(for: target, in: p)) },
+                                    onIdeas: { openIdeas(target, in: p) },
                                     onSkip: { skip(target) },
                                     onDetails: { mealDetail = MealDetailRequest(meal: target.meal,
                                                                                 label: target.label) })
@@ -410,6 +480,109 @@ struct DayPlanView: View {
             minutesBeforeSession: target.role == .preWorkout
                 ? nextSession.map { max(0, $0.minutesOfDay - target.minutesOfDay) }
                 : nil)
+    }
+
+    // MARK: - Planned food
+
+    private func openIdeas(_ target: MealPlanEngine.MealTarget, in p: MealPlanEngine.DayPlan) {
+        let b = brief(for: target, in: p)
+        let pick = MealPickTarget(slot: PlannedMealSlot(
+            date: date, meal: target.meal, occurrenceKey: FoodOccurrence.key(for: target), label: target.label,
+            minutesOfDay: target.minutesOfDay, role: b.role, calories: target.calories,
+            proteinGrams: target.proteinGrams, carbGrams: target.carbGrams, fatGrams: target.fatGrams,
+            remainingCalories: max(0, target.calories - target.eatenCalories),
+            isWorkDay: plan.foodPlanning.isWorkDay(date), isPast: target.isLocked,
+            minutesBeforeSession: b.minutesBeforeSession))
+        ideasRequest = MealIdeasRequest(target: target, brief: b, pick: pick)
+    }
+
+    private func plannedLine(for target: MealPlanEngine.MealTarget, drift: [String: String]) -> AnyView? {
+        guard let a = assignment(for: target) else { return nil }
+        let p = dayPlan
+        return AnyView(PlannedMealLine(
+            assignment: a, readiness: foodStore.readiness(a), driftNote: drift[a.uid],
+            tint: target.meal.color,
+            onLog: { logging = a },
+            onChange: { openIdeas(target, in: p) },
+            onOpen: { detailAssignment = a },
+            onUndo: { run { try foodStore.undoLog(a) } },
+            onRelease: { status, someoneElse in
+                run { status == .planned ? try foodStore.reopen(a) : try foodStore.release(a, as: status, someoneElseAte: someoneElse) }
+            },
+            onMoveTomorrow: { moveToTomorrow(a) },
+            onRemove: { run { try foodStore.remove(a) } },
+            onThaw: { run { try foodStore.thaw(a) } },
+            onPack: { run { try foodStore.pack(a) } }))
+    }
+
+    /// Food planned for a meal that isn't on today's plan any more (the
+    /// schedule changed, or a training slot moved). It's kept, not lost.
+    @ViewBuilder
+    private func unplacedFood(_ p: MealPlanEngine.DayPlan) -> some View {
+        let keys = Set(p.items.compactMap { item -> String? in
+            if case .meal(let m) = item { return FoodOccurrence.key(for: m) } else { return nil }
+        })
+        let stray = dayAssignments.filter { !keys.contains($0.occurrenceKey) && $0.status == .planned }
+        if !stray.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Label("Planned food without a meal today", systemImage: "tray.full")
+                    .font(.caption.bold()).foregroundStyle(Theme.textDim)
+                ForEach(stray) { a in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(a.title).font(.subheadline.weight(.semibold))
+                            Text("Was \(a.label.lowercased()) · \(a.portionLine)").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Menu("Move") {
+                            ForEach(p.items.compactMap { item -> MealPlanEngine.MealTarget? in
+                                if case .meal(let m) = item, !m.skipped { return m } else { return nil }
+                            }) { t in
+                                Button(t.label) {
+                                    run { try foodStore.move(a, to: date, meal: t.meal, occurrenceKey: FoodOccurrence.key(for: t), label: t.label) }
+                                }
+                            }
+                        }
+                        .font(.caption.bold())
+                    }
+                }
+            }
+            .padding(14)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.surface))
+        }
+    }
+
+    private func moveToTomorrow(_ a: MealAssignment) {
+        guard let next = Calendar.current.date(byAdding: .day, value: 1, to: a.date) else { return }
+        let targets = FoodPlanningContextBuilder.mealTargets(on: next, plan: plan, profile: profile)
+        let t = targets.first { FoodOccurrence.key(for: $0.target) == a.occurrenceKey }?.target
+            ?? targets.first { $0.target.meal == a.meal }?.target
+        run {
+            try foodStore.move(a, to: next, meal: t?.meal ?? a.meal,
+                               occurrenceKey: t.map(FoodOccurrence.key(for:)) ?? a.occurrenceKey,
+                               label: t?.label ?? a.label)
+        }
+    }
+
+    private func act(_ item: PrepAgendaItem) {
+        switch item.kind {
+        case .shop: foodDestination = .groceries
+        case .cook: cooking = sessions.first { $0.uid == item.targetID }
+        case .thaw:
+            if let a = allAssignments.first(where: { $0.uid == item.targetID }) { run { try foodStore.thaw(a) } }
+        case .pack:
+            if let a = allAssignments.first(where: { $0.uid == item.targetID }) { run { try foodStore.pack(a) } }
+        case .attention: foodDestination = .prep
+        }
+    }
+
+    private func run(_ change: () throws -> Void) {
+        do {
+            try withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { try change() }
+            Haptics.success()
+        } catch {
+            foodError = error.localizedDescription
+        }
     }
 
     private func footerNote(_ p: MealPlanEngine.DayPlan) -> some View {
@@ -530,6 +703,7 @@ private struct MealDetailRequest: Identifiable {
 private struct MealIdeasRequest: Identifiable {
     let target: MealPlanEngine.MealTarget
     let brief: AIFoodEstimator.MealBrief
+    let pick: MealPickTarget
     var id: String { target.id }
 }
 
@@ -752,6 +926,8 @@ private struct TimelineRow<Content: View>: View {
 
 private struct MealPlanRow: View {
     let target: MealPlanEngine.MealTarget
+    /// The dish chosen for this meal, when there is one.
+    var planned: AnyView?
     /// What's actually logged against this meal, so the row can show it
     /// instead of only a progress bar.
     let logged: [FoodLog]
@@ -825,6 +1001,8 @@ private struct MealPlanRow: View {
             }
             .buttonStyle(.plain)
 
+            if !target.skipped, let planned { planned }
+
             if isExpanded {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(target.why)
@@ -884,7 +1062,7 @@ private struct MealPlanRow: View {
                         if !target.skipped {
                             MealActionButton(title: "Log", icon: "plus",
                                              tint: tint, filled: true, action: onLog)
-                            MealActionButton(title: "Ideas", icon: "sparkles",
+                            MealActionButton(title: planned == nil ? "Choose" : "Ideas", icon: "sparkles",
                                              tint: tint, action: onIdeas)
                         }
                         // "Skipped it" doesn't fit a third of this card once

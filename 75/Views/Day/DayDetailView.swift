@@ -28,6 +28,15 @@ struct DayDetailView: View {
 
     @FocusState private var fieldFocused: Bool
 
+    /// Food chosen for this date. Shown beside what was eaten, never in it.
+    @Query(sort: \MealAssignment.createdAt) private var allAssignments: [MealAssignment]
+    private var plannedFood: [MealAssignment] {
+        allAssignments.filter {
+            Calendar.current.isDate($0.date, inSameDayAs: date) && $0.status == .planned && !$0.occurrenceKey.hasPrefix("now-")
+        }
+        .sorted { $0.meal.typicalMinutesOfDay < $1.meal.typicalMinutesOfDay }
+    }
+
     init(plan: Plan, profile: UserProfile, date: Date) {
         self.plan = plan
         self.profile = profile
@@ -246,6 +255,26 @@ struct DayDetailView: View {
                 SectionHeader(icon: "fork.knife", title: "Food", tint: Theme.foodTint)
             }
 
+            if !plannedFood.isEmpty {
+                Section {
+                    ForEach(plannedFood) { a in
+                        HStack(spacing: 10) {
+                            Image(systemName: a.meal.icon).foregroundStyle(a.meal.color).frame(width: 20)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(a.title).font(.subheadline)
+                                Text("\(a.label) · \(a.portionLine)").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            PlanStatusChip(status: a.status)
+                        }
+                    }
+                } header: {
+                    SectionHeader(icon: "calendar.badge.plus", title: "Planned", tint: Theme.foodTint)
+                } footer: {
+                    Text("Chosen ahead of time — not counted until logged from Day Plan.")
+                }
+            }
+
             // ===== Hydration
             Section {
                 let step = max(1, plan.waterStepOunces)
@@ -429,7 +458,9 @@ struct DayDetailView: View {
         .sheet(isPresented: $showMealIdeas) {
             MealIdeasView(day: day, targets: targets,
                           labs: labSnapshot,
-                          preferences: FoodPreferences(plan: plan))
+                          preferences: FoodPreferences(plan: plan),
+                          plan: plan,
+                          target: MealPickTarget(date: date, meal: .suggested()))
                 .themedRoot()
         }
         .sheet(isPresented: $showDaySummary) {

@@ -11,7 +11,13 @@ struct FoodSearchView: View {
 
     @State private var meal: Meal
     @State private var quickFoods: [FoodLog] = []
-    @Query(sort: \SavedMeal.createdAt, order: .reverse) private var savedMeals: [SavedMeal]
+    @Query(sort: \SavedMeal.createdAt, order: .reverse) private var allSavedMeals: [SavedMeal]
+    /// Recipes a meal plan generated stay out of Saved Meals until kept.
+    private var savedMeals: [SavedMeal] { allSavedMeals.filter(\.inLibrary) }
+    @Query(sort: \PreparedBatch.preparedAt, order: .reverse) private var batches: [PreparedBatch]
+    @Query(sort: \Plan.createdAt) private var plans: [Plan]
+    @Query private var assignments: [MealAssignment]
+    @Query(sort: \UserProfile.createdAt) private var profiles: [UserProfile]
     @State private var query = ""
     @State private var results: [FoodItem] = []
     @State private var searching = false
@@ -202,6 +208,39 @@ struct FoodSearchView: View {
                     )
                 }
 
+                // ===== Leftovers: food already made, not promised elsewhere
+                if let plan = plans.first {
+                    let store = FoodPlanningStore(context: context, plan: plan)
+                    let ready = batches.filter { $0.finishedAt == nil && !$0.isEmpty }
+                        .map { ($0, store.freePortions(in: $0)) }
+                        .filter { $0.1 >= 0.25 }
+                    if !ready.isEmpty {
+                        Section {
+                            ForEach(ready, id: \.0.uid) { batch, free in
+                                Button {
+                                    logLeftover(batch, store: store)
+                                } label: {
+                                    HStack(spacing: 8) {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(batch.title).lineLimit(1).foregroundStyle(.primary)
+                                            Text("1 portion · \(batch.perServing.calories) cal · \(QuantityFormatter.servings(free)) left\(batch.fridgePortions < 1 ? " (frozen)" : "")")
+                                                .font(.caption).foregroundStyle(.secondary)
+                                        }
+                                        Spacer()
+                                        Image(systemName: "plus.circle.fill").foregroundStyle(Theme.accent)
+                                    }
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.borderless)
+                            }
+                        } header: {
+                            SectionHeader(icon: "refrigerator.fill", title: "Ready to Eat", tint: Theme.supplementTint)
+                        } footer: {
+                            Text("Leftovers you made. Logging one takes a portion out of the batch.")
+                        }
+                    }
+                }
+
                 // ===== Saved meals: whole combos, one tap
                 if !savedMeals.isEmpty {
                     Section {
@@ -260,6 +299,14 @@ struct FoodSearchView: View {
                         .onDelete { idx in
                             idx.map { savedMeals[$0] }.forEach { context.delete($0) }
                             try? context.save()
+                        }
+                        if let plan = plans.first, let profile = profiles.first {
+                            NavigationLink {
+                                RecipeLibraryView(plan: plan, profile: profile)
+                            } label: {
+                                Label("All saved meals & recipes", systemImage: "book.closed")
+                                    .font(.subheadline)
+                            }
                         }
                     } header: {
                         SectionHeader(icon: "bookmark.fill", title: "Saved Meals", tint: Theme.accent)
@@ -557,6 +604,20 @@ struct FoodSearchView: View {
         saved.makeLogs(servings: servings, meal: nil).forEach { add($0) }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         dismiss()
+    }
+
+    /// One portion of leftovers, through the planning bridge so the batch
+    /// goes down with it and Undo (from the meal) can put it back.
+    private func logLeftover(_ batch: PreparedBatch, store: FoodPlanningStore) {
+        do {
+            let a = try store.assign(store.choice(for: batch), date: day.date, meal: meal,
+                                     occurrenceKey: "now-\(UUID().uuidString.prefix(8))", label: meal.label, resync: false)
+            try store.log(a, meal: meal, at: timePicked || Calendar.current.isDateInToday(day.date) ? eatenAt : nil)
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            dismiss()
+        } catch {
+            searchErrorText = error.localizedDescription
+        }
     }
 
     /// Logs a fresh copy of a previous food into the selected meal.

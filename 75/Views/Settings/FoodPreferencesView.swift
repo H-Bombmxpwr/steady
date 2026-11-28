@@ -33,6 +33,16 @@ struct FoodPreferencesView: View {
 
     var body: some View {
         Form {
+            Section {
+                NavigationLink {
+                    FoodPlanningSettingsView(plan: plan)
+                } label: {
+                    Label("Meal planning, allergies & shopping", systemImage: "calendar.badge.plus")
+                }
+            } footer: {
+                Text("How often you cook, work lunches, allergies and diet, store locations, and prep reminders.")
+            }
+
             // ===== Stores
             Section {
                 ForEach(plan.preferredStores, id: \.self) { store in
@@ -74,6 +84,15 @@ struct FoodPreferencesView: View {
             Section {
                 ForEach(plan.dislikedFoods, id: \.self) { food in
                     Label(food, systemImage: "hand.raised.fill")
+                        .swipeActions(edge: .leading) {
+                            // The mixed list stays as "avoid"; this marks one
+                            // as a strict allergy for the planner's checks.
+                            Button {
+                                plan.updateFoodPlanning { $0.allergies = FoodPreferences.clean($0.allergies + [food]) }
+                                save()
+                            } label: { Label("Allergy", systemImage: "exclamationmark.shield") }
+                            .tint(Theme.danger)
+                        }
                 }
                 .onDelete { offsets in
                     plan.dislikedFoods.remove(atOffsets: offsets)

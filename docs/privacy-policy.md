@@ -53,7 +53,9 @@ The app makes no network requests at all unless you use one of the following:
 
 ### AI food logging (Google Gemini)
 
-When you use an AI feature — describing a meal, photographing a plate, pasting a recipe link, asking for meal ideas, or requesting a review of your eating — the content that feature needs is sent to Google's Gemini API: the meal text, image, or link; for reviews, the names and nutrition totals of the foods logged over the period reviewed; and, only if you have enabled blood work, the bare marker values. Asking for meal ideas *near you* sends a neighbourhood name (for example, "Ballard, Seattle"), never coordinates.
+When you use an AI feature — describing a meal, photographing a plate, pasting a recipe link, asking for meal ideas, or requesting a review of your eating — the content that feature needs is sent to Google's Gemini API: the meal text, image, or link; for reviews, the names and nutrition totals of the foods logged over the period reviewed; and, only if you have enabled blood work, the bare marker values. Asking for meal ideas *near you* sends a neighbourhood name (for example, "Ballard, Seattle"), never coordinates — or whatever area you type instead.
+
+**Meal planning.** When you ask the AI to plan meals or suggest something to cook or buy, it receives each chosen meal's date, label, and calorie and macro target; how often you cook and your work-lunch setup; your store names, exclusions, allergies, and diet; the names of dishes you've rated; and recipe titles from the bundled catalog. It never receives your weight, food log, health data, or location. Importing a recipe sends the recipe text. Estimating grocery prices sends your store names and the items on your list. Planned meals, prepared food, purchases, and your stores' saved names and addresses stay on your device.
 
 - The app includes a built-in key so AI features work without setup. If you add your own Google Gemini API key in Settings, your key is used instead, and requests are made under your own Google account.
 - Requests go directly from your device to Google. They do not pass through any server of ours, and we never see the contents.
@@ -113,7 +115,7 @@ Steady only offers cycle tracking when your profile makes it relevant, and asks 
 | Face ID | Unlocking your private progress photos and, if you use it, your cycle log |
 | Photos (add only) | Saving a progress photo to your library when you choose to export one |
 | Calendar (write only) | Adding your planned workouts to your calendar as repeating events |
-| Location (while using the app) | Looking up local temperature and humidity for athlete-mode hydration targets. Never in the background, never stored |
+| Location (while using the app) | Looking up local temperature and humidity for athlete-mode hydration targets; finding restaurants or grocery stores near you when you ask. Never in the background, never stored (a store you choose keeps its name and address) |
 | Notifications | Local reminders you schedule yourself; no push notifications are sent from any server |
 
 Every one of these is optional. Denying any of them disables that feature and nothing else.

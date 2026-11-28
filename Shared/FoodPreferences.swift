@@ -24,7 +24,8 @@ struct FoodPreferences: Equatable {
     }
 
     init(plan: Plan) {
-        self.init(stores: plan.preferredStores, dislikes: plan.dislikedFoods)
+        // Allergies marked in meal planning are exclusions everywhere.
+        self.init(stores: plan.preferredStores, dislikes: plan.hardFoodExclusions)
     }
 
     var isEmpty: Bool { stores.isEmpty && dislikes.isEmpty }
@@ -62,6 +63,12 @@ struct FoodPreferences: Equatable {
         }
         guard !lines.isEmpty else { return "" }
         return "\n" + lines.joined(separator: "\n")
+    }
+
+    /// Exclusions only — for restaurant requests, where the user's grocery
+    /// stores have nothing to say about what's on a menu.
+    var exclusionsSection: String {
+        FoodPreferences(stores: [], dislikes: dislikes).promptSection
     }
 
     /// A short human summary for a settings row.
