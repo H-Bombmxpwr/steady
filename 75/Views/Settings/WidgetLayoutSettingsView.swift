@@ -8,6 +8,8 @@ struct WidgetLayoutSettingsView: View {
     @State private var choices: [WidgetSize: [WidgetMetric]] = [:]
     @State private var following: [WidgetSize: Bool] = [:]
     @State private var buttons: [WidgetSize: [WidgetAction]] = [:]
+    @State private var proteinTap: WidgetAction = WidgetLayout.proteinTap
+    @State private var proteinButtons: [WidgetAction] = WidgetLayout.proteinButtons
 
     private var tracked: [String] { plan.enabledGoals.map(\.rawValue) }
 
@@ -51,6 +53,7 @@ struct WidgetLayoutSettingsView: View {
                     }
                 }
             }
+            proteinSections
         }
         .themedForm()
         .navigationTitle("Widgets")
@@ -115,6 +118,72 @@ struct WidgetLayoutSettingsView: View {
             buttons[size] = next
             WidgetLayout.setButtons(next, for: size)
             WidgetCenter.shared.reloadAllTimelines()
+        } label: {
+            HStack {
+                Label(action.label, systemImage: action.icon).foregroundStyle(.primary)
+                Spacer()
+                if let index {
+                    Text("\(index + 1)")
+                        .font(.caption.bold())
+                        .frame(width: 22, height: 22)
+                        .background(Circle().fill(Theme.accent))
+                        .foregroundStyle(.white)
+                }
+            }
+        }
+        .disabled(index == nil && full)
+    }
+
+    // MARK: Protein widget
+
+    @ViewBuilder
+    private var proteinSections: some View {
+        Section {
+            Picker(selection: Binding(
+                get: { proteinTap },
+                set: { action in
+                    proteinTap = action
+                    WidgetLayout.proteinTap = action
+                    WidgetCenter.shared.reloadTimelines(ofKind: "ProteinWidget")
+                }
+            )) {
+                ForEach(WidgetLayout.proteinTapChoices) { action in
+                    Label(action.label, systemImage: action.icon).tag(action)
+                }
+            } label: {
+                Label("Tapping it opens", systemImage: "hand.tap")
+            }
+        } header: {
+            Text("Protein widget")
+        } footer: {
+            Text("Counts today's protein up to your target as you log food. This is where the small and Lock Screen sizes go when tapped.")
+        }
+
+        Section {
+            ForEach(WidgetAction.allCases) { action in
+                proteinButtonRow(action)
+            }
+        } header: {
+            Text("Protein widget — medium buttons")
+        } footer: {
+            Text("Pick \(WidgetLayout.proteinButtonCapacity), in the order they'll sit.")
+        }
+    }
+
+    private func proteinButtonRow(_ action: WidgetAction) -> some View {
+        let index = proteinButtons.firstIndex(of: action)
+        let full = proteinButtons.count >= WidgetLayout.proteinButtonCapacity
+        return Button {
+            var next = proteinButtons
+            if let index {
+                guard next.count > 1 else { return }
+                next.remove(at: index)
+            } else if !full {
+                next.append(action)
+            }
+            proteinButtons = next
+            WidgetLayout.setProteinButtons(next)
+            WidgetCenter.shared.reloadTimelines(ofKind: "ProteinWidget")
         } label: {
             HStack {
                 Label(action.label, systemImage: action.icon).foregroundStyle(.primary)

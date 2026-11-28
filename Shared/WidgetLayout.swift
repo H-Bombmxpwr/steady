@@ -166,3 +166,42 @@ extension WidgetLayout {
         }
     }
 }
+
+// MARK: - Protein widget
+
+/// Settings → Widgets → Protein widget: where a tap goes, and the medium
+/// size's two buttons. Separate from the Today widget's choices.
+extension WidgetLayout {
+    static let proteinButtonCapacity = 2
+    static let defaultProteinButtons: [WidgetAction] = [.logFood, .today]
+    /// Actions that can be the whole-widget tap — anything that opens a link.
+    static var proteinTapChoices: [WidgetAction] { WidgetAction.allCases.filter { $0.url != nil } }
+
+    private static let proteinTapKey = "widget.protein.tap"
+    private static let proteinButtonsKey = "widget.protein.buttons"
+
+    /// What tapping the small / lock-screen protein widget opens.
+    static var proteinTap: WidgetAction {
+        get {
+            let raw = UserDefaults(suiteName: appGroupID)?.string(forKey: proteinTapKey)
+            guard let action = raw.flatMap(WidgetAction.init(rawValue:)), action.url != nil else { return .logFood }
+            return action
+        }
+        set { UserDefaults(suiteName: appGroupID)?.set(newValue.rawValue, forKey: proteinTapKey) }
+    }
+
+    static var proteinButtons: [WidgetAction] {
+        let raw = UserDefaults(suiteName: appGroupID)?.stringArray(forKey: proteinButtonsKey) ?? []
+        let picked = raw.compactMap(WidgetAction.init(rawValue:))
+        return picked.isEmpty ? defaultProteinButtons : Array(picked.prefix(proteinButtonCapacity))
+    }
+
+    static func setProteinButtons(_ actions: [WidgetAction]) {
+        let store = UserDefaults(suiteName: appGroupID)
+        if actions.isEmpty {
+            store?.removeObject(forKey: proteinButtonsKey)
+        } else {
+            store?.set(actions.prefix(proteinButtonCapacity).map(\.rawValue), forKey: proteinButtonsKey)
+        }
+    }
+}

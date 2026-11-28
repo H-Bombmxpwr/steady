@@ -643,6 +643,7 @@ private func liveStat(_ icon: String, _ text: String, _ color: Color) -> some Vi
 struct FitnessWidgetsBundle: WidgetBundle {
     var body: some Widget {
         TodayWidget()
+        ProteinWidget()
         FitnessLiveActivity()
         ShoppingListWidget()
         ShoppingLiveActivity()
