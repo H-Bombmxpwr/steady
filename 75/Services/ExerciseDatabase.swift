@@ -9,8 +9,23 @@ struct Exercise: Codable, Identifiable, Hashable {
     let e: String?         // equipment
     let l: String?         // level
     let i: [String]        // instructions
+    let p: String?         // free-exercise-db id: where its photos live
+    let k: Int?            // how many photos (start / finish)
+    /// Built by this person rather than from the database.
+    var u: Bool? = nil
 
     var id: String { n }
+    var isCustom: Bool { u == true }
+
+    /// Start and finish photos from the free-exercise-db project (public
+    /// domain), fetched on first view and cached — bundling all ~1,700 would
+    /// add 50+ MB to the app.
+    var photoURLs: [URL] {
+        guard let p, let encoded = p.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else { return [] }
+        return (0..<(k ?? 0)).compactMap {
+            URL(string: "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/\(encoded)/\($0).jpg")
+        }
+    }
     var name: String { n }
     var muscles: String { m.map(\.capitalized).joined(separator: ", ") }
 

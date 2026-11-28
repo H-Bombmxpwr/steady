@@ -101,6 +101,9 @@ struct AthleteDashboardView: View {
                         .font(.headline)
                     }
                 }
+                ToolbarItem(placement: .principal) {
+                    StreakPill(stats: CalorieEngine.streakStats(plan: plan, targets: CalorieEngine.targets(profile: profile, plan: plan)))
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSettings = true } label: { Image(systemName: "gearshape") }
                 }

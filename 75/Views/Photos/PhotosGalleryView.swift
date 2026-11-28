@@ -16,7 +16,7 @@ struct PhotosGalleryView: View {
         plan.days
             .sorted(by: { $0.date < $1.date })
             .flatMap { d -> [PhotoItem] in
-                let dayNo = max(0, plan.startDate.days(to: d.date)) + 1
+                let dayNo = plan.startDate.days(to: d.date) + 1
                 return d.photos.map { PhotoItem(dayNumber: dayNo, date: d.date, filename: $0.filename) }
             }
     }
@@ -193,9 +193,15 @@ struct PhotosGalleryView: View {
 
 struct PhotoItem: Identifiable, Equatable {
     var id: String { filename }
+    /// From the plan's start; zero or less for photos backfilled from before it.
     let dayNumber: Int
     let date: Date
     let filename: String
+
+    /// "Day N", or the date for a photo from before the start.
+    var label: String {
+        dayNumber > 0 ? "Day \(dayNumber)" : date.formatted(.dateTime.month(.abbreviated).day())
+    }
 }
 
 private struct ThumbCell: View {
@@ -220,7 +226,7 @@ private struct ThumbCell: View {
             }
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("Day \(item.dayNumber)").font(.caption2).bold().foregroundStyle(.white)
+                Text(item.label).font(.caption2).bold().foregroundStyle(.white)
                 Text(item.date.formatted(date: .abbreviated, time: .omitted))
                     .font(.caption2).foregroundStyle(.white.opacity(0.9))
             }

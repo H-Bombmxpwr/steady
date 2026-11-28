@@ -30,6 +30,10 @@ struct WidgetSnapshot: Codable {
     var startingWeight: Double = 0   // to show pounds lost
     var carbs = 0                    // today's carbs (g)
     var workoutMinutes = 0           // today's logged workout minutes
+    /// The daily goals switched on (`DailyGoal` raw values), so widgets
+    /// default to what this person actually tracks. Optional so snapshots
+    /// cached before it existed still decode.
+    var trackedGoals: [String]? = nil
 
     static let key = "widget.snapshot"
 
@@ -107,6 +111,7 @@ extension WidgetSnapshot {
         s.startingWeight = plan.startingWeight
         s.carbs = Int((today?.totalFacts.carbsGrams ?? 0).rounded())
         s.workoutMinutes = today?.workouts.reduce(0) { $0 + $1.minutes } ?? 0
+        s.trackedGoals = plan.enabledGoals.map(\.rawValue)
         return s
     }
 }

@@ -20,6 +20,11 @@ struct TodaySnapshot {
     var startingWeight: Double = 0
     var carbs = 0
     var workoutMinutes = 0
+    var trackedGoals: [String]?
+
+    func metrics(_ size: WidgetSize) -> [WidgetMetric] {
+        WidgetLayout.metrics(for: size, trackedGoals: trackedGoals)
+    }
 
     var caloriesLeft: Int { calorieBudget - caloriesEaten }
     var weightLost: Double { max(0, startingWeight - currentWeight) }
@@ -47,6 +52,7 @@ struct TodaySnapshot {
         snapshot.goalDate = cached.goalDate
         snapshot.currentWeight = cached.currentWeight
         snapshot.startingWeight = cached.startingWeight
+        snapshot.trackedGoals = cached.trackedGoals
 
         // Trust the cached totals only if the cache belongs to the same day
         // this entry renders on; if the app hasn't run since midnight, show
@@ -328,20 +334,25 @@ struct TodayWidgetView: View {
     private var smallView: some View {
         VStack(spacing: 8) {
             StreakBadge(streak: s.streak)
+            let metric = s.metrics(.small).first ?? .calories
+            let shown = value(metric)
             ZStack {
                 Circle().stroke(.white.opacity(0.12), lineWidth: 8)
                 Circle()
-                    .trim(from: 0, to: min(1, Double(s.caloriesEaten) / Double(max(1, s.calorieBudget))))
-                    .stroke(s.caloriesLeft < 0 ? AnyShapeStyle(bad) : AnyShapeStyle(gradient),
+                    .trim(from: 0, to: min(1, shown.progress ?? 0))
+                    .stroke(shown.bad ? AnyShapeStyle(bad) : AnyShapeStyle(gradient),
                             style: StrokeStyle(lineWidth: 8, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 VStack(spacing: 0) {
-                    Text("\(abs(s.caloriesLeft))")
+                    Text(shown.headline)
                         .font(.system(.title3, design: .rounded).bold())
-                    Text(s.caloriesLeft >= 0 ? "left" : "over")
+                        .minimumScaleFactor(0.6)
+                        .lineLimit(1)
+                    Text(shown.caption)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
+                .padding(.horizontal, 6)
             }
         }
         .containerBackground(for: .widget) { widgetBackground }
@@ -356,28 +367,101 @@ struct TodayWidgetView: View {
             }
 
             HStack(spacing: 0) {
-                statColumn("fork.knife", "Cal",
-                           consumed: s.caloriesEaten, total: s.calorieBudget, overIsBad: true)
-                statColumn("bolt.fill", "Protein",
-                           consumed: s.protein, total: s.proteinTarget)
-                statColumn("drop.fill", "Water",
-                           consumed: s.waterOz, total: s.waterGoal)
+                ForEach(s.metrics(.medium)) { metric in
+                    metricColumn(metric)
+                }
             }
 
             HStack(spacing: 8) {
-                Link(destination: URL(string: "seventyfive://log-food")!) {
-                    actionLabel("fork.knife", "Food", accent, wide: true)
+                ForEach(WidgetLayout.buttons(for: .medium)) { action in
+                    actionButton(action, short: true)
                 }
-                Link(destination: URL(string: "seventyfive://today")!) {
-                    actionLabel("square.and.pencil", "Today", .orange, wide: true)
-                }
-                Button(intent: LogWaterIntent()) {
-                    actionLabel("drop.fill", "+\(s.waterStep)oz", accent2, wide: true)
-                }
-                .buttonStyle(.plain)
             }
         }
         .containerBackground(for: .widget) { widgetBackground }
+    }
+
+    /// One metric, however it's best shown: progress toward a target where
+    /// there is one, a plain value where there isn't.
+    private struct Shown {
+        var headline: String
+        var caption: String
+        var progress: Double?
+        var bad = false
+    }
+
+    private func value(_ metric: WidgetMetric) -> Shown {
+        switch metric {
+        case .calories:
+            return Shown(headline: "\(abs(s.caloriesLeft))", caption: s.caloriesLeft >= 0 ? "cal left" : "cal over",
+                         progress: Double(s.caloriesEaten) / Double(max(1, s.calorieBudget)),
+                         bad: s.caloriesLeft < 0)
+        case .protein:
+            return Shown(headline: "\(s.protein)g", caption: "of \(s.proteinTarget)g protein",
+                         progress: Double(s.protein) / Double(max(1, s.proteinTarget)))
+        case .water:
+            return Shown(headline: "\(s.waterOz)oz", caption: "of \(s.waterGoal)oz water",
+                         progress: Double(s.waterOz) / Double(max(1, s.waterGoal)))
+        case .carbs:
+            return Shown(headline: "\(s.carbs)g", caption: "carbs", progress: nil)
+        case .workout:
+            return Shown(headline: s.workoutMinutes > 0 ? "\(s.workoutMinutes)m" : "Rest",
+                         caption: s.workoutMinutes > 0 ? "worked out" : "no workout yet",
+                         progress: s.workoutMinutes > 0 ? 1 : 0)
+        case .weight:
+            return Shown(headline: s.currentWeight > 0 ? "\(Int(s.currentWeight.rounded()))" : "—",
+                         caption: s.weightLost >= 0.1 ? "lb · ↓\(String(format: "%.1f", s.weightLost))" : "lb",
+                         progress: nil)
+        }
+    }
+
+    @ViewBuilder
+    private func metricColumn(_ metric: WidgetMetric) -> some View {
+        switch metric {
+        case .calories:
+            statColumn(metric.icon, "Cal", consumed: s.caloriesEaten, total: s.calorieBudget, overIsBad: true)
+        case .protein:
+            statColumn(metric.icon, "Protein", consumed: s.protein, total: s.proteinTarget)
+        case .water:
+            statColumn(metric.icon, "Water", consumed: s.waterOz, total: s.waterGoal)
+        default:
+            let shown = value(metric)
+            VStack(spacing: 2) {
+                HStack(spacing: 3) {
+                    Image(systemName: metric.icon)
+                    Text(metric.label)
+                }
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                Text(shown.headline)
+                    .font(.system(.subheadline, design: .rounded).bold())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    @ViewBuilder
+    private func largeRow(_ metric: WidgetMetric) -> some View {
+        switch metric {
+        case .calories:
+            RatioRow(icon: metric.icon, label: "Calories",
+                     consumed: s.caloriesEaten, total: s.calorieBudget, overIsBad: true)
+        case .protein:
+            RatioRow(icon: metric.icon, label: "Protein", consumed: s.protein, total: s.proteinTarget)
+        case .water:
+            RatioRow(icon: metric.icon, label: "Water", consumed: s.waterOz, total: s.waterGoal)
+        case .weight:
+            InfoRow(icon: metric.icon, label: "Weight",
+                    value: s.currentWeight > 0 ? "\(Int(s.currentWeight.rounded())) lb" : "—",
+                    note: s.weightLost >= 0.1 ? "↓\(String(format: "%.1f", s.weightLost)) lb" : nil)
+        case .carbs:
+            InfoRow(icon: metric.icon, label: "Carbs", value: "\(s.carbs) g")
+        case .workout:
+            InfoRow(icon: metric.icon, label: "Workout",
+                    value: s.workoutMinutes > 0 ? "\(s.workoutMinutes) min" : "Rest")
+        }
     }
 
     /// icon + label with the consumed/total value right underneath.
@@ -414,19 +498,9 @@ struct TodayWidgetView: View {
             }
 
             VStack(spacing: 8) {
-                RatioRow(icon: "fork.knife", label: "Calories",
-                         consumed: s.caloriesEaten, total: s.calorieBudget, overIsBad: true)
-                RatioRow(icon: "bolt.fill", label: "Protein",
-                         consumed: s.protein, total: s.proteinTarget)
-                RatioRow(icon: "drop.fill", label: "Water",
-                         consumed: s.waterOz, total: s.waterGoal)
-                Divider().overlay(.white.opacity(0.12))
-                InfoRow(icon: "scalemass.fill", label: "Weight",
-                        value: s.currentWeight > 0 ? "\(Int(s.currentWeight.rounded())) lb" : "—",
-                        note: s.weightLost >= 0.1 ? "↓\(String(format: "%.1f", s.weightLost)) lb" : nil)
-                InfoRow(icon: "laurel.leading", label: "Carbs", value: "\(s.carbs) g")
-                InfoRow(icon: "figure.run", label: "Workout",
-                        value: s.workoutMinutes > 0 ? "\(s.workoutMinutes) min" : "Rest")
+                ForEach(s.metrics(.large)) { metric in
+                    largeRow(metric)
+                }
             }
             .padding(12)
             .background(RoundedRectangle(cornerRadius: 14).fill(.white.opacity(0.06)))
@@ -434,19 +508,34 @@ struct TodayWidgetView: View {
             Spacer(minLength: 0)
 
             HStack(spacing: 10) {
-                Link(destination: URL(string: "seventyfive://log-food")!) {
-                    actionLabel("fork.knife", "Log food", accent, wide: true)
+                ForEach(WidgetLayout.buttons(for: .large)) { action in
+                    actionButton(action, short: false)
                 }
-                Link(destination: URL(string: "seventyfive://today")!) {
-                    actionLabel("square.and.pencil", "Today", .orange, wide: true)
-                }
-                Button(intent: LogWaterIntent()) {
-                    actionLabel("drop.fill", "+\(s.waterStep) oz", accent2, wide: true)
-                }
-                .buttonStyle(.plain)
             }
         }
         .containerBackground(for: .widget) { widgetBackground }
+    }
+
+    /// A button from Settings → Widgets: water logs in place, the rest open
+    /// the app where they say.
+    @ViewBuilder
+    private func actionButton(_ action: WidgetAction, short: Bool) -> some View {
+        let tint: Color = switch action {
+        case .logFood: accent
+        case .logWater: accent2
+        case .today: .orange
+        default: accent
+        }
+        if action == .logWater {
+            Button(intent: LogWaterIntent()) {
+                actionLabel(action.icon, short ? "+\(s.waterStep)oz" : "+\(s.waterStep) oz", tint, wide: true)
+            }
+            .buttonStyle(.plain)
+        } else if let url = action.url {
+            Link(destination: url) {
+                actionLabel(action.icon, short ? action.shortLabel : action.label, tint, wide: true)
+            }
+        }
     }
 
     private func actionLabel(_ icon: String, _ text: String, _ color: Color, wide: Bool = false) -> some View {
@@ -473,7 +562,7 @@ struct TodayWidget: Widget {
             TodayWidgetView(entry: entry)
         }
         .configurationDisplayName("Today's Goals")
-        .description("Streak, calories, protein, and water — with one-tap logging.")
+        .description("Your streak and the goals you pick in Settings → Widgets — with one-tap logging.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge,
                             .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }

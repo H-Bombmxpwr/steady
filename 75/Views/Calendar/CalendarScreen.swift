@@ -91,8 +91,11 @@ struct CalendarScreen: View {
         }
     }
 
+    /// "Day N" from the start date; days backfilled from before it are
+    /// just "Before you started".
     func formattedDayNumber(for date: Date) -> String {
-        "Day \(max(0, plan.startDate.days(to: date)) + 1)"
+        let n = plan.startDate.days(to: date)
+        return n < 0 ? "Before you started" : "Day \(n + 1)"
     }
 }
 
@@ -100,8 +103,9 @@ struct CalendarScreen: View {
 
 /// One month of tappable day cells. Logged days show a small accent dot
 /// under the number; today wears an outlined ring; the selected day is a
-/// filled gradient circle. Days outside the plan (before start / future)
-/// are dimmed and untappable.
+/// filled gradient circle. Any past day can be opened — including ones
+/// from before the app was installed, to backfill. Only the future is
+/// dimmed and untappable.
 private struct MonthGrid: View {
     var plan: Plan
     @Binding var selected: Date
@@ -120,8 +124,11 @@ private struct MonthGrid: View {
 
     private var today: Date { cal.startOfDay(for: Date()) }
 
+    /// Back to the earlier of your history or `Plan.backfillYears` ago.
     private var canGoBack: Bool {
-        month > cal.date(from: cal.dateComponents([.year, .month], from: plan.startDate))!
+        let limit = min(plan.historyStart,
+                        cal.date(byAdding: .year, value: -Plan.backfillYears, to: today)!)
+        return month > cal.date(from: cal.dateComponents([.year, .month], from: limit))!
     }
     private var canGoForward: Bool {
         cal.date(byAdding: .month, value: 1, to: month)! <= today
@@ -195,7 +202,7 @@ private struct MonthGrid: View {
 
     @ViewBuilder
     private func dayCell(_ date: Date) -> some View {
-        let inRange = date >= plan.startDate && date <= today
+        let inRange = date <= today
         let isSelected = cal.isDate(date, inSameDayAs: selected)
         let isToday = cal.isDate(date, inSameDayAs: today)
         let isLogged = loggedDays.contains(date)

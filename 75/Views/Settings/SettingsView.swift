@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 import SwiftData
 import UserNotifications
 import UniformTypeIdentifiers
@@ -162,7 +163,13 @@ struct SettingsView: View {
                     ForEach(DailyGoal.allCases) { goal in
                         Toggle(isOn: Binding(
                             get: { plan.tracks(goal) },
-                            set: { plan.setTracking(goal, $0) }
+                            set: {
+                                plan.setTracking(goal, $0)
+                                // Widgets that follow the goals follow this too.
+                                let day = plan.days.first { Calendar.current.isDateInToday($0.date) }
+                                WidgetSnapshot.build(plan: plan, profile: profile, today: day).save()
+                                WidgetCenter.shared.reloadAllTimelines()
+                            }
                         )) {
                             Label {
                                 VStack(alignment: .leading, spacing: 1) {
@@ -180,6 +187,17 @@ struct SettingsView: View {
                     Text("Daily Goals")
                 } footer: {
                     Text("Pick the goals that matter to you. Your daily score, streak, and what friends see only count the ones that are on.")
+                }
+
+                // --- What the home-screen widgets show
+                Section {
+                    NavigationLink {
+                        WidgetLayoutSettingsView(plan: plan)
+                    } label: {
+                        Label("Widgets", systemImage: "square.grid.2x2")
+                    }
+                } footer: {
+                    Text("Choose what the small, medium, and large widgets show.")
                 }
 
                 // --- Daily targets

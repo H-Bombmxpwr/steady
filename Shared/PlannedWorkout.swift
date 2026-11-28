@@ -226,4 +226,11 @@ struct TrainingSession: Identifiable, Hashable {
     /// Already-finished work can't be un-done by skipping it — the calories
     /// were spent. Only what's still ahead can be called off.
     var canBeSkipped: Bool { origin != .logged }
+
+    /// The same session, marked done.
+    var asCompleted: TrainingSession {
+        TrainingSession(id: id, name: name, minutes: minutes, hour: hour, minute: minute,
+                        category: category, intensity: intensity, details: details, tss: tss,
+                        distanceMiles: distanceMiles, origin: origin, completed: true, skipKey: skipKey)
+    }
 }

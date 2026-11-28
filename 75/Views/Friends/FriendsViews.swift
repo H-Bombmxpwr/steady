@@ -151,6 +151,7 @@ struct FriendsCard: View {
             }
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("friends.card")
     }
 }
 
@@ -209,6 +210,11 @@ struct FriendsView: View {
                               message: Text("Let's keep each other on track — tap to add me as a friend on Steady.")) {
                         Label("Invite a friend", systemImage: "person.crop.circle.badge.plus")
                     }
+                } else if social.lastError != nil {
+                    Label("Your invite link isn't available yet — see the note above. You can still accept a friend's invite.",
+                          systemImage: "link.badge.plus")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.textDim)
                 } else {
                     HStack {
                         ProgressView()

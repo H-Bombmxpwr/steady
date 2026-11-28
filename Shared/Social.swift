@@ -56,7 +56,7 @@ struct FriendStatus: Codable, Equatable {
         let base = CalorieEngine.targets(profile: profile, plan: plan)
         for offset in 0..<historyDays {
             guard let date = cal.date(byAdding: .day, value: -offset, to: today),
-                  date >= plan.startDate else { break }
+                  date >= plan.historyStart else { break }
             // An unlogged day scores zero rather than "nothing asked".
             guard let day = byDate[date], day.hasActivity else {
                 history[DayKey.string(date)] = 0

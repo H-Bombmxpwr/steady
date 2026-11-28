@@ -337,6 +337,7 @@ struct WorkoutDetailView: View {
     @Bindable var preset: WorkoutPreset
 
     @State private var showExercisePicker = false
+    @State private var showLevelUp = false
     @State private var scheduleWeekday = 2
     @State private var scheduleTime = Calendar.current.date(from: DateComponents(hour: 7, minute: 0))!
     @State private var scheduledConfirm: String?
@@ -385,6 +386,14 @@ struct WorkoutDetailView: View {
                 } label: {
                     Label("Add Exercise", systemImage: "plus.circle.fill")
                 }
+                if !preset.exercises.isEmpty {
+                    Button {
+                        showLevelUp = true
+                    } label: {
+                        Label("Level Up — progressive overload", systemImage: "arrow.up.right.circle.fill")
+                    }
+                    .accessibilityIdentifier("workout.levelUp")
+                }
             } header: {
                 Text("Exercises")
             } footer: {
@@ -426,12 +435,16 @@ struct WorkoutDetailView: View {
         .navigationTitle(preset.name)
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showExercisePicker) {
-            ExercisePickerView { exercise in
+            ExercisePickerView(plan: plan) { exercise in
                 let next = (preset.exercises.map(\.orderIndex).max() ?? -1) + 1
                 preset.exercises.append(PresetExercise(name: exercise.name, orderIndex: next))
                 try? context.save()
             }
             .themedRoot()
+        }
+        .sheet(isPresented: $showLevelUp) {
+            NavigationStack { LevelUpView(plan: plan, preset: preset) }
+                .themedRoot()
         }
         .onAppear { if nameOnEntry == nil { nameOnEntry = preset.name } }
         .onDisappear {
@@ -451,18 +464,62 @@ struct WorkoutDetailView: View {
 
 struct ExercisePickerView: View {
     @Environment(\.dismiss) private var dismiss
+    var plan: Plan
     let onPick: (Exercise) -> Void
 
     @State private var query = ""
     @State private var muscle: String?
+    @State private var building = false
 
     private var results: [Exercise] {
         ExerciseDatabase.shared.search(query, muscle: muscle)
     }
 
+    /// Exercises this person built, filtered the same way as the database.
+    private var custom: [Exercise] {
+        let tokens = query.lowercased().split(separator: " ").map(String.init)
+        return plan.customExercises
+            .map(\.asExercise)
+            .filter { ex in muscle.map { ex.m.contains($0) } ?? true }
+            .filter { ex in tokens.allSatisfy { ex.name.lowercased().contains($0) } }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
     var body: some View {
         NavigationStack {
             List {
+                // Not in the database? Build it — always one tap away, and
+                // the obvious next step when a search comes up empty.
+                Section {
+                    Button {
+                        building = true
+                    } label: {
+                        Label(query.trimmingCharacters(in: .whitespaces).isEmpty
+                              ? "Build your own exercise"
+                              : "Create “\(query.trimmingCharacters(in: .whitespaces))”",
+                              systemImage: "plus.square.dashed")
+                    }
+                    .accessibilityIdentifier("exercise.create")
+                } footer: {
+                    if results.isEmpty && custom.isEmpty && !query.isEmpty {
+                        Text("No matches in the 870+ exercise database. Build it yourself — it'll work everywhere the others do, history included.")
+                    }
+                }
+                if !custom.isEmpty {
+                    Section("Your Exercises") {
+                        ForEach(custom) { ex in
+                            Button {
+                                onPick(ex)
+                                dismiss()
+                            } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(ex.name).foregroundStyle(.primary).lineLimit(2)
+                                    Text(ex.detail).font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
                 ForEach(results) { ex in
                     Button {
                         onPick(ex)
@@ -478,6 +535,12 @@ struct ExercisePickerView: View {
             .themedForm()
             .navigationTitle("Add Exercise")
             .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(isPresented: $building) {
+                CustomExerciseFormView(plan: plan, initialName: query.trimmingCharacters(in: .whitespaces)) { ex in
+                    onPick(ex)
+                    dismiss()
+                }
+            }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
                         prompt: "Search exercises (e.g. squat)")
             .toolbar {
@@ -507,7 +570,8 @@ struct PresetExerciseEditor: View {
     var plan: Plan
     @Bindable var exercise: PresetExercise
 
-    private var dbEntry: Exercise? { ExerciseDatabase.shared.byName(exercise.name) }
+    private var dbEntry: Exercise? { plan.exercise(named: exercise.name) }
+    private var custom: CustomExercise? { plan.customExercise(named: exercise.name) }
 
     var body: some View {
         Form {
@@ -525,10 +589,20 @@ struct PresetExerciseEditor: View {
                 }
             }
 
+            ProgressionSection(plan: plan, exercise: exercise)
+
             ExerciseHistorySection(plan: plan, exerciseName: exercise.name)
 
             if let db = dbEntry {
-                Section("How To — \(db.muscles)") {
+                Section {
+                    if let photo = custom?.photo, let image = UIImage(data: photo) {
+                        Image(uiImage: image)
+                            .resizable().scaledToFit()
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                            .accessibilityLabel("Photo of \(db.name)")
+                    } else {
+                        ExercisePhotosView(exercise: db)
+                    }
                     ForEach(Array(db.i.enumerated()), id: \.offset) { i, step in
                         HStack(alignment: .top, spacing: 8) {
                             Text("\(i + 1).").bold().foregroundStyle(Theme.accent)
@@ -536,6 +610,15 @@ struct PresetExerciseEditor: View {
                         }
                         .font(.footnote)
                     }
+                    if let custom {
+                        NavigationLink {
+                            CustomExerciseFormView(plan: plan, existing: custom)
+                        } label: {
+                            Label("Edit exercise", systemImage: "pencil")
+                        }
+                    }
+                } header: {
+                    Text(db.muscles.isEmpty ? "How To" : "How To — \(db.muscles)")
                 }
             }
         }

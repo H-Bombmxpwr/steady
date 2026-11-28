@@ -12,13 +12,13 @@ struct CompareView: View {
                 FullscreenImage(filename: left.filename)
                     .tag(0)
                     .overlay(alignment: .topLeading) {
-                        label("Day \(left.dayNumber)")
+                        label(left.label)
                     }
 
                 FullscreenImage(filename: right.filename)
                     .tag(1)
                     .overlay(alignment: .topTrailing) {
-                        label("Day \(right.dayNumber)")
+                        label(right.label)
                     }
             }
             .tabViewStyle(.page(indexDisplayMode: .automatic))

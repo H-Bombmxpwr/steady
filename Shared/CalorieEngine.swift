@@ -322,14 +322,15 @@ enum CalorieEngine {
         if met(cursor) { streak += 1 }
         while true {
             guard let prev = cal.date(byAdding: .day, value: -1, to: cursor) else { break }
-            if prev < plan.startDate { break }
+            if prev < plan.historyStart { break }
             if met(prev) { streak += 1; cursor = prev } else { break }
         }
 
         // Consistency: met days / elapsed days (excluding today unless met)
-        let elapsed = max(1, plan.startDate.days(to: today) + 1)
+        let start = plan.historyStart
+        let elapsed = max(1, start.days(to: today) + 1)
         var metCount = 0
-        var d = plan.startDate
+        var d = start
         while d <= today {
             if met(d) { metCount += 1 }
             d = cal.date(byAdding: .day, value: 1, to: d) ?? today.addingTimeInterval(1)
@@ -373,7 +374,7 @@ enum CalorieEngine {
         return WeeklyInsight(avgCalories: avgCal,
                              calorieBudget: targets.calories,
                              daysMet: daysMet,
-                             daysApplicable: min(7, plan.startDate.days(to: today) + 1),
+                             daysApplicable: min(7, plan.historyStart.days(to: today) + 1),
                              trendDelta7d: delta,
                              suggestion: suggestion)
     }

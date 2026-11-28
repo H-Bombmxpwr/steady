@@ -150,7 +150,7 @@ struct WorkoutFormView: View {
         .keyboardDoneButton()
         .navigationTitle("Add Workout")
         .sheet(isPresented: $showExercisePicker) {
-            ExercisePickerView { exercise in
+            ExercisePickerView(plan: plan) { exercise in
                 entries.append(ExerciseEntry(
                     name: exercise.name,
                     sets: (0..<3).map { _ in SetEntry(reps: 10, weight: nil) }))

@@ -55,7 +55,7 @@ struct StatsView: View {
         case .month:   return (cal.date(byAdding: .day, value: -29, to: end)!, end)
         case .quarter: return (cal.date(byAdding: .day, value: -89, to: end)!, end)
         case .ytd:     return (cal.date(from: cal.dateComponents([.year], from: end))!, end)
-        case .all:     return (plan.startDate, end)
+        case .all:     return (plan.historyStart, end)
         case .custom:  return (cal.startOfDay(for: customStart), cal.startOfDay(for: customEnd))
         }
     }
@@ -149,7 +149,7 @@ struct StatsView: View {
             .pickerStyle(.segmented)
             if range == .custom {
                 HStack {
-                    DatePicker("From", selection: $customStart, in: plan.startDate...Date(), displayedComponents: .date)
+                    DatePicker("From", selection: $customStart, in: plan.historyStart...Date(), displayedComponents: .date)
                         .labelsHidden()
                     Text("–").foregroundStyle(Theme.textDim)
                     DatePicker("To", selection: $customEnd, in: customStart...Date(), displayedComponents: .date)

@@ -78,6 +78,9 @@ final class SocialService {
     var lastError: String?
     /// A friend's invite that arrived before this person set up a profile.
     var pendingInvite: CKShare.Metadata?
+    /// The outcome of opening an invite link, shown as an alert so it's
+    /// never silent: who you're now friends with, or exactly what failed.
+    var inviteResult: String?
 
     var unreadCount: Int {
         let seen = defaults.object(forKey: Keys.seenInbox) as? Date ?? .distantPast
@@ -95,6 +98,11 @@ final class SocialService {
     /// What we last uploaded, so an unchanged day isn't re-sent.
     @ObservationIgnored private var lastPublished: FriendStatus?
     @ObservationIgnored private var photoDirty = false
+    /// Friends whose invite we accepted but who don't have our link yet.
+    @ObservationIgnored private var pendingHandshakes: Set<String> {
+        get { Set(defaults.stringArray(forKey: "social.handshakes.pending") ?? []) }
+        set { defaults.set(Array(newValue), forKey: "social.handshakes.pending") }
+    }
 
     private init() {
         defaults.register(defaults: [
@@ -135,32 +143,45 @@ final class SocialService {
         saveCache()
     }
 
-    /// Idempotent: safe to call on every launch.
+    /// Idempotent: safe to call on every launch. Three independent stages,
+    /// so a problem in one never blocks the others:
+    /// 1. **Identity** (signed into iCloud) — all that's needed to accept
+    ///    invites, see friends, and send cheers.
+    /// 2. **Hosting** (your zone + invite link) — writes to *your* iCloud, so
+    ///    it fails when your storage is full; friends just can't see you yet.
+    /// 3. **Subscriptions** (push) — without them, friends update on refresh.
     func setUp() async {
         guard enabled else { return }
-        do {
-            let status = try await container.accountStatus()
-            accountAvailable = status == .available
-            guard status == .available else {
-                lastError = "Sign in to iCloud in Settings to use Friends."
+        var problem: String?
+        if myID == nil {
+            do {
+                let status = try await container.accountStatus()
+                accountAvailable = status == .available
+                guard status == .available else {
+                    lastError = "Sign in to iCloud in Settings to use Friends."
+                    return
+                }
+                myID = try await container.userRecordID().recordName
+            } catch {
+                lastError = Self.describe(error, during: "connecting to iCloud")
                 return
             }
-            myID = try await container.userRecordID().recordName
-            _ = try await privateDB.modifyRecordZones(saving: [CKRecordZone(zoneID: Self.zoneID)], deleting: [])
-            shareURL = try await ensureShare().url
-            setUpDone = true
-            lastError = nil
-        } catch {
-            lastError = Self.describe(error, during: "setting up your invite link")
-            return
         }
-        // Pushes are a nicety: without them friends still update on refresh,
-        // so a subscription problem must not take the invite link down too.
+        if !setUpDone {
+            do {
+                _ = try await privateDB.modifyRecordZones(saving: [CKRecordZone(zoneID: Self.zoneID)], deleting: [])
+                shareURL = try await ensureShare().url
+                setUpDone = true
+            } catch {
+                problem = Self.describe(error, during: "setting up your invite link")
+            }
+        }
         do {
             try await ensureSubscriptions()
         } catch {
-            lastError = Self.describe(error, during: "turning on friend notifications")
+            problem = problem ?? Self.describe(error, during: "turning on friend notifications")
         }
+        lastError = problem
     }
 
     private func ensureShare() async throws -> CKShare {
@@ -249,7 +270,7 @@ final class SocialService {
     func publish(plan: Plan, profile: UserProfile) async {
         guard enabled else { return }
         if !setUpDone { await setUp() }
-        guard setUpDone, let myID else { return }
+        guard setUpDone, let myID else { return }   // can't host (e.g. storage full)
         let status = FriendStatus.build(plan: plan, profile: profile, name: name,
                                         shareGoals: defaults.bool(forKey: Keys.shareGoals),
                                         shareStreak: defaults.bool(forKey: Keys.shareStreak))
@@ -299,18 +320,39 @@ final class SocialService {
     /// notifications for anything worth one.
     func refresh() async {
         guard enabled, !refreshing else { return }
-        if !setUpDone { await setUp() }
-        guard setUpDone, let myID else { return }
+        // Seeing friends needs only an iCloud identity, not a working invite
+        // link of your own.
+        if myID == nil || !setUpDone { await setUp() }
+        guard let myID else { return }
         refreshing = true
         defer { refreshing = false }
 
         do {
             await processHandshakes(myID: myID)
+            if let shareURL {
+                for ownerID in pendingHandshakes {
+                    if (try? await sendHandshake(to: ownerID, myID: myID, shareURL: shareURL)) != nil {
+                        pendingHandshakes.remove(ownerID)
+                    }
+                }
+            }
 
             var fetched: [Friend] = []
             var allChallenges: [Challenge] = []
             for zone in try await sharedDB.allRecordZones() where zone.zoneID.ownerName != myID {
                 let records = try await allRecords(in: zone.zoneID, of: sharedDB)
+                // A friend who hasn't published yet still shows up, by the
+                // name on their iCloud share, rather than not at all.
+                if !records.contains(where: { $0.recordType == RecordType.status }),
+                   let share = records.compactMap({ $0 as? CKShare }).first {
+                    let person = share.owner.userIdentity.nameComponents
+                    let name = person.map { PersonNameComponentsFormatter.localizedString(from: $0, style: .short) }
+                    fetched.append(Friend(id: zone.zoneID.ownerName,
+                                          status: FriendStatus(name: (name?.isEmpty == false ? name! : "Friend"),
+                                                               day: "", goals: [], streak: nil,
+                                                               history: [:], updatedAt: .distantPast),
+                                          photo: nil, zoneName: zone.zoneID.zoneName))
+                }
                 for record in records {
                     switch record.recordType {
                     case RecordType.status:
@@ -410,19 +452,51 @@ final class SocialService {
             pendingInvite = metadata   // Friends shows the profile setup first
             return
         }
-        if !setUpDone { await setUp() }
-        guard let myID, let shareURL else { return }
+        print("[Friends] invite opened: participantStatus=\(metadata.participantStatus.rawValue)")
+        if myID == nil || !setUpDone { await setUp() }
+        guard let myID else {
+            inviteResult = lastError ?? "Couldn't reach iCloud to accept this invite. Try opening the link again."
+            return
+        }
         let ownerID = metadata.ownerIdentity.userRecordID?.recordName
-        guard ownerID != myID else { return }   // opened my own link
+        let ownerName = metadata.ownerIdentity.nameComponents
+            .map { PersonNameComponentsFormatter.localizedString(from: $0, style: .short) }
+            .flatMap { $0.isEmpty ? nil : $0 } ?? "your friend"
+        guard ownerID != myID else {
+            inviteResult = "That's your own invite link — send it to a friend to add them."
+            return
+        }
         do {
+            // Accepting needs nothing of ours — not even a working invite
+            // link — so it always happens first.
             if metadata.participantStatus != .accepted {
                 _ = try await container.accept(metadata)
             }
-            if let ownerID { try await sendHandshake(to: ownerID, myID: myID, shareURL: shareURL) }
-            await refresh()
         } catch {
-            lastError = Self.describe(error)
+            let message = Self.describe(error, during: "accepting the invite")
+            lastError = message
+            inviteResult = message
+            return
         }
+        // The mutual half: send them our link so they see us too. Without a
+        // link (storage full, say) they'll get it on a later refresh.
+        if let ownerID {
+            if let shareURL {
+                do {
+                    try await sendHandshake(to: ownerID, myID: myID, shareURL: shareURL)
+                    pendingHandshakes.remove(ownerID)
+                } catch {
+                    pendingHandshakes.insert(ownerID)
+                    lastError = Self.describe(error, during: "sharing back with your friend")
+                }
+            } else {
+                pendingHandshakes.insert(ownerID)
+            }
+        }
+        await refresh()
+        inviteResult = friends.contains { $0.id == ownerID }
+            ? "You and \(ownerName) are now friends. 🎉"
+            : "Invite accepted — \(ownerName) will show up in Friends as soon as their app syncs."
     }
 
     private func sendHandshake(to ownerID: String, myID: String, shareURL: URL) async throws {
@@ -627,7 +701,8 @@ final class SocialService {
         switch ck.code {
         case .notAuthenticated: return "Sign in to iCloud in Settings to use Friends."
         case .networkUnavailable, .networkFailure: return "You're offline — friends will update when you're back."
-        case .quotaExceeded: return "Your iCloud storage is full."
+        case .quotaExceeded:
+            return "Your iCloud storage is full, so friends can't see your goals yet. You can still see friends who invite you — free up some iCloud space to share yours."
         default:
             // Partial failures hide the real reason one level down.
             let inner = (ck.partialErrorsByItemID?.values.first as? CKError) ?? ck

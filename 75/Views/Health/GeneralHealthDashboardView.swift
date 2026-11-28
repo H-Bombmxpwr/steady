@@ -48,8 +48,6 @@ struct GeneralHealthDashboardView: View {
 
                     WeightTrendCard(plan: plan)
 
-                    StreakCard(stats: CalorieEngine.streakStats(plan: plan, targets: targets))
-
                     InsightCard(insight: CalorieEngine.weeklyInsight(plan: plan, targets: targets))
 
                     NavigationLink(value: today) {
@@ -79,6 +77,9 @@ struct GeneralHealthDashboardView: View {
                         }
                         .font(.headline)
                     }
+                }
+                ToolbarItem(placement: .principal) {
+                    StreakPill(stats: CalorieEngine.streakStats(plan: plan, targets: CalorieEngine.targets(profile: profile, plan: plan)))
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSettings = true } label: { Image(systemName: "gearshape") }

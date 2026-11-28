@@ -24,7 +24,8 @@ final class PersistenceController {
             PlannedWorkout.self,
             SweatTest.self,
             CycleEntry.self,
-            MealSlot.self
+            MealSlot.self,
+            CustomExercise.self
         ])
         // `.none` matters: with the iCloud entitlement (for Friends), SwiftData
         // would otherwise try to mirror the whole store to CloudKit. The

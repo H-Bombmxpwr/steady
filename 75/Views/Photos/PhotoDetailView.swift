@@ -24,7 +24,7 @@ struct PhotoDetailView: View {
             }
             .tabViewStyle(.page(indexDisplayMode: .automatic))
             .background(Color.black.ignoresSafeArea())
-            .navigationTitle("Day \(items[index].dayNumber)")
+            .navigationTitle(items[index].label)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

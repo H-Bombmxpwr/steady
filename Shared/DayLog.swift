@@ -354,6 +354,9 @@ final class WorkoutLog {
     /// HealthKit workout UUID when this log was imported from Health
     /// (Apple Watch, Garmin…) — the dedupe key so re-imports are no-ops.
     var healthKitID: String? = nil
+    /// Set when this log came from checking off a scheduled session (its
+    /// `TrainingSession.skipKey`), so unchecking removes exactly this one.
+    var scheduledKey: String? = nil
     @Relationship(deleteRule: .cascade) var sets: [SetLog] = []
 
     init(name: String, minutes: Int, outdoor: Bool = false,
@@ -536,5 +539,33 @@ final class PhotoEntry {
     init(filename: String) {
         self.filename = filename
         self.createdAt = Date()
+    }
+}
+
+// MARK: - Checking off a scheduled workout
+
+extension DayLog {
+    /// Checked off from the Day screen (rather than logged in full).
+    func isCheckedOff(_ session: TrainingSession) -> Bool {
+        workouts.contains { $0.scheduledKey == session.skipKey }
+    }
+
+    /// Check a scheduled session off as done — a log with its name, length,
+    /// and time, which is what the goal, the Day Plan, and the calorie burn
+    /// all read — or take that check back off.
+    func setCheckedOff(_ session: TrainingSession, _ done: Bool) {
+        if done {
+            guard !isCheckedOff(session) else { return }
+            let log = WorkoutLog(name: session.name, minutes: session.minutes,
+                                 category: session.category, intensity: session.intensity,
+                                 startHour: session.hour, startMinute: session.minute)
+            log.scheduledKey = session.skipKey
+            workouts.append(log)
+            setWorkoutSkipped(session.skipKey, false)
+        } else {
+            let mine = workouts.filter { $0.scheduledKey == session.skipKey }
+            workouts.removeAll { $0.scheduledKey == session.skipKey }
+            mine.forEach { modelContext?.delete($0) }
+        }
     }
 }

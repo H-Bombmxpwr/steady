@@ -80,6 +80,12 @@ struct MainTabView: View {
             }
         }
         .onOpenURL { url in
+            // Widget buttons that go to a tab rather than a sheet.
+            switch url.host {
+            case "day-plan": tab = 1; return
+            case "calendar": tab = 3; return
+            default: break
+            }
             guard let incoming = DeepLink(host: url.host) else { return }
             pending = incoming
             presentPendingLinkIfReady()
@@ -99,6 +105,15 @@ struct MainTabView: View {
                 presentPendingLinkIfReady()
                 Task { await SocialService.shared.refresh() }
             }
+        }
+        // Opening an invite link always ends in a visible answer.
+        .alert("Friends", isPresented: Binding(
+            get: { SocialService.shared.inviteResult != nil },
+            set: { if !$0 { SocialService.shared.inviteResult = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(SocialService.shared.inviteResult ?? "")
         }
         // A friend's invite opened before Friends was set up: profile first,
         // then it's accepted.
@@ -217,10 +232,7 @@ struct DashboardView: View {
                         FastingCard(plan: plan)
                     }
 
-                    HStack(spacing: 14) {
-                        StreakCard(stats: CalorieEngine.streakStats(plan: plan, targets: targets))
-                        ProjectionCard(plan: plan, dayNumber: dayNumber)
-                    }
+                    ProjectionCard(plan: plan, dayNumber: dayNumber)
 
                     MilestonesCard(milestones: Milestone.all(plan: plan, targets: targets))
 
@@ -253,6 +265,9 @@ struct DashboardView: View {
                         }
                         .font(.headline)
                     }
+                }
+                ToolbarItem(placement: .principal) {
+                    StreakPill(stats: CalorieEngine.streakStats(plan: plan, targets: CalorieEngine.targets(profile: profile, plan: plan)))
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSettings = true } label: {
@@ -544,6 +559,41 @@ struct TodayCard: View {
 }
 
 // MARK: - Streak
+
+/// The streak, up in the top bar between Today and Settings — always in
+/// view instead of at the bottom of the dashboard. Tap for consistency.
+struct StreakPill: View {
+    let stats: StreakStats
+    @State private var showDetail = false
+
+    var body: some View {
+        Button { showDetail = true } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "flame.fill")
+                    .foregroundStyle(stats.current > 0 ? AnyShapeStyle(Theme.flame) : AnyShapeStyle(Theme.textDim))
+                Text("\(stats.current)")
+                    .font(.system(.headline, design: .rounded).monospacedDigit())
+                    .foregroundStyle(.primary)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 5)
+            .background(Capsule().fill(Theme.surface2))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(stats.current) day streak")
+        .accessibilityIdentifier("dashboard.streak")
+        .popover(isPresented: $showDetail) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("\(stats.current)-day streak").font(.headline)
+                Text("\(Int(stats.consistency * 100))% consistency since you started")
+                    .font(.caption)
+                    .foregroundStyle(Theme.textDim)
+            }
+            .padding()
+            .presentationCompactAdaptation(.popover)
+        }
+    }
+}
 
 struct StreakCard: View {
     let stats: StreakStats

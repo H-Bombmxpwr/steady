@@ -98,11 +98,28 @@ struct DayDetailView: View {
                     }
                 }
                 if workoutScheduled && plan.tracks(.workout) {
-                    HStack {
-                        statusDot(!day.workouts.isEmpty)
-                        Text("Scheduled workout")
-                        Spacer()
-                        Text("\(day.workoutMinutes) min").foregroundStyle(.secondary)
+                    // One tap to say "did it" — no need to log it in full.
+                    ForEach(plan.sessions(on: date)) { session in
+                        let done = day.isCheckedOff(session)
+                        Button {
+                            withAnimation { day.setCheckedOff(session, !done) }
+                            try? context.save()
+                        } label: {
+                            HStack {
+                                Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                                    .font(.title3)
+                                    .foregroundStyle(done ? Theme.accent : .secondary)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(session.name).foregroundStyle(.primary)
+                                    Text(done ? "Done — checked off" : "Scheduled · \(session.minutes) min · \(session.timeString)")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                            }
+                        }
+                        .accessibilityLabel("\(session.name), \(done ? "done" : "not done yet")")
+                        .accessibilityHint("Double-tap to \(done ? "uncheck" : "check off") this scheduled workout")
                     }
                 }
                 if plan.tracks(.photo) {

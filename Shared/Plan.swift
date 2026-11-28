@@ -75,6 +75,8 @@ final class Plan {
     @Relationship(deleteRule: .cascade) var sweatTests: [SweatTest] = []
     @Relationship(deleteRule: .cascade) var cycles: [CycleEntry] = []
     @Relationship(deleteRule: .cascade) var mealSlots: [MealSlot] = []
+    /// Exercises this person built because the database didn't have them.
+    @Relationship(deleteRule: .cascade) var customExercises: [CustomExercise] = []
 
     init(startDate: Date,
          startingWeight: Double,
@@ -200,8 +202,14 @@ final class Plan {
     /// there's something to tap to put it back.
     func allSessions(on date: Date) -> [TrainingSession] {
         let dated = plannedWorkouts(on: date)
-        if !dated.isEmpty { return dated.map(TrainingSession.init) }
-        return scheduledWorkouts(on: date).map(TrainingSession.init)
+        let sessions = dated.isEmpty
+            ? scheduledWorkouts(on: date).map(TrainingSession.init)
+            : dated.map(TrainingSession.init)
+        // Checked off on the Day screen: show it as done.
+        guard let day = dayLog(on: date) else { return sessions }
+        let checked = Set(day.workouts.compactMap(\.scheduledKey))
+        guard !checked.isEmpty else { return sessions }
+        return sessions.map { checked.contains($0.skipKey) ? $0.asCompleted : $0 }
     }
 
     func dayLog(on date: Date) -> DayLog? {
@@ -333,6 +341,9 @@ final class PresetExercise {
     var sets: Int = 3
     var reps: Int = 10
     var weightLbs: Double?            // nil = bodyweight / cardio / not set yet
+    /// How much to add when leveling up. nil = the default for the muscle
+    /// (`Progression.defaultIncrement`).
+    var incrementLbs: Double? = nil
 
     init(name: String, orderIndex: Int = 0, sets: Int = 3, reps: Int = 10, weightLbs: Double? = nil) {
         self.name = name
@@ -573,4 +584,21 @@ extension Plan {
         schedule.removeAll { entry in placeholders.contains { $0 === entry } }
         return placeholders.count
     }
+}
+
+// MARK: - History before the start date
+
+extension Plan {
+    /// Where this person's history begins: the plan's start, or earlier if
+    /// they've gone back in the calendar and logged days from before they
+    /// had the app. Streaks, stats, and friends' scores count from here;
+    /// "Day N" still counts from `startDate`.
+    var historyStart: Date {
+        let earliestLogged = days.lazy.filter(\.hasActivity).map(\.date).min()
+        let start = earliestLogged.map { min($0, startDate) } ?? startDate
+        return Calendar.current.startOfDay(for: start)
+    }
+
+    /// How far back the calendar lets you go to backfill.
+    static let backfillYears = 2
 }

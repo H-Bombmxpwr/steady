@@ -19,7 +19,7 @@ struct MonthlyWrapView: View {
         cal.date(byAdding: .month, value: 1, to: month)! <= Date()
     }
     private var canGoBack: Bool {
-        cal.date(byAdding: .month, value: 1, to: month)! > plan.startDate
+        cal.date(byAdding: .month, value: 1, to: month)! > plan.historyStart
     }
 
     var body: some View {
