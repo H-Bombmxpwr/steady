@@ -5,7 +5,8 @@ summary: Face ID-protected progress photos, timelapse, themes, backup, and erasi
 
 # Photos & your data
 
-<p class="lede">Progress photos are the most personal thing in the app, so they get the most protection. This page covers how they're stored, plus themes, backup, and how to delete everything.</p>
+{.lede}
+Progress photos are the most personal thing in the app, so they get the most protection. This page covers how they're stored, plus themes, backup, and how to delete everything.
 
 ## Progress photos
 
@@ -62,12 +63,13 @@ On iOS 26 the tab bar uses Apple's native **Liquid Glass**, so it looks and beha
 
 **Only these, and only when you trigger them:**
 
-1. **AI food logging** — the meal text, photo, or link you send for an estimate goes to Google Gemini. See [AI features](ai-features).
+1. **AI food logging** — the meal text, photo, or link you send for an estimate goes to Google Gemini. See [AI features](ai-features.md).
 2. **Barcode lookup** — the barcode number, and only the number, goes to the Open Food Facts public database.
 3. **Anything you export yourself** — a backup file, a timelapse video, a Month in Review poster.
 
 **Never:** your weight, progress photos, Health data, location, or any identifier. There's no analytics SDK, no advertising SDK, no crash reporter phoning home, and no account tying any of it to you.
 
-The full legal version is the [privacy policy](privacy-policy).
+The full legal version is the [privacy policy](privacy-policy.md).
 
-<p class="next">Next: <a href="support">Support & FAQ →</a></p>
+{.next}
+Next: [Support & FAQ →](support.md)

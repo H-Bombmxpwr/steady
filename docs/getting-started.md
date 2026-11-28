@@ -5,7 +5,8 @@ summary: Installing Steady, setting up your plan, and what each permission is fo
 
 # Getting started
 
-<p class="lede">Installing Steady, walking through onboarding, and understanding what each permission is actually used for.</p>
+{.lede}
+Installing Steady, walking through onboarding, and understanding what each permission is actually used for.
 
 ## Installing
 
@@ -21,7 +22,7 @@ You need **iOS 18 or later** on an iPhone. TestFlight builds expire after 90 day
 
 The first launch walks through a short setup. Nothing here is permanent — every value can be changed later in **Settings**, and changing a goal never breaks your logged history.
 
-**1 · How you'll use it.** Weight loss, athlete, or general health. This is the first question because it decides your dashboard, how your targets are worked out, and which of the questions below you're even asked. See [Modes](modes).
+**1 · How you'll use it.** Weight loss, athlete, or general health. This is the first question because it decides your dashboard, how your targets are worked out, and which of the questions below you're even asked. See [Modes](modes.md).
 
 **2 · About you.** Age, height, current weight, and biological sex. These feed the Mifflin-St Jeor equation that estimates your starting metabolic rate. Choosing *Prefer not to say* uses the midpoint between the male and female formulas.
 
@@ -31,11 +32,11 @@ The first launch walks through a short setup. Nothing here is permanent — ever
 
 **5 · Hydration.** Your daily water goal and the size of the bottle or glass you usually drink from, so logging water is one tap rather than typing an amount.
 
-**6 · AI key** *(optional)*. Steady's AI food logging works out of the box. If you'd rather use your own free Google Gemini key, you can add it here or later. See [AI features](ai-features).
+**6 · AI key** *(optional)*. Steady's AI food logging works out of the box. If you'd rather use your own free Google Gemini key, you can add it here or later. See [AI features](ai-features.md).
 
-**7 · Photo privacy.** Whether progress photos require Face ID to view. Recommended on — see [Photos & your data](photos-and-data).
+**7 · Photo privacy.** Whether progress photos require Face ID to view. Recommended on — see [Photos & your data](photos-and-data.md).
 
-Your week starts empty. When you're ready, build your workouts in the [Workouts tab](workouts-and-fueling) and add them to your weekly schedule — the Day Plan only ever shows workouts you've put there, with the same name and time.
+Your week starts empty. When you're ready, build your workouts in the [Workouts tab](workouts-and-fueling.md) and add them to your weekly schedule — the Day Plan only ever shows workouts you've put there, with the same name and time.
 
 ## Permissions
 
@@ -61,6 +62,7 @@ The app is most useful once it has data to reason about, so the first week looks
 - **Log food even when it's ugly.** A rough estimate beats a blank day. The adaptive budget needs about two weeks of logs before it starts correcting your burn rate, and it only counts days you actually logged.
 - **Don't chase the daily number.** One day over budget changes almost nothing. The weekly average is what moves the scale.
 
-After roughly two weeks of consistent logging, Steady switches from *estimating* your metabolism to *measuring* it. That's when the budget starts getting personal — see [Your calorie budget](calorie-budget).
+After roughly two weeks of consistent logging, Steady switches from *estimating* your metabolism to *measuring* it. That's when the budget starts getting personal — see [Your calorie budget](calorie-budget.md).
 
-<p class="next">Next: <a href="calorie-budget">Your calorie budget →</a></p>
+{.next}
+Next: [Your calorie budget →](calorie-budget.md)

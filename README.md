@@ -225,6 +225,18 @@ Widgets/       WidgetKit extension (home + lock screen, interactive logging)
 
 ---
 
+## Documentation site
+
+The user docs in [`docs/`](docs/) are Markdown, built with **Sphinx** (MyST parser, Furo theme) and published to GitHub Pages at <https://h-bombmxpwr.github.io/steady/> by [`.github/workflows/docs.yml`](.github/workflows/docs.yml) on every push to `main` that touches `docs/`.
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r docs/requirements.txt
+.venv/bin/sphinx-build -W -b html docs docs/_build/html   # -W: warnings (broken links) fail
+open docs/_build/html/index.html
+```
+
+New page: add `docs/<name>.md` and list it in the `toctree` at the bottom of `docs/index.md`. Link between pages as `[text](other-page.md)` or `[text](other-page.md#a-heading)`.
+
 ## Getting started
 
 1. **Open** `75.xcodeproj` in Xcode 16+.

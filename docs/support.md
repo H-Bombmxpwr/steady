@@ -5,7 +5,8 @@ summary: Common questions, troubleshooting, and how to send feedback.
 
 # Support & FAQ
 
-<p class="lede">Common questions, fixes for the things that go wrong most often, and how to get in touch.</p>
+{.lede}
+Common questions, fixes for the things that go wrong most often, and how to get in touch.
 
 **Email:** [hunter.baisden@gmail.com](mailto:hunter.baisden@gmail.com)
 
@@ -20,7 +21,7 @@ No. There's no sign-up, no login, and no server. Open the app and start logging.
 No, and there's no subscription, no ads, and no upsell.
 
 **Is my data backed up anywhere?**
-Not to any server — but your log is included in your normal iPhone iCloud or Finder backup. You can also export a complete backup file from Settings whenever you like. See [Photos & your data](photos-and-data).
+Not to any server — but your log is included in your normal iPhone iCloud or Finder backup. You can also export a complete backup file from Settings whenever you like. See [Photos & your data](photos-and-data.md).
 
 **Can I use it on iPad?**
 Not currently. Steady is iPhone-only, requiring iOS 18 or later.
@@ -36,7 +37,7 @@ Turn off *Higher accuracy* in **Settings → AI & Estimates**. The default light
 **The calories look wrong.**
 Usually portion size. Tap the item and check its assumption — it'll say something like "assumed 2 cups, ~250 g." Edit the portion and every number rescales. Also check the grounding badge: *Best guess* deserves more scrutiny than *Looked up*.
 
-Worth knowing: consistent logging matters more than perfect logging. The [adaptive budget](calorie-budget) learns from the relationship between your intake and your weight trend, so a steady 10% under-estimate gets absorbed into your learned burn rate.
+Worth knowing: consistent logging matters more than perfect logging. The [adaptive budget](calorie-budget.md) learns from the relationship between your intake and your weight trend, so a steady 10% under-estimate gets absorbed into your learned burn rate.
 
 **A recipe link didn't work.**
 Recipe websites and YouTube work best. Short-form video — TikTok, Instagram Reels — is genuinely hit-or-miss, because the ingredients often only exist in a caption or in speech. Paste the ingredients into **Describe Your Meal** instead; it handles a pasted list well.
@@ -80,7 +81,7 @@ Check the trend line rather than individual readings, and check your measurement
 ## Privacy
 
 **What leaves my phone?**
-Only three things, and only when you trigger them: meal text/photos/links you send for an AI estimate, barcode numbers sent to Open Food Facts, and anything you export yourself. Never your weight, photos, Health data, or location. See [Photos & your data](photos-and-data) and the [privacy policy](privacy-policy).
+Only three things, and only when you trigger them: meal text/photos/links you send for an AI estimate, barcode numbers sent to Open Food Facts, and anything you export yourself. Never your weight, photos, Health data, or location. See [Photos & your data](photos-and-data.md) and the [privacy policy](privacy-policy.md).
 
 **Can anyone see my progress photos?**
 They're stored inside the app's private container, gated behind Face ID, and never written to your Photos library unless you export one yourself.

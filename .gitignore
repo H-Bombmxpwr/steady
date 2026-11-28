@@ -51,3 +51,7 @@ fastlane/test_output
 
 # Local API keys — bundled into the app at build time, never committed
 75/Resources/Secrets.plist
+
+# Sphinx output
+docs/_build/
+.venv/

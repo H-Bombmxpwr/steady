@@ -5,7 +5,8 @@ summary: Building workouts, scheduling your week, and eating around training.
 
 # Workouts & fueling
 
-<p class="lede">Building real workouts from an 873-exercise database, putting them on a weekly schedule, and letting that schedule change what you should eat and drink.</p>
+{.lede}
+Building real workouts from an 873-exercise database, putting them on a weekly schedule, and letting that schedule change what you should eat and drink.
 
 ## Building workouts
 
@@ -102,6 +103,7 @@ You can turn this off in Settings if you'd rather hold one flat budget every day
 
 Anything written to Apple Health imports automatically — Apple Watch, Garmin Connect, Strava, and anything else that syncs there. Each session imports **once** (Steady remembers the identifier), gets mapped to a workout category, and counts toward your minutes and your streak.
 
-So if you track your runs elsewhere, you don't have to log them twice. See [Integrations](integrations).
+So if you track your runs elsewhere, you don't have to log them twice. See [Integrations](integrations.md).
 
-<p class="next">Next: <a href="tracking-and-stats">Tracking & stats →</a></p>
+{.next}
+Next: [Tracking & stats →](tracking-and-stats.md)

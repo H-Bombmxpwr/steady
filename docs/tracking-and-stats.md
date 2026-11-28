@@ -5,13 +5,14 @@ summary: Water, weight, alcohol, supplements, measurements, fasting, blood work,
 
 # Tracking & stats
 
-<p class="lede">Everything else Steady tracks beyond food and workouts — and the charts, patterns, and reviews it builds out of all of it.</p>
+{.lede}
+Everything else Steady tracks beyond food and workouts — and the charts, patterns, and reviews it builds out of all of it.
 
 ## Daily tracking
 
 **Water** — logged in whatever bottle or glass size you set during onboarding, so it's one tap rather than typing ounces. On training days the goal rises to cover the session's fluid needs.
 
-**Weight** — one number a day, ideally at the same time each morning. Steady charts a smoothed trend rather than reacting to any single reading; see [Your calorie budget](calorie-budget) for why that matters. Weigh-ins from a smart scale, Apple Watch, or Garmin flow in automatically through Apple Health.
+**Weight** — one number a day, ideally at the same time each morning. Steady charts a smoothed trend rather than reacting to any single reading; see [Your calorie budget](calorie-budget.md) for why that matters. Weigh-ins from a smart scale, Apple Watch, or Garmin flow in automatically through Apple Health.
 
 **Alcohol** — logged in standard drinks, counted at roughly 98 calories each. Tracking it honestly matters more than most things here, because alcohol is both easy to forget and unusually good at stalling weight loss.
 
@@ -70,4 +71,5 @@ These are correlations from your own data, not universal claims. The value is th
 
 **Month in Review** builds a Wrapped-style poster for any month — shareable as an image if you want to, private if you don't.
 
-<p class="next">Next: <a href="integrations">Integrations →</a></p>
+{.next}
+Next: [Integrations →](integrations.md)

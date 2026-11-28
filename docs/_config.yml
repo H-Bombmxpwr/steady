@@ -1,9 +1,0 @@
-title: Steady
-description: Private health logging for iPhone
-baseurl: "/steady"
-
-defaults:
-  - scope:
-      path: ""
-    values:
-      layout: default

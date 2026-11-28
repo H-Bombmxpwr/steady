@@ -5,7 +5,8 @@ summary: Six ways to log a meal, the nutrition panel, density colors, and the da
 
 # Food logging
 
-<p class="lede">Six ways to get a meal into the day, what Steady records about it, and how it grades what you ate.</p>
+{.lede}
+Six ways to get a meal into the day, what Steady records about it, and how it grades what you ate.
 
 Food is logged into **meals** — breakfast, morning snack, lunch, afternoon snack, dinner, and dessert — which default to whatever fits the current time of day. Every meal rolls up into whole-day totals.
 
@@ -20,7 +21,7 @@ Food is logged into **meals** — breakfast, morning snack, lunch, afternoon sna
 | **Database search** | Live search of Open Food Facts (~3 million products, US-first, relevance ranked) | Branded items without the package handy |
 | **Saved Meals / Quick Log / Custom** | Re-log a whole saved combo, a starred or recent food, or type the numbers yourself | The things you eat constantly |
 
-The first three are covered in detail on the [AI features](ai-features) page, including exactly what gets sent.
+The first three are covered in detail on the [AI features](ai-features.md) page, including exactly what gets sent.
 
 ### Describe Your Meal
 
@@ -66,7 +67,7 @@ Beyond the daily rings, Steady grades the day properly:
 - **Density mix** — how much of the day was green, orange, and red
 - **Per-meal breakdown** — where the calories actually went
 
-If you've opted into [blood work tracking](tracking-and-stats), the relevant limits tighten to match the markers you're trying to move.
+If you've opted into [blood work tracking](tracking-and-stats.md), the relevant limits tighten to match the markers you're trying to move.
 
 ## Grounding badge
 
@@ -77,4 +78,5 @@ AI estimates run with Google Search enabled, so named restaurant items and brand
 
 A best guess is still useful. It just deserves more skepticism, and it's a hint that a quick portion edit might be worth your time.
 
-<p class="next">Next: <a href="ai-features">AI features →</a></p>
+{.next}
+Next: [AI features →](ai-features.md)

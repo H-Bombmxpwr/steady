@@ -5,7 +5,8 @@ summary: What the AI does, how to use your own Gemini key, and exactly what leav
 
 # AI features
 
-<p class="lede">Steady uses Google Gemini for the parts of tracking that are genuinely tedious — turning a sentence, a photo, or a recipe link into real numbers. Here's what it powers, and exactly what leaves your phone.</p>
+{.lede}
+Steady uses Google Gemini for the parts of tracking that are genuinely tedious — turning a sentence, a photo, or a recipe link into real numbers. Here's what it powers, and exactly what leaves your phone.
 
 ## What the AI does
 
@@ -83,6 +84,7 @@ Steady is built around that rather than pretending otherwise:
 - **The grounding badge** tells you whether the numbers came from a real lookup or an estimate.
 - **Items are separate**, so fixing the rice doesn't mean rebuilding the whole plate.
 
-And a wrong estimate matters less than it feels like it should. The [adaptive budget](calorie-budget) learns from the relationship between your logging and your actual weight trend — so if you consistently under-log by 10%, Steady works out that your real burn rate is lower than the formula says and adjusts your budget to compensate. Consistency beats precision.
+And a wrong estimate matters less than it feels like it should. The [adaptive budget](calorie-budget.md) learns from the relationship between your logging and your actual weight trend — so if you consistently under-log by 10%, Steady works out that your real burn rate is lower than the formula says and adjusts your budget to compensate. Consistency beats precision.
 
-<p class="next">Next: <a href="workouts-and-fueling">Workouts & fueling →</a></p>
+{.next}
+Next: [Workouts & fueling →](workouts-and-fueling.md)

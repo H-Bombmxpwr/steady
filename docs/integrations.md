@@ -5,7 +5,8 @@ summary: Apple Health, TrainingPeaks, weather, widgets, Siri shortcuts, Live Act
 
 # Integrations
 
-<p class="lede">How Steady connects to the rest of your phone — Apple Health, your training plan, the home screen, Siri, and your calendar.</p>
+{.lede}
+How Steady connects to the rest of your phone — Apple Health, your training plan, the home screen, Siri, and your calendar.
 
 ## TrainingPeaks
 
@@ -113,4 +114,5 @@ Steady asks only for **write** access — it can add your workouts, but it canno
 
 Re-run it after changing your schedule, and use **Remove from Calendar** to pull the events back out.
 
-<p class="next">Next: <a href="photos-and-data">Photos & your data →</a></p>
+{.next}
+Next: [Photos & your data →](photos-and-data.md)

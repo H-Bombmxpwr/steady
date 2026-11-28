@@ -5,7 +5,8 @@ summary: How Steady sets your daily calories, learns your real burn rate, and tr
 
 # Your calorie budget
 
-<p class="lede">Where your daily calorie number comes from, how Steady corrects it from your own results, and why the weight chart shows a trend instead of your actual weigh-ins.</p>
+{.lede}
+Where your daily calorie number comes from, how Steady corrects it from your own results, and why the weight chart shows a trend instead of your actual weigh-ins.
 
 ## The starting estimate
 
@@ -56,7 +57,7 @@ Your budget is three numbers, not one:
 - **Protein** — set high on purpose. Eating enough protein in a deficit is what preserves muscle while you lose fat, and it's the most filling macronutrient per calorie.
 - **Water** — your hydration goal, logged in whatever bottle size you set.
 
-On days with a **scheduled workout**, Steady adjusts both the calorie and water targets upward to cover the session, so eating and drinking what training requires doesn't read as going over. That math is explained in [Workouts & fueling](workouts-and-fueling).
+On days with a **scheduled workout**, Steady adjusts both the calorie and water targets upward to cover the session, so eating and drinking what training requires doesn't read as going over. That math is explained in [Workouts & fueling](workouts-and-fueling.md).
 
 ## Changing your goals
 
@@ -70,4 +71,5 @@ You choose what keeps the streak going: **I meet at least one goal** (the defaul
 
 Either way the streak is **recomputed from your data every time**, never stored as a counter. That means backfilling works: open the Calendar tab, tap a day you missed, log anything, and the streak reconnects retroactively. Forgetting to open the app isn't the same as not doing the work.
 
-<p class="next">Next: <a href="food-logging">Food logging →</a></p>
+{.next}
+Next: [Food logging →](food-logging.md)

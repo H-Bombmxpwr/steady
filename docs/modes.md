@@ -5,7 +5,8 @@ summary: Weight loss, athlete, or general health — three dashboards, three set
 
 # Modes
 
-<p class="lede">People use a tracker for genuinely different reasons, and the same dashboard can't serve all of them. Steady asks which one you are before it asks anything else.</p>
+{.lede}
+People use a tracker for genuinely different reasons, and the same dashboard can't serve all of them. Steady asks which one you are before it asks anything else.
 
 ## The question at setup
 
@@ -25,13 +26,13 @@ You can switch modes later in **Settings → Mode** without losing anything you'
 
 ## Weight loss mode
 
-Unchanged, and still the default: an adaptive calorie budget, a smoothed weight trend, a streak, and a goal date. See [Your calorie budget](calorie-budget).
+Unchanged, and still the default: an adaptive calorie budget, a smoothed weight trend, a streak, and a goal date. See [Your calorie budget](calorie-budget.md).
 
 ## Athlete mode
 
 Built for training for something rather than shrinking.
 
-**Today's session leads.** Imported from [TrainingPeaks](integrations#trainingpeaks) or entered by hand, with carbs-per-hour, fluid, sodium, and estimated burn on the card itself. Tap through for the full before/during/after breakdown.
+**Today's session leads.** Imported from [TrainingPeaks](integrations.md#trainingpeaks) or entered by hand, with carbs-per-hour, fluid, sodium, and estimated burn on the card itself. Tap through for the full before/during/after breakdown.
 
 **Calories start at maintenance and add the training on top.** An athlete eating one fixed number on a rest day and a five-hour day is under-fuelling one of them. Steady is careful not to double-count here: the maintenance figure has training stripped out of it, so each day's sessions can be added back individually.
 
@@ -39,7 +40,7 @@ Built for training for something rather than shrinking.
 
 **Protein holds steady** at 1.6–2.0 g/kg, higher on hard days and higher again if you're running a deliberate deficit. **Fat has a floor** — going too low costs hormones and fat-soluble vitamin absorption, so calories give way before fat does.
 
-**Hydration comes from your own sweat rate** once you've run a test, scaled to the local heat index. See [Workouts & fueling](workouts-and-fueling#your-own-sweat-rate).
+**Hydration comes from your own sweat rate** once you've run a test, scaled to the local heat index. See [Workouts & fueling](workouts-and-fueling.md#your-own-sweat-rate).
 
 ### Eating at maintenance
 
@@ -91,4 +92,5 @@ Cycle data is held to a stricter standard than anything else in the app:
 - **Never included in anything sent to an AI** for a nutrition estimate.
 - **Switchable off, and erasable for good**, in Settings.
 
-<p class="next">Next: <a href="getting-started">Getting started →</a></p>
+{.next}
+Next: [Getting started →](getting-started.md)

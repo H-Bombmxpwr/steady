@@ -5,7 +5,8 @@ summary: Add friends who use Steady and keep each other on track — rings, stre
 
 # Friends
 
-<p class="lede">Friends is opt-in. Nothing goes to iCloud until you turn it on, and friends only ever see how far along you are on your own goals — never what you ate, how much, or what you weigh.</p>
+{.lede}
+Friends is opt-in. Nothing goes to iCloud until you turn it on, and friends only ever see how far along you are on your own goals — never what you ate, how much, or what you weigh.
 
 ## Your daily goals
 
