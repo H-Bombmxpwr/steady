@@ -7,6 +7,7 @@ import WidgetKit
 @main
 struct SeventyFiveHardApp: App {
     var sharedModelContainer: ModelContainer = PersistenceController.shared.container
+    @UIApplicationDelegateAdaptor(SocialAppDelegate.self) private var appDelegate
     @StateObject private var appLock = AppLockManager()
     @Environment(\.scenePhase) private var scenePhase
     /// App-switcher privacy cover (branded, not a lock). Off until the app
@@ -345,6 +346,9 @@ struct SeventyFiveHardApp: App {
         // walking the full plan graph. Includes today's live totals so the
         // widget renders entirely from this cache.
         WidgetSnapshot.build(plan: plan, profile: profile, today: day).save()
+
+        // Friends see today's rings as of the moment you put the phone down.
+        SocialService.shared.publishInBackground(plan: plan, profile: profile)
     }
 }
 
@@ -385,6 +389,9 @@ struct RootRouterView: View {
                     let today = Calendar.current.startOfDay(for: Date())
                     let day = plan.days.first { Calendar.current.isDate($0.date, inSameDayAs: today) }
                     WidgetSnapshot.build(plan: plan, profile: profile, today: day).save()
+                    // Friends (opt-in): publish today, then see everyone else's.
+                    await SocialService.shared.publish(plan: plan, profile: profile)
+                    await SocialService.shared.refresh()
                 }
         } else {
             OnboardingView()

@@ -26,7 +26,10 @@ final class PersistenceController {
             CycleEntry.self,
             MealSlot.self
         ])
-        let config = ModelConfiguration(schema: schema, url: storeURL())
+        // `.none` matters: with the iCloud entitlement (for Friends), SwiftData
+        // would otherwise try to mirror the whole store to CloudKit. The
+        // health data stays on this device; only the Friends status is shared.
+        let config = ModelConfiguration(schema: schema, url: storeURL(), cloudKitDatabase: .none)
         let container = try! ModelContainer(for: schema, configurations: [config])
         return PersistenceController(container: container)
     }()

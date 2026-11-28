@@ -208,38 +208,75 @@ enum CalorieEngine {
 
     // MARK: - Daily goal scoring
 
-    /// The pass/fail checks that apply to a given day. A workout only counts
-    /// against you on days you scheduled one (or any day if no schedule set).
-    static func checks(day: DayLog, targets: DailyTargets, workoutScheduled: Bool) -> [Bool] {
-        var result: [Bool] = [
-            day.totalCalories > 0 && day.totalCalories <= targets.calories,
-            day.totalProtein >= targets.proteinGrams,
-            day.waterOunces >= targets.waterOunces,
-            !day.photos.isEmpty
-        ]
-        if workoutScheduled {
-            result.append(!day.workouts.isEmpty)
+    /// Progress on each goal that applies to a given day: only the goals the
+    /// person tracks, and a workout only on days they scheduled one.
+    static func goalProgress(day: DayLog, targets: DailyTargets, workoutScheduled: Bool,
+                             goals: [DailyGoal] = DailyGoal.allCases) -> [GoalProgress] {
+        goals.compactMap { goal in
+            switch goal {
+            case .calories:
+                return GoalProgress(goal: goal,
+                                    progress: Double(day.totalCalories) / Double(max(1, targets.calories)),
+                                    met: day.totalCalories > 0 && day.totalCalories <= targets.calories)
+            case .protein:
+                return GoalProgress(goal: goal,
+                                    progress: min(1, Double(day.totalProtein) / Double(max(1, targets.proteinGrams))),
+                                    met: day.totalProtein >= targets.proteinGrams)
+            case .water:
+                return GoalProgress(goal: goal,
+                                    progress: min(1, Double(day.waterOunces) / Double(max(1, targets.waterOunces))),
+                                    met: day.waterOunces >= targets.waterOunces)
+            case .photo:
+                let done = !day.photos.isEmpty
+                return GoalProgress(goal: goal, progress: done ? 1 : 0, met: done)
+            case .workout:
+                guard workoutScheduled else { return nil }
+                let done = !day.workouts.isEmpty
+                return GoalProgress(goal: goal, progress: done ? 1 : 0, met: done)
+            }
         }
-        return result
     }
 
-    static func completionFraction(day: DayLog, targets: DailyTargets, workoutScheduled: Bool) -> Double {
-        let c = checks(day: day, targets: targets, workoutScheduled: workoutScheduled)
-        return Double(c.filter { $0 }.count) / Double(max(1, c.count))
+    /// The pass/fail checks that apply to a given day.
+    static func checks(day: DayLog, targets: DailyTargets, workoutScheduled: Bool,
+                       goals: [DailyGoal] = DailyGoal.allCases) -> [Bool] {
+        goalProgress(day: day, targets: targets, workoutScheduled: workoutScheduled, goals: goals).map(\.met)
+    }
+
+    /// Share of the day's applicable goals met. A day that asks nothing of
+    /// you — a rest day for someone who only tracks workouts — is complete.
+    static func completionFraction(day: DayLog, targets: DailyTargets, workoutScheduled: Bool,
+                                   goals: [DailyGoal] = DailyGoal.allCases) -> Double {
+        let c = checks(day: day, targets: targets, workoutScheduled: workoutScheduled, goals: goals)
+        guard !c.isEmpty else { return 1 }
+        return Double(c.filter { $0 }.count) / Double(c.count)
     }
 
     /// ≥ 75% of the day's applicable goals met — the "on target" measure.
-    static func dayMet(day: DayLog, targets: DailyTargets, workoutScheduled: Bool) -> Bool {
-        completionFraction(day: day, targets: targets, workoutScheduled: workoutScheduled) >= 0.75
+    static func dayMet(day: DayLog, targets: DailyTargets, workoutScheduled: Bool,
+                       goals: [DailyGoal] = DailyGoal.allCases) -> Bool {
+        completionFraction(day: day, targets: targets, workoutScheduled: workoutScheduled, goals: goals) >= 0.75
+    }
+
+    /// Plan-aware conveniences: the person's own goals and schedule.
+    static func goalProgress(day: DayLog, plan: Plan, targets: DailyTargets) -> [GoalProgress] {
+        goalProgress(day: day, targets: targets,
+                     workoutScheduled: plan.isWorkoutScheduled(on: day.date), goals: plan.enabledGoals)
+    }
+
+    static func completionFraction(day: DayLog, plan: Plan, targets: DailyTargets) -> Double {
+        completionFraction(day: day, targets: targets,
+                           workoutScheduled: plan.isWorkoutScheduled(on: day.date), goals: plan.enabledGoals)
+    }
+
+    static func dayMet(day: DayLog, plan: Plan, targets: DailyTargets) -> Bool {
+        completionFraction(day: day, plan: plan, targets: targets) >= 0.75
     }
 
     /// Whether a day keeps the streak alive, honoring the plan's streak
     /// style: strict = goals met; relaxed (default) = anything logged.
     static func dayCounts(day: DayLog, plan: Plan, targets: DailyTargets) -> Bool {
-        plan.strictStreak
-            ? dayMet(day: day, targets: targets,
-                     workoutScheduled: plan.isWorkoutScheduled(on: day.date))
-            : day.hasActivity
+        plan.strictStreak ? dayMet(day: day, plan: plan, targets: targets) : day.hasActivity
     }
 
     // MARK: - Weight trend (exponentially weighted moving average)
@@ -313,7 +350,7 @@ enum CalorieEngine {
         let loggedDays = window.filter { $0.totalCalories > 0 }
         let avgCal = loggedDays.isEmpty ? 0 : loggedDays.reduce(0) { $0 + $1.totalCalories } / loggedDays.count
         let daysMet = window.filter {
-            dayMet(day: $0, targets: targets, workoutScheduled: plan.isWorkoutScheduled(on: $0.date))
+            dayMet(day: $0, plan: plan, targets: targets)
         }.count
 
         let trend = weightTrend(plan: plan)

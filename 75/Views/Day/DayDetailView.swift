@@ -73,25 +73,31 @@ struct DayDetailView: View {
         Form {
             // ===== Live status vs today's targets
             Section {
-                HStack {
-                    statusDot(day.totalCalories > 0 && day.totalCalories <= targets.calories)
-                    Text("Calories within budget")
-                    Spacer()
-                    Text("\(day.totalCalories) / \(targets.calories)").foregroundStyle(.secondary)
+                if plan.tracks(.calories) {
+                    HStack {
+                        statusDot(day.totalCalories > 0 && day.totalCalories <= targets.calories)
+                        Text("Calories within budget")
+                        Spacer()
+                        Text("\(day.totalCalories) / \(targets.calories)").foregroundStyle(.secondary)
+                    }
                 }
-                HStack {
-                    statusDot(day.totalProtein >= targets.proteinGrams)
-                    Text("Protein ≥ \(targets.proteinGrams) g")
-                    Spacer()
-                    Text("\(day.totalProtein) g").foregroundStyle(.secondary)
+                if plan.tracks(.protein) {
+                    HStack {
+                        statusDot(day.totalProtein >= targets.proteinGrams)
+                        Text("Protein ≥ \(targets.proteinGrams) g")
+                        Spacer()
+                        Text("\(day.totalProtein) g").foregroundStyle(.secondary)
+                    }
                 }
-                HStack {
-                    statusDot(day.waterOunces >= targets.waterOunces)
-                    Text("Water ≥ \(targets.waterOunces) oz")
-                    Spacer()
-                    Text("\(day.waterOunces) oz").foregroundStyle(.secondary)
+                if plan.tracks(.water) {
+                    HStack {
+                        statusDot(day.waterOunces >= targets.waterOunces)
+                        Text("Water ≥ \(targets.waterOunces) oz")
+                        Spacer()
+                        Text("\(day.waterOunces) oz").foregroundStyle(.secondary)
+                    }
                 }
-                if workoutScheduled {
+                if workoutScheduled && plan.tracks(.workout) {
                     HStack {
                         statusDot(!day.workouts.isEmpty)
                         Text("Scheduled workout")
@@ -99,11 +105,13 @@ struct DayDetailView: View {
                         Text("\(day.workoutMinutes) min").foregroundStyle(.secondary)
                     }
                 }
-                HStack {
-                    statusDot(!day.photos.isEmpty)
-                    Text("Progress photo attached")
-                    Spacer()
-                    Text("\(day.photos.count)x").foregroundStyle(.secondary)
+                if plan.tracks(.photo) {
+                    HStack {
+                        statusDot(!day.photos.isEmpty)
+                        Text("Progress photo attached")
+                        Spacer()
+                        Text("\(day.photos.count)x").foregroundStyle(.secondary)
+                    }
                 }
             } header: {
                 SectionHeader(icon: "checkmark.seal.fill", title: "Status")

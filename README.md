@@ -42,6 +42,7 @@ Steady started life as a 75 Hard tracker and grew into a general weight-loss app
 - 📉 **Adaptive budget** — learns your real burn rate from intake vs. your weight trend, instead of trusting a textbook formula.
 - 🏋️ **Workout fueling** — carbs-per-hour, pre/post, and fluids for a session; training days add their burn back to the budget.
 - 🚴 **Athlete mode** — imports your plan from **TrainingPeaks**, periodizes carbs to each day's training load, and sets hydration from **your own measured sweat rate** scaled to the local heat index.
+- 🤝 **Friends** — invite friends who use Steady, see each other's goal rings and streaks, send cheers and nudges, and compete on a weekly leaderboard or in challenges. Works across all three modes; opt-in, over iCloud sharing, and never shares amounts or weight.
 - 🔒 **Local-first & private** — data lives in an App Group container; progress photos and the **cycle log** sit behind Face ID and never touch the Photos app or HealthKit.
 - 🎨 **Themed everywhere** — five accent palettes, matching app icons, and widgets that follow your palette.
 
@@ -139,6 +140,11 @@ Logged into **meals** (breakfast, snacks, lunch, dinner, dessert; time-of-day de
 
 - **Water** (bottle-size step), **weight**, **alcohol** in standard drinks (~98 cal each), **supplements** (daily/weekly with reminders), **body measurements** (waist/hips/chest/arm/thigh).
 - **Fasting window** *(opt-in)* — no extra logging; your last food starts the clock, the first food of the day ends it. Dashboard card + eating-window history.
+
+### Daily goals & friends
+
+- **Choose your goals** (Settings → Daily Goals): calories, protein, water, progress photo, workout. Only the ones that are on count toward the daily score, strict streak, and calendar.
+- **Friends** (opt-in, dashboard card): CloudKit zone sharing with invite links, mutual via a public-database handshake; cheers/nudges/challenge invites as CloudKit query-subscription pushes; leaderboard and challenges scored as each person's daily % of their *own* goals, so modes compare fairly. See [docs/friends.md](docs/friends.md) for the one-time CloudKit index setup.
 
 ### Streak
 

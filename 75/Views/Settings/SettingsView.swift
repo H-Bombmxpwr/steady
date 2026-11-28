@@ -157,6 +157,31 @@ struct SettingsView: View {
                     }
                 }
 
+                // --- Which goals a day is scored on
+                Section {
+                    ForEach(DailyGoal.allCases) { goal in
+                        Toggle(isOn: Binding(
+                            get: { plan.tracks(goal) },
+                            set: { plan.setTracking(goal, $0) }
+                        )) {
+                            Label {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(goal.label)
+                                    Text(goal.detail).font(.caption).foregroundStyle(.secondary)
+                                }
+                            } icon: {
+                                Image(systemName: goal.icon)
+                            }
+                        }
+                        // The last goal standing stays on.
+                        .disabled(plan.tracks(goal) && plan.enabledGoals.count == 1)
+                    }
+                } header: {
+                    Text("Daily Goals")
+                } footer: {
+                    Text("Pick the goals that matter to you. Your daily score, streak, and what friends see only count the ones that are on.")
+                }
+
                 // --- Daily targets
                 Section {
                     let targets = CalorieEngine.targets(profile: profile, plan: plan)

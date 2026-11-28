@@ -12,8 +12,7 @@ struct CalendarScreen: View {
     private var targets: DailyTargets { CalorieEngine.targets(profile: profile, plan: plan) }
 
     private func fraction(for day: DayLog) -> Double {
-        CalorieEngine.completionFraction(day: day, targets: targets,
-                                         workoutScheduled: plan.isWorkoutScheduled(on: day.date))
+        CalorieEngine.completionFraction(day: day, plan: plan, targets: targets)
     }
 
     var body: some View {

@@ -13,6 +13,12 @@
 			</array>
 		</dict>
 	</array>
+	<key>CKSharingSupported</key>
+	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
 	<string>To add your planned workouts to your calendar as repeating events.</string>
 	<key>NSHealthShareUsageDescription</key>

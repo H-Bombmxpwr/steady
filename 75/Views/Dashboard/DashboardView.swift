@@ -95,7 +95,23 @@ struct MainTabView: View {
         .onChange(of: scenePhase) { _, phase in
             // Returning from the background with a link waiting (the app was
             // already running when the widget was tapped) presents it now.
-            if phase == .active { presentPendingLinkIfReady() }
+            if phase == .active {
+                presentPendingLinkIfReady()
+                Task { await SocialService.shared.refresh() }
+            }
+        }
+        // A friend's invite opened before Friends was set up: profile first,
+        // then it's accepted.
+        .sheet(isPresented: Binding(
+            get: { SocialService.shared.pendingInvite != nil && !SocialService.shared.enabled },
+            set: { if !$0 { SocialService.shared.pendingInvite = nil } }
+        )) {
+            NavigationStack {
+                FriendsSetupView(plan: plan, profile: profile)
+                    .navigationTitle("Join a friend")
+                    .navigationBarTitleDisplayMode(.inline)
+            }
+            .themedRoot()
         }
         .sheet(item: $link) { destination in
             NavigationStack {
@@ -183,6 +199,7 @@ struct DashboardView: View {
                     WeightCard(plan: plan)
 
                     TodayCard(day: todayLog, targets: todayTargets, plan: plan)
+                    FriendsCard(plan: plan, profile: profile)
 
                     if !plan.sessions(on: today).isEmpty {
                         FuelCard(plan: plan)
@@ -429,30 +446,41 @@ struct TodayCard: View {
 
     var body: some View {
         Card(title: "Today", icon: "sun.max.fill", tint: Theme.foodTint) {
-            HStack {
-                Spacer()
-                StatRing(value: Double(day.totalCalories) / Double(max(1, targets.calories)),
-                         label: "Calories",
-                         detail: caloriesDetail,
-                         overIsBad: true,
-                         tint: Theme.foodTint)
-                Spacer()
-                StatRing(value: Double(day.totalProtein) / Double(max(1, targets.proteinGrams)),
-                         label: "Protein",
-                         detail: "\(day.totalProtein)/\(targets.proteinGrams)g",
-                         tint: Theme.workoutTint)
-                Spacer()
-                StatRing(value: Double(day.waterOunces) / Double(max(1, targets.waterOunces)),
-                         label: "Water",
-                         detail: "\(day.waterOunces)/\(targets.waterOunces)oz",
-                         tint: Theme.waterTint)
-                Spacer()
+            // Only the goals this person tracks (Settings → Daily Goals).
+            if plan.tracks(.calories) || plan.tracks(.protein) || plan.tracks(.water) {
+                HStack {
+                    Spacer()
+                    if plan.tracks(.calories) {
+                        StatRing(value: Double(day.totalCalories) / Double(max(1, targets.calories)),
+                                 label: "Calories",
+                                 detail: caloriesDetail,
+                                 overIsBad: true,
+                                 tint: Theme.foodTint)
+                        Spacer()
+                    }
+                    if plan.tracks(.protein) {
+                        StatRing(value: Double(day.totalProtein) / Double(max(1, targets.proteinGrams)),
+                                 label: "Protein",
+                                 detail: "\(day.totalProtein)/\(targets.proteinGrams)g",
+                                 tint: Theme.workoutTint)
+                        Spacer()
+                    }
+                    if plan.tracks(.water) {
+                        StatRing(value: Double(day.waterOunces) / Double(max(1, targets.waterOunces)),
+                                 label: "Water",
+                                 detail: "\(day.waterOunces)/\(targets.waterOunces)oz",
+                                 tint: Theme.waterTint)
+                        Spacer()
+                    }
+                }
+
+                Divider().overlay(.white.opacity(0.08))
             }
 
-            Divider().overlay(.white.opacity(0.08))
-
-            workoutRow
-            row(icon: "camera.fill", text: "Progress photo", done: !day.photos.isEmpty)
+            if plan.tracks(.workout) { workoutRow }
+            if plan.tracks(.photo) {
+                row(icon: "camera.fill", text: "Progress photo", done: !day.photos.isEmpty)
+            }
 
             if !plan.supplements.isEmpty {
                 supplementsRow

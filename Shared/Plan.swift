@@ -60,6 +60,11 @@ final class Plan {
     /// isn't settable — see `MealPlanEngine.recoveryWindow`.
     var preSessionLeadMinutes: Int = 120
 
+    /// Daily goals switched off (`DailyGoal.rawValue`s). Stored as the ones
+    /// *off* so the empty default — and every existing plan — tracks all of
+    /// them. See `enabledGoals`.
+    var disabledGoalsRaw: [String] = []
+
     @Relationship(deleteRule: .cascade) var days: [DayLog]
     @Relationship(deleteRule: .cascade) var presets: [WorkoutPreset]
     @Relationship(deleteRule: .cascade) var schedule: [WorkoutScheduleEntry]

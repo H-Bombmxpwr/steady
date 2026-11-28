@@ -49,6 +49,7 @@ struct AthleteDashboardView: View {
                                       onSync: sync)
 
                     FuelTodayCard(targets: athleteTargets, day: todayLog)
+                    FriendsCard(plan: plan, profile: profile)
 
                     HydrationCard(plan: plan,
                                   day: todayLog,

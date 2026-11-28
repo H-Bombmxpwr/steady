@@ -32,6 +32,7 @@ struct GeneralHealthDashboardView: View {
                     header
 
                     TodayCard(day: todayLog, targets: todayTargets, plan: plan)
+                    FriendsCard(plan: plan, profile: profile)
 
                     GeneralHealthCard(plan: plan, day: todayLog)
 

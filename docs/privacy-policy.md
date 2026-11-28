@@ -31,6 +31,8 @@ Everything you log — weight, food, water, workouts, fasting windows, supplemen
 
 To delete everything, delete the app. That removes the container and all of its contents. There is nothing held anywhere else for us to delete.
 
+**Friends (optional).** If you turn on Friends, a small profile is stored in **your own iCloud account** via Apple's CloudKit and shared only with people who accept your invite: your chosen name, an optional profile photo, today's progress as percentages on the goals you track, your streak, and five weeks of daily scores. Cheers and invites you send are stored in the app's CloudKit public database, addressed to an anonymous iCloud identifier. No calories, food, amounts, weight, photos, Health data, or cycle data are ever shared. Turning Friends off deletes your shared profile and ends all sharing. We (the developer) have no server and no access to any of this.
+
 ---
 
 ## Apple Health
