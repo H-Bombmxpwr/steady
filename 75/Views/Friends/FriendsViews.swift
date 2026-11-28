@@ -337,6 +337,8 @@ struct FriendsView: View {
                 ChallengesSection(me: me, myID: social.myID, friends: social.friends,
                                   showNew: $showNewChallenge)
             }
+
+            PointsExplainerSection()
         }
         .scrollContentBackground(.hidden)
         .toolbar {
@@ -666,6 +668,80 @@ private struct LeaderboardSection: View {
         case 2: "🥈"
         case 3: "🥉"
         default: "\(rank)"
+        }
+    }
+}
+
+// MARK: - How points work
+
+/// Plain-language rules behind `Leaderboard.points` and `FriendStatus.build`'s
+/// history, so nobody has to guess why a friend is ahead.
+private struct PointsExplainerSection: View {
+    @State private var expanded = false
+
+    var body: some View {
+        Section {
+            DisclosureGroup(isExpanded: $expanded) {
+                VStack(alignment: .leading, spacing: 12) {
+                    rule("calendar", "Up to 100 a day",
+                         "Each day's score is the share of your goals you met that day. Meet 3 of 4 and you earn 75; meet them all and you earn 100.")
+                    rule("checkmark.circle", "Met or not — no partial credit",
+                         "A goal counts only once it's fully met. Drinking most of your water still scores zero for water.")
+                    rule("person.2", "Your goals, your targets",
+                         "Everyone is scored against the goals they track and their own targets, so someone tracking two goals can tie someone tracking five.")
+                    rule("moon.zzz", "Unlogged days score 0",
+                         "A day with nothing logged earns nothing. A day where no goal applies — say, a rest day when you only track workouts — earns 100 if you logged anything.")
+                    rule("chart.bar", "This week's total",
+                         "The leaderboard adds up every day from the start of this week through today, so the most anyone can have is 100 × days so far.")
+                }
+                .padding(.vertical, 4)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("What counts as met")
+                        .font(.subheadline.bold())
+                    ForEach(DailyGoal.allCases) { goal in
+                        Label {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(goal.label).font(.subheadline)
+                                Text(metRule(goal)).font(.caption).foregroundStyle(Theme.textDim)
+                            }
+                        } icon: {
+                            Image(systemName: goal.icon).foregroundStyle(Theme.accent)
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+
+                Text("Challenges use the same daily score: “Most goal points” adds it up over the challenge, and “Most perfect days” counts days at 100. Workout challenges score minutes, workouts, or pounds lifted instead.")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.textDim)
+                    .padding(.vertical, 4)
+            } label: {
+                Label("How points work", systemImage: "questionmark.circle")
+            }
+        }
+    }
+
+    private func rule(_ icon: String, _ title: String, _ detail: String) -> some View {
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.subheadline.bold())
+                Text(detail).font(.caption).foregroundStyle(Theme.textDim)
+            }
+        } icon: {
+            Image(systemName: icon).foregroundStyle(Theme.accent)
+        }
+    }
+
+    /// Mirrors the `met` checks in `CalorieEngine.goalProgress`.
+    private func metRule(_ goal: DailyGoal) -> String {
+        switch goal {
+        case .calories: "Logged some food and stayed at or under your calorie budget."
+        case .protein: "Reached your protein target."
+        case .water: "Reached your water target."
+        case .photo: "Took at least one progress photo."
+        case .workout: "Logged a workout — only on days you've scheduled one."
+        case .supplements: "Took every supplement due — only on days one is due."
         }
     }
 }
