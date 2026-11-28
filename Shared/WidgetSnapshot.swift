@@ -8,6 +8,13 @@ import WidgetKit
 /// process killed. So the APP writes this tiny snapshot — targets, streak,
 /// AND today's live totals — whenever it runs, and the widget only reads it
 /// back. The render path never touches the database.
+/// One planned training session, just enough for a widget to name it.
+struct WidgetSession: Codable, Equatable {
+    var name: String
+    /// `TrainingSession.skipKey`, matched against the day's skips.
+    var key: String
+}
+
 struct WidgetSnapshot: Codable {
     var hasPlan = false
     var calorieBudget = 2000
@@ -35,6 +42,17 @@ struct WidgetSnapshot: Codable {
     /// cached before it existed still decode.
     var trackedGoals: [String]? = nil
 
+    /// Workouts logged today (a checked-off session can have 0 minutes).
+    var workoutCount = 0
+    /// What's planned per day (`DayKey`), today through the next week, from
+    /// `Plan.sessions` — the same source the app's Today card reads — so the
+    /// widget names the right workout, including after midnight when the app
+    /// hasn't run. Today's list is *unfiltered*; `skippedToday` says which
+    /// are called off, so un-skipping can bring one back without a rebuild.
+    /// Later days already have their skips applied. Nil in older caches.
+    var sessionsByDay: [String: [WidgetSession]]? = nil
+    var skippedToday: [String]? = nil
+
     static let key = "widget.snapshot"
 
     static func load() -> WidgetSnapshot? {
@@ -61,6 +79,8 @@ extension WidgetSnapshot {
         s.waterOz = 0
         s.carbs = 0
         s.workoutMinutes = 0
+        s.workoutCount = 0
+        s.skippedToday = []
         s.dayDate = Calendar.current.startOfDay(for: date)
         return s
     }
@@ -81,6 +101,8 @@ extension WidgetSnapshot {
         cached.waterOz = day.waterOunces
         cached.carbs = Int(day.totalFacts.carbsGrams.rounded())
         cached.workoutMinutes = day.workouts.reduce(0) { $0 + $1.minutes }
+        cached.workoutCount = day.workouts.count
+        cached.skippedToday = day.skippedWorkoutsRaw
         // A weigh-in logged today is the newest weight there is, and the large
         // widget shows it — waiting for the next full build means the widget
         // disagrees with the app all morning.
@@ -112,6 +134,20 @@ extension WidgetSnapshot {
         s.carbs = Int((today?.totalFacts.carbsGrams ?? 0).rounded())
         s.workoutMinutes = today?.workouts.reduce(0) { $0 + $1.minutes } ?? 0
         s.trackedGoals = plan.enabledGoals.map(\.rawValue)
+        s.workoutCount = today?.workouts.count ?? 0
+        s.skippedToday = today?.skippedWorkoutsRaw ?? []
+
+        let cal = Calendar.current
+        let start = cal.startOfDay(for: Date())
+        var byDay: [String: [WidgetSession]] = [:]
+        for offset in 0...7 {
+            guard let date = cal.date(byAdding: .day, value: offset, to: start) else { continue }
+            // Today unfiltered (skips travel separately, see `skippedToday`);
+            // later days as they stand.
+            let sessions = offset == 0 ? plan.allSessions(on: date) : plan.sessions(on: date)
+            byDay[DayKey.string(date)] = sessions.map { WidgetSession(name: $0.name, key: $0.skipKey) }
+        }
+        s.sessionsByDay = byDay
         return s
     }
 }

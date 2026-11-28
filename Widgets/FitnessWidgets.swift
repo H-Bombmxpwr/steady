@@ -20,7 +20,13 @@ struct TodaySnapshot {
     var startingWeight: Double = 0
     var carbs = 0
     var workoutMinutes = 0
+    var workoutCount = 0
+    /// Names of what's planned on the entry's day, skips removed. Nil when
+    /// the cache predates planned sessions — fall back to minutes only.
+    var plannedWorkouts: [String]?
     var trackedGoals: [String]?
+
+    var workedOut: Bool { workoutCount > 0 || workoutMinutes > 0 }
 
     func metrics(_ size: WidgetSize) -> [WidgetMetric] {
         WidgetLayout.metrics(for: size, trackedGoals: trackedGoals)
@@ -54,6 +60,14 @@ struct TodaySnapshot {
         snapshot.startingWeight = cached.startingWeight
         snapshot.trackedGoals = cached.trackedGoals
 
+        // The plan for the day this entry renders on, not the day the cache
+        // was written — so the midnight entry already shows tomorrow's.
+        let sameDay = cached.dayDate.map { Calendar.current.isDate($0, inSameDayAs: asOf) } ?? false
+        if let byDay = cached.sessionsByDay, let sessions = byDay[DayKey.string(asOf)] {
+            let skipped = sameDay ? Set(cached.skippedToday ?? []) : []
+            snapshot.plannedWorkouts = sessions.filter { !skipped.contains($0.key) }.map(\.name)
+        }
+
         // Trust the cached totals only if the cache belongs to the same day
         // this entry renders on; if the app hasn't run since midnight, show
         // targets with zero progress rather than yesterday's numbers.
@@ -63,6 +77,7 @@ struct TodaySnapshot {
             snapshot.waterOz = cached.waterOz
             snapshot.carbs = cached.carbs
             snapshot.workoutMinutes = cached.workoutMinutes
+            snapshot.workoutCount = cached.workoutCount
         }
         return snapshot
     }
@@ -405,9 +420,22 @@ struct TodayWidgetView: View {
         case .carbs:
             return Shown(headline: "\(s.carbs)g", caption: "carbs", progress: nil)
         case .workout:
-            return Shown(headline: s.workoutMinutes > 0 ? "\(s.workoutMinutes)m" : "Rest",
-                         caption: s.workoutMinutes > 0 ? "worked out" : "no workout yet",
-                         progress: s.workoutMinutes > 0 ? 1 : 0)
+            // Mirrors the app's Today card: done, planned (by name), or rest.
+            guard let planned = s.plannedWorkouts else {
+                return Shown(headline: s.workoutMinutes > 0 ? "\(s.workoutMinutes)m" : "—",
+                             caption: s.workoutMinutes > 0 ? "worked out" : "no workout yet",
+                             progress: s.workoutMinutes > 0 ? 1 : 0)
+            }
+            if s.workedOut {
+                return Shown(headline: s.workoutMinutes > 0 ? "\(s.workoutMinutes)m" : "Done",
+                             caption: planned.isEmpty ? "bonus workout" : "workout done", progress: 1)
+            }
+            if let first = planned.first {
+                return Shown(headline: first,
+                             caption: planned.count > 1 ? "planned · +\(planned.count - 1) more" : "planned",
+                             progress: 0)
+            }
+            return Shown(headline: "Rest", caption: "rest day", progress: nil)
         case .weight:
             return Shown(headline: s.currentWeight > 0 ? "\(Int(s.currentWeight.rounded()))" : "—",
                          caption: s.weightLost >= 0.1 ? "lb · ↓\(String(format: "%.1f", s.weightLost))" : "lb",
@@ -459,9 +487,14 @@ struct TodayWidgetView: View {
         case .carbs:
             InfoRow(icon: metric.icon, label: "Carbs", value: "\(s.carbs) g")
         case .workout:
-            InfoRow(icon: metric.icon, label: "Workout",
-                    value: s.workoutMinutes > 0 ? "\(s.workoutMinutes) min" : "Rest")
+            InfoRow(icon: metric.icon, label: "Workout", value: largeWorkoutText)
         }
+    }
+
+    private var largeWorkoutText: String {
+        if s.workedOut { return s.workoutMinutes > 0 ? "Done · \(s.workoutMinutes) min" : "Done" }
+        guard let planned = s.plannedWorkouts else { return "—" }
+        return planned.isEmpty ? "Rest day" : planned.joined(separator: ", ")
     }
 
     /// icon + label with the consumed/total value right underneath.
