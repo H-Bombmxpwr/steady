@@ -551,3 +551,26 @@ final class Supplement {
         return time
     }
 }
+
+// MARK: - One-time cleanup
+
+extension Plan {
+    static let placeholderCleanupKey = "schedule.placeholderCleanup.v1"
+
+    /// Setup used to ask "which days will you train?" and fill those days
+    /// with a generic "Workout" that wasn't any workout the person built, so
+    /// the Day Plan showed sessions nobody set up. Clear those once. A
+    /// "Workout" that matches a built workout by name, or that was pushed to
+    /// the calendar, is kept.
+    @discardableResult
+    func removeSetupPlaceholderWorkouts(defaults: UserDefaults = .standard) -> Int {
+        guard !defaults.bool(forKey: Self.placeholderCleanupKey) else { return 0 }
+        defaults.set(true, forKey: Self.placeholderCleanupKey)
+        let built = Set(presets.map { $0.name.lowercased() })
+        let placeholders = schedule.filter {
+            $0.name == "Workout" && $0.calendarEventID == nil && !built.contains("workout")
+        }
+        schedule.removeAll { entry in placeholders.contains { $0 === entry } }
+        return placeholders.count
+    }
+}

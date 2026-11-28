@@ -382,6 +382,7 @@ struct RootRouterView: View {
         if let plan = plans.first, let profile = profiles.first {
             MainTabView(plan: plan, profile: profile)
                 .task {
+                    if plan.removeSetupPlaceholderWorkouts() > 0 { try? context.save() }
                     _ = await NotificationManager.requestAuthorization()
                     NotificationManager.rescheduleAll(plan: plan)
                     // Seed the widget cache on launch too, so widgets have

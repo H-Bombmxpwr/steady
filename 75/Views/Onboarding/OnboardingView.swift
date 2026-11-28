@@ -15,7 +15,7 @@ struct OnboardingView: View {
     /// The steps that apply to the chosen mode, in order. Rebuilt whenever the
     /// mode changes, so the flow has no dead branches in it.
     private enum Step: Hashable {
-        case mode, profile, goal, budget, baseline, training, trainingPeaks, schedule
+        case mode, profile, goal, budget, baseline, training, trainingPeaks
         case sweat, hydration, cycle, labs, ai, privacy
 
         var title: String {
@@ -27,7 +27,6 @@ struct OnboardingView: View {
             case .baseline: return "Where You're At"
             case .training: return "Your Training"
             case .trainingPeaks: return "TrainingPeaks"
-            case .schedule: return "Workout Days"
             case .sweat: return "Sweat & Weather"
             case .hydration: return "Hydration"
             case .cycle: return "Cycle Tracking"
@@ -84,11 +83,9 @@ struct OnboardingView: View {
     @State private var cycleTracking = false
     @State private var cycleDecided = false
 
-    // Workout schedule — starts empty; the user picks their own days
-    @State private var selectedWeekdays: Set<Int> = []
-    @State private var workoutName = "Workout"
-    @State private var workoutMinutes = 45
-    @State private var workoutTime = Calendar.current.date(from: DateComponents(hour: 7, minute: 0))!
+    // No workout schedule here: a new account starts with an empty week.
+    // Workouts are built and scheduled on the Workouts tab, so everything
+    // on the Day Plan is something the person actually set up there.
 
     // Hydration
     @State private var waterGoal = 96
@@ -115,11 +112,11 @@ struct OnboardingView: View {
         var steps: [Step] = [.mode, .profile]
         switch mode {
         case .weightLoss:
-            steps += [.goal, .budget, .schedule, .hydration]
+            steps += [.goal, .budget, .hydration]
         case .athlete:
-            steps += [.training, .trainingPeaks, .schedule, .sweat, .hydration]
+            steps += [.training, .trainingPeaks, .sweat, .hydration]
         case .generalHealth:
-            steps += [.baseline, .schedule, .hydration]
+            steps += [.baseline, .hydration]
         }
         if cycleRelevant { steps.append(.cycle) }
         steps += [.labs, .ai, .privacy]
@@ -160,7 +157,6 @@ struct OnboardingView: View {
                 case .baseline: baselineStep
                 case .training: trainingStep
                 case .trainingPeaks: trainingPeaksStep
-                case .schedule: scheduleStep
                 case .sweat: sweatStep
                 case .hydration: hydrationStep
                 case .cycle: cycleStep
@@ -495,46 +491,6 @@ struct OnboardingView: View {
         }
     }
 
-    // MARK: Schedule
-
-    private var scheduleStep: some View {
-        Form {
-            Section {
-                ForEach(1...7, id: \.self) { d in
-                    Button {
-                        if selectedWeekdays.contains(d) { selectedWeekdays.remove(d) }
-                        else { selectedWeekdays.insert(d) }
-                    } label: {
-                        HStack {
-                            Image(systemName: selectedWeekdays.contains(d) ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(selectedWeekdays.contains(d) ? Theme.accent : .secondary)
-                            Text(Calendar.current.weekdaySymbols[d - 1]).foregroundStyle(.primary)
-                            Spacer()
-                        }
-                    }
-                }
-            } header: {
-                Text("Which days will you train?")
-            } footer: {
-                if mode == .athlete && !feedURL.isEmpty {
-                    Text("Optional — your TrainingPeaks plan already covers the days it knows about, and it always wins over this. This is a fallback for weeks the plan doesn't reach.")
-                } else {
-                    Text(selectedWeekdays.isEmpty
-                         ? "Example: many people start with Monday, Wednesday, and Friday. Workouts only count against your goals on days you pick — you can also skip this and set it up later in the Workouts tab."
-                         : "Workouts only count against your daily goals on days you pick. Fine-tune per-day workouts later in the Workouts tab.")
-                }
-            }
-            Section("Default Workout") {
-                TextField("Name (e.g., Gym, Run)", text: $workoutName)
-                Stepper("Minutes: \(workoutMinutes)", value: $workoutMinutes, in: 5...300, step: 5)
-                DatePicker("Time", selection: $workoutTime, displayedComponents: .hourAndMinute)
-            }
-            Section {
-                Button(selectedWeekdays.isEmpty ? "Skip for Now" : "Continue") { advance() }
-            }
-        }
-    }
-
     // MARK: Sweat & weather (athlete)
 
     private var sweatStep: some View {
@@ -776,17 +732,6 @@ struct OnboardingView: View {
             plan.trainingPeaksFeedURL = trimmedFeed
         }
         if profile.showsGeneralHealth { labsEnabled = true }
-
-        let comps = Calendar.current.dateComponents([.hour, .minute], from: workoutTime)
-        let name = workoutName.trimmingCharacters(in: .whitespacesAndNewlines)
-        for weekday in selectedWeekdays.sorted() {
-            plan.schedule.append(WorkoutScheduleEntry(
-                weekday: weekday,
-                name: name.isEmpty ? "Workout" : name,
-                minutes: workoutMinutes,
-                hour: comps.hour ?? 7,
-                minute: comps.minute ?? 0))
-        }
 
         if labsEnabled {
             let labs = LabResult(date: Date())

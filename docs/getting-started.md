@@ -29,13 +29,13 @@ The first launch walks through a short setup. Nothing here is permanent — ever
 
 **4 · Your goal.** Target weight and how fast you want to get there, in pounds per week. Steady shows the resulting daily calorie budget immediately, so you can see the trade-off between pace and how much you get to eat before committing. *Athlete mode* asks about your training and your sweat rate instead, and *general health* asks only for your current weight — neither has a goal weight.
 
-**5 · Training days.** Which days you plan to work out. This seeds your weekly schedule — you can build real workouts later in the [Workouts tab](workouts-and-fueling).
+**5 · Hydration.** Your daily water goal and the size of the bottle or glass you usually drink from, so logging water is one tap rather than typing an amount.
 
-**6 · Hydration.** Your daily water goal and the size of the bottle or glass you usually drink from, so logging water is one tap rather than typing an amount.
+**6 · AI key** *(optional)*. Steady's AI food logging works out of the box. If you'd rather use your own free Google Gemini key, you can add it here or later. See [AI features](ai-features).
 
-**7 · AI key** *(optional)*. Steady's AI food logging works out of the box. If you'd rather use your own free Google Gemini key, you can add it here or later. See [AI features](ai-features).
+**7 · Photo privacy.** Whether progress photos require Face ID to view. Recommended on — see [Photos & your data](photos-and-data).
 
-**8 · Photo privacy.** Whether progress photos require Face ID to view. Recommended on — see [Photos & your data](photos-and-data).
+Your week starts empty. When you're ready, build your workouts in the [Workouts tab](workouts-and-fueling) and add them to your weekly schedule — the Day Plan only ever shows workouts you've put there, with the same name and time.
 
 ## Permissions
 
