@@ -46,6 +46,7 @@ final class SocialService {
         static let notifyClosed = "social.notify.closed"
         static let notifyStreak = "social.notify.streak"
         static let notifyCheers = "social.notify.cheers"
+        static let notifyNudges = "social.notify.nudges"
         static let subscriptionsVersion = "social.subscriptions.version"
         static let processedHandshakes = "social.handshakes.processed"
         static let nudged = "social.nudged"            // "friendID|dayKey"
@@ -72,6 +73,9 @@ final class SocialService {
     private(set) var friends: [Friend] = []
     private(set) var challenges: [Challenge] = []
     private(set) var inbox: [CheerMessage] = []
+    /// People who accepted my invite but whose share I haven't joined yet,
+    /// so they see me and I don't see them. Names when iCloud will give them.
+    private(set) var waitingOn: [String] = []
     private(set) var myStatus: FriendStatus?
     private(set) var myPhoto: Data?
     private(set) var refreshing = false
@@ -111,7 +115,8 @@ final class SocialService {
             Keys.shareStreak: true,
             Keys.notifyClosed: true,
             Keys.notifyStreak: true,
-            Keys.notifyCheers: true
+            Keys.notifyCheers: true,
+            Keys.notifyNudges: true
         ])
         enabled = defaults.bool(forKey: Keys.enabled)
         name = defaults.string(forKey: Keys.name) ?? ""
@@ -259,25 +264,44 @@ final class SocialService {
     }
 
     /// Cheers arrive as pushes only while the person wants them.
+    /// Cheers (and challenge invites) and nudges are separate pushes, each
+    /// on its own switch in Friends settings. Filtering by `kind` needs a
+    /// QUERYABLE index on `Cheer.kind` in the CloudKit schema.
     func updateCheerSubscription() async throws {
         guard let myID else { return }
+        var saving: [CKSubscription] = []
+        var deleting: [CKSubscription.ID] = []
+
         if defaults.bool(forKey: Keys.notifyCheers) {
-            let sub = CKQuerySubscription(recordType: RecordType.cheer,
-                                          predicate: NSPredicate(format: "to == %@", myID),
-                                          subscriptionID: "cheers",
-                                          options: [.firesOnRecordCreation])
-            let info = CKSubscription.NotificationInfo()
-            info.titleLocalizationKey = "%1$@"
-            info.titleLocalizationArgs = ["fromName"]
-            info.alertLocalizationKey = "%1$@"
-            info.alertLocalizationArgs = ["text"]
-            info.soundName = "default"
-            info.shouldSendContentAvailable = true
-            sub.notificationInfo = info
-            _ = try await publicDB.modifySubscriptions(saving: [sub], deleting: [])
+            saving.append(messageSubscription(
+                id: "cheers",
+                predicate: NSPredicate(format: "to == %@ AND kind IN %@", myID,
+                                       [CheerMessage.Kind.cheer.rawValue, CheerMessage.Kind.challenge.rawValue])))
         } else {
-            _ = try? await publicDB.modifySubscriptions(saving: [], deleting: ["cheers"])
+            deleting.append("cheers")
         }
+        if defaults.bool(forKey: Keys.notifyNudges) {
+            saving.append(messageSubscription(
+                id: "nudges",
+                predicate: NSPredicate(format: "to == %@ AND kind == %@", myID, CheerMessage.Kind.nudge.rawValue)))
+        } else {
+            deleting.append("nudges")
+        }
+        _ = try await publicDB.modifySubscriptions(saving: saving, deleting: deleting)
+    }
+
+    private func messageSubscription(id: CKSubscription.ID, predicate: NSPredicate) -> CKQuerySubscription {
+        let sub = CKQuerySubscription(recordType: RecordType.cheer, predicate: predicate,
+                                      subscriptionID: id, options: [.firesOnRecordCreation])
+        let info = CKSubscription.NotificationInfo()
+        info.titleLocalizationKey = "%1$@"
+        info.titleLocalizationArgs = ["fromName"]
+        info.alertLocalizationKey = "%1$@"
+        info.alertLocalizationArgs = ["text"]
+        info.soundName = "default"
+        info.shouldSendContentAvailable = true
+        sub.notificationInfo = info
+        return sub
     }
 
     // MARK: Publishing my status
@@ -355,19 +379,39 @@ final class SocialService {
 
             var fetched: [Friend] = []
             var allChallenges: [Challenge] = []
+            let previous = Dictionary(friends.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
             for zone in try await sharedDB.allRecordZones() where zone.zoneID.ownerName != myID {
-                let records = try await allRecords(in: zone.zoneID, of: sharedDB)
-                // A friend who hasn't published yet still shows up, by the
-                // name on their iCloud share, rather than not at all.
-                if !records.contains(where: { $0.recordType == RecordType.status }),
-                   let share = records.compactMap({ $0 as? CKShare }).first {
-                    let person = share.owner.userIdentity.nameComponents
-                    let name = person.map { PersonNameComponentsFormatter.localizedString(from: $0, style: .short) }
-                    fetched.append(Friend(id: zone.zoneID.ownerName,
-                                          status: FriendStatus(name: (name?.isEmpty == false ? name! : "Friend"),
-                                                               day: "", goals: [], streak: nil,
-                                                               history: [:], updatedAt: .distantPast),
-                                          photo: nil, zoneName: zone.zoneID.zoneName))
+                // One friend's zone failing must not take everyone else's
+                // with it: keep what we last saw for them and carry on.
+                let records: [CKRecord]
+                do {
+                    records = try await allRecords(in: zone.zoneID, of: sharedDB)
+                } catch {
+                    print("[Friends] couldn't load \(zone.zoneID.ownerName): \(error)")
+                    if let kept = previous[zone.zoneID.ownerName] { fetched.append(kept) }
+                    continue
+                }
+                // A friend who hasn't published yet still shows up — by the
+                // name on their iCloud share if we can read it — rather than
+                // not at all.
+                let hasStatus = records.contains { record in
+                    record.recordType == RecordType.status && (record["payload"] as? Data)
+                        .flatMap { try? JSONDecoder().decode(FriendStatus.self, from: $0) } != nil
+                }
+                if !hasStatus {
+                    var share = records.compactMap { $0 as? CKShare }.first
+                    if share == nil {
+                        share = try? await sharedDB.record(
+                            for: CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zone.zoneID)) as? CKShare
+                    }
+                    let name = share?.owner.userIdentity.nameComponents
+                        .map { PersonNameComponentsFormatter.localizedString(from: $0, style: .short) }
+                        .flatMap { $0.isEmpty ? nil : $0 }
+                    fetched.append(previous[zone.zoneID.ownerName] ?? Friend(
+                        id: zone.zoneID.ownerName,
+                        status: FriendStatus(name: name ?? "Friend", day: "", goals: [], streak: nil,
+                                             history: [:], updatedAt: .distantPast),
+                        photo: nil, zoneName: zone.zoneID.zoneName))
                 }
                 for record in records {
                     switch record.recordType {
@@ -388,6 +432,19 @@ final class SocialService {
             for record in try await allRecords(in: Self.zoneID, of: privateDB)
             where record.recordType == RecordType.challenge {
                 if let c = Self.decodeChallenge(record) { allChallenges.append(c) }
+            }
+
+            // Who has joined my share but isn't in my list yet?
+            if let share = try? await ensureShare() {
+                let friendIDs = Set(fetched.map(\.id))
+                waitingOn = share.participants
+                    .filter { $0.role != .owner && $0.acceptanceStatus == .accepted }
+                    .filter { $0.userIdentity.userRecordID.map { !friendIDs.contains($0.recordName) } ?? true }
+                    .map { p in
+                        p.userIdentity.nameComponents
+                            .map { PersonNameComponentsFormatter.localizedString(from: $0, style: .short) }
+                            .flatMap { $0.isEmpty ? nil : $0 } ?? "Someone"
+                    }
             }
 
             postEvents(old: friends, new: fetched)
@@ -535,12 +592,17 @@ final class SocialService {
                   let raw = r["shareURL"] as? String, let url = URL(string: raw) else { continue }
             let key = "\(r.recordID.recordName)@\(r.modificationDate?.timeIntervalSince1970 ?? 0)"
             guard !processed.contains(key) else { continue }
-            if let metadatas = try? await container.shareMetadatas(for: [url]),
-               case .success(let metadata)? = metadatas[url] {
+            do {
+                let metadatas = try await container.shareMetadatas(for: [url])
+                guard let result = metadatas[url] else { continue }
+                let metadata = try result.get()
                 if metadata.participantStatus != .accepted {
-                    _ = try? await container.accept(metadata)
+                    _ = try await container.accept(metadata)
                 }
+                // Only now: a failure above leaves it to try again next refresh.
                 processed.insert(key)
+            } catch {
+                print("[Friends] couldn't join \(r["fromName"] as? String ?? "a friend")'s share yet: \(error)")
             }
         }
         defaults.set(Array(processed), forKey: Keys.processedHandshakes)
@@ -639,7 +701,7 @@ final class SocialService {
             for zone in (try? await sharedDB.allRecordZones()) ?? [] {
                 _ = try? await sharedDB.modifyRecordZones(saving: [], deleting: [zone.zoneID])
             }
-            _ = try? await publicDB.modifySubscriptions(saving: [], deleting: ["handshakes", "cheers"])
+            _ = try? await publicDB.modifySubscriptions(saving: [], deleting: ["handshakes", "cheers", "nudges"])
             _ = try? await sharedDB.modifySubscriptions(saving: [], deleting: ["shared-db"])
         } catch {
             lastError = Self.describe(error)

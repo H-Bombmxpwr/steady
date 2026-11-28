@@ -253,6 +253,15 @@ struct FriendsView: View {
                         FriendRow(friend: friend, today: today)
                     }
                 }
+                if !social.waitingOn.isEmpty {
+                    let names = ListFormatter.localizedString(byJoining: social.waitingOn)
+                    Label {
+                        Text("\(names) accepted your invite, but you haven't joined theirs yet. Ask them to send you their invite link — tap it and you'll see each other.")
+                            .font(.footnote)
+                    } icon: {
+                        Image(systemName: "hourglass").foregroundStyle(Theme.warn)
+                    }
+                }
             } header: {
                 Text("Today")
             }
@@ -265,6 +274,20 @@ struct FriendsView: View {
         }
         .scrollContentBackground(.hidden)
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                // Pull-to-refresh does the same; this is the one people find.
+                if social.refreshing {
+                    ProgressView()
+                } else {
+                    Button {
+                        Task { await sync() }
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                    .accessibilityLabel("Refresh friends")
+                    .accessibilityIdentifier("friends.refresh")
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showSettings = true } label: { Image(systemName: "gearshape") }
                     .accessibilityLabel("Friends settings")
@@ -335,6 +358,7 @@ struct FriendDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var confirmRemove = false
     @State private var sent: String?
+    @State private var composing: CheerMessage.Kind?
 
     var body: some View {
         let today = DayKey.string(Date())
@@ -386,18 +410,14 @@ struct FriendDetailView: View {
             }
 
             Section {
-                Menu {
-                    ForEach(CheerMessage.cheers, id: \.self) { text in
-                        Button(text) { send(.cheer, text) }
-                    }
+                Button {
+                    composing = .cheer
                 } label: {
                     Label("Send a cheer", systemImage: "hands.clap.fill")
                 }
                 if !status.closedAllGoals(today: today) {
-                    Menu {
-                        ForEach(CheerMessage.nudges, id: \.self) { text in
-                            Button(text) { send(.nudge, text) }
-                        }
+                    Button {
+                        composing = .nudge
                     } label: {
                         Label(social.canNudge(friend) ? "Nudge" : "Nudged today",
                               systemImage: "hand.point.right.fill")
@@ -417,6 +437,15 @@ struct FriendDetailView: View {
         .background(Theme.background.ignoresSafeArea())
         .navigationTitle(status.name)
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $composing) { kind in
+            NavigationStack {
+                MessageComposer(kind: kind, friendName: status.name) { text in
+                    send(kind, text)
+                }
+            }
+            .presentationDetents([.medium, .large])
+            .themedRoot()
+        }
         .confirmationDialog("Remove \(status.name)?", isPresented: $confirmRemove, titleVisibility: .visible) {
             Button("Remove", role: .destructive) {
                 Task {
@@ -434,6 +463,68 @@ struct FriendDetailView: View {
             await social.send(kind, text: text, to: friend.id)
             sent = social.lastError == nil ? "Sent “\(text)”" : nil
         }
+    }
+}
+
+/// Write your own cheer or nudge; the presets sit underneath as suggestions
+/// to tap (and then tweak) when words won't come.
+private struct MessageComposer: View {
+    let kind: CheerMessage.Kind
+    let friendName: String
+    let onSend: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    static let limit = 140
+
+    private var presets: [String] { kind == .nudge ? CheerMessage.nudges : CheerMessage.cheers }
+    private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        Form {
+            Section {
+                TextField(presets.first ?? "", text: $text, axis: .vertical)
+                    .lineLimit(2...5)
+                    .focused($focused)
+                    .onChange(of: text) { _, new in
+                        if new.count > Self.limit { text = String(new.prefix(Self.limit)) }
+                    }
+            } header: {
+                Text(kind == .nudge ? "Nudge \(friendName)" : "Cheer on \(friendName)")
+            } footer: {
+                HStack {
+                    if kind == .nudge { Text("One nudge a day.") }
+                    Spacer()
+                    Text("\(text.count)/\(Self.limit)").monospacedDigit()
+                }
+            }
+
+            Section("Or start from one of these") {
+                ForEach(presets, id: \.self) { preset in
+                    Button {
+                        text = preset
+                        focused = true
+                    } label: {
+                        Text(preset)
+                            .foregroundStyle(text == preset ? Theme.accent : .secondary)
+                    }
+                }
+            }
+        }
+        .navigationTitle(kind == .nudge ? "Nudge" : "Cheer")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Send") {
+                    onSend(trimmed)
+                    dismiss()
+                }
+                .disabled(trimmed.isEmpty)
+            }
+        }
+        .onAppear { focused = true }
     }
 }
 
@@ -766,6 +857,7 @@ struct SocialSettingsView: View {
     @AppStorage(SocialService.Keys.notifyClosed) private var notifyClosed = true
     @AppStorage(SocialService.Keys.notifyStreak) private var notifyStreak = true
     @AppStorage(SocialService.Keys.notifyCheers) private var notifyCheers = true
+    @AppStorage(SocialService.Keys.notifyNudges) private var notifyNudges = true
 
     private var social: SocialService { .shared }
 
@@ -797,7 +889,8 @@ struct SocialSettingsView: View {
             Section {
                 Toggle("A friend closes every goal", isOn: $notifyClosed)
                 Toggle("A friend hits a streak milestone", isOn: $notifyStreak)
-                Toggle("Cheers, nudges & challenges", isOn: $notifyCheers)
+                Toggle("A friend nudges me", isOn: $notifyNudges)
+                Toggle("Cheers & challenge invites", isOn: $notifyCheers)
             } header: {
                 Text("Notify me when")
             }
@@ -827,6 +920,9 @@ struct SocialSettingsView: View {
             }
         }
         .onChange(of: notifyCheers) { _, _ in
+            Task { try? await social.updateCheerSubscription() }
+        }
+        .onChange(of: notifyNudges) { _, _ in
             Task { try? await social.updateCheerSubscription() }
         }
         .confirmationDialog("Turn off Friends?", isPresented: $confirmOff, titleVisibility: .visible) {

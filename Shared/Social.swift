@@ -247,8 +247,9 @@ enum SocialEvent: Equatable {
 
 /// A short message from one friend to another, delivered as a push.
 struct CheerMessage: Identifiable, Equatable {
-    enum Kind: String, CaseIterable {
+    enum Kind: String, CaseIterable, Identifiable {
         case cheer, nudge, challenge
+        var id: String { rawValue }
     }
 
     let id: String

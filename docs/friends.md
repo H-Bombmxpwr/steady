@@ -22,7 +22,7 @@ Friends works across every mode. Because everyone is scored against their own ta
 ## What you see
 
 - **Today** — each friend's rings for the goals they track, and their streak.
-- **Cheers & nudges** — send a cheer any time, or one nudge a day to a friend who hasn't closed their goals yet. They arrive as notifications.
+- **Cheers & nudges** — write your own message (or start from a suggestion) and send a cheer any time, or one nudge a day to a friend who hasn't closed their goals yet. They arrive as notifications; nudges and cheers each have their own switch in Friends settings, both on by default.
 - **This week** — a leaderboard where each day is worth up to 100 points: the share of your own goals you hit.
 - **Challenges** — pick friends, a length (rest of the week, 7, 14, or 30 days), and a goal: *most goal points* or *most perfect days*.
 - **Notifications** when a friend closes every goal or hits a streak milestone. Each kind can be switched off in Friends settings.
@@ -41,7 +41,7 @@ The app uses the container `iCloud.com.hunter.seventyfivehard`.
 
 1. In Xcode → target **75** → *Signing & Capabilities*, confirm **iCloud** (CloudKit, with that container) and **Push Notifications** are enabled so the entitlements in `75/75.entitlements` are provisioned.
 2. Run the app once in Development and use Friends (invite, accept, cheer) so CloudKit creates the `Status`, `Challenge`, `Handshake`, and `Cheer` record types.
-3. In the [CloudKit Console](https://icloud.developer.apple.com/) → Schema → Indexes, add a **QUERYABLE** index on the `to` field of both `Cheer` and `Handshake`. The inbox, the mutual-friend handshake, and push subscriptions query on it.
+3. In the [CloudKit Console](https://icloud.developer.apple.com/) → Schema → Indexes, add a **QUERYABLE** index on the `to` field of both `Cheer` and `Handshake`, and on the `kind` field of `Cheer`. The inbox, the mutual-friend handshake, and push subscriptions query on them (`kind` lets nudges and cheers have separate notification switches).
 4. **Deploy Schema Changes** to Production before shipping a TestFlight or App Store build.
 
 Push needs a real device, not the simulator.
