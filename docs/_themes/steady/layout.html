@@ -1,0 +1,64 @@
+{#- Steady docs layout: the same design the site had under Jekyll — brand
+    mark, a quiet sidebar with the current page highlighted, and one
+    readable column. Navigation comes from the toctree in index.md. -#}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if pagename == root_doc %}{{ docstitle }} — Private health logging for iPhone{% else %}{{ title|striptags|e }} · {{ docstitle }}{% endif %}</title>
+<meta name="description" content="{{ meta.summary|default('Private health logging for iPhone')|e if meta else 'Private health logging for iPhone' }}">
+<link rel="stylesheet" href="{{ pathto('_static/steady.css', 1) }}">
+<link rel="stylesheet" href="{{ pathto('_static/pygments.css', 1) }}">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2310a37f'/%3E%3Cpath d='M3 16.5 C 7 16.5, 8.5 7.5, 13 7.5 S 19 12, 21 12' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+</head>
+<body>
+<div class="wrap">
+
+  <aside class="side">
+    <a class="brand" href="{{ pathto(root_doc) }}">
+      <span class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"
+             stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 16.5 C 7 16.5, 8.5 7.5, 13 7.5 S 19 12, 21 12"/>
+        </svg>
+      </span>
+      <span class="brand-text">
+        <b>{{ docstitle }}</b>
+        <em>Private health logging for iPhone</em>
+      </span>
+    </a>
+
+    <nav aria-label="Pages">
+      <a href="{{ pathto(root_doc) }}"{% if pagename == root_doc %} class="on" aria-current="page"{% endif %}>Overview</a>
+      {{ toctree(maxdepth=1, collapse=True, titles_only=True, includehidden=True) }}
+    </nav>
+  </aside>
+
+  <main>
+    {% block body %}{% endblock %}
+
+    <p class="foot">
+      Steady is a personal project by Hunter Baisden ·
+      <a href="mailto:hunter.baisden@gmail.com">hunter.baisden@gmail.com</a><br>
+      Everything you log stays on your iPhone. Read the
+      <a href="{{ pathto('privacy-policy') }}">privacy policy</a>.
+    </p>
+  </main>
+
+</div>
+<script>
+  // Wide tables scroll inside their own box so a phone never scrolls sideways.
+  document.querySelectorAll('main table').forEach(function (t) {
+    var box = document.createElement('div');
+    box.className = 'table-scroll';
+    t.parentNode.insertBefore(box, t);
+    box.appendChild(t);
+  });
+  // The sidebar highlights the current page in CSS; this just tells screen readers.
+  document.querySelectorAll('nav li.current > a').forEach(function (a) {
+    a.setAttribute('aria-current', 'page');
+  });
+</script>
+</body>
+</html>

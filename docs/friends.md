@@ -10,7 +10,7 @@ Friends is opt-in. Nothing goes to iCloud until you turn it on, and friends only
 
 ## Your daily goals
 
-Under **Settings → Daily Goals** you choose which goals count: calories, protein, water, progress photo, and workout (on days you've scheduled one). Turn off the ones you don't care about. Your daily score, streak, calendar, and what friends see all count only the goals that are on. At least one goal always stays on.
+Under **Settings → Daily Goals** you choose which goals count: calories, protein, water, progress photo, workout (on days you've scheduled one), and supplements (on days one is due). Turn off the ones you don't care about. Your daily score, streak, calendar, and what friends see all count only the goals that are on. At least one goal always stays on.
 
 ## Adding friends
 

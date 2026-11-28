@@ -227,7 +227,7 @@ Widgets/       WidgetKit extension (home + lock screen, interactive logging)
 
 ## Documentation site
 
-The user docs in [`docs/`](docs/) are Markdown, built with **Sphinx** (MyST parser, Furo theme) and published to GitHub Pages at <https://h-bombmxpwr.github.io/steady/> by [`.github/workflows/docs.yml`](.github/workflows/docs.yml) on every push to `main` that touches `docs/`.
+The user docs in [`docs/`](docs/) are Markdown, built with **Sphinx** (MyST parser, and a small in-repo theme in `docs/_themes/steady`) and published to GitHub Pages at <https://h-bombmxpwr.github.io/steady/> by [`.github/workflows/docs.yml`](.github/workflows/docs.yml) on every push to `main` that touches `docs/`.
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r docs/requirements.txt

@@ -58,18 +58,18 @@ Requires **iOS 18 or later**. iPhone only.
 
 ```{toctree}
 :hidden:
-:maxdepth: 2
+:maxdepth: 1
 
-modes
-getting-started
-calorie-budget
-food-logging
-ai-features
-workouts-and-fueling
-tracking-and-stats
-friends
-integrations
-photos-and-data
-support
-privacy-policy
+Modes <modes>
+Getting started <getting-started>
+Your calorie budget <calorie-budget>
+Food logging <food-logging>
+AI features <ai-features>
+Workouts & fueling <workouts-and-fueling>
+Tracking & stats <tracking-and-stats>
+Friends <friends>
+Integrations <integrations>
+Photos & your data <photos-and-data>
+Support & FAQ <support>
+Privacy policy <privacy-policy>
 ```
