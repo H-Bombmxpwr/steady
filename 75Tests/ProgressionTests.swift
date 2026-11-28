@@ -58,4 +58,51 @@ final class ProgressionTests: XCTestCase {
         XCTAssertEqual(LevelUpView.nextName(after: "Push Day", existing: []), "Push Day 2")
         XCTAssertEqual(LevelUpView.nextName(after: "Push Day 2", existing: ["Push Day 3"]), "Push Day 4")
     }
+
+    // MARK: Rep ranges (double progression)
+
+    func testInsideTheRangeAddsReps() {
+        let s = Progression.suggest(sets: 3, reps: 8, weight: 135, increment: 5, range: 8...12,
+                                    last: session([(8, 135), (8, 135), (8, 135)]))
+        XCTAssertEqual(s.verdict, .ready)
+        XCTAssertEqual(s.weight, 135)
+        XCTAssertEqual(s.reps, 9)
+    }
+
+    func testBeatingTheTargetJumpsToWhatYouDid() {
+        let s = Progression.suggest(sets: 3, reps: 8, weight: 135, increment: 5, range: 8...12,
+                                    last: session([(11, 135), (10, 135), (10, 135)]))
+        XCTAssertEqual(s.reps, 11, "worst working set was 10, so aim for 11")
+        XCTAssertEqual(s.weight, 135)
+    }
+
+    func testTopOfTheRangeAddsWeightAndDropsToTheBottom() {
+        let s = Progression.suggest(sets: 3, reps: 12, weight: 135, increment: 5, range: 8...12,
+                                    last: session([(12, 135), (12, 135), (12, 135)]))
+        XCTAssertEqual(s.verdict, .ready)
+        XCTAssertEqual(s.weight, 140)
+        XCTAssertEqual(s.reps, 8)
+    }
+
+    func testTopOfTheRangeWithoutDroppingKeepsTheReps() {
+        let s = Progression.suggest(sets: 3, reps: 12, weight: 135, increment: 5, range: 8...12,
+                                    dropToBottom: false,
+                                    last: session([(12, 135), (12, 135), (12, 135)]))
+        XCTAssertEqual(s.weight, 140)
+        XCTAssertEqual(s.reps, 12)
+    }
+
+    func testMissingTheTargetInsideTheRangeHolds() {
+        let s = Progression.suggest(sets: 3, reps: 10, weight: 135, increment: 5, range: 8...12,
+                                    last: session([(10, 135), (9, 135), (8, 135)]))
+        XCTAssertEqual(s.verdict, .notYet(setsHit: 1))
+        XCTAssertEqual(s.reps, 10)
+    }
+
+    func testBodyweightAtTheTopStaysPut() {
+        let s = Progression.suggest(sets: 3, reps: 15, weight: nil, increment: 5, range: 10...15,
+                                    last: session([(15, nil), (15, nil), (16, nil)]))
+        XCTAssertNil(s.weight)
+        XCTAssertEqual(s.reps, 15)
+    }
 }

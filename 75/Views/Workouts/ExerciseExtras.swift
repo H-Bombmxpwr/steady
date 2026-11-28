@@ -324,6 +324,7 @@ struct LevelUpView: View {
         let currentReps: Int
         let currentWeight: Double?
         let increment: Double
+        let range: ClosedRange<Int>?
         let suggestion: Progression.Suggestion
         var reps: Int
         var weight: Double?
@@ -352,9 +353,9 @@ struct LevelUpView: View {
                                 weightLabel(row)
                             }
                         }
-                        Stepper(value: $row.reps, in: 1...50) {
+                        Stepper(value: $row.reps, in: row.range ?? 1...50) {
                             HStack {
-                                Text("Reps")
+                                Text(row.range.map { "Reps (\($0.lowerBound)–\($0.upperBound))" } ?? "Reps")
                                 Spacer()
                                 Text("\(row.sets)×\(row.reps)")
                                     .foregroundStyle(row.reps != row.currentReps ? Theme.accent : .secondary)
@@ -403,6 +404,7 @@ struct LevelUpView: View {
                 return Row(id: ex.persistentModelID, name: ex.name, sets: ex.sets,
                            currentReps: ex.reps, currentWeight: ex.weightLbs,
                            increment: ex.incrementLbs ?? Progression.defaultIncrement(for: plan.exercise(named: ex.name)),
+                           range: ex.repRange,
                            suggestion: s,
                            reps: ready ? s.reps : ex.reps,
                            weight: ready ? s.weight : ex.weightLbs)
@@ -447,6 +449,9 @@ struct LevelUpView: View {
                 let new = PresetExercise(name: ex.name, orderIndex: ex.orderIndex, sets: ex.sets,
                                          reps: row?.reps ?? ex.reps, weightLbs: row?.weight ?? ex.weightLbs)
                 new.incrementLbs = ex.incrementLbs
+                new.repRangeLow = ex.repRangeLow
+                new.repRangeHigh = ex.repRangeHigh
+                new.dropToBottomOnIncrease = ex.dropToBottomOnIncrease
                 copy.exercises.append(new)
             }
             plan.presets.append(copy)

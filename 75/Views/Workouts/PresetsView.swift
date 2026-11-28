@@ -575,9 +575,40 @@ struct PresetExerciseEditor: View {
 
     var body: some View {
         Form {
-            Section("Targets") {
+            Section {
                 Stepper("Sets: \(exercise.sets)", value: $exercise.sets, in: 1...12)
-                Stepper("Reps: \(exercise.reps)", value: $exercise.reps, in: 1...50)
+                Toggle("Rep range", isOn: Binding(
+                    get: { exercise.repRange != nil },
+                    set: { on in
+                        if on {
+                            exercise.repRangeLow = max(1, exercise.reps - 2)
+                            exercise.repRangeHigh = exercise.reps + 2
+                        } else {
+                            exercise.repRangeLow = nil
+                            exercise.repRangeHigh = nil
+                        }
+                    }
+                ))
+                if let range = exercise.repRange {
+                    Stepper("Bottom of range: \(range.lowerBound)", value: Binding(
+                        get: { range.lowerBound },
+                        set: { lo in
+                            exercise.repRangeLow = lo
+                            exercise.reps = max(exercise.reps, lo)
+                        }
+                    ), in: 1...range.upperBound)
+                    Stepper("Top of range: \(range.upperBound)", value: Binding(
+                        get: { range.upperBound },
+                        set: { hi in
+                            exercise.repRangeHigh = hi
+                            exercise.reps = min(exercise.reps, hi)
+                        }
+                    ), in: range.lowerBound...50)
+                    Stepper("Current target: \(exercise.reps) reps", value: $exercise.reps, in: range)
+                    Toggle("At the top: drop to the bottom & add weight", isOn: $exercise.dropToBottomOnIncrease)
+                } else {
+                    Stepper("Reps: \(exercise.reps)", value: $exercise.reps, in: 1...50)
+                }
                 HStack {
                     Text("Weight")
                     Spacer()
@@ -586,6 +617,14 @@ struct PresetExerciseEditor: View {
                         .multilineTextAlignment(.trailing)
                         .frame(width: 100)
                     Text("lb").foregroundStyle(.secondary)
+                }
+            } header: {
+                Text("Targets")
+            } footer: {
+                if let range = exercise.repRange {
+                    Text(exercise.dropToBottomOnIncrease
+                         ? "Add reps each session until every set hits \(range.upperBound), then add weight and start back at \(range.lowerBound)."
+                         : "Add reps each session until every set hits \(range.upperBound), then add weight and keep the reps.")
                 }
             }
 

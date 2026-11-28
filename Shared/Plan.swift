@@ -344,6 +344,13 @@ final class PresetExercise {
     /// How much to add when leveling up. nil = the default for the muscle
     /// (`Progression.defaultIncrement`).
     var incrementLbs: Double? = nil
+    /// Optional rep range for double progression (e.g. 8–12). `reps` is the
+    /// current target inside it. Both nil = a fixed rep target.
+    var repRangeLow: Int? = nil
+    var repRangeHigh: Int? = nil
+    /// At the top of the range, when the weight goes up: drop the reps back
+    /// to the bottom (on) or keep them where they are (off).
+    var dropToBottomOnIncrease: Bool = true
 
     init(name: String, orderIndex: Int = 0, sets: Int = 3, reps: Int = 10, weightLbs: Double? = nil) {
         self.name = name
@@ -353,8 +360,14 @@ final class PresetExercise {
         self.weightLbs = weightLbs
     }
 
+    var repRange: ClosedRange<Int>? {
+        guard let lo = repRangeLow, let hi = repRangeHigh, lo <= hi else { return nil }
+        return lo...hi
+    }
+
     var targetText: String {
         var text = "\(sets)×\(reps)"
+        if let range = repRange { text += " (\(range.lowerBound)–\(range.upperBound))" }
         if let w = weightLbs, w > 0 { text += " @ \(w.formatted()) lb" }
         return text
     }

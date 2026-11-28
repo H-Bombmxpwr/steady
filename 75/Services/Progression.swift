@@ -59,16 +59,43 @@ enum Progression {
     }
 
     /// What to do next time, given the targets and the last session.
+    ///
+    /// With a rep range (double progression): every set at the target adds
+    /// reps, up to the top of the range; every set at the top adds weight —
+    /// and, with `dropToBottom`, the reps go back to the bottom of the range
+    /// so the new weight is earned the same way. Without a range: hit the
+    /// target, add weight (or a rep, bodyweight).
     static func suggest(sets targetSets: Int, reps targetReps: Int, weight targetWeight: Double?,
-                        increment: Double, last: Session?) -> Suggestion {
+                        increment: Double, range: ClosedRange<Int>? = nil, dropToBottom: Bool = true,
+                        last: Session?) -> Suggestion {
         let weighted = (targetWeight ?? 0) > 0
         guard let last else {
             return Suggestion(verdict: .noHistory, weight: targetWeight, reps: targetReps,
                               note: "Log this exercise once to get a suggestion.")
         }
-        let hit = last.sets.filter { set in
-            set.reps >= targetReps && (!weighted || (set.weight ?? 0) >= (targetWeight ?? 0))
-        }.count
+        let atWeight = last.sets.filter { !weighted || ($0.weight ?? 0) >= (targetWeight ?? 0) }
+        let hit = atWeight.filter { $0.reps >= targetReps }.count
+
+        if let range, hit >= targetSets {
+            // The working sets' worst set is what you can count on.
+            let counted = atWeight.map(\.reps).sorted(by: >).prefix(targetSets)
+            let achieved = counted.min() ?? targetReps
+            if achieved >= range.upperBound {
+                guard weighted, let w = targetWeight else {
+                    return Suggestion(verdict: .ready, weight: targetWeight, reps: range.upperBound,
+                                      note: "Every set at the top of \(range.lowerBound)–\(range.upperBound) — time for a harder variation or some added weight.")
+                }
+                let next = w + increment
+                let reps = dropToBottom ? range.lowerBound : targetReps
+                let tail = dropToBottom ? ", back to \(range.lowerBound) reps" : ""
+                return Suggestion(verdict: .ready, weight: next, reps: reps,
+                                  note: "Every set hit \(range.upperBound) at \(w.formatted()) lb — go to \(next.formatted()) lb\(tail).")
+            }
+            let nextReps = min(range.upperBound, max(targetReps, achieved) + 1)
+            let at = weighted ? " at \(targetWeight!.formatted()) lb" : ""
+            return Suggestion(verdict: .ready, weight: targetWeight, reps: nextReps,
+                              note: "Every set hit \(achieved)\(at) — aim for \(targetSets)×\(nextReps) next, working up to \(range.upperBound).")
+        }
 
         if hit >= targetSets {
             if weighted, let w = targetWeight {
@@ -87,6 +114,8 @@ enum Progression {
     static func suggest(for exercise: PresetExercise, in plan: Plan) -> Suggestion {
         let increment = exercise.incrementLbs ?? defaultIncrement(for: plan.exercise(named: exercise.name))
         return suggest(sets: exercise.sets, reps: exercise.reps, weight: exercise.weightLbs,
-                       increment: increment, last: lastSession(of: exercise.name, in: plan))
+                       increment: increment, range: exercise.repRange,
+                       dropToBottom: exercise.dropToBottomOnIncrease,
+                       last: lastSession(of: exercise.name, in: plan))
     }
 }
