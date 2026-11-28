@@ -233,7 +233,8 @@ struct FriendsView: View {
     /// My own status for the leaderboard — always complete, whatever I share.
     private var me: FriendStatus {
         FriendStatus.build(plan: plan, profile: profile, name: social.name.isEmpty ? "Me" : social.name,
-                           shareGoals: true, shareStreak: true)
+                           shareGoals: true, shareStreak: true,
+                           challenges: social.challenges, myID: social.myID)
     }
 
     var body: some View {
@@ -367,13 +368,22 @@ struct FriendsView: View {
             NavigationStack { SocialSettingsView(plan: plan, profile: profile) }.themedRoot()
         }
         .sheet(isPresented: $showNewChallenge) {
-            NavigationStack { NewChallengeView(friends: social.friends) }.themedRoot()
+            NavigationStack {
+                NewChallengeView(plan: plan, friends: social.friends) {
+                    // So my side of a new workout challenge shows straight away.
+                    Task { await social.publish(plan: plan, profile: profile) }
+                }
+            }
+            .themedRoot()
         }
     }
 
     private func sync() async {
         await social.publish(plan: plan, profile: profile)
         await social.refresh()
+        // A workout challenge that just arrived means sharing those numbers
+        // now; unchanged, this second publish is a no-op.
+        await social.publish(plan: plan, profile: profile)
     }
 
     private func icon(for kind: CheerMessage.Kind) -> String {
@@ -705,7 +715,7 @@ private struct ChallengeRow: View {
         let standings = challenge.standings(people)
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(challenge.kind.label).font(.headline)
+                Text(challenge.title).font(.headline)
                 Spacer()
                 Text(statusText).font(.caption).foregroundStyle(Theme.textDim)
             }
@@ -716,7 +726,7 @@ private struct ChallengeRow: View {
                     Text(s.id == myID ? "You" : s.name)
                         .fontWeight(s.id == myID ? .bold : .regular)
                     Spacer()
-                    Text("\(s.score)\(challenge.kind == .perfectDays ? " days" : " pts")")
+                    Text("\(s.score.formatted()) \(challenge.kind.unit)")
                         .font(.subheadline.monospacedDigit())
                 }
                 .font(.subheadline)
@@ -738,9 +748,13 @@ private struct ChallengeRow: View {
 }
 
 struct NewChallengeView: View {
+    var plan: Plan
     let friends: [Friend]
+    var onCreated: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
     @State private var kind: Challenge.Kind = .points
+    @State private var exercise: String?
+    @State private var pickingExercise = false
     @State private var selected: Set<String> = []
     @State private var length: Length = .thisWeek
     @State private var saving = false
@@ -774,11 +788,34 @@ struct NewChallengeView: View {
     var body: some View {
         Form {
             Section {
-                Picker("Goal", selection: $kind) {
-                    ForEach(Challenge.Kind.allCases) { Text($0.label).tag($0) }
+                Picker("Challenge", selection: $kind) {
+                    Section("Goals") {
+                        ForEach(Challenge.Kind.goalKinds) { Text($0.label).tag($0) }
+                    }
+                    Section("Workouts") {
+                        ForEach(Challenge.Kind.workoutKinds) { Text($0.label).tag($0) }
+                    }
+                }
+                if kind == .liftPR {
+                    Button {
+                        pickingExercise = true
+                    } label: {
+                        HStack {
+                            Text("Exercise").foregroundStyle(.primary)
+                            Spacer()
+                            Text(exercise ?? "Choose…").foregroundStyle(.secondary)
+                        }
+                    }
                 }
             } footer: {
-                Text(kind.detail)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(kind.detail)
+                    if kind.isWorkout {
+                        Text(kind == .liftPR
+                             ? "While it runs, everyone in it sees each other's heaviest sets of this exercise — no other workout numbers."
+                             : "While it runs, everyone in it sees each other's daily workout totals — minutes, workouts, and weight lifted.")
+                    }
+                }
             }
             Section("How long") {
                 Picker("Length", selection: $length) {
@@ -813,13 +850,19 @@ struct NewChallengeView: View {
                     saving = true
                     let (start, end) = length.range()
                     Task {
-                        await SocialService.shared.createChallenge(kind: kind, with: Array(selected),
+                        await SocialService.shared.createChallenge(kind: kind, exercise: exercise,
+                                                                   with: Array(selected),
                                                                    start: start, end: end)
+                        onCreated()
                         dismiss()
                     }
                 }
-                .disabled(selected.isEmpty || saving)
+                .disabled(selected.isEmpty || saving || (kind == .liftPR && exercise == nil))
             }
+        }
+        .sheet(isPresented: $pickingExercise) {
+            ExercisePickerView(plan: plan) { picked in exercise = picked.name }
+                .themedRoot()
         }
     }
 }
@@ -868,7 +911,7 @@ struct FriendsSetupView: View {
             } header: {
                 Text("What friends see")
             } footer: {
-                Text("Friends see how far along you are on each goal you track and your daily score for the leaderboard — never your calories, food, water amounts, weight, or photos. Shared through iCloud, only with people you invite.")
+                Text("Friends see how far along you are on each goal you track and your daily score for the leaderboard — never your calories, food, water amounts, weight, or photos. Joining a workout challenge shares just the workout numbers it compares, while it runs. Shared through iCloud, only with people you invite.")
             }
 
             if SocialService.shared.pendingInvite != nil {
@@ -952,7 +995,7 @@ struct SocialSettingsView: View {
             } header: {
                 Text("Share with friends")
             } footer: {
-                Text("Your daily score always counts toward the leaderboard and challenges. Amounts, food, weight, and photos are never shared.")
+                Text("Your daily score always counts toward the leaderboard and challenges. Food, weight, and photos are never shared; workout numbers are shared only inside a workout challenge you're in, while it runs.")
             }
 
             Section {

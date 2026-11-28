@@ -19,6 +19,14 @@ struct FriendStatus: Codable, Equatable {
     /// Feeds the leaderboard and challenges.
     var history: [String: Double]
     var updatedAt: Date
+    /// Daily workout totals — only while this person is in a workout
+    /// challenge (minutes, workouts, or volume), so outside one, friends
+    /// still see percentages and nothing else. Optional so older payloads
+    /// decode.
+    var workouts: [String: WorkoutDay]? = nil
+    /// Heaviest set per day for the exercises in lift-PR challenges they're
+    /// in: exercise name → (DayKey → lb). Nothing else is shared.
+    var lifts: [String: [String: Double]]? = nil
 
     static let historyDays = 35
 
@@ -36,7 +44,8 @@ struct FriendStatus: Codable, Equatable {
     /// Build my own status from the plan. Each person's targets come from
     /// their own mode, so this works the same for every kind of user.
     static func build(plan: Plan, profile: UserProfile, name: String,
-                      shareGoals: Bool, shareStreak: Bool, now: Date = Date()) -> FriendStatus {
+                      shareGoals: Bool, shareStreak: Bool, now: Date = Date(),
+                      challenges: [Challenge] = [], myID: String? = nil) -> FriendStatus {
         let cal = Calendar.current
         let today = cal.startOfDay(for: now)
         let byDate = Dictionary(plan.days.map { (cal.startOfDay(for: $0.date), $0) },
@@ -68,8 +77,43 @@ struct FriendStatus: Codable, Equatable {
         }
 
         let streak = shareStreak ? CalorieEngine.streakStats(plan: plan, targets: base).current : nil
-        return FriendStatus(name: name, day: DayKey.string(today), goals: goals,
-                            streak: streak, history: history, updatedAt: now)
+        var status = FriendStatus(name: name, day: DayKey.string(today), goals: goals,
+                                  streak: streak, history: history, updatedAt: now)
+
+        // Workout numbers only for workout challenges I'm in that are running
+        // (or finished within the week, so the final standings hold).
+        let todayKey = DayKey.string(today)
+        let graceKey = DayKey.string(cal.date(byAdding: .day, value: -7, to: today) ?? today)
+        let mine = challenges.filter { c in
+            c.kind.isWorkout && (myID.map(c.participantIDs.contains) ?? false)
+                && c.end >= graceKey && c.start <= todayKey
+        }
+        if !mine.isEmpty {
+            var keys = Set<String>()
+            for c in mine { keys.formUnion(c.days) }
+            let wantTotals = mine.contains { $0.kind != .liftPR }
+            let exercises = Set(mine.compactMap { $0.kind == .liftPR ? $0.exercise?.lowercased() : nil })
+            var totals: [String: WorkoutDay] = [:]
+            var lifts: [String: [String: Double]] = [:]
+            for day in plan.days {
+                let key = DayKey.string(day.date)
+                guard keys.contains(key) else { continue }
+                if wantTotals {
+                    let sets = day.workouts.flatMap(\.sets)
+                    totals[key] = WorkoutDay(minutes: day.workoutMinutes,
+                                             sessions: day.workouts.count,
+                                             volume: sets.reduce(0) { $0 + Double($1.reps) * ($1.weightLbs ?? 0) })
+                }
+                for set in day.workouts.flatMap(\.sets) {
+                    let exercise = set.exerciseName.lowercased()
+                    guard exercises.contains(exercise), let w = set.weightLbs, w > 0 else { continue }
+                    lifts[exercise, default: [:]][key] = max(lifts[exercise]?[key] ?? 0, w)
+                }
+            }
+            if wantTotals { status.workouts = totals }
+            if !exercises.isEmpty { status.lifts = lifts }
+        }
+        return status
     }
 
     /// Same content, ignoring the timestamp: worth uploading only if this differs.
@@ -78,6 +122,14 @@ struct FriendStatus: Codable, Equatable {
         other.updatedAt = updatedAt
         return self == other
     }
+}
+
+/// One day's training, for workout challenges.
+struct WorkoutDay: Codable, Equatable {
+    var minutes: Int
+    var sessions: Int
+    /// Weight × reps across every logged set, in lb.
+    var volume: Double
 }
 
 /// Calendar days as "yyyy-MM-dd" strings in the local calendar, so two
@@ -156,17 +208,51 @@ struct Challenge: Codable, Identifiable, Equatable {
         case points
         /// Most days with every goal closed.
         case perfectDays
+        /// Most minutes of logged workouts.
+        case workoutMinutes
+        /// Most workouts logged.
+        case workoutCount
+        /// Most total volume (weight × reps).
+        case volume
+        /// Heaviest set of one exercise (`Challenge.exercise`).
+        case liftPR
+
         var id: String { rawValue }
+
+        /// Workout challenges share the workout numbers they compare.
+        var isWorkout: Bool { [.workoutMinutes, .workoutCount, .volume, .liftPR].contains(self) }
+
+        static var goalKinds: [Kind] { allCases.filter { !$0.isWorkout } }
+        static var workoutKinds: [Kind] { allCases.filter(\.isWorkout) }
+
         var label: String {
             switch self {
             case .points: "Most goal points"
             case .perfectDays: "Most perfect days"
+            case .workoutMinutes: "Most workout minutes"
+            case .workoutCount: "Most workouts"
+            case .volume: "Most weight lifted"
+            case .liftPR: "Lift PR"
             }
         }
         var detail: String {
             switch self {
             case .points: "Each day earns up to 100 points for the share of your own goals you hit."
             case .perfectDays: "A day counts only when every goal you track is closed."
+            case .workoutMinutes: "Every minute of every workout you log counts."
+            case .workoutCount: "Each workout you log is a point."
+            case .volume: "Weight × reps, added up across every set you log."
+            case .liftPR: "Your heaviest set of one exercise during the challenge wins."
+            }
+        }
+        /// What a score is counted in.
+        var unit: String {
+            switch self {
+            case .points: "pts"
+            case .perfectDays: "days"
+            case .workoutMinutes: "min"
+            case .workoutCount: "workouts"
+            case .volume, .liftPR: "lb"
             }
         }
     }
@@ -179,6 +265,14 @@ struct Challenge: Codable, Identifiable, Equatable {
     var start: String     // DayKey
     var end: String       // DayKey, inclusive
     var createdAt: Date
+    /// The exercise for a lift-PR challenge.
+    var exercise: String? = nil
+
+    /// "Lift PR — Bench Press".
+    var title: String {
+        if kind == .liftPR, let exercise { return "\(exercise) PR" }
+        return kind.label
+    }
 
     var days: [String] {
         guard let s = DayKey.date(start), let e = DayKey.date(end) else { return [] }
@@ -194,6 +288,15 @@ struct Challenge: Codable, Identifiable, Equatable {
             return Leaderboard.points(status, days: days)
         case .perfectDays:
             return days.filter { (status.history[$0] ?? 0) >= 0.999 }.count
+        case .workoutMinutes:
+            return days.reduce(0) { $0 + (status.workouts?[$1]?.minutes ?? 0) }
+        case .workoutCount:
+            return days.reduce(0) { $0 + (status.workouts?[$1]?.sessions ?? 0) }
+        case .volume:
+            return Int(days.reduce(0.0) { $0 + (status.workouts?[$1]?.volume ?? 0) }.rounded())
+        case .liftPR:
+            guard let exercise = exercise?.lowercased(), let byDay = status.lifts?[exercise] else { return 0 }
+            return Int(days.compactMap { byDay[$0] }.max() ?? 0)
         }
     }
 

@@ -105,3 +105,67 @@ final class SocialTests: XCTestCase {
         XCTAssertFalse(hidden.history.isEmpty, "daily score still feeds the leaderboard")
     }
 }
+
+final class WorkoutChallengeTests: XCTestCase {
+    private func challenge(_ kind: Challenge.Kind, exercise: String? = nil) -> Challenge {
+        let today = DayKey.string(Date())
+        let start = DayKey.string(Calendar.current.date(byAdding: .day, value: -2, to: Date())!)
+        return Challenge(id: "c", creatorID: "me", participantIDs: ["me", "f"], kind: kind,
+                         start: start, end: today, createdAt: Date(), exercise: exercise)
+    }
+
+    private func planWithBench() -> (Plan, UserProfile) {
+        let plan = Plan(startDate: Calendar.current.date(byAdding: .day, value: -5, to: Date())!,
+                        startingWeight: 200, goalWeight: 180, paceLbsPerWeek: 1, proteinTargetGrams: 150)
+        let profile = UserProfile(birthDate: Calendar.current.date(byAdding: .year, value: -30, to: Date())!,
+                                  heightInches: 70, sex: .male, activityLevel: .moderate)
+        let day = DayLog(date: Date())
+        let log = WorkoutLog(name: "Push", minutes: 50)
+        let heavy = SetLog(exerciseName: "Bench Press", reps: 5)
+        heavy.weightLbs = 185
+        let light = SetLog(exerciseName: "Bench Press", reps: 10)
+        light.weightLbs = 135
+        let curl = SetLog(exerciseName: "Barbell Curl", reps: 10)
+        curl.weightLbs = 60
+        log.sets = [heavy, light, curl]
+        day.workouts.append(log)
+        plan.days.append(day)
+        return (plan, profile)
+    }
+
+    func testWorkoutNumbersAreSharedOnlyInsideAWorkoutChallenge() {
+        let (plan, profile) = planWithBench()
+        let none = FriendStatus.build(plan: plan, profile: profile, name: "Me", shareGoals: true, shareStreak: true,
+                                      challenges: [challenge(.points)], myID: "me")
+        XCTAssertNil(none.workouts)
+        XCTAssertNil(none.lifts)
+
+        let notMine = FriendStatus.build(plan: plan, profile: profile, name: "Me", shareGoals: true, shareStreak: true,
+                                         challenges: [challenge(.volume)], myID: "someone-else")
+        XCTAssertNil(notMine.workouts, "not a participant: nothing shared")
+    }
+
+    func testTotalsChallenges() {
+        let (plan, profile) = planWithBench()
+        let c = challenge(.volume)
+        let me = FriendStatus.build(plan: plan, profile: profile, name: "Me", shareGoals: true, shareStreak: true,
+                                    challenges: [c], myID: "me")
+        XCTAssertEqual(c.score(me), 185 * 5 + 135 * 10 + 60 * 10)
+        var minutes = c; minutes.kind = .workoutMinutes
+        XCTAssertEqual(minutes.score(me), 50)
+        var count = c; count.kind = .workoutCount
+        XCTAssertEqual(count.score(me), 1)
+        XCTAssertNil(me.lifts, "totals challenges don't share individual lifts")
+    }
+
+    func testLiftPRSharesOnlyThatLift() {
+        let (plan, profile) = planWithBench()
+        let c = challenge(.liftPR, exercise: "Bench Press")
+        let me = FriendStatus.build(plan: plan, profile: profile, name: "Me", shareGoals: true, shareStreak: true,
+                                    challenges: [c], myID: "me")
+        XCTAssertEqual(c.score(me), 185)
+        XCTAssertEqual(me.lifts?.keys.sorted(), ["bench press"])
+        XCTAssertNil(me.workouts)
+        XCTAssertEqual(c.title, "Bench Press PR")
+    }
+}

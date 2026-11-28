@@ -324,7 +324,8 @@ final class SocialService {
         guard setUpDone, let myID else { return }   // can't host (e.g. storage full)
         let status = FriendStatus.build(plan: plan, profile: profile, name: name,
                                         shareGoals: defaults.bool(forKey: Keys.shareGoals),
-                                        shareStreak: defaults.bool(forKey: Keys.shareStreak))
+                                        shareStreak: defaults.bool(forKey: Keys.shareStreak),
+                                        challenges: challenges, myID: myID)
         myStatus = status
         guard !status.sameContent(as: lastPublished) || photoDirty else { return }
 
@@ -669,11 +670,13 @@ final class SocialService {
 
     // MARK: Challenges
 
-    func createChallenge(kind: Challenge.Kind, with friendIDs: [String], start: Date, end: Date) async {
+    func createChallenge(kind: Challenge.Kind, exercise: String? = nil, with friendIDs: [String],
+                         start: Date, end: Date) async {
         guard let myID else { return }
         let challenge = Challenge(id: UUID().uuidString, creatorID: myID,
                                   participantIDs: [myID] + friendIDs, kind: kind,
-                                  start: DayKey.string(start), end: DayKey.string(end), createdAt: Date())
+                                  start: DayKey.string(start), end: DayKey.string(end), createdAt: Date(),
+                                  exercise: kind == .liftPR ? exercise : nil)
         let record = CKRecord(recordType: RecordType.challenge,
                               recordID: CKRecord.ID(recordName: challenge.id, zoneID: Self.zoneID))
         record["payload"] = (try? JSONEncoder().encode(challenge)) as CKRecordValue?
@@ -682,7 +685,7 @@ final class SocialService {
             challenges.insert(challenge, at: 0)
             let span = "\(start.formatted(.dateTime.month(.abbreviated).day()))–\(end.formatted(.dateTime.month(.abbreviated).day()))"
             for id in friendIDs {
-                await send(.challenge, text: "Challenge: \(kind.label), \(span). You in? 🏆", to: id)
+                await send(.challenge, text: "Challenge: \(challenge.title), \(span). You in? 🏆", to: id)
             }
             saveCache()
         } catch {

@@ -24,14 +24,16 @@ Friends works across every mode. Because everyone is scored against their own ta
 - **Today** — each friend's rings for the goals they track, and their streak.
 - **Cheers & nudges** — write your own message (or start from a suggestion) and send a cheer, or nudge a friend who hasn't closed their goals yet — up to 30 messages a day per friend. They arrive as notifications; nudges and cheers each have their own switch in Friends settings, both on by default.
 - **This week** — a leaderboard where each day is worth up to 100 points: the share of your own goals you hit.
-- **Challenges** — pick friends, a length (rest of the week, 7, 14, or 30 days), and a goal: *most goal points* or *most perfect days*.
+- **Challenges** — pick friends, a length (rest of the week, 7, 14, or 30 days), and what to compete on: *most goal points* or *most perfect days*, or a workout challenge — *most workout minutes*, *most workouts*, *most weight lifted* (weight × reps), or a *lift PR* on one exercise you choose.
 - **Notifications** when a friend closes every goal or hits a streak milestone. Each kind can be switched off in Friends settings.
 
 ## Privacy
 
 What's shared: your name, your photo if you add one, today's progress (as percentages) on the goals you track, your streak, and five weeks of daily scores. You can hide today's progress and your streak; your daily score still counts toward the leaderboard and challenges.
 
-What's never shared: calories, food, amounts, weight, measurements, progress photos, cycle data, or anything else you log.
+Workout challenges are the one exception to "percentages only": while you're in one, the people in it see the numbers it compares — daily workout minutes, workout count, and weight × reps for the totals challenges, or just your heaviest sets of the chosen exercise for a lift PR. Nothing else, and only until a week after it ends.
+
+What's never shared: calories, food, body weight, measurements, progress photos, cycle data, or anything else you log.
 
 It's shared through your own iCloud account, only with people who accept your invite. **Remove friend** stops sharing both ways. **Turn off Friends** deletes your shared profile from iCloud and removes everyone's access.
 
