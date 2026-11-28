@@ -97,6 +97,7 @@ final class SocialService {
     @ObservationIgnored private var setUpDone = false
     /// What we last uploaded, so an unchanged day isn't re-sent.
     @ObservationIgnored private var lastPublished: FriendStatus?
+    @ObservationIgnored private var cacheOwnerID: String?
     @ObservationIgnored private var photoDirty = false
     /// Friends whose invite we accepted but who don't have our link yet.
     @ObservationIgnored private var pendingHandshakes: Set<String> {
@@ -161,7 +162,22 @@ final class SocialService {
                     lastError = "Sign in to iCloud in Settings to use Friends."
                     return
                 }
-                myID = try await container.userRecordID().recordName
+                let id = try await container.userRecordID().recordName
+                myID = id
+                // A different iCloud identity than the cache was written for
+                // (another account, or Development ↔ Production): start clean.
+                if let previous = cacheOwnerID, previous != id {
+                    print("[Friends] iCloud identity changed — clearing cached friends")
+                    friends = []; challenges = []; inbox = []
+                    lastPublished = nil
+                    setUpDone = false
+                    shareURL = nil
+                    defaults.removeObject(forKey: Keys.processedHandshakes)
+                    defaults.removeObject(forKey: "social.handshakes.pending")
+                    defaults.removeObject(forKey: Keys.subscriptionsVersion)
+                }
+                cacheOwnerID = id
+                saveCache()
             } catch {
                 lastError = Self.describe(error, during: "connecting to iCloud")
                 return
@@ -653,6 +669,11 @@ final class SocialService {
         var challenges: [Challenge]
         var lastPublished: FriendStatus?
         var photo: Data?
+        /// The iCloud user this cache belongs to. Development and Production
+        /// give the same person different IDs, so a TestFlight build installed
+        /// over an Xcode one sees a different ID — and must not reuse the
+        /// other environment's friends or "already uploaded" state.
+        var ownerID: String? = nil
     }
 
     private static var cacheURL: URL {
@@ -666,13 +687,17 @@ final class SocialService {
               let cache = try? JSONDecoder().decode(Cache.self, from: data) else { return }
         friends = cache.friends
         challenges = cache.challenges
-        lastPublished = cache.lastPublished
+        // For display only. Whether today is on the server is decided per
+        // launch (`lastPublished` starts empty), so the first publish after
+        // any launch — or any switch of environment — always uploads.
         myStatus = cache.lastPublished
         myPhoto = cache.photo
+        cacheOwnerID = cache.ownerID
     }
 
     private func saveCache() {
-        let cache = Cache(friends: friends, challenges: challenges, lastPublished: lastPublished, photo: myPhoto)
+        let cache = Cache(friends: friends, challenges: challenges, lastPublished: lastPublished,
+                          photo: myPhoto, ownerID: myID ?? cacheOwnerID)
         try? JSONEncoder().encode(cache).write(to: Self.cacheURL, options: .atomic)
     }
 

@@ -348,15 +348,20 @@ struct FriendDetailView: View {
                     if let streak = status.streak {
                         Text("\(streak)-day streak").font(.subheadline).foregroundStyle(Theme.warn)
                     }
-                    Text("Updated \(status.updatedAt.formatted(.relative(presentation: .named)))")
+                    Text(status.updatedAt == .distantPast
+                         ? "Hasn't synced yet — this fills in when their app next opens."
+                         : "Updated \(status.updatedAt.formatted(.relative(presentation: .named)))")
                         .font(.caption).foregroundStyle(Theme.textDim)
+                        .multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity)
                 .listRowBackground(Color.clear)
             }
 
             Section("Today") {
-                if status.day != today {
+                if status.updatedAt == .distantPast {
+                    Text("Waiting for \(status.name)'s first sync.").foregroundStyle(Theme.textDim)
+                } else if status.day != today {
                     Text("\(status.name) hasn't checked in today yet.").foregroundStyle(Theme.textDim)
                 } else if status.goals.isEmpty {
                     Text("\(status.name) keeps their goals private.").foregroundStyle(Theme.textDim)
