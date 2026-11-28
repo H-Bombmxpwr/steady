@@ -20,7 +20,7 @@ Most tracking apps ask you to weigh every gram and trust a textbook formula for 
 
 **Training changes what you should eat.** A scheduled workout adds its burn back to that day's calories and its fluid needs to your water goal, and tells you carbs-per-hour for long sessions, what to eat before, and what to eat after. Athlete mode goes further: it imports your plan from TrainingPeaks, periodizes carbs to each day's load, and sets hydration from **your own measured sweat rate** and the local heat index. See [Workouts & fueling](workouts-and-fueling.md).
 
-**It's genuinely private.** No account, no analytics, no server. Your log lives in a container on your device, progress photos and your cycle log sit behind Face ID, and the only things that ever leave are the meal descriptions you explicitly send for an AI estimate. See [Photos & your data](photos-and-data.md).
+**It's genuinely private.** No account, no analytics, no server. Your log lives in a container on your device, progress photos and your cycle log sit behind Face ID, and the only things that ever leave are the ones a feature you use needs — like the meal you send for an AI estimate. See [Your data & privacy](your-data.md).
 
 ## Where to start
 
@@ -34,25 +34,13 @@ Most tracking apps ask you to weigh every gram and trust a textbook formula for 
 | Build workouts and eat around training | [Workouts & fueling](workouts-and-fueling.md) |
 | Track water, weight, fasting, blood work | [Tracking & stats](tracking-and-stats.md) |
 | Connect Apple Health, widgets, Siri | [Integrations](integrations.md) |
+| See everything Steady does | [Features](features.md) |
+| Know exactly what leaves your phone | [Your data & privacy](your-data.md) |
 | Fix something that isn't working | [Support & FAQ](support.md) |
 
-## The short feature list
+## Everything it does
 
-- **Three modes** — weight loss, athlete, or general health — with their own dashboards and their own target maths
-- **Adaptive calorie budget** that learns your real TDEE from intake versus weight trend
-- **Six ways to log food** — describe, photograph, paste a recipe link, scan a barcode, search a 3M-product database, or re-log a saved meal
-- **Full nutrition panel** on every food, with calorie-density colors and a daily nutrition report
-- **873-exercise database**, a workout builder with sets/reps/weight, and set-by-set logging with progressive-overload history
-- **Fueling engine** for carbs, fluids, sodium, and recovery around training
-- **TrainingPeaks import** — your planned sessions, with type and intensity read from the plan
-- **Sweat testing and weather-aware hydration** from your own measured sweat rate and the local heat index
-- **Carb periodization** to each day's training load
-- **Cycle tracking**, on-device only and locked behind Face ID
-- **Apple Health two-way sync**, including workouts from Garmin, Apple Watch, and Strava
-- **Widgets, Siri shortcuts, and a Live Activity** for logging without opening the app
-- **Face ID-protected progress photos** with an on-device timelapse builder
-- **Streaks, patterns, and a Month in Review** poster
-- **Five themes** with matching app icons, in light and dark
+Goals you choose, streaks your way, six ways to log food, an 873-exercise workout builder with progressive overload, training fuel, friends and challenges, sleep, widgets you design, Apple Health both ways — the full rundown is on **[Features](features.md)**.
 
 Requires **iOS 18 or later**. iPhone only.
 
@@ -60,6 +48,7 @@ Requires **iOS 18 or later**. iPhone only.
 :hidden:
 :maxdepth: 1
 
+Features <features>
 Modes <modes>
 Getting started <getting-started>
 Your calorie budget <calorie-budget>
@@ -69,7 +58,7 @@ Workouts & fueling <workouts-and-fueling>
 Tracking & stats <tracking-and-stats>
 Friends <friends>
 Integrations <integrations>
-Photos & your data <photos-and-data>
+Your data & privacy <your-data>
 Support & FAQ <support>
 Privacy policy <privacy-policy>
 ```

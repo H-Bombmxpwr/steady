@@ -34,7 +34,7 @@ The first launch walks through a short setup. Nothing here is permanent — ever
 
 **6 · AI key** *(optional)*. Steady's AI food logging works out of the box. If you'd rather use your own free Google Gemini key, you can add it here or later. See [AI features](ai-features.md).
 
-**7 · Photo privacy.** Whether progress photos require Face ID to view. Recommended on — see [Photos & your data](photos-and-data.md).
+**7 · Photo privacy.** Whether progress photos require Face ID to view. Recommended on — see [Your data & privacy](your-data.md).
 
 Your week starts empty. When you're ready, build your workouts in the [Workouts tab](workouts-and-fueling.md) and add them to your weekly schedule — the Day Plan only ever shows workouts you've put there, with the same name and time.
 

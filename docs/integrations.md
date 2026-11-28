@@ -115,4 +115,4 @@ Steady asks only for **write** access — it can add your workouts, but it canno
 Re-run it after changing your schedule, and use **Remove from Calendar** to pull the events back out.
 
 {.next}
-Next: [Photos & your data →](photos-and-data.md)
+Next: [Your data & privacy →](your-data.md)

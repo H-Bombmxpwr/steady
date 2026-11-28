@@ -21,7 +21,7 @@ No. There's no sign-up, no login, and no server. Open the app and start logging.
 No, and there's no subscription, no ads, and no upsell.
 
 **Is my data backed up anywhere?**
-Not to any server — but your log is included in your normal iPhone iCloud or Finder backup. You can also export a complete backup file from Settings whenever you like. See [Photos & your data](photos-and-data.md).
+Not to any server — but your log is included in your normal iPhone iCloud or Finder backup. You can also export a complete backup file from Settings whenever you like. See [Your data & privacy](your-data.md).
 
 **Can I use it on iPad?**
 Not currently. Steady is iPhone-only, requiring iOS 18 or later.
@@ -81,7 +81,7 @@ Check the trend line rather than individual readings, and check your measurement
 ## Privacy
 
 **What leaves my phone?**
-Only three things, and only when you trigger them: meal text/photos/links you send for an AI estimate, barcode numbers sent to Open Food Facts, and anything you export yourself. Never your weight, photos, Health data, or location. See [Photos & your data](photos-and-data.md) and the [privacy policy](privacy-policy.md).
+Only what a feature you use needs, and only when you use it — meal text, photos, or links for an AI estimate; barcodes and food searches to Open Food Facts; exercise photos when you open an exercise; and, if you turn on Friends, your Friends profile in your own iCloud. Never your weight, progress photos, Health data, or precise location. The full list, feature by feature, is on [Your data & privacy](your-data.md); the legal version is the [privacy policy](privacy-policy.md).
 
 **Can anyone see my progress photos?**
 They're stored inside the app's private container, gated behind Face ID, and never written to your Photos library unless you export one yourself.

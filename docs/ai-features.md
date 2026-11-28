@@ -62,7 +62,7 @@ Only what a specific AI feature needs, only when you tap the button that uses it
 - Progress photos
 - Your name, email, or any identifier — there isn't an account to identify you with
 - Steps, sleep, or anything else from Apple Health
-- Your location
+- Your precise location — "meal ideas near me" sends only a neighbourhood name, like "Ballard, Seattle"
 - Anything at all, if you never use an AI feature
 
 Requests go **directly from your phone to Google's API**. They don't pass through any server belonging to Steady, because there isn't one. Nobody but you and Google sees them, and Google's handling is governed by the [Google APIs Terms](https://developers.google.com/terms) and [Privacy Policy](https://policies.google.com/privacy).

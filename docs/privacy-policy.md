@@ -5,7 +5,7 @@ summary: Steady collects nothing. Here is exactly what that means, in detail.
 
 # Privacy Policy — Steady
 
-**Effective 8 August 2026**
+**Effective 28 November 2026**
 
 Steady ("the app") is a personal health and fitness tracker for iPhone. It is built to be local-first: your data lives on your device, and there is no Steady account, server, or backend to sign in to.
 
@@ -15,7 +15,8 @@ Steady ("the app") is a personal health and fitness tracker for iPhone. It is bu
 
 - **We do not collect your data.** There is no Steady server. Nothing you log is transmitted to the developer.
 - **No accounts, no analytics, no advertising, no tracking**, and no third-party analytics or ad SDKs are embedded in the app.
-- A handful of optional features talk to outside services, and **only when you turn them on** — see [Optional network features](#optional-network-features).
+- A handful of features talk to outside services, and **only when you use them** — see [Optional network features](#optional-network-features).
+- Friends is opt-in and runs on **your own iCloud account**; nothing about it reaches us.
 - Your Health data is never used for advertising and is never sold or shared.
 - **Cycle tracking never leaves your device at all** — not to us, not to Apple Health, not to any AI feature. See [Cycle tracking](#cycle-tracking).
 
@@ -31,7 +32,7 @@ Everything you log — weight, food, water, workouts, fasting windows, supplemen
 
 To delete everything, delete the app. That removes the container and all of its contents. There is nothing held anywhere else for us to delete.
 
-**Friends (optional).** If you turn on Friends, a small profile is stored in **your own iCloud account** via Apple's CloudKit and shared only with people who accept your invite: your chosen name, an optional profile photo, today's progress as percentages on the goals you track, your streak, and five weeks of daily scores. Cheers and invites you send are stored in the app's CloudKit public database, addressed to an anonymous iCloud identifier. No calories, food, amounts, weight, photos, Health data, or cycle data are ever shared. Turning Friends off deletes your shared profile and ends all sharing. We (the developer) have no server and no access to any of this.
+**Friends (optional).** If you turn on Friends, a small profile is stored in **your own iCloud account** via Apple's CloudKit and shared only with people who accept your invite: your chosen name, an optional profile photo, today's progress as percentages on the goals you track, your streak, and five weeks of daily scores. While you take part in a workout challenge, and for seven days after it ends, the participants also see the workout figures that challenge compares (daily workout minutes, workout count, and weight × reps, or your heaviest sets of one chosen exercise). Cheers, nudges, and challenge invites you send are stored in the app's CloudKit public database, addressed to an anonymous iCloud identifier. No calories, food, body weight, photos, Health data, or cycle data are ever shared. Turning Friends off deletes your shared profile and ends all sharing; deleting the app alone does not remove data already in your iCloud account. We (the developer) have no server and no access to any of this.
 
 ---
 
@@ -52,15 +53,20 @@ The app makes no network requests at all unless you use one of the following:
 
 ### AI food logging (Google Gemini)
 
-If — and only if — you supply your own Google Gemini API key in Settings, describing a meal, photographing a plate, or pasting a recipe link sends that text, image, or link to Google's Gemini API to be turned into a nutrition estimate.
+When you use an AI feature — describing a meal, photographing a plate, pasting a recipe link, asking for meal ideas, or requesting a review of your eating — the content that feature needs is sent to Google's Gemini API: the meal text, image, or link; for reviews, the names and nutrition totals of the foods logged over the period reviewed; and, only if you have enabled blood work, the bare marker values. Asking for meal ideas *near you* sends a neighbourhood name (for example, "Ballard, Seattle"), never coordinates.
 
-- Requests go directly from your device to Google, using **your** key. They do not pass through any server of ours, and we never see the contents.
-- Google's handling of that data is governed by the [Google APIs Terms of Service](https://developers.google.com/terms) and the [Google Privacy Policy](https://policies.google.com/privacy), under the terms attached to your own API key.
-- If you never add a key, this feature is inert and nothing is ever sent.
+- The app includes a built-in key so AI features work without setup. If you add your own Google Gemini API key in Settings, your key is used instead, and requests are made under your own Google account.
+- Requests go directly from your device to Google. They do not pass through any server of ours, and we never see the contents.
+- Google's handling of that data is governed by the [Google APIs Terms of Service](https://developers.google.com/terms) and the [Google Privacy Policy](https://policies.google.com/privacy).
+- Nothing is sent unless you use an AI feature. Your weight, progress photos, Apple Health data, and cycle data are never included.
 
-### Barcode lookup (Open Food Facts)
+### Barcode lookup and food search (Open Food Facts)
 
-Scanning a barcode sends the numeric barcode — and nothing else — to the [Open Food Facts](https://world.openfoodfacts.org/) public database to retrieve nutrition information for that product. No personal information, device identifier, or account is attached to the request.
+Scanning a barcode sends the numeric barcode, and searching the food database sends the words you search for, to the [Open Food Facts](https://world.openfoodfacts.org/) public database to retrieve nutrition information. No personal information, device identifier, or account is attached to the request.
+
+### Exercise photos (GitHub)
+
+Opening an exercise's instructions loads its demonstration photos from the public-domain [free-exercise-db](https://github.com/yuhonas/free-exercise-db) project, hosted on GitHub. As with any image on the web, GitHub receives the request for that exercise's picture. The photos are then kept on your device, and nothing you log is sent.
 
 ### Training plan import (TrainingPeaks)
 
