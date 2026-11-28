@@ -38,7 +38,7 @@ struct WorkoutFormView: View {
 
     var body: some View {
         Form {
-            if !plan.presets.isEmpty {
+            if plan.presets.contains(where: { !$0.isRestDay }) {
                 Section("Presets") {
                     // A button into the searchable alphabetized picker — the
                     // inline Picker menu became a giant unusable list once

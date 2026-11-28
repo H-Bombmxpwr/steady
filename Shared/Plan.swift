@@ -204,10 +204,12 @@ final class Plan {
     /// plan wants this — it still draws a skipped session, greyed out, so
     /// there's something to tap to put it back.
     func allSessions(on date: Date) -> [TrainingSession] {
+        // A Rest Day is never a session. Dated entries (even just a rest
+        // marker) override the weekly schedule for that date.
         let dated = plannedWorkouts(on: date)
         let sessions = dated.isEmpty
-            ? scheduledWorkouts(on: date).map(TrainingSession.init)
-            : dated.map(TrainingSession.init)
+            ? scheduledWorkouts(on: date).filter { !$0.isRest }.map(TrainingSession.init)
+            : dated.filter { !$0.isRest }.map(TrainingSession.init)
         // Checked off on the Day screen: show it as done.
         guard let day = dayLog(on: date) else { return sessions }
         let checked = Set(day.workouts.compactMap(\.scheduledKey))

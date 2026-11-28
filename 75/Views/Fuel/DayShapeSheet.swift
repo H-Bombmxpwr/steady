@@ -13,8 +13,11 @@ struct DayShapeSheet: View {
     var plan: Plan
     var day: DayLog
 
+    @Environment(\.modelContext) private var context
     @State private var lateStart: Bool
     @State private var wakeTime: Date
+    @State private var choosingPush = false
+    @State private var pushedMessage: String?
 
     init(plan: Plan, day: DayLog) {
         self.plan = plan
@@ -38,6 +41,42 @@ struct DayShapeSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                // --- The whole day
+                Section {
+                    Button {
+                        Haptics.tap()
+                        let skipping = !plan.isSkippingDay(day.date)
+                        plan.setSkippingDay(day.date, skipping, day: day)
+                        try? context.save()
+                    } label: {
+                        Label(plan.isSkippingDay(day.date) ? "Put today's workouts back" : "I'm skipping today",
+                              systemImage: plan.isSkippingDay(day.date) ? "arrow.uturn.backward" : "moon.zzz.fill")
+                    }
+                    .disabled(plan.allSessions(on: day.date).isEmpty)
+                    Button {
+                        choosingPush = true
+                    } label: {
+                        Label("Push everything back a day", systemImage: "calendar.badge.clock")
+                    }
+                    if let pushedMessage {
+                        Text(pushedMessage).font(.footnote).foregroundStyle(Theme.accent)
+                    }
+                } header: {
+                    Text("The whole day")
+                } footer: {
+                    Text(plan.allSessions(on: day.date).isEmpty
+                         ? "Nothing's scheduled today. Pushing back still moves what's coming up one day later."
+                         : "Skipping calls off today's training — it won't count against your workout goal. Pushing back moves it to tomorrow instead, and everything after it by one day, for as long as you choose.")
+                }
+                .confirmationDialog("Push everything back one day — for how long?",
+                                    isPresented: $choosingPush, titleVisibility: .visible) {
+                    ForEach(ScheduleShift.allCases) { scope in
+                        Button(scope.label) { push(scope) }
+                    }
+                } message: {
+                    Text("Today becomes a rest day and today's training moves to tomorrow.")
+                }
+
                 // --- A late start
                 Section {
                     Toggle("The day started late", isOn: $lateStart.animation())
@@ -161,6 +200,20 @@ struct DayShapeSheet: View {
                     Button("Done") { dismiss() }
                 }
             }
+        }
+    }
+
+    private func push(_ scope: ScheduleShift) {
+        Haptics.success()
+        // Undo any skips on today first: what's skipped is what moves.
+        plan.setSkippingDay(day.date, false, day: day)
+        plan.pushBack(from: day.date, scope: scope)
+        try? context.save()
+        NotificationManager.rescheduleAll(plan: plan)
+        pushedMessage = switch scope {
+        case .day: "Today's training moved to tomorrow."
+        case .week: "The rest of this week moved one day later."
+        case .forever: "Your whole schedule moved one day later, every week. If you synced it to your calendar, sync it again from the Workouts tab."
         }
     }
 

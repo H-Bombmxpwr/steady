@@ -98,7 +98,8 @@ struct WorkoutsView: View {
                         HStack {
                             VStack(alignment: .leading) {
                                 Text("\(entry.weekdayName) — \(entry.name)")
-                                Text("\(entry.minutes) min · \(entry.intensity.label) at \(entry.timeString)")
+                                Text(entry.isRest ? "No training — a planned day off"
+                                                  : "\(entry.minutes) min · \(entry.intensity.label) at \(entry.timeString)")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
@@ -225,12 +226,18 @@ struct WorkoutsView: View {
             .keyboardDoneButton()
             .navigationTitle("Workouts")
             .onAppear {
+                if !plan.presets.contains(where: \.isRestDay) {
+                    plan.ensureRestDayPreset()
+                    try? context.save()
+                }
+            }
+            .onAppear {
                 if scheduleSource.isEmpty, let first = plan.presets.first {
                     scheduleSource = first.name
                 }
             }
             .sheet(isPresented: $showSchedulePicker) {
-                PresetPickerSheet(plan: plan) { p in
+                PresetPickerSheet(plan: plan, includeRestDay: true) { p in
                     scheduleSource = p.name
                 }
             }
@@ -350,6 +357,13 @@ struct WorkoutDetailView: View {
 
     var body: some View {
         Form {
+            if preset.isRestDay {
+                Section {
+                    Label("A built-in workout for planned days off. Put it on your weekly schedule and that day is a rest day: no workout goal, no training burn.",
+                          systemImage: "bed.double.fill")
+                        .font(.footnote)
+                }
+            } else {
             Section("Workout") {
                 TextField("Name", text: $preset.name)
                 Picker("Type", selection: Binding(get: { preset.category }, set: { preset.category = $0 })) {
@@ -401,6 +415,8 @@ struct WorkoutDetailView: View {
                      ? "Search 870+ exercises by name or muscle. Sets, reps, and weight become the pre-fill when you log this workout."
                      : "Tap an exercise for targets, instructions, and your progress history.")
             }
+
+            }   // end non-rest sections
 
             Section {
                 Picker("Day", selection: $scheduleWeekday) {

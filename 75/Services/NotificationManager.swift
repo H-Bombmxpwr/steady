@@ -75,7 +75,7 @@ enum NotificationManager {
         // Scheduled workouts (per weekday, configurable lead time)
         if d.object(forKey: Keys.workoutEnabled) as? Bool ?? true {
             let lead = d.object(forKey: Keys.workoutLeadMinutes) as? Int ?? 30
-            for entry in plan.schedule {
+            for entry in plan.schedule where !entry.isRest {
                 var total = entry.hour * 60 + entry.minute - lead
                 if total < 0 { total += 24 * 60 }
                 schedule(id: "workout-\(entry.weekday)-\(entry.hour)-\(entry.minute)",

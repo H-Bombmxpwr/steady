@@ -26,7 +26,7 @@ enum CalendarSync {
         let cal = Calendar.current
         var created = 0
 
-        for entry in plan.schedule {
+        for entry in plan.schedule where !entry.isRest {
             // First occurrence: the next date matching the entry's weekday/time.
             var comps = DateComponents()
             comps.weekday = entry.weekday

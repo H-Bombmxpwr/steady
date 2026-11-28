@@ -221,3 +221,83 @@ final class SupplementGoalTests: XCTestCase {
                         .first { $0.goal == .supplements })
     }
 }
+
+final class ScheduleShiftTests: XCTestCase {
+    private let cal = Calendar.current
+
+    private func plan() -> Plan {
+        Plan(startDate: Date(), startingWeight: 200, goalWeight: 180, paceLbsPerWeek: 1, proteinTargetGrams: 150)
+    }
+
+    private func date(_ offset: Int, from base: Date) -> Date {
+        cal.date(byAdding: .day, value: offset, to: base)!
+    }
+
+    private func names(_ plan: Plan, _ day: Date) -> [String] { plan.sessions(on: day).map(\.name) }
+
+    /// A Monday, so "the rest of this week" has a known length in a
+    /// Sunday-first calendar and a Monday-first one alike.
+    private var monday: Date {
+        cal.nextDate(after: Date(), matching: DateComponents(weekday: 2), matchingPolicy: .nextTime)!
+    }
+
+    func testRestDayIsNeverATrainingSession() {
+        let plan = plan()
+        plan.ensureRestDayPreset()
+        plan.ensureRestDayPreset()
+        XCTAssertEqual(plan.presets.filter(\.isRestDay).count, 1)
+        plan.schedule.append(WorkoutScheduleEntry(weekday: 2, name: WorkoutPreset.restDayName, minutes: 0))
+        XCTAssertTrue(names(plan, monday).isEmpty)
+        XCTAssertFalse(plan.isWorkoutScheduled(on: monday))
+        XCTAssertTrue(plan.isRestDay(on: monday))
+    }
+
+    func testPushJustTodayMovesItToTomorrowOnly() {
+        let plan = plan()
+        let mon = monday
+        plan.schedule.append(WorkoutScheduleEntry(weekday: 2, name: "Legs"))
+        plan.schedule.append(WorkoutScheduleEntry(weekday: 3, name: "Push"))
+        plan.pushBack(from: mon, scope: .day)
+        XCTAssertTrue(names(plan, mon).isEmpty)
+        XCTAssertTrue(plan.isRestDay(on: mon))
+        XCTAssertEqual(Set(names(plan, date(1, from: mon))), ["Legs", "Push"])
+        XCTAssertEqual(names(plan, date(7, from: mon)), ["Legs"], "next week untouched")
+    }
+
+    func testPushRestOfWeekShiftsEachDay() {
+        let plan = plan()
+        let mon = monday
+        plan.schedule.append(WorkoutScheduleEntry(weekday: 2, name: "Legs"))
+        plan.schedule.append(WorkoutScheduleEntry(weekday: 4, name: "Pull"))
+        plan.pushBack(from: mon, scope: .week)
+        XCTAssertTrue(names(plan, mon).isEmpty)
+        XCTAssertEqual(names(plan, date(1, from: mon)), ["Legs"])
+        XCTAssertTrue(names(plan, date(2, from: mon)).isEmpty)
+        XCTAssertEqual(names(plan, date(3, from: mon)), ["Pull"])
+    }
+
+    func testPushForeverRotatesTheWeek() {
+        let plan = plan()
+        let mon = monday
+        plan.schedule.append(WorkoutScheduleEntry(weekday: 2, name: "Legs"))
+        plan.schedule.append(WorkoutScheduleEntry(weekday: 7, name: "Long Run"))
+        plan.pushBack(from: mon, scope: .forever)
+        XCTAssertTrue(names(plan, mon).isEmpty)
+        XCTAssertEqual(names(plan, date(1, from: mon)), ["Legs"])
+        XCTAssertEqual(names(plan, date(8, from: mon)), ["Legs"], "every week from now on")
+        XCTAssertEqual(plan.schedule.first { $0.name == "Long Run" }?.weekday, 1, "Saturday wraps to Sunday")
+    }
+
+    func testSkippingTheDay() {
+        let plan = plan()
+        let mon = monday
+        plan.schedule.append(WorkoutScheduleEntry(weekday: 2, name: "Legs"))
+        let day = DayLog(date: mon)
+        plan.days.append(day)
+        plan.setSkippingDay(mon, true, day: day)
+        XCTAssertTrue(plan.isSkippingDay(mon))
+        XCTAssertFalse(plan.isWorkoutScheduled(on: mon))
+        plan.setSkippingDay(mon, false, day: day)
+        XCTAssertTrue(plan.isWorkoutScheduled(on: mon))
+    }
+}

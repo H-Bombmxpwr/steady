@@ -95,7 +95,9 @@ struct WorkoutLibraryView: View {
                 }
             }
             .onDelete { idx in
-                let targets = idx.map { results[$0] }
+                // The Rest Day is built in and always stays.
+                let targets = idx.map { results[$0] }.filter { !$0.isRestDay }
+                guard !targets.isEmpty else { return }
                 // Deleting the workout has to take its weekday slots with it,
                 // and that's a bigger deal than deleting a workout nobody
                 // scheduled — so say so rather than quietly changing the week.
@@ -169,11 +171,15 @@ struct WorkoutLibraryView: View {
 struct PresetPickerSheet: View {
     @Environment(\.dismiss) private var dismiss
     var plan: Plan
+    /// Scheduling can pick the Rest Day; logging a workout can't.
+    var includeRestDay = false
     let onPick: (WorkoutPreset) -> Void
 
     @State private var query = ""
 
-    private var results: [WorkoutPreset] { WorkoutLibrary.sorted(plan.presets, matching: query) }
+    private var results: [WorkoutPreset] {
+        WorkoutLibrary.sorted(plan.presets.filter { includeRestDay || !$0.isRestDay }, matching: query)
+    }
     private var dupes: Set<String> { WorkoutLibrary.duplicateNames(plan.presets) }
 
     var body: some View {
