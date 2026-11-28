@@ -140,18 +140,13 @@ struct TodayProvider: TimelineProvider {
         let cal = Calendar.current
         let midnight = cal.startOfDay(for: cal.date(byAdding: .day, value: 1, to: now) ?? now)
 
-        var entries = [
+        let entries = [
             TodayTimelineEntry(date: now, snapshot: .load(asOf: now)),
             // Renders itself with progress zeroed: `load(asOf:)` sees the
             // cache's dayDate no longer matches, so the day resets on time
             // with no reload required.
             TodayTimelineEntry(date: midnight, snapshot: .load(asOf: midnight)),
         ]
-        // The studio's jar filling up is the one other unattended change.
-        if let full = BuddyWidgetStats.load()?.jarFullAt, full > now, full < midnight {
-            entries.append(TodayTimelineEntry(date: full, snapshot: .load(asOf: full)))
-            entries.sort { $0.date < $1.date }
-        }
         completion(Timeline(entries: entries, policy: .after(midnight)))
     }
 }
@@ -291,18 +286,9 @@ struct TodayWidgetView: View {
         case .accessoryCircular: circularView
         case .accessoryRectangular: rectangularView
         case .accessoryInline: inlineView
-        default:
-            // Weight-loss mode has a studio buddy; the home-screen sizes are
-            // its dashboard. Everyone else keeps the numbers.
-            if let buddy = BuddyWidgetStats.load() {
-                BuddyHomeWidget(stats: buddy, date: entry.date, family: family)
-            } else {
-                switch family {
-                case .systemMedium: mediumView
-                case .systemLarge: largeView
-                default: smallView
-                }
-            }
+        case .systemMedium: mediumView
+        case .systemLarge: largeView
+        default: smallView
         }
     }
 
@@ -479,200 +465,6 @@ struct TodayWidgetView: View {
     }
 }
 
-// MARK: - Buddy home widget
-
-/// The studio at a glance: the buddy and how it's feeling, what the studio's
-/// earning, and three doors — log food, log weight, open the studio.
-private struct BuddyHomeWidget: View {
-    let stats: BuddyWidgetStats
-    let date: Date
-    let family: WidgetFamily
-
-    private var jar: Double { stats.jar(at: date) }
-    private var jarFull: Bool { date >= stats.jarFullAt }
-
-    private var healthSprite: String {
-        switch stats.health {
-        case "thriving": return "Studio/smiling_face_with_hearts"
-        case "healthy": return "Studio/slightly_smiling_face"
-        default: return "Studio/neutral_face"
-        }
-    }
-
-
-    var body: some View {
-        content
-            .containerBackground(for: .widget) {
-                LinearGradient(colors: [hex(0x312E81), hex(0x1E1B4B)], startPoint: .top, endPoint: .bottom)
-            }
-    }
-
-    @ViewBuilder
-    private var content: some View {
-        switch family {
-        case .systemSmall: small
-        case .systemLarge: large
-        default: medium
-        }
-    }
-
-    // MARK: Pieces
-
-    private func buddy(_ size: CGFloat) -> some View {
-        Image(stats.asset).resizable().scaledToFit()
-            .frame(width: size, height: size)
-            .overlay(alignment: .topTrailing) {
-                Image(healthSprite).resizable().scaledToFit()
-                    .frame(width: size * 0.36, height: size * 0.36)
-                    .offset(x: size * 0.1, y: -size * 0.05)
-            }
-    }
-
-    private func stat(_ sprite: String, _ value: String, _ label: String, tint: Color = .white) -> some View {
-        HStack(spacing: 6) {
-            Image("Studio/\(sprite)").resizable().scaledToFit().frame(width: 18, height: 18)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(value).font(.system(.subheadline, design: .rounded).bold())
-                    .foregroundStyle(tint).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
-                Text(label).font(.system(size: 9)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
-            }
-        }
-    }
-
-    private func door(_ url: String, _ icon: String, _ label: String?, _ color: Color) -> some View {
-        Link(destination: URL(string: url)!) {
-            HStack(spacing: 4) {
-                Image(systemName: icon).font(.caption.bold())
-                if let label {
-                    Text(label).font(.system(.caption2, design: .rounded).bold()).lineLimit(1)
-                }
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
-            .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.12)))
-            .foregroundStyle(color)
-        }
-    }
-
-    private func doors(labels: Bool) -> some View {
-        HStack(spacing: 6) {
-            door("seventyfive://log-food", "fork.knife", labels ? "Food" : nil, .orange)
-            door("seventyfive://log-weight", "scalemass.fill", labels ? "Weight" : nil, hex(0xA78BFA))
-            door("seventyfive://studio", "music.note.house.fill", labels ? "Studio" : nil, accent)
-        }
-    }
-
-    private var jarText: String {
-        jarFull ? "Jar full!" : "+\(fmt(jar))"
-    }
-
-    private var healthLine: String {
-        "Nutrition ×\(String(format: "%.2f", max(1, stats.healthMultiplier)))"
-    }
-
-    // MARK: Sizes
-
-    private var small: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top) {
-                buddy(46)
-                Spacer()
-                VStack(alignment: .trailing, spacing: 0) {
-                    Text(fmt(stats.notes)).font(.system(.headline, design: .rounded).bold())
-                        .foregroundStyle(.white).monospacedDigit()
-                    Text("notes").font(.system(size: 9)).foregroundStyle(.white.opacity(0.6))
-                }
-            }
-            Text(jarFull ? "\(stats.name)'s jar is full" : "\(stats.name) · \(healthLine)")
-                .font(.caption2.bold())
-                .foregroundStyle(jarFull ? .orange : .white.opacity(0.85))
-                .lineLimit(1).minimumScaleFactor(0.8)
-            Spacer(minLength: 0)
-            doors(labels: false)
-        }
-    }
-
-    private var medium: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 12) {
-                VStack(spacing: 2) {
-                    buddy(56)
-                    Text(stats.name).font(.caption.bold()).foregroundStyle(.white).lineLimit(1)
-                }
-                Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
-                    GridRow {
-                        stat("musical_note", fmt(stats.notes), "notes")
-                        stat("chart_increasing", "\(fmt(stats.currentRate(at: date)))/s", "earning")
-                    }
-                    GridRow {
-                        stat("honey_pot", jarText, jarFull ? "collect it" : "in the jar",
-                             tint: jarFull ? .orange : .white)
-                        stat("optical_disk", "\(stats.records)", "records")
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-            doors(labels: true)
-        }
-    }
-
-    private var large: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 12) {
-                buddy(72)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(stats.name)'s Studio").font(.headline).foregroundStyle(.white)
-                    Text(healthLine).font(.caption.bold())
-                        .foregroundStyle(good)
-                    if let t = stats.track {
-                        Text("Track \(t) of \(stats.trackCount)" +
-                             (stats.toNextTrack.map { String(format: " · %.1f lb to go", $0) } ?? ""))
-                            .font(.caption).foregroundStyle(.white.opacity(0.7))
-                    } else {
-                        Text("Tour complete").font(.caption).foregroundStyle(.white.opacity(0.7))
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-            // Studio progression includes logging days, not just weight milestones.
-            VStack(alignment: .leading, spacing: 3) {
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(.white.opacity(0.12))
-                        Capsule().fill(gradient).frame(width: max(6, geo.size.width * stats.progress))
-                    }
-                }
-                .frame(height: 8)
-                Text("\(Int(stats.progress * 100))% studio progress")
-                    .font(.system(size: 10)).foregroundStyle(.white.opacity(0.6))
-            }
-            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 10) {
-                GridRow {
-                    stat("musical_note", fmt(stats.notes), "notes")
-                    stat("chart_increasing", "\(fmt(stats.currentRate(at: date)))/s", "earning")
-                }
-                GridRow {
-                    stat("honey_pot", jarText, jarFull ? "collect it" : "in the jar",
-                         tint: jarFull ? .orange : .white)
-                    stat("optical_disk", "\(stats.records)", "records on the wall")
-                }
-            }
-            Spacer(minLength: 0)
-            doors(labels: true)
-        }
-    }
-}
-
-/// The app's number format, for a target that can't see `IdleEngine`.
-private func fmt(_ x: Double) -> String {
-    guard x.isFinite else { return "∞" }
-    if x < 1000 { return x < 10 ? String(format: "%.1f", x) : "\(Int(x))" }
-    let units = ["K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc"]
-    var v = x, i = -1
-    while v >= 1000 && i < units.count - 1 { v /= 1000; i += 1 }
-    return String(format: v < 10 ? "%.2f" : (v < 100 ? "%.1f" : "%.0f"), v) + units[i]
-}
-
 // MARK: - Widget declarations
 
 struct TodayWidget: Widget {
@@ -681,72 +473,46 @@ struct TodayWidget: Widget {
             TodayWidgetView(entry: entry)
         }
         .configurationDisplayName("Today's Goals")
-        .description("Your studio buddy, its health and earnings, with doors to log food and weight — or streak, calories, protein, and water outside weight-loss mode.")
+        .description("Streak, calories, protein, and water — with one-tap logging.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge,
                             .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
 
-/// Lock Screen / Dynamic Island: the buddy and the meal it's waiting on, over
-/// today's remaining budget.
-///
-/// Three moments, and the stale one is the clever one: the content's
-/// `staleDate` is the next meal's time, so when lunch arrives the system marks
-/// the activity stale on its own and this view turns into the prompt — no
-/// push server needed.
+/// Lock Screen / Dynamic Island live view of today's remaining budget.
 struct FitnessLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: FitnessActivityAttributes.self) { context in
-            VStack(spacing: 10) {
-                HStack(spacing: 12) {
-                    buddyImage(context.state, size: 44)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(MealPrompt(context).title)
-                            .font(.system(.headline, design: .rounded))
-                            .foregroundStyle(.white)
-                        Text(MealPrompt(context).subtitle)
-                            .font(.caption)
-                            .foregroundStyle(.white.opacity(0.7))
-                    }
-                    Spacer(minLength: 4)
-                    mealTrailing(context, large: true)
-                }
-                HStack(spacing: 14) {
-                    StreakBadge(streak: context.state.streak)
-                    Spacer()
-                    liveStat("fork.knife",
-                             context.state.caloriesLeft >= 0
-                                ? "\(context.state.caloriesLeft) left"
-                                : "\(-context.state.caloriesLeft) over",
-                             context.state.caloriesLeft >= 0 ? good : bad)
-                    liveStat("bolt.fill",
-                             "\(context.state.proteinGrams)/\(context.state.proteinTarget)g",
-                             context.state.proteinGrams >= context.state.proteinTarget ? good : .secondary)
-                    liveStat("drop.fill",
-                             "\(context.state.waterOz)/\(context.state.waterGoal)oz",
-                             context.state.waterOz >= context.state.waterGoal ? good : .secondary)
-                }
+            // Lock Screen banner
+            HStack(spacing: 14) {
+                StreakBadge(streak: context.state.streak)
+                Spacer()
+                liveStat("fork.knife",
+                         context.state.caloriesLeft >= 0
+                            ? "\(context.state.caloriesLeft) left"
+                            : "\(-context.state.caloriesLeft) over",
+                         context.state.caloriesLeft >= 0 ? good : bad)
+                liveStat("bolt.fill",
+                         "\(context.state.proteinGrams)/\(context.state.proteinTarget)g",
+                         context.state.proteinGrams >= context.state.proteinTarget ? good : .secondary)
+                liveStat("drop.fill",
+                         "\(context.state.waterOz)/\(context.state.waterGoal)oz",
+                         context.state.waterOz >= context.state.waterGoal ? good : .secondary)
             }
             .padding(14)
             .activityBackgroundTint(widgetBG)
             .activitySystemActionForegroundColor(accent)
-            .widgetURL(URL(string: MealPrompt(context).wantsLog ? "seventyfive://log-food" : "seventyfive://today"))
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    buddyImage(context.state, size: 40)
+                    StreakBadge(streak: context.state.streak)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    mealTrailing(context, large: false)
-                }
-                DynamicIslandExpandedRegion(.center) {
-                    VStack(spacing: 1) {
-                        Text(MealPrompt(context).title)
-                            .font(.system(.subheadline, design: .rounded).bold())
-                        Text(MealPrompt(context).subtitle)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
+                    Text(context.state.caloriesLeft >= 0
+                         ? "\(context.state.caloriesLeft) cal left"
+                         : "\(-context.state.caloriesLeft) cal over")
+                        .font(.system(.subheadline, design: .rounded).bold())
+                        .foregroundStyle(context.state.caloriesLeft >= 0 ? good : bad)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack(spacing: 10) {
@@ -759,112 +525,17 @@ struct FitnessLiveActivity: Widget {
                     }
                 }
             } compactLeading: {
-                buddyImage(context.state, size: 22)
+                Image(systemName: "flame.fill")
+                    .foregroundStyle(.orange)
             } compactTrailing: {
-                let prompt = MealPrompt(context)
-                if prompt.wantsLog {
-                    if let end = prompt.countdownTo, !context.isStale {
-                        Text(timerInterval: countdown(to: end), countsDown: true)
-                            .monospacedDigit()
-                            .font(.caption2.bold())
-                            .foregroundStyle(.orange)
-                            .frame(maxWidth: 44)
-                    } else {
-                        Text("Log").font(.caption.bold()).foregroundStyle(.orange)
-                    }
-                } else if let at = prompt.countdownTo {
-                    Text(timerInterval: countdown(to: at), countsDown: true)
-                        .monospacedDigit()
-                        .font(.caption2)
-                        .frame(maxWidth: 44)
-                } else {
-                    Text("\(abs(context.state.caloriesLeft))")
-                        .font(.system(.caption, design: .rounded).bold())
-                        .foregroundStyle(context.state.caloriesLeft >= 0 ? good : bad)
-                }
+                Text("\(abs(context.state.caloriesLeft))")
+                    .font(.system(.caption, design: .rounded).bold())
+                    .foregroundStyle(context.state.caloriesLeft >= 0 ? good : bad)
             } minimal: {
-                buddyImage(context.state, size: 20)
+                Image(systemName: "flame.fill")
+                    .foregroundStyle(.orange)
             }
-            .widgetURL(URL(string: MealPrompt(context).wantsLog ? "seventyfive://log-food" : "seventyfive://today"))
         }
-    }
-}
-
-/// What the activity should say right now, read from its content and
-/// whether it's gone stale.
-private struct MealPrompt {
-    let title: String
-    let subtitle: String
-    /// Tapping should open food logging.
-    let wantsLog: Bool
-    /// Counting down to the window closing (due) or the next meal (upcoming).
-    let countdownTo: Date?
-
-    init(_ context: ActivityViewContext<FitnessActivityAttributes>) {
-        let s = context.state
-        let name = s.buddyName ?? "Your buddy"
-        let progress = s.mealsPlanned.map { "\(s.mealsLogged ?? 0)/\($0) meals logged" } ?? ""
-        if let meal = s.dueMeal {
-            title = context.isStale ? "Still time to log \(meal.lowercased())" : "\(meal) time"
-            subtitle = context.isStale ? "Late still counts. \(name) isn't keeping score."
-                                       : "\(name) is waiting — log what you eat"
-            wantsLog = true
-            countdownTo = s.dueEnd
-        } else if let meal = s.nextMeal, context.isStale {
-            // The stale date was this meal's start: it's mealtime now.
-            title = "\(meal) time"
-            subtitle = "\(name) is waiting — tap to log it"
-            wantsLog = true
-            countdownTo = nil
-        } else if let meal = s.nextMeal, let at = s.nextAt {
-            title = "Next: \(meal)"
-            subtitle = progress.isEmpty ? "at \(at.formatted(date: .omitted, time: .shortened))" : progress
-            wantsLog = false
-            countdownTo = at
-        } else {
-            title = "That's a wrap"
-            subtitle = progress.isEmpty ? "\(name) is off to bed" : progress
-            wantsLog = false
-            countdownTo = nil
-        }
-    }
-}
-
-/// A countdown range that can't trap once the target has passed — a
-/// `ClosedRange` with its bounds the wrong way round is a crash.
-private func countdown(to end: Date) -> ClosedRange<Date> {
-    let now = Date()
-    return min(now, end)...end
-}
-
-@ViewBuilder
-private func buddyImage(_ state: FitnessActivityAttributes.ContentState, size: CGFloat) -> some View {
-    if let asset = state.buddyAsset {
-        Image(asset).resizable().scaledToFit().frame(width: size, height: size)
-    } else {
-        Image(systemName: "flame.fill").foregroundStyle(.orange)
-    }
-}
-
-@ViewBuilder
-private func mealTrailing(_ context: ActivityViewContext<FitnessActivityAttributes>, large: Bool) -> some View {
-    let prompt = MealPrompt(context)
-    if let to = prompt.countdownTo, !(prompt.wantsLog && context.isStale) {
-        VStack(alignment: .trailing, spacing: 0) {
-            Text(timerInterval: countdown(to: to), countsDown: true)
-                .monospacedDigit()
-                .font(.system(large ? .title3 : .subheadline, design: .rounded).bold())
-                .foregroundStyle(prompt.wantsLog ? .orange : .white)
-                .multilineTextAlignment(.trailing)
-                .frame(maxWidth: large ? 90 : 70, alignment: .trailing)
-            Text(prompt.wantsLog ? "to log" : "until")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-        }
-    } else if prompt.wantsLog {
-        Image(systemName: "fork.knife.circle.fill")
-            .font(large ? .title : .title3)
-            .foregroundStyle(.orange)
     }
 }
 
@@ -883,7 +554,6 @@ private func liveStat(_ icon: String, _ text: String, _ color: Color) -> some Vi
 struct FitnessWidgetsBundle: WidgetBundle {
     var body: some Widget {
         TodayWidget()
-        MealtimeWidget()
         FitnessLiveActivity()
     }
 }

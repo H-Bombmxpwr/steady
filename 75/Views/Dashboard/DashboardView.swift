@@ -1,7 +1,6 @@
 import SwiftUI
 import SwiftData
 import Charts
-import WidgetKit
 
 struct MainTabView: View {
     @Environment(\.modelContext) private var context
@@ -25,7 +24,7 @@ struct MainTabView: View {
     @State private var readyForLinks = false
 
     enum DeepLink: String, Identifiable {
-        case food, workout, today, weight, studio
+        case food, workout, today
         var id: String { rawValue }
 
         init?(host: String?) {
@@ -33,8 +32,6 @@ struct MainTabView: View {
             case "log-food": self = .food
             case "log-workout": self = .workout
             case "today": self = .today
-            case "log-weight": self = .weight
-            case "studio": self = .studio
             default: return nil
             }
         }
@@ -84,8 +81,6 @@ struct MainTabView: View {
         }
         .onOpenURL { url in
             guard let incoming = DeepLink(host: url.host) else { return }
-            // The studio and the weigh-in both live with the dashboard.
-            if incoming == .studio || incoming == .weight { tab = 0 }
             pending = incoming
             presentPendingLinkIfReady()
         }
@@ -102,36 +97,19 @@ struct MainTabView: View {
             // already running when the widget was tapped) presents it now.
             if phase == .active { presentPendingLinkIfReady() }
         }
-        .sheet(item: $link, onDismiss: {
-            // Whatever was just logged from a widget door pays out now,
-            // rather than whenever the dashboard next appears.
-            BuddyStore.shared.sync(plan: plan, targets: CalorieEngine.targets(profile: profile, plan: plan))
-            try? context.save()
-        }) { destination in
-            switch destination {
-            case .studio:
-                // Has its own navigation stack and theming.
-                StudioShopView(plan: plan,
-                               targets: CalorieEngine.targets(profile: profile, plan: plan),
-                               tab: .gear)
-            case .weight:
-                QuickWeightView(plan: plan)
-                    .presentationDetents([.medium])
-                    .themedRoot()
-            default:
-                NavigationStack {
-                    switch destination {
-                    case .today:
-                        DayDetailView(plan: plan, profile: profile,
-                                      date: Calendar.current.startOfDay(for: Date()))
-                    case .food:
-                        FoodSearchView(day: ensureDay(plan: plan, date: Date()))
-                    default:
-                        WorkoutFormView(day: ensureDay(plan: plan, date: Date()), plan: plan)
-                    }
+        .sheet(item: $link) { destination in
+            NavigationStack {
+                switch destination {
+                case .today:
+                    DayDetailView(plan: plan, profile: profile,
+                                  date: Calendar.current.startOfDay(for: Date()))
+                case .food:
+                    FoodSearchView(day: ensureDay(plan: plan, date: Date()))
+                case .workout:
+                    WorkoutFormView(day: ensureDay(plan: plan, date: Date()), plan: plan)
                 }
-                .themedRoot()
             }
+            .themedRoot()
         }
     }
 }
@@ -162,18 +140,6 @@ struct DashboardView: View {
     // Fasting timer card (opt-in, Settings → Fasting)
     @AppStorage(Fasting.enabledKey) private var fastingEnabled = false
 
-    // The cards under the buddy, in the order the user arranged them.
-    @AppStorage(DashboardCard.orderKey) private var cardOrderRaw = ""
-    @State private var showArrange = false
-    private var cardOrder: [DashboardCard] { DashboardCard.order(from: cardOrderRaw) }
-
-    // The studio: navigation for the sound check, the shop sheet, and toasts
-    // for whatever the log just earned.
-    @State private var path = NavigationPath()
-    @State private var shopTab: StudioShopView.Tab?
-    @State private var toast: BuddyAward?
-    @Environment(\.scenePhase) private var scenePhase
-
     private var dayNumber: Int { max(0, plan.startDate.days(to: today)) + 1 }
     private var todayLog: DayLog { ensureDay(plan: plan, date: today) }
     private var targets: DailyTargets { CalorieEngine.targets(profile: profile, plan: plan) }
@@ -184,7 +150,7 @@ struct DashboardView: View {
     }
 
     var body: some View {
-        NavigationStack(path: $path) {
+        NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     // Brand header — the Steady trendline mark and a greeting
@@ -209,13 +175,39 @@ struct DashboardView: View {
                         Spacer()
                     }
 
-                    // The buddy does the talking now — its lines are built
-                    // from the same numbers the old encouragement line was.
-                    BuddyCard(plan: plan, targets: targets, today: today,
-                              openToday: { path.append(today) },
-                              openShop: { shopTab = $0 })
+                    Text(encouragement)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.textDim)
+                        .padding(.bottom, 2)
 
-                    ForEach(cardOrder) { card($0) }
+                    WeightCard(plan: plan)
+
+                    TodayCard(day: todayLog, targets: todayTargets, plan: plan)
+
+                    if !plan.sessions(on: today).isEmpty {
+                        FuelCard(plan: plan)
+                    }
+
+                    if profile.cycleTracking {
+                        CycleCard(plan: plan)
+                    }
+
+                    if profile.showsGeneralHealth {
+                        GeneralHealthCard(plan: plan, day: todayLog)
+                    }
+
+                    if fastingEnabled {
+                        FastingCard(plan: plan)
+                    }
+
+                    HStack(spacing: 14) {
+                        StreakCard(stats: CalorieEngine.streakStats(plan: plan, targets: targets))
+                        ProjectionCard(plan: plan, dayNumber: dayNumber)
+                    }
+
+                    MilestonesCard(milestones: Milestone.all(plan: plan, targets: targets))
+
+                    InsightCard(insight: CalorieEngine.weeklyInsight(plan: plan, targets: targets))
 
                     NavigationLink(value: today) {
                         Label("Open Today", systemImage: "square.and.pencil")
@@ -225,14 +217,6 @@ struct DashboardView: View {
                             .padding(.vertical, 14)
                             .background(Capsule().fill(Theme.gradient))
                             .shadow(color: Theme.accent.opacity(0.35), radius: 10, y: 3)
-                    }
-
-                    Button { showArrange = true } label: {
-                        Label("Arrange dashboard", systemImage: "arrow.up.arrow.down")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Theme.textDim)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 6)
                     }
                 }
                 .padding()
@@ -262,33 +246,10 @@ struct DashboardView: View {
             .sheet(isPresented: $showSettings) {
                 SettingsView(plan: plan, profile: profile)   // applies .themedRoot() itself
             }
-            .sheet(isPresented: $showArrange) {
-                ArrangeDashboardView(orderRaw: $cardOrderRaw)
-                    .themedRoot()
-            }
-            .sheet(item: $shopTab) { tab in
-                StudioShopView(plan: plan, targets: targets, tab: tab)
-            }
             .overlay {
                 if showConfetti { ConfettiView() }
             }
-            .overlay(alignment: .top) {
-                if let toast {
-                    AwardToast(award: toast)
-                        .padding(.top, 6)
-                        .transition(.move(edge: .top).combined(with: .opacity))
-                }
-            }
-            .onAppear {
-                celebrateNewMilestones()
-                syncStudio()
-                #if DEBUG
-                if CommandLine.arguments.contains("-openPromo") { shopTab = .promo }
-                #endif
-            }
-            .onChange(of: scenePhase) { _, phase in
-                if phase == .active { syncStudio() }
-            }
+            .onAppear { celebrateNewMilestones() }
             // Watch/Garmin sessions land in Health on their own schedule —
             // pull them in whenever the dashboard comes up so today's
             // workout credit (and the streak) is never waiting on Stats.
@@ -300,64 +261,6 @@ struct DashboardView: View {
         }
     }
 
-    @ViewBuilder
-    private func card(_ card: DashboardCard) -> some View {
-        switch card {
-        case .weight: WeightCard(plan: plan)
-        case .tour: TourCard(plan: plan, targets: targets)
-        case .today: TodayCard(day: todayLog, targets: todayTargets, plan: plan)
-        case .fuel:
-            if !plan.sessions(on: today).isEmpty { FuelCard(plan: plan) }
-        case .cycle:
-            if profile.cycleTracking { CycleCard(plan: plan) }
-        case .health:
-            if profile.showsGeneralHealth { GeneralHealthCard(plan: plan, day: todayLog) }
-        case .fasting:
-            if fastingEnabled { FastingCard(plan: plan) }
-        case .streak:
-            HStack(spacing: 14) {
-                StreakCard(stats: CalorieEngine.streakStats(plan: plan, targets: targets))
-                ProjectionCard(plan: plan, dayNumber: dayNumber)
-            }
-        case .milestones: MilestonesCard(milestones: Milestone.all(plan: plan, targets: targets))
-        case .insight: InsightCard(insight: CalorieEngine.weeklyInsight(plan: plan, targets: targets))
-        }
-    }
-
-    /// Pay out whatever the log has earned since the last look, and say so.
-    /// Several at once (a long weekend of logging, say) collapse into one
-    /// toast — the biggest — rather than a queue of them.
-    private func syncStudio() {
-        today = Calendar.current.startOfDay(for: Date())
-        let awards = BuddyStore.shared.sync(plan: plan, targets: targets)
-        try? context.save()   // an Encore may have covered a day
-        // Mealtime: the Lock Screen widget and the Live Activity both read
-        // today's meals and the buddy from here.
-        let todayLog = plan.days.first { Calendar.current.isDate($0.date, inSameDayAs: today) }
-        WidgetSnapshot.build(plan: plan, profile: profile, today: todayLog).save()
-        WidgetCenter.shared.reloadAllTimelines()
-        LiveActivityManager.sync(plan: plan, profile: profile)
-        guard let top = awards.first(where: \.big) ?? awards.first else { return }
-        if top.big {
-            Haptics.success()
-            showConfetti = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.8) { showConfetti = false }
-        }
-        withAnimation(.spring) { toast = top }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3.2) {
-            if toast == top { withAnimation(.easeIn) { toast = nil } }
-        }
-        refreshSpotifyIfStale()
-    }
-
-    /// Listening changes; re-read it about weekly so the queue keeps up.
-    private func refreshSpotifyIfStale() {
-        guard SpotifyLink.shared.isLinked else { return }
-        let last = BuddyStore.shared.state.spotifyRefreshed ?? .distantPast
-        guard Date().timeIntervalSince(last) > 7 * 86_400 else { return }
-        Task { await SpotifyLink.shared.refreshQueue() }
-    }
-
     private var greeting: String {
         switch Calendar.current.component(.hour, from: Date()) {
         case 5..<12: return "Good morning"
@@ -365,6 +268,31 @@ struct DashboardView: View {
         case 17..<22: return "Good evening"
         default: return "Up late"
         }
+    }
+
+    /// One human line under the header, built from the actual numbers and
+    /// rotated daily so it doesn't wear out its welcome.
+    private var encouragement: String {
+        let stats = CalorieEngine.streakStats(plan: plan, targets: targets)
+        let trendDelta = CalorieEngine.trendWeight(plan: plan) - plan.startingWeight
+
+        var lines: [String] = []
+        if trendDelta <= -1 {
+            lines.append("Down \(abs(trendDelta).formatted(.number.precision(.fractionLength(1)))) lb from day one. That didn't happen by accident.")
+            lines.append("The trend is \(abs(trendDelta).formatted(.number.precision(.fractionLength(1)))) lb lighter than when you started. Keep feeding it.")
+        }
+        if stats.current >= 3 {
+            lines.append("\(stats.current) days straight of showing up. Streaks are just proof you're someone who does this.")
+        }
+        if stats.consistency >= 0.7, stats.daysTracked >= 14 {
+            lines.append("You've shown up \(Int(stats.consistency * 100))% of days. That's the whole secret, honestly.")
+        }
+        lines.append("Log the day you actually had, not the one you planned. The math works either way.")
+        lines.append("Nobody's watching. Show up anyway.")
+        lines.append("A boring day on plan beats a heroic Monday.")
+
+        let dayOfYear = Calendar.current.ordinality(of: .day, in: .year, for: Date()) ?? 1
+        return lines[dayOfYear % lines.count]
     }
 
     /// Fire confetti once per newly earned milestone (ids remembered in
@@ -385,24 +313,6 @@ struct DashboardView: View {
         celebratedRaw = celebrated.joined(separator: ",")
         showConfetti = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.8) { showConfetti = false }
-    }
-}
-
-// MARK: - Award toast
-
-private struct AwardToast: View {
-    let award: BuddyAward
-    var body: some View {
-        HStack(spacing: 8) {
-            Sprite(award.big ? "party_popper" : "musical_note", size: 22)
-            Text(award.text)
-                .font(.subheadline.bold())
-                .lineLimit(2)
-        }
-        .padding(.horizontal, 14).padding(.vertical, 10)
-        .background(Capsule().fill(Theme.surface).shadow(color: .black.opacity(0.3), radius: 10, y: 4))
-        .overlay(Capsule().stroke(Theme.accent.opacity(0.4)))
-        .padding(.horizontal)
     }
 }
 
@@ -428,9 +338,7 @@ private struct WeightCard: View {
                 let delta = headline - plan.startingWeight
                 Text(String(format: "%@%.1f lb", delta > 0 ? "+" : "", delta))
                     .font(.headline)
-                    // Up isn't an emergency — it's mostly water. Red here
-                    // was the loudest thing on the screen on the worst days.
-                    .foregroundStyle(delta <= 0 ? Theme.accent : Theme.textDim)
+                    .foregroundStyle(delta <= 0 ? Theme.accent : Theme.danger)
             }
 
             if trend.count >= 2 {
