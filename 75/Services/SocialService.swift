@@ -148,18 +148,29 @@ final class SocialService {
             myID = try await container.userRecordID().recordName
             _ = try await privateDB.modifyRecordZones(saving: [CKRecordZone(zoneID: Self.zoneID)], deleting: [])
             shareURL = try await ensureShare().url
-            try await ensureSubscriptions()
             setUpDone = true
             lastError = nil
         } catch {
-            lastError = Self.describe(error)
+            lastError = Self.describe(error, during: "setting up your invite link")
+            return
+        }
+        // Pushes are a nicety: without them friends still update on refresh,
+        // so a subscription problem must not take the invite link down too.
+        do {
+            try await ensureSubscriptions()
+        } catch {
+            lastError = Self.describe(error, during: "turning on friend notifications")
         }
     }
 
     private func ensureShare() async throws -> CKShare {
         let shareID = CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: Self.zoneID)
-        if let existing = try? await privateDB.record(for: shareID) as? CKShare {
-            return existing
+        do {
+            if let existing = try await privateDB.record(for: shareID) as? CKShare {
+                return existing
+            }
+        } catch let error as CKError where error.code == .unknownItem {
+            // No share yet — make one below.
         }
         let share = CKShare(recordZoneID: Self.zoneID)
         share[CKShare.SystemFieldKey.title] = "Be my Steady friend" as CKRecordValue
@@ -167,10 +178,18 @@ final class SocialService {
         // like Fitness sharing. Read-only: friends see, they don't edit.
         share.publicPermission = .readOnly
         let (results, _) = try await privateDB.modifyRecords(saving: [share], deleting: [])
-        guard case .success(let saved as CKShare) = results[share.recordID] else {
+        switch results[share.recordID] {
+        case .success(let saved as CKShare):
+            return saved
+        case .failure(let error as CKError) where error.code == .serverRecordChanged:
+            // Already made on an earlier launch: use that one.
+            if let server = error.serverRecord as? CKShare { return server }
+            throw error
+        case .failure(let error):
+            throw error
+        default:
             throw CKError(.internalError)
         }
-        return saved
     }
 
     private func ensureSubscriptions() async throws {
@@ -600,13 +619,22 @@ final class SocialService {
         return out.jpegData(compressionQuality: 0.8)
     }
 
-    private static func describe(_ error: Error) -> String {
+    /// A readable message, plus the full error in the Xcode console — the
+    /// bare "CKErrorDomain error N" is useless for figuring out what broke.
+    private static func describe(_ error: Error, during step: String? = nil) -> String {
+        print("[Friends] \(step ?? "error"): \(error)")
         guard let ck = error as? CKError else { return error.localizedDescription }
         switch ck.code {
         case .notAuthenticated: return "Sign in to iCloud in Settings to use Friends."
         case .networkUnavailable, .networkFailure: return "You're offline — friends will update when you're back."
         case .quotaExceeded: return "Your iCloud storage is full."
-        default: return ck.localizedDescription
+        default:
+            // Partial failures hide the real reason one level down.
+            let inner = (ck.partialErrorsByItemID?.values.first as? CKError) ?? ck
+            let server = inner.userInfo[NSLocalizedDescriptionKey] as? String
+                ?? (inner.userInfo["ServerErrorDescription"] as? String)
+            let detail = server ?? "CloudKit error \(inner.code.rawValue)"
+            return step.map { "Problem \($0): \(detail)" } ?? detail
         }
     }
 }
