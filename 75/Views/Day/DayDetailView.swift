@@ -468,11 +468,15 @@ struct DayDetailView: View {
         .themedForm()
         .navigationTitle(Text(date, style: .date))
         .sheet(isPresented: $showMealIdeas) {
+            let slot = FoodPlanningContextBuilder.recommendationSlot(on: date, meal: nowMeal,
+                                                                     plan: plan, profile: profile)
             MealIdeasView(day: day, targets: targets,
                           labs: labSnapshot,
                           preferences: FoodPreferences(plan: plan),
+                          meal: nowMeal,
+                          brief: slot?.brief,
                           plan: plan,
-                          target: MealPickTarget(date: date, meal: .suggested()))
+                          target: slot.map { MealPickTarget(slot: $0) })
                 .themedRoot()
         }
         .sheet(isPresented: $showDaySummary) {

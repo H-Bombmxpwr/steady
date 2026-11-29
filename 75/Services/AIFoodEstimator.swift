@@ -618,13 +618,22 @@ enum AIFoodEstimator {
         let minutesBeforeSession: Int?
 
         var promptLine: String {
-            var line = """
-            This is specifically their \(label.lowercased()), and it has its own \
-            target: about \(calories) calories, \(carbGrams) g carbs, \
-            \(proteinGrams) g protein, \(fatGrams) g fat. Every suggestion \
-            should land close to ALL FOUR of those numbers, not just the \
-            calories.
-            """
+            var line: String
+            if FoodRecommendationPolicy.hasSmallBudget(calories, label: label) {
+                line = FoodRecommendationPolicy.fallbackPrompt(label: label)
+            } else {
+                line = "This is specifically their \(label.lowercased()), targeting about \(calories) calories."
+                // A generic remainder can have no carb/fat targets. Missing
+                // macros must not become an instruction to invent zero-macro food.
+                let macroCalories = Double(carbGrams) * 4 + Double(proteinGrams) * 4 + Double(fatGrams) * 9
+                if carbGrams >= 0, proteinGrams >= 0, fatGrams >= 0,
+                   abs(macroCalories - Double(calories)) <= max(100, Double(calories) * 0.25) {
+                    line += " Aim for about \(carbGrams) g carbs, \(proteinGrams) g protein and \(fatGrams) g fat."
+                } else if proteinGrams > 0 {
+                    line += " Favor protein-rich food, with balanced carbs and fats; exact macro targets are unavailable."
+                }
+            }
+            line += "\n" + FoodRecommendationPolicy.instruction
             switch role {
             case "pre-workout":
                 let when = minutesBeforeSession.map { "about \($0) minutes" } ?? "shortly"
@@ -669,7 +678,8 @@ enum AIFoodEstimator {
                              brief: MealBrief? = nil,
                              count: Int = 3,
                              avoid: [String] = [],
-                             nearby: String? = nil) async throws -> [MealSuggestion] {
+                             nearby: String? = nil,
+                             client: (any FoodAIClient)? = nil) async throws -> [MealSuggestion] {
         struct PayloadSuggestion: Decodable {
             let name: String?
             let why: String?
@@ -700,12 +710,10 @@ enum AIFoodEstimator {
             : "Already eaten today: \(eatenToday.joined(separator: ", ")). Don't repeat these."
         // A meal brief replaces the day-remainder framing outright — they'd
         // contradict each other, and the specific target is the better one.
-        let targetLine = brief?.promptLine ?? """
-        They have \(remainingCalories) calories and \(remainingProtein) g \
-        protein left in today's budget — every option must fit inside the \
-        remaining calories, and at least two should make a real dent in the \
-        protein gap.
-        """
+        let targetLine = brief?.promptLine ?? (FoodRecommendationPolicy.hasSmallBudget(remainingCalories, label: meal)
+            ? FoodRecommendationPolicy.fallbackPrompt(label: meal)
+            : "They have \(remainingCalories) calories and \(remainingProtein) g protein left today. Suggest one normal portion for \(meal), not the whole day's remainder.")
+            + "\n" + FoodRecommendationPolicy.instruction
         let avoidLine = avoid.isEmpty ? "" : """
              Do NOT suggest any of these — they were already offered and \
             turned down: \(avoid.joined(separator: ", ")). Come back with \
@@ -757,12 +765,19 @@ enum AIFoodEstimator {
         // Restaurants are a question about the world, so they go out with
         // search attached and no silent fallback: an unverified restaurant is
         // not a suggestion, it's a fabrication.
-        let payload: Payload = nearby == nil
-            ? try await generate(prompt: prompt)
-            : try await performGenerate(parts: [["text": prompt]], grounded: true)
+        let payload: Payload
+        if let client {
+            let reply = try await client.generate(prompt, grounded: nearby != nil, temperature: 0.4, interactive: true)
+            payload = try AIJSONLoose.decode(Payload.self, from: reply.text)
+        } else {
+            payload = nearby == nil
+                ? try await generate(prompt: prompt)
+                : try await performGenerate(parts: [["text": prompt]], grounded: true)
+        }
         let suggestions = (payload.suggestions ?? []).compactMap { s -> MealSuggestion? in
             guard let name = s.name, !name.isEmpty,
                   let food = s.food, let calories = food.calories else { return nil }
+            guard FoodRecommendationPolicy.accepts(name: name, calories: calories, label: brief?.label ?? meal) else { return nil }
             // A dislike list that only lives in the prompt isn't a dislike
             // list. Anything naming an excluded food is dropped here, whatever
             // the model thought.

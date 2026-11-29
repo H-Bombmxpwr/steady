@@ -21,7 +21,7 @@ enum FoodAIError: LocalizedError {
         switch self {
         case .unusable: return "The AI sent back something unusable. Try again."
         case .notARecipe: return "Couldn't find a recipe there. For Instagram or TikTok, paste the caption or recipe text instead."
-        case .nothingFits: return "Nothing came back that fits your restrictions. Try loosening a filter, or choose a saved recipe."
+        case .nothingFits: return "No suitable food ideas came back. Try again, or choose a saved meal or recipe."
         }
     }
 }
@@ -190,6 +190,8 @@ struct MealPlannerAI {
         // Blocking problems never reach acceptance: those meals stay open.
         let blockedSlots = Set(issues.filter { $0.severity == .blocking }.compactMap(\.slotID))
         draft.placements.removeAll { blockedSlots.contains($0.slotID) }
+        let usedRecipes = Set(draft.placements.map(\.recipeKey))
+        draft.recipes.removeAll { !usedRecipes.contains($0.key) }
         draft.unfilled = request.slots.map(\.id).filter { id in !draft.placements.contains { $0.slotID == id } }
         draft.issues = issues
         return draft
@@ -207,9 +209,20 @@ struct MealPlannerAI {
             guard let slot = slots[placement.slotID] else { continue }
             let dayName = slot.date.formatted(.dateTime.weekday(.wide))
             guard let recipe = byKey[placement.recipeKey] else {
-                if draft.savedKeys[placement.recipeKey] == nil {
+                if let uid = draft.savedKeys[placement.recipeKey],
+                   let saved = request.saved.first(where: { $0.uid == uid }) {
+                    if !FoodRecommendationPolicy.accepts(name: saved.name, calories: saved.calories, label: slot.label) {
+                        issues.append(PlanIssue(severity: .blocking, message: "“\(saved.name)” is not a substantial food option for \(slot.label.lowercased()).", slotID: slot.id))
+                    }
+                } else {
                     issues.append(PlanIssue(severity: .blocking, message: "\(dayName) \(slot.label.lowercased()) points at a recipe that doesn't exist.", slotID: slot.id))
                 }
+                continue
+            }
+            guard FoodRecommendationPolicy.accepts(recipe, label: slot.label) else {
+                issues.append(PlanIssue(severity: .blocking,
+                                        message: "“\(recipe.name)” needs real food ingredients, instructions and meaningful calories for \(slot.label.lowercased()).",
+                                        slotID: slot.id))
                 continue
             }
             let conflict: String?
@@ -277,6 +290,9 @@ struct MealPlannerAI {
         let p = r.prefs
         let slotLines = r.slots.enumerated().map { index, slot -> String in
             var line = "slot \(index): \(slot.date.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())) \(slot.label.lowercased()) — about \(slot.calories) kcal, \(slot.proteinGrams) g protein, \(slot.carbGrams) g carbs, \(slot.fatGrams) g fat"
+            if FoodRecommendationPolicy.hasSmallBudget(slot.calories, label: slot.label) {
+                line = "slot \(index): \(slot.date.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())) — \(FoodRecommendationPolicy.fallbackPrompt(label: slot.label))"
+            }
             if let role = slot.role { line += " (\(role) meal\(slot.minutesBeforeSession.map { ", training \($0) min later" } ?? ""))" }
             if slot.meal == .lunch && slot.isWorkDay { line += " [packed for work]" }
             return line
@@ -341,6 +357,7 @@ struct MealPlannerAI {
         \(household)
 
         FOOD
+        \(FoodRecommendationPolicy.instruction)
         \(r.restrictions.promptText)
         \(p.cuisines.isEmpty ? "" : "Favorite cuisines: \(p.cuisines).")
         \(r.stores.isEmpty ? "" : "They shop at: \(r.stores.joined(separator: ", ")). Everything should be easy to buy at one of them.")
@@ -457,14 +474,18 @@ struct MealPlannerAI {
         Reply with only JSON: {"recipes":[\(Self.recipeShape)]}
         unit is exactly "g", "ml" or "count". Quantities are for the whole recipe; nutrition is per portion.
         """
-        let reply = try await client.generate(prompt, grounded: false, temperature: 0.8, interactive: true)
-        let dto = try AIJSONLoose.decode(PlanDTO.self, from: reply.text)
-        let recipes = dto.recipes.enumerated().map { $0.element.draft(key: $0.element.key ?? "r\($0.offset + 1)") }
-            .filter { restrictions.conflict(in: [$0.name] + $0.ingredients.map(\.name)) == nil }
-            .filter { recipe in maxMinutes.map { (recipe.totalMinutes ?? recipe.activeMinutes) <= $0 + 10 } ?? true }
-            .map(Self.markFresh)
-        guard !recipes.isEmpty else { throw FoodAIError.nothingFits }
-        return recipes
+        for attempt in 0..<2 {
+            let request = prompt + (attempt == 0 ? "" : "\nThe previous response contained no suitable meals. Return real food with meaningful nutrition and complete ingredients and steps.\n" + FoodRecommendationPolicy.instruction)
+            let reply = try await client.generate(request, grounded: false, temperature: attempt == 0 ? 0.8 : 0.3, interactive: true)
+            let dto = try AIJSONLoose.decode(PlanDTO.self, from: reply.text)
+            let recipes = dto.recipes.enumerated().map { $0.element.draft(key: $0.element.key ?? "r\($0.offset + 1)") }
+                .filter { FoodRecommendationPolicy.accepts($0, label: slot.label) }
+                .filter { restrictions.conflict(in: [$0.name] + $0.ingredients.map(\.name)) == nil }
+                .filter { recipe in maxMinutes.map { (recipe.totalMinutes ?? recipe.activeMinutes) <= $0 + 10 } ?? true }
+                .map(Self.markFresh)
+            if !recipes.isEmpty { return recipes }
+        }
+        throw FoodAIError.nothingFits
     }
 
     /// Writes up a catalog idea or alternative into a full recipe, keeping
@@ -484,6 +505,7 @@ struct MealPlannerAI {
         """
         let reply = try await client.generate(prompt, grounded: false, temperature: 0.4, interactive: true)
         var recipe = try AIJSONLoose.decode(RecipeDTO.self, from: reply.text).draft(key: "r1")
+        guard FoodRecommendationPolicy.accepts(recipe, label: slot?.label ?? "snack") else { throw FoodAIError.nothingFits }
         recipe.sourceName = idea.sourceName
         recipe.sourceURL = idea.sourceURL
         recipe.imageURL = idea.imageURL
@@ -513,31 +535,36 @@ struct MealPlannerAI {
         Reply with only JSON: {"meals":[{"name":"...","store":"store name or empty","items":["1 rotisserie chicken breast (about 150 g)","..."],"why":"one short sentence","calories":450,"protein":35,"carbs":40,"fat":12,"fiber":5}]}
         Nutrition is for the whole meal as one portion.
         """
-        let reply = try await client.generate(prompt, grounded: false, temperature: 0.7, interactive: true)
-        struct DTO: Decodable {
-            struct Meal: Decodable {
-                let name: String
-                let store: String?
-                let items: [String]?
-                let why: String?
-                let calories, protein, carbs, fat, fiber: FlexibleNumber?
+        for attempt in 0..<2 {
+            let request = prompt + (attempt == 0 ? "" : "\nThe previous response contained no suitable meals. Return substantive food, not drinks or token bites.\n" + FoodRecommendationPolicy.instruction)
+            let reply = try await client.generate(request, grounded: false, temperature: attempt == 0 ? 0.7 : 0.3, interactive: true)
+            struct DTO: Decodable {
+                struct Meal: Decodable {
+                    let name: String
+                    let store: String?
+                    let items: [String]?
+                    let why: String?
+                    let calories, protein, carbs, fat, fiber: FlexibleNumber?
+                }
+                let meals: [Lossy<Meal>]
             }
-            let meals: [Lossy<Meal>]
+            let dto = try AIJSONLoose.decode(DTO.self, from: reply.text)
+            let options = dto.meals.compactMap(\.value).compactMap { m -> StoreMealOption? in
+                guard let calories = m.calories?.value, calories > 0 else { return nil }
+                let items = m.items ?? []
+                guard calories.isFinite, calories < Double(Int.max),
+                      FoodRecommendationPolicy.accepts(name: m.name, calories: Int(calories), label: slot.label, ingredients: items) else { return nil }
+                guard restrictions.conflict(in: [m.name] + items) == nil else { return nil }
+                let store = (m.store ?? "").isEmpty ? nil : m.store
+                return StoreMealOption(name: m.name, store: store, items: items, why: m.why ?? "",
+                                       nutrition: ServingNutrition(calories: Int(calories), protein: Int(m.protein?.value ?? 0),
+                                                                   facts: .macros(carbs: m.carbs?.value ?? 0, fat: m.fat?.value ?? 0, fiber: m.fiber?.value ?? 0),
+                                                                   partial: true),
+                                       availability: store.map { "Usually sold at \($0) — availability varies by branch" } ?? "Sold at most supermarkets")
+            }
+            if !options.isEmpty { return options }
         }
-        let dto = try AIJSONLoose.decode(DTO.self, from: reply.text)
-        let options = dto.meals.compactMap(\.value).compactMap { m -> StoreMealOption? in
-            guard let calories = m.calories?.value, calories > 0 else { return nil }
-            let items = m.items ?? []
-            guard restrictions.conflict(in: [m.name] + items) == nil else { return nil }
-            let store = (m.store ?? "").isEmpty ? nil : m.store
-            return StoreMealOption(name: m.name, store: store, items: items, why: m.why ?? "",
-                                   nutrition: ServingNutrition(calories: Int(calories), protein: Int(m.protein?.value ?? 0),
-                                                               facts: .macros(carbs: m.carbs?.value ?? 0, fat: m.fat?.value ?? 0, fiber: m.fiber?.value ?? 0),
-                                                               partial: true),
-                                   availability: store.map { "Usually sold at \($0) — availability varies by branch" } ?? "Sold at most supermarkets")
-        }
-        guard !options.isEmpty else { throw FoodAIError.nothingFits }
-        return options
+        throw FoodAIError.nothingFits
     }
 
     // MARK: Import

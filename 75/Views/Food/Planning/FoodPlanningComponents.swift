@@ -160,7 +160,7 @@ struct MealPickTarget: Identifiable, Hashable {
     let label: String
     let calories: Int
     let protein: Int
-    let slot: PlannedMealSlot?
+    let slot: PlannedMealSlot
 
     init(slot: PlannedMealSlot) {
         date = slot.date
@@ -170,16 +170,6 @@ struct MealPickTarget: Identifiable, Hashable {
         calories = slot.calories
         protein = slot.proteinGrams
         self.slot = slot
-    }
-
-    init(date: Date, meal: Meal, label: String? = nil, calories: Int = 0, protein: Int = 0) {
-        self.date = Calendar.current.startOfDay(for: date)
-        self.meal = meal
-        occurrenceKey = FoodOccurrence.key(for: meal)
-        self.label = label ?? meal.label
-        self.calories = calories
-        self.protein = protein
-        slot = nil
     }
 
     var dayName: String {

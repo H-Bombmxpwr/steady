@@ -83,7 +83,11 @@ struct MealIdeasView: View {
 
     private var remainingCalories: Int { max(0, targets.calories - day.totalCalories) }
     private var remainingProtein: Int { max(0, targets.proteinGrams - day.totalProtein) }
-    private var aimCalories: Int { target?.calories ?? brief?.calories ?? remainingCalories }
+    private var requestedCalories: Int { target?.calories ?? brief?.calories ?? remainingCalories }
+    // Don't shrink a real meal to a token portion to fit an exhausted budget.
+    private var aimCalories: Int {
+        FoodRecommendationPolicy.hasSmallBudget(requestedCalories, label: mealLabel) ? 0 : requestedCalories
+    }
     private var aimProtein: Int { target?.protein ?? brief?.proteinGrams ?? remainingProtein }
     private var mealLabel: String { target?.label ?? brief?.label ?? meal.label }
     private var store: FoodPlanningStore? { plan.map { FoodPlanningStore(context: context, plan: $0) } }
@@ -172,6 +176,9 @@ struct MealIdeasView: View {
             }
             .padding(.vertical, 2)
         } footer: {
+            if let note = FoodRecommendationPolicy.budgetNote(calories: requestedCalories, label: mealLabel) {
+                Text(note)
+            }
             if canPlan {
                 Text("“Add” plans it for \(target?.dayName ?? "later") without counting it as eaten. “Log” records it now.")
             } else if !preferences.isEmpty {
@@ -184,14 +191,20 @@ struct MealIdeasView: View {
 
     private var freeBatches: [(PreparedBatch, Double)] {
         guard let store else { return [] }
-        return batches.filter { $0.finishedAt == nil && !$0.isEmpty }
+        return batches.filter {
+            $0.finishedAt == nil && !$0.isEmpty
+                && FoodRecommendationPolicy.accepts(name: $0.title, calories: $0.perServing.calories, label: mealLabel)
+        }
             .map { ($0, store.freePortions(in: $0)) }
             .filter { $0.1 >= 0.25 }
     }
 
     /// Saved meals that fit this meal best, closest first.
     private var readyChoices: [SavedMeal] {
-        let library = savedMeals.filter(\.inLibrary).filter { !restrictions.isEmpty ? restrictions.conflict(in: [$0.name]) == nil : true }
+        let library = savedMeals.filter(\.inLibrary)
+            .filter { FoodRecommendationPolicy.accepts(name: $0.name, calories: $0.caloriesPerServing,
+                                                       label: mealLabel, ingredients: $0.ingredients.map(\.name)) }
+            .filter { !restrictions.isEmpty ? restrictions.conflict(in: [$0.name]) == nil : true }
         let aim = max(1, aimCalories)
         return library.sorted { abs($0.caloriesPerServing - aim) < abs($1.caloriesPerServing - aim) }.prefix(10).map { $0 }
     }

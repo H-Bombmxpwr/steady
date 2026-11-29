@@ -56,6 +56,24 @@ struct PlannedMealSlot: Hashable, Identifiable {
 /// adds it back, and the mode's own targets (no imported deficit outside
 /// weight loss) come along unchanged.
 enum FoodPlanningContextBuilder {
+    /// The chooser uses the same meal and macros as Day Plan. Unlike batch
+    /// planning, choosing today's lunch is not limited to work days.
+    static func recommendationSlot(on date: Date, meal: Meal, plan: Plan, profile: UserProfile,
+                                   now: Date = Date()) -> PlannedMealSlot? {
+        let date = Calendar.current.startOfDay(for: date)
+        guard let item = mealTargets(on: date, plan: plan, profile: profile, now: now)
+            .first(where: { $0.target.meal == meal && !$0.target.skipped }) else { return nil }
+        let t = item.target
+        return PlannedMealSlot(date: date, meal: t.meal, occurrenceKey: FoodOccurrence.key(for: t),
+                               label: t.label, minutesOfDay: t.minutesOfDay,
+                               role: t.role == .normal ? nil : (t.role == .preWorkout ? "pre-workout" : "recovery"),
+                               calories: t.calories, proteinGrams: t.proteinGrams,
+                               carbGrams: t.carbGrams, fatGrams: t.fatGrams,
+                               remainingCalories: max(0, t.calories - t.eatenCalories),
+                               isWorkDay: plan.foodPlanning.isWorkDay(date), isPast: t.isLocked,
+                               minutesBeforeSession: item.minutesBeforeSession)
+    }
+
     static func slots(for dates: [Date], meals: Set<Meal>, plan: Plan, profile: UserProfile,
                       prefs: FoodPlanningPreferences, now: Date = Date(),
                       calendar: Calendar = .current) -> [PlannedMealSlot] {

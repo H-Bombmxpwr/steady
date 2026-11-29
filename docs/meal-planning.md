@@ -17,6 +17,8 @@ Tap a meal on Day Plan, then **Choose** (or **Change** if something's already pl
 
 **Add to lunch** plans it — nothing is counted as eaten. **Log** records it now.
 
+**Today → Log food → What should I eat?** uses the scheduled meal's own target, just like Day Plan. If that target is too small for useful food, suggestions become a light meal or a small snack, with a note that they may exceed the target. Water, ice, and negligible-calorie items are not meal suggestions. Invalid AI recipes are filtered out; Cook and Buy try once more before asking you to retry or choose saved food.
+
 ## Planning several meals
 
 **Food → Plan meals**: pick the days and meals (three work lunches, or a full week), how often you'll cook each, and whether you're cooking for others too. Then either **Choose recipes myself** — no AI needed — or **Plan with AI**, which drafts recipes against each meal's own target. You review portions, cooking time, groceries, and anything it couldn't satisfy before anything is saved. A meal that would break an allergy or exclusion is left open, not accepted with a warning.
