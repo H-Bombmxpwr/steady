@@ -194,6 +194,9 @@ struct DashboardView: View {
     // Fasting timer card (opt-in, Settings → Fasting)
     @AppStorage(Fasting.enabledKey) private var fastingEnabled = false
 
+    // Weight behind Face ID (opt-in, Settings → Security)
+    @AppStorage(WeightPrivacy.hideKey) private var hideWeight = false
+
     private var dayNumber: Int { max(0, plan.startDate.days(to: today)) + 1 }
     private var todayLog: DayLog { ensureDay(plan: plan, date: today) }
     private var targets: DailyTargets { CalorieEngine.targets(profile: profile, plan: plan) }
@@ -234,7 +237,9 @@ struct DashboardView: View {
                         .foregroundStyle(Theme.textDim)
                         .padding(.bottom, 2)
 
-                    WeightCard(plan: plan)
+                    if !hideWeight {
+                        WeightCard(plan: plan)
+                    }
 
                     TodayCard(day: todayLog, targets: todayTargets, plan: plan)
                     FriendsCard(plan: plan, profile: profile)
@@ -256,11 +261,14 @@ struct DashboardView: View {
                         FastingCard(plan: plan)
                     }
 
-                    ProjectionCard(plan: plan, dayNumber: dayNumber)
+                    if !hideWeight {
+                        ProjectionCard(plan: plan, dayNumber: dayNumber)
+                    }
 
                     MilestonesCard(milestones: Milestone.all(plan: plan, targets: targets))
 
-                    InsightCard(insight: CalorieEngine.weeklyInsight(plan: plan, targets: targets))
+                    InsightCard(insight: CalorieEngine.weeklyInsight(plan: plan, targets: targets),
+                                showsWeight: !hideWeight)
 
                     NavigationLink(value: today) {
                         Label("Open Today", systemImage: "square.and.pencil")
@@ -270,6 +278,13 @@ struct DashboardView: View {
                             .padding(.vertical, 14)
                             .background(Capsule().fill(Theme.gradient))
                             .shadow(color: Theme.accent.opacity(0.35), radius: 10, y: 3)
+                    }
+
+                    if hideWeight {
+                        HiddenWeightSection {
+                            WeightCard(plan: plan)
+                            ProjectionCard(plan: plan, dayNumber: dayNumber)
+                        }
                     }
                 }
                 .padding()
@@ -333,7 +348,7 @@ struct DashboardView: View {
         let trendDelta = CalorieEngine.trendWeight(plan: plan) - plan.startingWeight
 
         var lines: [String] = []
-        if trendDelta <= -1 {
+        if trendDelta <= -1 && !hideWeight {
             lines.append("Down \(abs(trendDelta).formatted(.number.precision(.fractionLength(1)))) lb from day one. That didn't happen by accident.")
             lines.append("The trend is \(abs(trendDelta).formatted(.number.precision(.fractionLength(1)))) lb lighter than when you started. Keep feeding it.")
         }
@@ -675,6 +690,8 @@ private struct ProjectionCard: View {
 
 struct InsightCard: View {
     let insight: WeeklyInsight
+    /// False while weight is hidden behind Face ID — drops the trend stat.
+    var showsWeight = true
 
     var body: some View {
         Card(title: "This Week", icon: "calendar", tint: Theme.sleepTint) {
@@ -683,7 +700,7 @@ struct InsightCard: View {
                 if insight.avgCalories > 0 {
                     stat("\(insight.avgCalories)", "avg cal (budget \(insight.calorieBudget))")
                 }
-                if let delta = insight.trendDelta7d {
+                if showsWeight, let delta = insight.trendDelta7d {
                     stat(String(format: "%@%.1f", delta > 0 ? "+" : "", delta), "trend lb, 7d")
                 }
             }

@@ -20,6 +20,7 @@ struct AthleteDashboardView: View {
     @State private var isSyncing = false
 
     @AppStorage(Fasting.enabledKey) private var fastingEnabled = false
+    @AppStorage(WeightPrivacy.hideKey) private var hideWeight = false
 
     private var todayLog: DayLog { ensureDay(plan: plan, date: today) }
     private var sessions: [TrainingSession] { plan.sessions(on: today) }
@@ -68,7 +69,9 @@ struct AthleteDashboardView: View {
 
                     WeekLoadCard(plan: plan, profile: profile)
 
-                    WeightTrendCard(plan: plan)
+                    if !hideWeight {
+                        WeightTrendCard(plan: plan)
+                    }
 
                     if profile.showsGeneralHealth {
                         GeneralHealthCard(plan: plan, day: todayLog)
@@ -82,6 +85,12 @@ struct AthleteDashboardView: View {
                             .padding(.vertical, 14)
                             .background(Capsule().fill(Theme.gradient))
                             .shadow(color: Theme.accent.opacity(0.35), radius: 10, y: 3)
+                    }
+
+                    if hideWeight {
+                        HiddenWeightSection {
+                            WeightTrendCard(plan: plan)
+                        }
                     }
                 }
                 .padding()

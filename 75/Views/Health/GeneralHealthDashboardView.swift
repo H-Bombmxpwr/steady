@@ -17,6 +17,7 @@ struct GeneralHealthDashboardView: View {
     @State private var showSettings = false
 
     @AppStorage(Fasting.enabledKey) private var fastingEnabled = false
+    @AppStorage(WeightPrivacy.hideKey) private var hideWeight = false
 
     private var dayNumber: Int { max(0, plan.startDate.days(to: today)) + 1 }
     private var todayLog: DayLog { ensureDay(plan: plan, date: today) }
@@ -48,9 +49,12 @@ struct GeneralHealthDashboardView: View {
                         FastingCard(plan: plan)
                     }
 
-                    WeightTrendCard(plan: plan)
+                    if !hideWeight {
+                        WeightTrendCard(plan: plan)
+                    }
 
-                    InsightCard(insight: CalorieEngine.weeklyInsight(plan: plan, targets: targets))
+                    InsightCard(insight: CalorieEngine.weeklyInsight(plan: plan, targets: targets),
+                                showsWeight: !hideWeight)
 
                     NavigationLink(value: today) {
                         Label("Open Today", systemImage: "square.and.pencil")
@@ -60,6 +64,12 @@ struct GeneralHealthDashboardView: View {
                             .padding(.vertical, 14)
                             .background(Capsule().fill(Theme.gradient))
                             .shadow(color: Theme.accent.opacity(0.35), radius: 10, y: 3)
+                    }
+
+                    if hideWeight {
+                        HiddenWeightSection {
+                            WeightTrendCard(plan: plan)
+                        }
                     }
                 }
                 .padding()

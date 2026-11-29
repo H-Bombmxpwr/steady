@@ -61,6 +61,7 @@ enum PinStore {
 enum ProtectedArea: String, CaseIterable, Identifiable {
     case photos
     case cycle
+    case weight
 
     var id: String { rawValue }
 
@@ -68,6 +69,7 @@ enum ProtectedArea: String, CaseIterable, Identifiable {
         switch self {
         case .photos: return "Photos Locked"
         case .cycle: return "Cycle Log Locked"
+        case .weight: return "Weight Hidden"
         }
     }
 
@@ -76,6 +78,7 @@ enum ProtectedArea: String, CaseIterable, Identifiable {
         switch self {
         case .photos: return "Unlock to view your progress photos"
         case .cycle: return "Unlock to view your cycle log"
+        case .weight: return "Unlock to view your weight"
         }
     }
 }
@@ -196,4 +199,84 @@ struct LockGate: View {
 struct PhotoLockGate: View {
     var compact = false
     var body: some View { LockGate(area: .photos, compact: compact) }
+}
+
+// MARK: - Weight privacy
+
+/// Opt-in: keep your weight off the dashboard until Face ID (or the PIN)
+/// says otherwise. Off by default — most people want the number front and
+/// centre; this is for the ones who'd rather nobody glancing at their screen
+/// saw it.
+enum WeightPrivacy {
+    static let hideKey = "privacy.hideWeight"
+}
+
+/// The bottom-of-dashboard home for weight while it's hidden: a small
+/// Face ID button, and once unlocked, the weight cards themselves plus a way
+/// to tuck them away again. Like the other protected areas it re-locks
+/// whenever the app leaves the foreground.
+struct HiddenWeightSection<Content: View>: View {
+    @EnvironmentObject private var appLock: AppLockManager
+    @ViewBuilder var content: () -> Content
+
+    @State private var showPinEntry = false
+    @State private var pin = ""
+    @State private var wrongPin = false
+
+    private var unlocked: Bool { appLock.isUnlocked(.weight) }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            if unlocked {
+                content()
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
+
+            HStack(spacing: 14) {
+                if unlocked {
+                    Button {
+                        withAnimation(.easeOut(duration: 0.25)) { appLock.lock(.weight) }
+                    } label: {
+                        Label("Hide weight", systemImage: "eye.slash")
+                    }
+                } else {
+                    if appLock.biometricsAvailable {
+                        Button { appLock.unlock(.weight) } label: {
+                            Label("Show weight", systemImage: "faceid")
+                        }
+                    }
+                    if PinStore.isSet {
+                        Button { showPinEntry = true } label: {
+                            Label(appLock.biometricsAvailable ? "PIN" : "Show weight with PIN",
+                                  systemImage: "lock")
+                        }
+                    }
+                    if !appLock.biometricsAvailable && !PinStore.isSet {
+                        Text("Weight is hidden. Set a backup PIN in Settings → Security to view it here.")
+                            .multilineTextAlignment(.center)
+                    }
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(Theme.textDim)
+            .buttonStyle(.plain)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 4)
+        }
+        .animation(.easeOut(duration: 0.25), value: unlocked)
+        .alert("Show weight", isPresented: $showPinEntry) {
+            SecureField("Backup PIN", text: $pin)
+                .keyboardType(.numberPad)
+            Button("Unlock") {
+                wrongPin = !appLock.unlockWithPIN(pin, for: .weight)
+                pin = ""
+            }
+            Button("Cancel", role: .cancel) { pin = "" }
+        } message: {
+            Text("Enter your backup PIN.")
+        }
+        .alert("Wrong PIN", isPresented: $wrongPin) {
+            Button("OK", role: .cancel) {}
+        }
+    }
 }

@@ -62,6 +62,9 @@ struct SettingsView: View {
     // Cycle tracking
     @State private var showCycleEraseConfirm = false
 
+    // Weight behind Face ID
+    @AppStorage(WeightPrivacy.hideKey) private var hideWeight = false
+
     // Backup PIN for the photo lock
     @State private var pinIsSet = PinStore.isSet
     @State private var pinCurrent = ""
@@ -595,6 +598,9 @@ struct SettingsView: View {
                           : "Face ID protects your progress photos",
                           systemImage: "faceid")
                         .foregroundStyle(.secondary)
+                    Toggle(isOn: $hideWeight) {
+                        Label("Hide weight behind Face ID", systemImage: "scalemass")
+                    }
                     if pinIsSet {
                         SecureField("Current PIN", text: $pinCurrent)
                             .keyboardType(.numberPad)
@@ -627,7 +633,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Security")
                 } footer: {
-                    Text("The backup PIN unlocks photos when Face ID fails, or if you'd rather not use Face ID.")
+                    Text("Hiding your weight takes it off the dashboard in every mode — tap “Show weight” at the bottom of the dashboard and unlock with Face ID to see it. The backup PIN unlocks photos and weight when Face ID fails, or if you'd rather not use Face ID.")
                 }
 
                 // --- Backup / Export (JSON)
