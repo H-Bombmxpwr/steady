@@ -344,7 +344,6 @@ struct WorkoutDetailView: View {
     @Bindable var preset: WorkoutPreset
 
     @State private var showExercisePicker = false
-    @State private var showLevelUp = false
     @State private var scheduleWeekday = 2
     @State private var scheduleTime = Calendar.current.date(from: DateComponents(hour: 7, minute: 0))!
     @State private var scheduledConfirm: String?
@@ -400,20 +399,12 @@ struct WorkoutDetailView: View {
                 } label: {
                     Label("Add Exercise", systemImage: "plus.circle.fill")
                 }
-                if !preset.exercises.isEmpty {
-                    Button {
-                        showLevelUp = true
-                    } label: {
-                        Label("Level Up — progressive overload", systemImage: "arrow.up.right.circle.fill")
-                    }
-                    .accessibilityIdentifier("workout.levelUp")
-                }
             } header: {
                 Text("Exercises")
             } footer: {
                 Text(preset.exercises.isEmpty
                      ? "Search 870+ exercises by name or muscle. Sets, reps, and weight become the pre-fill when you log this workout."
-                     : "Tap an exercise for targets, instructions, and your progress history.")
+                     : "Tap an exercise for targets, instructions, and your progress history. Log Workout pre-fills these — stepped up where your last session earned it — and can save today's numbers back here.")
             }
 
             }   // end non-rest sections
@@ -457,10 +448,6 @@ struct WorkoutDetailView: View {
                 try? context.save()
             }
             .themedRoot()
-        }
-        .sheet(isPresented: $showLevelUp) {
-            NavigationStack { LevelUpView(plan: plan, preset: preset) }
-                .themedRoot()
         }
         .onAppear { if nameOnEntry == nil { nameOnEntry = preset.name } }
         .onDisappear {

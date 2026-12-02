@@ -54,9 +54,14 @@ final class ProgressionTests: XCTestCase {
         XCTAssertTrue(all.allSatisfy { $0.photoURLs.count == 2 })
     }
 
-    func testLevelUpNames() {
-        XCTAssertEqual(LevelUpView.nextName(after: "Push Day", existing: []), "Push Day 2")
-        XCTAssertEqual(LevelUpView.nextName(after: "Push Day 2", existing: ["Push Day 3"]), "Push Day 4")
+    func testPerformedTargetUsesTheTopSet() {
+        typealias S = WorkoutFormView.SetEntry
+        let t = WorkoutFormView.performedTarget([S(reps: 10, weight: 95), S(reps: 8, weight: 140),
+                                                 S(reps: 7, weight: 140), S(reps: 0, weight: 140)])
+        XCTAssertEqual(t, WorkoutFormView.PresetTarget(sets: 3, reps: 8, weight: 140))
+        let bw = WorkoutFormView.performedTarget([S(reps: 12, weight: nil), S(reps: 10, weight: nil)])
+        XCTAssertEqual(bw, WorkoutFormView.PresetTarget(sets: 2, reps: 12, weight: nil))
+        XCTAssertNil(WorkoutFormView.performedTarget([S(reps: 0, weight: 50)]))
     }
 
     // MARK: Rep ranges (double progression)

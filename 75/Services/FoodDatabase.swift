@@ -45,6 +45,12 @@ struct FoodItem: Codable, Identifiable, Hashable {
     let pg: Double?        // gram weight of that portion
     var pu: Bool? = nil    // true when the source had no protein value
     var micro: Micro? = nil
+    /// True for a food only known as "one serving" (a custom food logged
+    /// with no weight): `pg` is a stand-in 100, and only servings make sense.
+    var so: Bool? = nil
+    /// The full panel per 100 g when it came from a log rather than a
+    /// database — kept whole instead of squeezed through `Micro`.
+    var fx: NutritionFacts? = nil
 
     /// Extended nutrients per 100 g, when the source knows them.
     struct Micro: Codable, Hashable {
@@ -67,7 +73,10 @@ struct FoodItem: Codable, Identifiable, Hashable {
     func calories(grams: Double) -> Int { Int((c * grams / 100).rounded()) }
     func protein(grams: Double) -> Int { Int((p * grams / 100).rounded()) }
 
+    var servingOnly: Bool { so ?? false }
+
     func facts(grams: Double) -> NutritionFacts {
+        if let fx { return fx.scaled(by: grams / 100) }
         let m = micro ?? Micro()
         return NutritionFacts(carbsGrams: cb, fatGrams: f,
                               saturatedFatGrams: m.satFatG,
@@ -82,6 +91,33 @@ struct FoodItem: Codable, Identifiable, Hashable {
                               ironMg: m.ironMg)
             .scaled(by: grams / 100)
     }
+}
+
+extension FoodItem {
+    /// A food from your own log, as something that can be portioned again.
+    /// With a weight it's per-100 g like anything else, and "your usual" is
+    /// the serving; without one, the log itself is the one serving.
+    init(log: FoodLog) {
+        let g: Double? = (log.grams ?? 0) > 0 ? log.grams : nil
+        let base: Double = g ?? 100
+        let per100: Double = 100 / base
+        let kcal: Double = Double(log.calories) * per100
+        let protein: Double = Double(log.proteinGrams) * per100
+        let fat: Double = log.fatGrams * per100
+        let carbs: Double = log.carbsGrams * per100
+        self.init(n: log.name,
+                  c: kcal,
+                  p: protein,
+                  f: fat,
+                  cb: carbs,
+                  pd: g == nil ? "1 serving" : "Your usual",
+                  pg: base,
+                  pu: false,
+                  micro: nil,
+                  so: g == nil,
+                  fx: log.facts.scaled(by: per100))
+    }
+
 }
 
 // MARK: - Open Food Facts (barcode + text search)
@@ -145,7 +181,30 @@ enum OpenFoodFacts {
     }
 
     private static let nutrimentFields =
-        "product_name,brands,nutriments,serving_size"
+        "product_name,brands,nutriments,serving_size,serving_quantity"
+
+    /// OFF's `serving_quantity` is a number on some products and a string on
+    /// others; either way it's the serving's grams.
+    private struct LooseNumber: Codable {
+        let value: Double?
+        init(from decoder: Decoder) throws {
+            let c = try decoder.singleValueContainer()
+            if let d = try? c.decode(Double.self) { value = d }
+            else if let s = try? c.decode(String.self) { value = Double(s.replacingOccurrences(of: ",", with: ".")) }
+            else { value = nil }
+        }
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.singleValueContainer()
+            try c.encode(value)
+        }
+    }
+
+    /// The serving's grams: OFF's number when it has one, else whatever the
+    /// description says ("1 tortilla (45 g)").
+    private static func servingGrams(_ quantity: LooseNumber?, _ size: String?) -> Double? {
+        if let q = quantity?.value, q > 0 { return q }
+        return FoodMeasure.grams(inServingSize: size)
+    }
 
     /// Fetch a product by barcode.
     static func lookup(barcode: String) async throws -> FoodItem? {
@@ -159,10 +218,12 @@ enum OpenFoodFacts {
                 let productName: String?
                 let nutriments: Nutriments?
                 let servingSize: String?
+                let servingQuantity: LooseNumber?
                 enum CodingKeys: String, CodingKey {
                     case productName = "product_name"
                     case nutriments
                     case servingSize = "serving_size"
+                    case servingQuantity = "serving_quantity"
                 }
             }
             let status: Int
@@ -179,7 +240,8 @@ enum OpenFoodFacts {
                         p: nutriments.protein ?? 0,
                         f: nutriments.fat ?? 0,
                         cb: nutriments.carbs ?? 0,
-                        pd: product.servingSize, pg: nil,
+                        pd: product.servingSize,
+                        pg: servingGrams(product.servingQuantity, product.servingSize),
                         pu: nutriments.protein == nil,
                         micro: nutriments.micro)
     }
@@ -247,11 +309,13 @@ enum OpenFoodFacts {
                 let brands: String?
                 let nutriments: Nutriments?
                 let servingSize: String?
+                let servingQuantity: LooseNumber?
                 enum CodingKeys: String, CodingKey {
                     case productName = "product_name"
                     case brands
                     case nutriments
                     case servingSize = "serving_size"
+                    case servingQuantity = "serving_quantity"
                 }
             }
             let products: [Product]?
@@ -269,7 +333,8 @@ enum OpenFoodFacts {
                             p: p.nutriments?.protein ?? 0,
                             f: p.nutriments?.fat ?? 0,
                             cb: p.nutriments?.carbs ?? 0,
-                            pd: p.servingSize, pg: nil,
+                            pd: p.servingSize,
+                            pg: servingGrams(p.servingQuantity, p.servingSize),
                             pu: p.nutriments?.protein == nil,
                             micro: p.nutriments?.micro)
         }

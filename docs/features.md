@@ -41,7 +41,7 @@ See [Workouts & fueling](workouts-and-fueling.md).
 
 - **873 exercises** with step-by-step instructions and start/finish photos — or **build your own** when yours isn't there, with your own photo and steps.
 - **A workout builder** with sets, reps, and weight, and set-by-set logging.
-- **Progressive overload** — each exercise suggests the next step from your last session. Set a **rep range** (say 8–12) for double progression: add reps until every set hits the top, then add weight and drop back to the bottom. **Level Up** a whole workout at once, updating it or saving a heavier copy.
+- **Progressive overload** — each exercise suggests the next step from your last session. Set a **rep range** (say 8–12) for double progression: add reps until every set hits the top, then add weight and drop back to the bottom. Log Workout pre-fills each exercise with today's stepped-up numbers, and if what you actually did differs, one tap saves it back to the workout so next time starts there.
 - **A weekly schedule**, including a built-in **Rest Day** you can put on any day.
 - **Day-of changes** — check off a scheduled workout, call one off, delete a series, mark *I'm skipping today*, or **push everything back a day** (just today, the rest of the week, or every week from now on).
 - **Fueling** — carbs per hour, fluids, sodium, and recovery around each session; training days add their burn back to the budget.

@@ -251,7 +251,8 @@ struct CustomExerciseFormView: View {
 
 // MARK: - Progression (one exercise)
 
-/// In the exercise editor: what last time says, and a one-tap bump.
+/// In the exercise editor: what last time says, and how big a step to take.
+/// The bump itself happens in Log Workout, where the sets are.
 struct ProgressionSection: View {
     var plan: Plan
     @Bindable var exercise: PresetExercise
@@ -267,15 +268,6 @@ struct ProgressionSection: View {
                 Image(systemName: icon(for: suggestion.verdict))
                     .foregroundStyle(suggestion.verdict == .ready ? Theme.accent : Theme.textDim)
             }
-            if suggestion.verdict == .ready {
-                Button {
-                    exercise.weightLbs = suggestion.weight
-                    exercise.reps = suggestion.reps
-                } label: {
-                    Label("Level up to \(targetText(weight: suggestion.weight, reps: suggestion.reps))",
-                          systemImage: "arrow.up.circle.fill")
-                }
-            }
             if (exercise.weightLbs ?? 0) > 0 {
                 Stepper(value: Binding(get: { increment }, set: { exercise.incrementLbs = $0 }),
                         in: 1...50, step: increment < 5 ? 1.25 : 2.5) {
@@ -288,13 +280,9 @@ struct ProgressionSection: View {
             }
         } header: {
             Text("Progressive Overload")
+        } footer: {
+            Text("Applied when you log: Log Workout pre-fills the stepped-up numbers, and saving them there updates this target.")
         }
-    }
-
-    private func targetText(weight: Double?, reps: Int) -> String {
-        var text = "\(exercise.sets)×\(reps)"
-        if let weight, weight > 0 { text += " @ \(weight.formatted()) lb" }
-        return text
     }
 
     private func icon(for verdict: Progression.Verdict) -> String {
@@ -303,180 +291,5 @@ struct ProgressionSection: View {
         case .notYet: "pause.circle"
         case .noHistory: "questionmark.circle"
         }
-    }
-}
-
-// MARK: - Level up (whole workout)
-
-/// Progressive overload for a whole workout: each exercise gets a suggestion
-/// from its own last session, everything is adjustable, and the result
-/// either updates this workout or becomes a new, heavier one.
-struct LevelUpView: View {
-    @Environment(\.modelContext) private var context
-    @Environment(\.dismiss) private var dismiss
-    var plan: Plan
-    var preset: WorkoutPreset
-
-    private struct Row: Identifiable {
-        let id: PersistentIdentifier
-        let name: String
-        let sets: Int
-        let currentReps: Int
-        let currentWeight: Double?
-        let increment: Double
-        let range: ClosedRange<Int>?
-        let suggestion: Progression.Suggestion
-        var reps: Int
-        var weight: Double?
-        var changed: Bool { reps != currentReps || weight != currentWeight }
-    }
-
-    @State private var rows: [Row] = []
-    @State private var saveAsNew = false
-    @State private var newName = ""
-    @State private var moveSchedule = true
-
-    var body: some View {
-        Form {
-            Section {
-                ForEach($rows) { $row in
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Text(row.name).font(.headline).lineLimit(2)
-                            Spacer()
-                            badge(row.suggestion.verdict)
-                        }
-                        Text(row.suggestion.note).font(.caption).foregroundStyle(.secondary)
-                        if (row.currentWeight ?? 0) > 0 {
-                            Stepper(value: Binding(get: { row.weight ?? 0 }, set: { row.weight = max(0, $0) }),
-                                    step: row.increment) {
-                                weightLabel(row)
-                            }
-                        }
-                        Stepper(value: $row.reps, in: row.range ?? 1...50) {
-                            HStack {
-                                Text(row.range.map { "Reps (\($0.lowerBound)–\($0.upperBound))" } ?? "Reps")
-                                Spacer()
-                                Text("\(row.sets)×\(row.reps)")
-                                    .foregroundStyle(row.reps != row.currentReps ? Theme.accent : .secondary)
-                            }
-                        }
-                    }
-                    .padding(.vertical, 4)
-                }
-            } header: {
-                Text("Exercises")
-            } footer: {
-                Text("Exercises where you hit every set last time start bumped up; the rest hold. Adjust anything.")
-            }
-
-            Section {
-                Toggle("Save as a new workout", isOn: $saveAsNew)
-                if saveAsNew {
-                    TextField("Name", text: $newName)
-                    if !plan.scheduleEntries(named: preset.name).isEmpty {
-                        Toggle("Move \(preset.name)'s schedule to it", isOn: $moveSchedule)
-                    }
-                }
-            } footer: {
-                Text(saveAsNew
-                     ? "Keeps \(preset.name) as it is, so you can go back to it."
-                     : "Updates \(preset.name) with the new targets.")
-            }
-        }
-        .themedForm()
-        .navigationTitle("Level Up")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Save") { save() }
-                    .disabled(!rows.contains(where: \.changed)
-                              || (saveAsNew && newName.trimmingCharacters(in: .whitespaces).isEmpty))
-            }
-        }
-        .onAppear {
-            guard rows.isEmpty else { return }
-            newName = Self.nextName(after: preset.name, existing: Set(plan.presets.map(\.name)))
-            rows = preset.orderedExercises.map { ex in
-                let s = Progression.suggest(for: ex, in: plan)
-                let ready = s.verdict == .ready
-                return Row(id: ex.persistentModelID, name: ex.name, sets: ex.sets,
-                           currentReps: ex.reps, currentWeight: ex.weightLbs,
-                           increment: ex.incrementLbs ?? Progression.defaultIncrement(for: plan.exercise(named: ex.name)),
-                           range: ex.repRange,
-                           suggestion: s,
-                           reps: ready ? s.reps : ex.reps,
-                           weight: ready ? s.weight : ex.weightLbs)
-            }
-        }
-    }
-
-    private func weightLabel(_ row: Row) -> some View {
-        HStack {
-            Text("Weight")
-            Spacer()
-            if let w = row.weight, row.weight != row.currentWeight, let from = row.currentWeight {
-                Text("\(from.formatted()) → ").foregroundStyle(.secondary)
-                Text("\(w.formatted()) lb").foregroundStyle(Theme.accent).bold()
-            } else {
-                Text("\((row.weight ?? 0).formatted()) lb").foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    private func badge(_ verdict: Progression.Verdict) -> some View {
-        let (text, tint): (String, Color) = switch verdict {
-        case .ready: ("Ready", Theme.accent)
-        case .notYet: ("Hold", Theme.warn)
-        case .noHistory: ("No log yet", Theme.textDim)
-        }
-        return Text(text)
-            .font(.caption2.bold())
-            .padding(.horizontal, 8).padding(.vertical, 3)
-            .background(Capsule().fill(tint.opacity(0.18)))
-            .foregroundStyle(tint)
-    }
-
-    private func save() {
-        let byID = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
-        if saveAsNew {
-            let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-            let copy = WorkoutPreset(name: name, defaultMinutes: preset.defaultMinutes,
-                                     outdoor: preset.outdoor, category: preset.category, notes: preset.notes)
-            for ex in preset.orderedExercises {
-                let row = byID[ex.persistentModelID]
-                let new = PresetExercise(name: ex.name, orderIndex: ex.orderIndex, sets: ex.sets,
-                                         reps: row?.reps ?? ex.reps, weightLbs: row?.weight ?? ex.weightLbs)
-                new.incrementLbs = ex.incrementLbs
-                new.repRangeLow = ex.repRangeLow
-                new.repRangeHigh = ex.repRangeHigh
-                new.dropToBottomOnIncrease = ex.dropToBottomOnIncrease
-                copy.exercises.append(new)
-            }
-            plan.presets.append(copy)
-            if moveSchedule { plan.renameScheduleEntries(from: preset.name, to: name) }
-        } else {
-            for ex in preset.exercises {
-                guard let row = byID[ex.persistentModelID] else { continue }
-                ex.reps = row.reps
-                ex.weightLbs = row.weight
-            }
-        }
-        try? context.save()
-        if saveAsNew && moveSchedule { NotificationManager.rescheduleAll(plan: plan) }
-        dismiss()
-    }
-
-    /// "Push Day" → "Push Day 2" → "Push Day 3"…
-    static func nextName(after name: String, existing: Set<String>) -> String {
-        var base = name
-        var n = 2
-        if let last = name.split(separator: " ").last, let k = Int(last) {
-            base = String(name.dropLast(last.count)).trimmingCharacters(in: .whitespaces)
-            n = k + 1
-        }
-        while existing.contains("\(base) \(n)") { n += 1 }
-        return "\(base) \(n)"
     }
 }

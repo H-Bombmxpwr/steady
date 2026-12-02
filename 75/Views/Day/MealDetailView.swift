@@ -18,6 +18,9 @@ struct MealDetailView: View {
     // "Save as Meal" — name, batch yield, then a reusable snapshot
     @State private var showSavePrompt = false
     @State private var savedToast = false
+    /// Set when the save found this exact meal already saved.
+    @State private var savedWasDuplicate = false
+    @Query(sort: \SavedMeal.createdAt, order: .reverse) private var allSavedMeals: [SavedMeal]
 
     // Moving the whole meal to when it was actually eaten
     @State private var showTimePicker = false
@@ -117,7 +120,7 @@ struct MealDetailView: View {
                     Button {
                         showSavePrompt = true
                     } label: {
-                        Label(savedToast ? "Saved — find it in Add Food" : "Save as Meal",
+                        Label(savedToast ? (savedWasDuplicate ? "Already saved — updated it" : "Saved — find it in Add Food") : "Save as Meal",
                               systemImage: savedToast ? "checkmark.circle.fill" : "bookmark.fill")
                             .foregroundStyle(savedToast ? .green : Theme.accent)
                     }
@@ -183,6 +186,21 @@ struct MealDetailView: View {
     private func saveMeal(name: String, servings: Double) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        // The same foods saved twice is one meal, not two: update the one
+        // that's there (its name and yield) instead of adding a copy.
+        let signature = SavedMeal.signature(of: foods.map { ($0.name, $0.calories, $0.proteinGrams) })
+        if let existing = allSavedMeals.first(where: { $0.inLibrary && $0.itemSignature == signature }) {
+            existing.name = trimmed
+            existing.servings = max(0.25, servings)
+            existing.defaultMeal = meal
+            try? context.save()
+            savedWasDuplicate = true
+            savedToast = true
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { savedToast = false }
+            return
+        }
+        savedWasDuplicate = false
         let saved = SavedMeal(name: trimmed, servings: servings, defaultMeal: meal)
         for (i, f) in foods.enumerated() {
             saved.items.append(SavedMealItem(food: f, orderIndex: i))

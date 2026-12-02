@@ -138,6 +138,17 @@ final class SavedMeal {
         }
     }
 
+    /// What's in it, order-free — two saves of the same foods match.
+    static func signature(of items: [(name: String, calories: Int, protein: Int)]) -> String {
+        items.map { "\($0.name.lowercased().trimmingCharacters(in: .whitespaces))|\($0.calories)|\($0.protein)" }
+            .sorted()
+            .joined(separator: ";")
+    }
+
+    var itemSignature: String {
+        Self.signature(of: items.map { ($0.name, $0.calories, $0.proteinGrams) })
+    }
+
     /// "Serves 4 · 520 cal each"
     var servingSummary: String {
         let each = "\(caloriesPerServing) cal · \(proteinPerServing) g protein each"

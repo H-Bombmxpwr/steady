@@ -30,9 +30,15 @@ struct BarcodeScannerView: UIViewControllerRepresentable {
             super.viewDidLoad()
             view.backgroundColor = .black
 
-            guard let device = AVCaptureDevice.default(for: .video),
+            // No camera, or access denied: say so instead of a black screen.
+            guard AVCaptureDevice.authorizationStatus(for: .video) != .denied,
+                  AVCaptureDevice.authorizationStatus(for: .video) != .restricted,
+                  let device = AVCaptureDevice.default(for: .video),
                   let input = try? AVCaptureDeviceInput(device: device),
-                  session.canAddInput(input) else { return }
+                  session.canAddInput(input) else {
+                showUnavailable()
+                return
+            }
             session.addInput(input)
 
             guard session.canAddOutput(output) else { return }
@@ -77,6 +83,22 @@ struct BarcodeScannerView: UIViewControllerRepresentable {
             DispatchQueue.global(qos: .userInitiated).async { [session] in
                 session.startRunning()
             }
+        }
+
+        private func showUnavailable() {
+            let label = UILabel()
+            label.text = "Camera unavailable.\nAllow camera access for Steady in Settings, or use Search or Custom Food instead."
+            label.numberOfLines = 0
+            label.textAlignment = .center
+            label.textColor = .white
+            label.font = .preferredFont(forTextStyle: .body)
+            label.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(label)
+            NSLayoutConstraint.activate([
+                label.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+                label.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 32),
+                label.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -32),
+            ])
         }
 
         /// Scan window: centered, a bit above the middle, barcode-shaped.

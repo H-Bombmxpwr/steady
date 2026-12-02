@@ -573,11 +573,23 @@ struct DayDetailView: View {
 }
 
 // MARK: - Camera wrapper (keeps photos local; no auto-save to Photos app)
+
+/// The system camera, made safe to present anywhere.
+///
+/// `UIImagePickerController` with `.camera` throws (and takes the app down)
+/// on a device with no usable camera — the simulator, a camera blocked by
+/// Screen Time or MDM — so this falls back to the photo library instead.
+/// A denied camera permission is handled by the picker itself, which shows
+/// its own "allow access" screen rather than crashing.
 struct CameraCaptureView: UIViewControllerRepresentable {
     let onCapture: (UIImage) -> Void
+
+    static var cameraAvailable: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
+
     func makeUIViewController(context: Context) -> UIImagePickerController {
         let picker = UIImagePickerController()
-        picker.sourceType = .camera
+        picker.sourceType = Self.cameraAvailable ? .camera : .photoLibrary
+        picker.mediaTypes = ["public.image"]
         picker.delegate = context.coordinator
         return picker
     }
@@ -586,10 +598,16 @@ struct CameraCaptureView: UIViewControllerRepresentable {
 
     final class Coordinator: NSObject, UINavigationControllerDelegate, UIImagePickerControllerDelegate {
         let onCapture: (UIImage) -> Void
+        private var delivered = false
         init(onCapture: @escaping (UIImage) -> Void) { self.onCapture = onCapture }
         func imagePickerController(_ picker: UIImagePickerController,
                                    didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey : Any]) {
-            if let img = info[.originalImage] as? UIImage { onCapture(img) }
+            // Once only — a double tap on "Use Photo" shouldn't log twice.
+            guard !delivered else { return }
+            delivered = true
+            if let img = (info[.editedImage] ?? info[.originalImage]) as? UIImage {
+                onCapture(img)
+            }
             picker.dismiss(animated: true)
         }
         func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { picker.dismiss(animated: true) }

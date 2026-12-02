@@ -2,8 +2,13 @@
 import SwiftUI
 
 /// Log any workout — scheduled or not, as many per day as you like.
-/// Picking a preset pre-fills its exercises; edit reps/weight to match what
-/// you actually did, and the sets feed each exercise's progress history.
+///
+/// This is also where progressive overload lives. Picking a workout (or
+/// opening this on a day one is scheduled) pre-fills every exercise with
+/// what to do *today*: the saved targets, bumped up wherever last session
+/// hit them all. Edit the numbers to what you actually did; on Log, if they
+/// differ from the saved workout, you're offered to save them back to it so
+/// next time starts from here.
 struct WorkoutFormView: View {
     @Environment(\.dismiss) private var dismiss
     var day: DayLog
@@ -23,6 +28,10 @@ struct WorkoutFormView: View {
     @State private var entries: [ExerciseEntry] = []
     @State private var showExercisePicker = false
     @State private var showPresetPicker = false
+    /// Asked on Log when today's numbers differ from the saved workout.
+    @State private var confirmSaveToPreset = false
+    /// Only the first appearance pre-loads today's scheduled workout.
+    @State private var didPreload = false
 
     /// Which set box has the keyboard — drives the keyboard's Next/Previous.
     enum SetField: Hashable {
@@ -53,6 +62,18 @@ struct WorkoutFormView: View {
         let id = UUID()
         var name: String
         var sets: [SetEntry]
+        /// What the saved workout says for this exercise — nil when it was
+        /// added here rather than coming from the preset.
+        var target: PresetTarget? = nil
+        /// Progressive-overload call from the last session, when it came
+        /// from a preset.
+        var suggestion: Progression.Suggestion? = nil
+    }
+
+    struct PresetTarget: Equatable {
+        var sets: Int
+        var reps: Int
+        var weight: Double?
     }
 
     var body: some View {
@@ -151,7 +172,15 @@ struct WorkoutFormView: View {
                         .buttonStyle(.borderless)
                     }
                 } header: {
-                    Text(entry.name)
+                    HStack {
+                        Text(entry.name)
+                        Spacer()
+                        if let s = entry.suggestion { badge(s.verdict) }
+                    }
+                } footer: {
+                    if let s = entry.suggestion, s.verdict != .noHistory {
+                        Text(s.note)
+                    }
                 }
             }
 
@@ -167,7 +196,25 @@ struct WorkoutFormView: View {
                     : Text("Swipe a set to delete it. Leave weight empty for bodyweight.")
             }
 
-            Button("Log Workout") { logWorkout() }
+            if let preset = selectedPreset, !presetChanges(for: preset).isEmpty {
+                Section {
+                    ForEach(presetChanges(for: preset), id: \.self) { line in
+                        Text(line).font(.caption.monospacedDigit())
+                    }
+                } header: {
+                    Text("Changes from \(preset.name)")
+                } footer: {
+                    Text("When you log, you can save these as \(preset.name)'s new targets so next time starts here.")
+                }
+            }
+
+            Button("Log Workout") {
+                if let preset = selectedPreset, !presetChanges(for: preset).isEmpty {
+                    confirmSaveToPreset = true
+                } else {
+                    logWorkout()
+                }
+            }
                 .buttonStyle(.borderedProminent)
                 .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
@@ -207,22 +254,133 @@ struct WorkoutFormView: View {
             .themedRoot()
         }
         .sheet(isPresented: $showPresetPicker) {
-            PresetPickerSheet(plan: plan) { p in
-                selectedPreset = p
-                name = p.name
-                minutes = p.defaultMinutes
-                outdoor = p.outdoor
-                category = p.category
-                // Mobility work isn't a moderate effort by any reading of it.
-                if p.category == .mobility { intensity = .easy }
-                entries = p.orderedExercises.map { ex in
-                    ExerciseEntry(name: ex.name,
-                                  sets: (0..<max(1, ex.sets)).map { _ in
-                                      SetEntry(reps: ex.reps, weight: ex.weightLbs)
-                                  })
+            PresetPickerSheet(plan: plan) { p in applyPreset(p) }
+        }
+        .confirmationDialog("Save to \(selectedPreset?.name ?? "workout")?",
+                            isPresented: $confirmSaveToPreset, titleVisibility: .visible) {
+            if let preset = selectedPreset {
+                Button("Log & Update \(preset.name)") {
+                    saveTargets(to: preset)
+                    logWorkout()
                 }
             }
+            Button("Just Log It") { logWorkout() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Today's numbers differ from the saved workout. Update it so next time pre-fills from what you did today?")
         }
+        .onAppear(perform: preloadScheduled)
+    }
+
+    // MARK: Presets + progressive overload
+
+    /// On a day a built workout is scheduled and not yet done, open with it
+    /// already loaded — the common case is "log today's Push Day".
+    private func preloadScheduled() {
+        guard !didPreload else { return }
+        didPreload = true
+        guard selectedPreset == nil, entries.isEmpty, name.isEmpty else { return }
+        let done = Set(day.workouts.map { $0.name.lowercased() })
+        for session in plan.sessions(on: day.date) where !session.completed {
+            let key = session.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            guard !done.contains(key),
+                  let preset = plan.presets.first(where: {
+                      !$0.isRestDay && $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == key
+                  }) else { continue }
+            applyPreset(preset)
+            intensity = session.intensity
+            return
+        }
+    }
+
+    /// Load a workout with today's targets: the saved ones, stepped up
+    /// wherever the last session earned it.
+    private func applyPreset(_ p: WorkoutPreset) {
+        selectedPreset = p
+        name = p.name
+        minutes = p.defaultMinutes
+        outdoor = p.outdoor
+        category = p.category
+        // Mobility work isn't a moderate effort by any reading of it.
+        if p.category == .mobility { intensity = .easy }
+        entries = p.orderedExercises.map { ex in
+            let s = Progression.suggest(for: ex, in: plan)
+            let ready = s.verdict == .ready
+            let reps = ready ? s.reps : ex.reps
+            let weight = ready ? s.weight : ex.weightLbs
+            return ExerciseEntry(name: ex.name,
+                                 sets: (0..<max(1, ex.sets)).map { _ in
+                                     SetEntry(reps: reps, weight: weight)
+                                 },
+                                 target: PresetTarget(sets: ex.sets, reps: ex.reps, weight: ex.weightLbs),
+                                 suggestion: s)
+        }
+    }
+
+    /// What today's sets say the target is: the heaviest weight used, the
+    /// reps of the first set at it, and how many sets were done.
+    static func performedTarget(_ sets: [SetEntry]) -> PresetTarget? {
+        let done = sets.filter { $0.reps > 0 }
+        guard let first = done.first else { return nil }
+        let top = done.compactMap(\.weight).filter { $0 > 0 }.max()
+        let topSet = done.first { ($0.weight ?? 0) == (top ?? 0) } ?? first
+        return PresetTarget(sets: done.count, reps: topSet.reps, weight: top)
+    }
+
+    private static func describe(_ t: PresetTarget) -> String {
+        var text = "\(t.sets)×\(t.reps)"
+        if let w = t.weight, w > 0 { text += " @ \(w.formatted()) lb" }
+        return text
+    }
+
+    /// One line per exercise whose numbers differ from the saved workout.
+    private func presetChanges(for preset: WorkoutPreset) -> [String] {
+        entries.compactMap { entry in
+            guard let now = Self.performedTarget(entry.sets) else { return nil }
+            guard let was = entry.target else { return "\(entry.name): new · \(Self.describe(now))" }
+            let normalized = PresetTarget(sets: was.sets, reps: was.reps,
+                                          weight: (was.weight ?? 0) > 0 ? was.weight : nil)
+            guard now != normalized else { return nil }
+            return "\(entry.name): \(Self.describe(was)) → \(Self.describe(now))"
+        }
+    }
+
+    /// Write today's numbers back to the saved workout. Exercises added here
+    /// join it; ones skipped today stay in it untouched.
+    private func saveTargets(to preset: WorkoutPreset) {
+        var nextIndex = (preset.exercises.map(\.orderIndex).max() ?? -1) + 1
+        for entry in entries {
+            guard let now = Self.performedTarget(entry.sets) else { continue }
+            if let ex = preset.exercises.first(where: {
+                $0.name.caseInsensitiveCompare(entry.name) == .orderedSame
+            }) {
+                ex.sets = now.sets
+                ex.reps = now.reps
+                ex.weightLbs = now.weight
+                // Keep a rep range honest if today went outside it.
+                if let lo = ex.repRangeLow, now.reps < lo { ex.repRangeLow = now.reps }
+                if let hi = ex.repRangeHigh, now.reps > hi { ex.repRangeHigh = now.reps }
+            } else {
+                preset.exercises.append(PresetExercise(name: entry.name, orderIndex: nextIndex,
+                                                       sets: now.sets, reps: now.reps,
+                                                       weightLbs: now.weight))
+                nextIndex += 1
+            }
+        }
+    }
+
+    private func badge(_ verdict: Progression.Verdict) -> some View {
+        let (text, tint): (String, Color) = switch verdict {
+        case .ready: ("Level up", Theme.accent)
+        case .notYet: ("Hold", Theme.warn)
+        case .noHistory: ("First time", Theme.textDim)
+        }
+        return Text(text)
+            .font(.caption2.bold())
+            .textCase(nil)
+            .padding(.horizontal, 8).padding(.vertical, 3)
+            .background(Capsule().fill(tint.opacity(0.18)))
+            .foregroundStyle(tint)
     }
 
     private func logWorkout() {

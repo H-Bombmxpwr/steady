@@ -11,6 +11,17 @@ struct FoodSearchView: View {
 
     @State private var meal: Meal
     @State private var quickFoods: [FoodLog] = []
+    /// Every custom food you've made, newest first — saved automatically by
+    /// having been logged, and kept here long after it leaves Recent.
+    @State private var myFoods: [FoodLog] = []
+    @State private var showAllMyFoods = false
+    /// Distinct foods from your whole log, for matching while you search.
+    @State private var historyFoods: [FoodLog] = []
+    /// A food from your log being logged again at a different amount.
+    @State private var relogRequest: RelogRequest?
+    /// A saved meal being renamed.
+    @State private var renaming: SavedMeal?
+    @State private var renameText = ""
     @Query(sort: \SavedMeal.createdAt, order: .reverse) private var allSavedMeals: [SavedMeal]
     /// Recipes a meal plan generated stay out of Saved Meals until kept.
     private var savedMeals: [SavedMeal] { allSavedMeals.filter(\.inLibrary) }
@@ -36,6 +47,9 @@ struct FoodSearchView: View {
     // Photo-of-food (Gemini vision)
     @State private var showFoodCamera = false
     @State private var capturedPlate: CapturedPlate?
+    /// Held until the camera sheet has finished closing — presenting the
+    /// review sheet while the camera is still on its way out is a race.
+    @State private var pendingPlate: CapturedPlate?
 
     // Recipe-from-a-link (Gemini URL/video reading)
     @State private var showRecipeLink = false
@@ -168,6 +182,19 @@ struct FoodSearchView: View {
             }
 
             if query.isEmpty {
+                // ===== Recent first: the fastest log is the one you've done before
+                if !quickFoods.isEmpty {
+                    Section {
+                        ForEach(quickFoods, id: \.persistentModelID) { f in
+                            foodRow(f, showStar: true)
+                        }
+                    } header: {
+                        SectionHeader(icon: "clock.arrow.circlepath", title: "Recent", tint: Theme.warn)
+                    } footer: {
+                        Text("Tap ⊕ to log the same amount again, or tap the food to change how much. Star one to keep it at the top.")
+                    }
+                }
+
                 // ===== Headline paths: describe it or shoot it — equal billing
                 Section {
                     Button { showDescribe = true } label: {
@@ -245,53 +272,61 @@ struct FoodSearchView: View {
                 if !savedMeals.isEmpty {
                     Section {
                         ForEach(savedMeals) { saved in
-                            Button {
-                                // One serving is the common case, so a single
-                                // tap still logs — but a recipe that makes six
-                                // needs asking, and asking once beats editing
-                                // six food rows afterwards.
-                                if saved.isRecipe {
+                            HStack(spacing: 8) {
+                                // Tapping the meal asks how much — half the
+                                // meal is as common as all of it.
+                                Button {
                                     savedMealToLog = saved
-                                } else {
-                                    logSavedMeal(saved)
-                                }
-                            } label: {
-                                HStack(spacing: 8) {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        HStack(spacing: 5) {
-                                            Text(saved.name).lineLimit(1).foregroundStyle(.primary)
-                                            if saved.isRecipe {
-                                                Image(systemName: "book.closed.fill")
-                                                    .font(.caption2)
-                                                    .foregroundStyle(Theme.foodTint)
+                                } label: {
+                                    HStack(spacing: 8) {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            HStack(spacing: 5) {
+                                                Text(saved.name).lineLimit(1).foregroundStyle(.primary)
+                                                if saved.isRecipe {
+                                                    Image(systemName: "book.closed.fill")
+                                                        .font(.caption2)
+                                                        .foregroundStyle(Theme.foodTint)
+                                                }
                                             }
+                                            Text("\(saved.items.count) item\(saved.items.count == 1 ? "" : "s") · \(saved.servingSummary)")
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
                                         }
-                                        Text("\(saved.items.count) item\(saved.items.count == 1 ? "" : "s") · \(saved.servingSummary)")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
+                                        Spacer()
                                     }
-                                    Spacer()
-                                    Image(systemName: saved.isRecipe ? "slider.horizontal.3" : "plus.circle.fill")
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.borderless)
+                                // ⊕ is the one-tap path: one serving, logged.
+                                Button {
+                                    logSavedMeal(saved)
+                                } label: {
+                                    Image(systemName: "plus.circle.fill")
+                                        .font(.title3)
                                         .foregroundStyle(Theme.accent)
                                 }
-                                .contentShape(Rectangle())
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel("Log one serving of \(saved.name)")
                             }
-                            .buttonStyle(.borderless)
-                            // Every saved meal can be portioned, not just the
-                            // ones that arrived as recipes: a meal you cooked
-                            // double of becomes a batch by saying so here.
                             .contextMenu {
                                 Button {
                                     savedMealToLog = saved
                                 } label: {
                                     Label("Portion or batch size…", systemImage: "slider.horizontal.3")
                                 }
+                                Button {
+                                    renameText = saved.name
+                                    renaming = saved
+                                } label: {
+                                    Label("Rename…", systemImage: "pencil")
+                                }
                             }
                             .swipeActions(edge: .leading) {
                                 Button {
-                                    savedMealToLog = saved
+                                    renameText = saved.name
+                                    renaming = saved
                                 } label: {
-                                    Label("Portion", systemImage: "slider.horizontal.3")
+                                    Label("Rename", systemImage: "pencil")
                                 }
                                 .tint(Theme.foodTint)
                             }
@@ -311,45 +346,26 @@ struct FoodSearchView: View {
                     } header: {
                         SectionHeader(icon: "bookmark.fill", title: "Saved Meals", tint: Theme.accent)
                     } footer: {
-                        Text("Whole meals you saved — tap to log every item at once. A batch asks how much of it you're eating: servings, a fraction, or a percentage. Long-press any of them to portion it or fix what the batch makes; swipe to remove.")
+                        Text("Tap a meal to say how much you're having — all of it, half, a percentage — or ⊕ to log one serving straight away. Swipe right to rename, left to remove.")
                     }
                 }
 
-                // ===== Quick log: starred foods first, then recent ones
-                if !quickFoods.isEmpty {
+                // ===== My Foods: custom foods, auto-saved
+                if !myFoods.isEmpty {
                     Section {
-                        ForEach(quickFoods, id: \.persistentModelID) { f in
-                            HStack(spacing: 10) {
-                                Button {
-                                    toggleFavorite(f)
-                                } label: {
-                                    Image(systemName: f.favorite ? "star.fill" : "star")
-                                        .foregroundStyle(f.favorite ? Theme.warn : Color.secondary)
-                                }
-                                .buttonStyle(.borderless)
-                                Button {
-                                    relog(f)
-                                } label: {
-                                    HStack(spacing: 8) {
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(f.name).lineLimit(1).foregroundStyle(.primary)
-                                            Text("\(f.calories) cal · \(f.proteinGrams) g protein")
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
-                                        }
-                                        Spacer()
-                                        Image(systemName: "plus.circle.fill")
-                                            .foregroundStyle(Theme.accent)
-                                    }
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.borderless)
+                        ForEach(showAllMyFoods ? myFoods : Array(myFoods.prefix(5)), id: \.persistentModelID) { f in
+                            foodRow(f, showStar: false)
+                        }
+                        if myFoods.count > 5 {
+                            Button(showAllMyFoods ? "Show fewer" : "Show all \(myFoods.count)") {
+                                withAnimation { showAllMyFoods.toggle() }
                             }
+                            .font(.subheadline)
                         }
                     } header: {
-                        SectionHeader(icon: "star.fill", title: "Quick Log", tint: Theme.warn)
+                        SectionHeader(icon: "square.and.pencil", title: "My Foods", tint: Theme.foodTint)
                     } footer: {
-                        Text("Your starred and recent foods — tap ⊕ to log one again, star to pin it here.")
+                        Text("Every custom food you've made is kept here automatically — and turns up when you search.")
                     }
                 }
 
@@ -376,6 +392,16 @@ struct FoodSearchView: View {
                     """)
                 }
             } else {
+                let mine = localMatches
+                if !mine.isEmpty {
+                    Section {
+                        ForEach(mine, id: \.persistentModelID) { f in
+                            foodRow(f, showStar: false)
+                        }
+                    } header: {
+                        SectionHeader(icon: "person.crop.circle", title: "Your Foods", tint: Theme.foodTint)
+                    }
+                }
                 Section {
                     if searching && results.isEmpty {
                         HStack {
@@ -435,6 +461,25 @@ struct FoodSearchView: View {
                 dismiss()
             }
         }
+        .sheet(item: $relogRequest) { req in
+            PortionSheet(item: req.item, source: req.source, mealLabel: meal.label) { log in
+                add(log)
+                dismiss()
+            }
+        }
+        .alert("Rename Meal", isPresented: Binding(get: { renaming != nil },
+                                                   set: { if !$0 { renaming = nil } })) {
+            TextField("Name", text: $renameText)
+            Button("Save") {
+                let trimmed = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
+                if let saved = renaming, !trimmed.isEmpty {
+                    saved.name = trimmed
+                    try? context.save()
+                }
+                renaming = nil
+            }
+            Button("Cancel", role: .cancel) { renaming = nil }
+        }
         .sheet(item: $savedMealToLog) { saved in
             SavedMealServingsSheet(saved: saved, mealLabel: meal.label) { servings in
                 logSavedMeal(saved, servings: servings)
@@ -481,11 +526,17 @@ struct FoodSearchView: View {
                 dismiss()
             }
         }
-        .sheet(isPresented: $showFoodCamera) {
-            CameraCaptureView { image in
-                showFoodCamera = false
-                capturedPlate = CapturedPlate(image: image)
+        .sheet(isPresented: $showFoodCamera, onDismiss: {
+            if let plate = pendingPlate {
+                pendingPlate = nil
+                capturedPlate = plate
             }
+        }) {
+            CameraCaptureView { image in
+                pendingPlate = CapturedPlate(image: image)
+                showFoodCamera = false
+            }
+            .ignoresSafeArea()
         }
         .sheet(isPresented: $showRecipeLink) {
             RecipeImportView(mealLabel: meal.label) { logs in
@@ -559,21 +610,26 @@ struct FoodSearchView: View {
 
     // MARK: Quick log (favorites + recents)
 
-    /// Starred foods first, then the most recent distinct foods, 8 total.
+    /// Starred foods first, then the most recent distinct foods, 10 total.
+    /// Also builds My Foods (every custom food) and the search history.
     private func loadQuickFoods() {
         var descriptor = FetchDescriptor<FoodLog>(
             sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
-        descriptor.fetchLimit = 300
+        descriptor.fetchLimit = 1500
         let all = (try? context.fetch(descriptor)) ?? []
 
         var seen = Set<String>()
+        var distinct: [FoodLog] = []
         var favorites: [FoodLog] = []
         var recents: [FoodLog] = []
+        var mine: [FoodLog] = []
         let favoriteNames = Set(all.filter(\.favorite).map { $0.name.lowercased() })
         for f in all {
-            let key = f.name.lowercased()
-            guard !key.isEmpty, !seen.contains(key) else { continue }
+            let key = f.name.lowercased().trimmingCharacters(in: .whitespaces)
+            guard !key.isEmpty, f.calories > 0, !seen.contains(key) else { continue }
             seen.insert(key)
+            distinct.append(f)
+            if f.source == "custom" { mine.append(f) }
             if favoriteNames.contains(key) {
                 f.favorite = true    // surface the star on the newest instance
                 favorites.append(f)
@@ -581,7 +637,75 @@ struct FoodSearchView: View {
                 recents.append(f)
             }
         }
-        quickFoods = favorites + recents.prefix(max(0, 8 - favorites.count))
+        quickFoods = favorites + recents.prefix(max(0, 10 - favorites.count))
+        myFoods = mine
+        historyFoods = distinct
+    }
+
+    /// Foods from your own log matching what's typed, best first: names
+    /// starting with the query, then containing every word of it.
+    private var localMatches: [FoodLog] {
+        let q = query.lowercased().trimmingCharacters(in: .whitespaces)
+        guard q.count >= 2 else { return [] }
+        let tokens = q.split(separator: " ").map(String.init)
+        let hits = historyFoods.filter { f in
+            let name = f.name.lowercased()
+            return tokens.allSatisfy { name.contains($0) }
+        }
+        let starts = hits.filter { $0.name.lowercased().hasPrefix(q) }
+        let rest = hits.filter { !$0.name.lowercased().hasPrefix(q) }
+        return Array((starts + rest).prefix(6))
+    }
+
+    /// One food from your log: tap the name to pick an amount, ⊕ to log the
+    /// same amount again.
+    @ViewBuilder
+    private func foodRow(_ f: FoodLog, showStar: Bool) -> some View {
+        HStack(spacing: 10) {
+            if showStar {
+                Button {
+                    toggleFavorite(f)
+                } label: {
+                    Image(systemName: f.favorite ? "star.fill" : "star")
+                        .foregroundStyle(f.favorite ? Theme.warn : Color.secondary)
+                }
+                .buttonStyle(.borderless)
+            }
+            Button {
+                relogRequest = RelogRequest(item: FoodItem(log: f), source: f.source)
+            } label: {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(f.name).lineLimit(1).foregroundStyle(.primary)
+                        Text(recentSubtitle(f))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            Button {
+                relog(f)
+            } label: {
+                Image(systemName: "plus.circle.fill")
+                    .font(.title3)
+                    .foregroundStyle(Theme.accent)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Log \(f.name) again")
+        }
+    }
+
+    private func recentSubtitle(_ f: FoodLog) -> String {
+        var parts = ["\(f.calories) cal", "\(f.proteinGrams) g protein"]
+        if let g = f.grams, g > 0 {
+            parts.append(FoodMeasure.kind(of: f.name) == .meat
+                         ? "\(FoodMeasure.format((g / FoodMeasure.gramsPerOunce * 2).rounded() / 2)) oz"
+                         : "\(Int(g.rounded())) g")
+        }
+        return parts.joined(separator: " · ")
     }
 
     /// Stars/unstars every logged instance of this food by name, so the
@@ -707,6 +831,13 @@ private struct CustomFoodRequest: Identifiable {
 
 }
 
+/// A food from the log, headed back through the portion sheet.
+private struct RelogRequest: Identifiable {
+    let id = UUID()
+    let item: FoodItem
+    let source: String
+}
+
 /// Identifiable wrapper so the photo-review sheet always sees a fresh image.
 private struct CapturedPlate: Identifiable {
     let id = UUID()
@@ -715,15 +846,23 @@ private struct CapturedPlate: Identifiable {
 
 // MARK: - Portion picker
 
-private struct PortionSheet: View {
+/// How much of one food. Opens on a single serving whenever the food has one
+/// ("1 tortilla", not 100 g), and measures in whatever you measure that food
+/// in — grams, ounces, or cups — remembering the choice per food, and for
+/// meat and grains across the kind.
+struct PortionSheet: View {
     @Environment(\.dismiss) private var dismiss
     let item: FoodItem
     var source: String = "off"
     var mealLabel: String = "Today"
     let onAdd: (FoodLog) -> Void
 
-    @State private var grams: Double = 100
-    @State private var servings: Double = 1
+    private let serving: FoodMeasure.Serving?
+    private let cup: (grams: Double, guessed: Bool)?
+    private let units: [FoodUnit]
+
+    @State private var unit: FoodUnit
+    @State private var amount: Double
 
     // When the source has no protein value, Gemini fills it in automatically.
     @State private var aiProteinPer100g: Double?
@@ -736,12 +875,69 @@ private struct PortionSheet: View {
         self.source = source
         self.mealLabel = mealLabel
         self.onAdd = onAdd
-        _grams = State(initialValue: item.pg ?? 100)
+
+        let serving: FoodMeasure.Serving?
+        if item.servingOnly {
+            serving = FoodMeasure.Serving(label: "1 serving", grams: item.pg ?? 100, guessed: false)
+        } else if item.pd == "Your usual", let g = item.pg {
+            serving = FoodMeasure.Serving(label: "Your usual (\(Int(g.rounded())) g)", grams: g, guessed: false)
+        } else {
+            serving = FoodMeasure.serving(name: item.name, description: item.pd, grams: item.pg)
+        }
+        self.serving = serving
+        let cup = item.servingOnly ? nil
+            : FoodMeasure.gramsPerCup(name: item.name, description: item.pd, servingGrams: serving?.grams)
+        self.cup = cup
+
+        var units: [FoodUnit] = []
+        if serving != nil { units.append(.serving) }
+        if !item.servingOnly { units += [.grams, .ounces] }
+        if cup != nil { units.append(.cups) }
+        self.units = units
+
+        // Remembered unit if it still applies; else a serving; else grams.
+        let start = FoodMeasure.rememberedUnit(for: item.name).flatMap { units.contains($0) ? $0 : nil }
+            ?? (serving != nil ? .serving : .grams)
+        _unit = State(initialValue: start)
+        _amount = State(initialValue: Self.defaultAmount(start, serving: serving, item: item))
     }
 
-    private var effectiveGrams: Double {
-        if let pg = item.pg { return pg * servings }
-        return grams
+    private static func defaultAmount(_ unit: FoodUnit, serving: FoodMeasure.Serving?, item: FoodItem) -> Double {
+        switch unit {
+        case .serving, .cups: return 1
+        case .grams: return (serving?.grams ?? 100).rounded()
+        case .ounces:
+            // A serving in ounces when there is one; meat defaults to 4 oz.
+            if let g = serving?.grams { return max(0.5, (g / FoodMeasure.gramsPerOunce * 2).rounded() / 2) }
+            return FoodMeasure.kind(of: item.name) == .meat ? 4 : 3.5
+        }
+    }
+
+    private func grams(of amount: Double, in unit: FoodUnit) -> Double {
+        switch unit {
+        case .serving: return amount * (serving?.grams ?? 100)
+        case .grams: return amount
+        case .ounces: return amount * FoodMeasure.gramsPerOunce
+        case .cups: return amount * (cup?.grams ?? 240)
+        }
+    }
+
+    private var effectiveGrams: Double { grams(of: amount, in: unit) }
+
+    /// Switching units keeps the same amount of food, rounded to the new
+    /// unit's step so the stepper still lands on sensible numbers.
+    private func switchUnit(to new: FoodUnit) {
+        let g = effectiveGrams
+        let raw: Double
+        switch new {
+        case .serving: raw = g / (serving?.grams ?? 100)
+        case .grams: raw = g
+        case .ounces: raw = g / FoodMeasure.gramsPerOunce
+        case .cups: raw = g / (cup?.grams ?? 240)
+        }
+        let snapped = (raw / new.step).rounded() * new.step
+        amount = min(new.range.upperBound, max(new.range.lowerBound, snapped))
+        unit = new
     }
 
     private var effectiveProtein: Int {
@@ -752,12 +948,21 @@ private struct PortionSheet: View {
         return 0
     }
 
+    private var unitName: String {
+        switch unit {
+        case .serving: return amount == 1 ? "serving" : "servings"
+        case .grams: return "g"
+        case .ounces: return "oz"
+        case .cups: return amount == 1 ? "cup" : "cups"
+        }
+    }
+
     var body: some View {
         NavigationStack {
             Form {
                 Section {
                     Text(item.name).font(.headline)
-                    if let d = item.densityBucket {
+                    if let d = item.densityBucket, !item.servingOnly {
                         HStack(spacing: 8) {
                             Circle().fill(d.color).frame(width: 10, height: 10)
                             Text(d.label)
@@ -766,27 +971,47 @@ private struct PortionSheet: View {
                         }
                     }
                 }
-                if let pd = item.pd, item.pg != nil {
-                    Section("Portion") {
-                        Stepper(value: $servings, in: 0.25...20, step: 0.25) {
-                            HStack {
-                                Text("\(servings.formatted()) × \(pd)")
-                                Spacer()
-                                Text("\(Int(effectiveGrams)) g").foregroundStyle(.secondary)
+                Section {
+                    if units.count > 1 {
+                        Picker("Measure in", selection: Binding(get: { unit }, set: { switchUnit(to: $0) })) {
+                            ForEach(units) { u in Text(u.label).tag(u) }
+                        }
+                        .pickerStyle(.segmented)
+                        .accessibilityIdentifier("portion.unit")
+                    }
+                    HStack(spacing: 10) {
+                        TextField("Amount", value: $amount,
+                                  format: .number.precision(.fractionLength(0...2)))
+                            .keyboardType(.decimalPad)
+                            .font(.title3.monospacedDigit().weight(.semibold))
+                            .frame(width: 80)
+                            .accessibilityIdentifier("portion.amount")
+                        Text(unitName).foregroundStyle(.secondary)
+                        Spacer()
+                        Stepper("Amount", value: $amount, in: unit.range, step: unit.step)
+                            .labelsHidden()
+                    }
+                    if unit == .serving || unit == .cups {
+                        HStack(spacing: 8) {
+                            ForEach([0.5, 1, 1.5, 2], id: \.self) { v in
+                                Button {
+                                    amount = v
+                                } label: {
+                                    Text(v == 0.5 ? "½" : v == 1.5 ? "1½" : FoodMeasure.format(v))
+                                        .font(.caption.bold())
+                                        .frame(maxWidth: .infinity)
+                                        .frame(height: 30)
+                                        .background(Capsule().fill(Theme.foodTint.opacity(amount == v ? 0.35 : 0.15)))
+                                        .foregroundStyle(Theme.foodTint)
+                                }
+                                .buttonStyle(.plain)
                             }
                         }
                     }
-                } else {
-                    Section("Amount") {
-                        HStack {
-                            Text("Grams")
-                            Spacer()
-                            TextField("g", value: $grams, format: .number)
-                                .keyboardType(.decimalPad)
-                                .multilineTextAlignment(.trailing)
-                                .frame(width: 90)
-                        }
-                    }
+                } header: {
+                    Text("Amount")
+                } footer: {
+                    Text(amountFooter)
                 }
                 Section {
                     HStack {
@@ -818,16 +1043,19 @@ private struct PortionSheet: View {
                     }
                 }
                 Button("Add to \(mealLabel)") {
+                    FoodMeasure.remember(unit, for: item.name)
                     onAdd(FoodLog(name: item.name,
                                   calories: item.calories(grams: effectiveGrams),
                                   proteinGrams: effectiveProtein,
-                                  grams: effectiveGrams,
+                                  // A serving-only food has no real weight.
+                                  grams: item.servingOnly ? nil : effectiveGrams,
                                   source: source,
                                   density: item.densityBucket?.rawValue,
                                   facts: item.facts(grams: effectiveGrams)))
                     dismiss()
                 }
                 .buttonStyle(.borderedProminent)
+                .disabled(amount <= 0)
             }
             .themedForm()
             .keyboardDoneButton()
@@ -850,6 +1078,23 @@ private struct PortionSheet: View {
         }
         .themedRoot()
         .presentationDetents([.medium, .large])
+    }
+
+    private var amountFooter: String {
+        let g = Int(effectiveGrams.rounded())
+        switch unit {
+        case .serving:
+            guard let serving else { return "" }
+            if item.servingOnly { return "Scales the whole entry — ½ is half of what you logged." }
+            return "1 serving = \(serving.label)\(serving.guessed ? " — a typical size; switch to g or oz to be exact." : ".") That's \(g) g."
+        case .grams:
+            return "\(FoodMeasure.format(effectiveGrams / FoodMeasure.gramsPerOunce)) oz."
+        case .ounces:
+            return "\(g) g."
+        case .cups:
+            guard let cup else { return "" }
+            return "\(g) g\(cup.guessed ? " — 1 cup ≈ \(Int(cup.grams)) g for this kind of food; weigh it for an exact number." : ".")"
+        }
     }
 }
 
@@ -1082,8 +1327,12 @@ struct SavedMealServingsSheet: View {
             Form {
                 // --- What this batch is
                 Section {
+                    TextField("Name", text: Binding(get: { saved.name }, set: { saved.name = $0 }))
+                        .font(.headline)
+                        .textInputAutocapitalization(.words)
+                        .accessibilityIdentifier("savedMeal.name")
                     HStack {
-                        Text("The batch")
+                        Text(saved.servings > 1 ? "The batch" : "The whole meal")
                         Spacer()
                         Text("\(saved.totalCalories) cal · \(saved.totalProtein) g protein")
                             .foregroundStyle(.secondary)
@@ -1117,8 +1366,6 @@ struct SavedMealServingsSheet: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-                } header: {
-                    Text(saved.name)
                 }
 
                 // --- How much of it
@@ -1223,6 +1470,8 @@ struct SavedMealServingsSheet: View {
 
                 Section {
                     Button {
+                        if saved.name.trimmingCharacters(in: .whitespaces).isEmpty { saved.name = "Saved meal" }
+                        try? saved.modelContext?.save()
                         onLog(loggedServings)
                         dismiss()
                     } label: {
