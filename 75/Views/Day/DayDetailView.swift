@@ -2,13 +2,19 @@ import SwiftUI
 import SwiftData
 import PhotosUI
 
-struct DayDetailView: View {
+/// One day's page. `DayDetailView` pages through these.
+struct DayPage: View {
     @Environment(\.modelContext) private var context
     @EnvironmentObject private var appLock: AppLockManager
     var plan: Plan
     var profile: UserProfile
     var date: Date
+    @Binding var isSelecting: Bool
     @State private var day: DayLog
+
+    // Select mode: foods checked for deletion, across every meal.
+    @State private var selectedFoods: Set<PersistentIdentifier> = []
+    @State private var confirmDelete = false
 
     // Photo capture/import UI state
     @State private var showCamera = false
@@ -43,10 +49,11 @@ struct DayDetailView: View {
         .sorted { $0.meal.typicalMinutesOfDay < $1.meal.typicalMinutesOfDay }
     }
 
-    init(plan: Plan, profile: UserProfile, date: Date) {
+    init(plan: Plan, profile: UserProfile, date: Date, isSelecting: Binding<Bool>) {
         self.plan = plan
         self.profile = profile
         self.date = date.startOfDay()
+        _isSelecting = isSelecting
         let d = ensureDay(plan: plan, date: date)
         _day = State(initialValue: d)
         _weightText = State(initialValue: d.weight.map {
@@ -191,36 +198,37 @@ struct DayDetailView: View {
                         .fill(Theme.gradient)
                 )
                 // One row per meal — tap in to see and manage what you ate;
-                // swipe to delete the whole meal. The aims are built once for
+                // Select (toolbar) to delete foods. The aims are built once for
                 // the day rather than per row; the plan is cheap but not free.
                 let aims = mealAims
-                ForEach(mealGroups, id: \.meal) { group in
-                    NavigationLink {
-                        MealDetailView(day: day, meal: group.meal,
-                                       label: group.label, icon: group.icon)
-                    } label: {
-                        HStack(spacing: 12) {
-                            SectionIcon(systemImage: group.icon, size: 30,
-                                        tint: group.meal?.color ?? Theme.foodTint)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(group.label)
-                                Text("\(group.foods.count) item\(group.foods.count == 1 ? "" : "s") · \(group.foods.reduce(0) { $0 + $1.proteinGrams }) g protein")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                if let meal = group.meal, let aim = aims[meal] {
-                                    Text(aim)
-                                        .font(.caption2)
-                                        .foregroundStyle(group.meal?.color ?? Theme.foodTint)
+                if isSelecting {
+                    selectableFoods
+                } else {
+                    ForEach(mealGroups, id: \.meal) { group in
+                        NavigationLink {
+                            MealDetailView(day: day, meal: group.meal,
+                                           label: group.label, icon: group.icon)
+                        } label: {
+                            HStack(spacing: 12) {
+                                SectionIcon(systemImage: group.icon, size: 30,
+                                            tint: group.meal?.color ?? Theme.foodTint)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(group.label)
+                                    Text("\(group.foods.count) item\(group.foods.count == 1 ? "" : "s") · \(group.foods.reduce(0) { $0 + $1.proteinGrams }) g protein")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                    if let meal = group.meal, let aim = aims[meal] {
+                                        Text(aim)
+                                            .font(.caption2)
+                                            .foregroundStyle(group.meal?.color ?? Theme.foodTint)
+                                    }
                                 }
+                                Spacer()
+                                Text("\(group.foods.reduce(0) { $0 + $1.calories }) cal")
+                                    .foregroundStyle(.secondary)
                             }
-                            Spacer()
-                            Text("\(group.foods.reduce(0) { $0 + $1.calories }) cal")
-                                .foregroundStyle(.secondary)
                         }
                     }
-                }
-                .onDelete { idx in
-                    idx.map { mealGroups[$0].meal }.forEach { day.removeMeal($0) }
                 }
                 NavigationLink {
                     DayNutritionView(day: day, targets: targets,
@@ -466,7 +474,35 @@ struct DayDetailView: View {
             }
         }
         .themedForm()
-        .navigationTitle(Text(date, style: .date))
+        .safeAreaInset(edge: .bottom) {
+            if isSelecting {
+                Button(role: .destructive) {
+                    confirmDelete = true
+                } label: {
+                    Label(selectedFoods.isEmpty ? "Select foods to delete"
+                          : "Delete \(selectedFoods.count) Item\(selectedFoods.count == 1 ? "" : "s")",
+                          systemImage: "trash")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Theme.danger)
+                .disabled(selectedFoods.isEmpty)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 8)
+            }
+        }
+        .confirmationDialog("Delete \(selectedFoods.count) item\(selectedFoods.count == 1 ? "" : "s")?",
+                            isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { deleteSelected() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(chosenFoods.map { "\($0.name) · \($0.calories) cal" }.joined(separator: "\n"))
+        }
+        .onChange(of: isSelecting) { _, on in
+            if !on { selectedFoods.removeAll() }
+        }
         .sheet(isPresented: $showMealIdeas) {
             let slot = FoodPlanningContextBuilder.recommendationSlot(on: date, meal: nowMeal,
                                                                      plan: plan, profile: profile)
@@ -496,12 +532,65 @@ struct DayDetailView: View {
             Task { await HealthKitService.shared.syncDay(day) }
         }
         .scrollDismissesKeyboard(.interactively)
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("Done") { fieldFocused = false }
+    }
+
+    // MARK: Select mode
+
+    /// Every food on the day, grouped by meal, each with a checkbox.
+    @ViewBuilder
+    private var selectableFoods: some View {
+        if mealGroups.isEmpty {
+            Text("Nothing logged yet.").foregroundStyle(.secondary)
+        }
+        ForEach(mealGroups, id: \.meal) { group in
+            let ids = Set(group.foods.map(\.persistentModelID))
+            let allOn = ids.isSubset(of: selectedFoods)
+            Button {
+                if allOn { selectedFoods.subtract(ids) } else { selectedFoods.formUnion(ids) }
+            } label: {
+                HStack(spacing: 10) {
+                    SectionIcon(systemImage: group.icon, size: 26,
+                                tint: group.meal?.color ?? Theme.foodTint)
+                    Text(group.label).font(.subheadline.bold()).foregroundStyle(.primary)
+                    Spacer()
+                    Text(allOn ? "Deselect all" : "Select all").font(.caption)
+                }
+            }
+            ForEach(group.foods) { f in
+                let on = selectedFoods.contains(f.persistentModelID)
+                Button {
+                    if on { selectedFoods.remove(f.persistentModelID) } else { selectedFoods.insert(f.persistentModelID) }
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                            .font(.title3)
+                            .foregroundStyle(on ? Theme.danger : .secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(f.name).lineLimit(1).foregroundStyle(.primary)
+                            Text(foodSubtitle(f)).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Text("\(f.calories) cal").foregroundStyle(.secondary)
+                    }
+                    .padding(.leading, 8)
+                }
             }
         }
+    }
+
+    private var chosenFoods: [FoodLog] {
+        day.foods.filter { selectedFoods.contains($0.persistentModelID) }
+            .sorted { $0.occurredAt < $1.occurredAt }
+    }
+
+    private func deleteSelected() {
+        let doomed = chosenFoods
+        withAnimation {
+            doomed.forEach { day.removeFood($0) }
+        }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        selectedFoods.removeAll()
+        isSelecting = false
     }
 
     /// The lab numbers to share, iron included, when that's switched on.

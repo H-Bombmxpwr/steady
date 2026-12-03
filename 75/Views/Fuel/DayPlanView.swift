@@ -832,7 +832,7 @@ private struct DayWeightCard: View {
                     .font(.system(size: 26, weight: .bold, design: .rounded))
                     .frame(maxWidth: 110)
                     .onChange(of: text) { newValue in
-                        let cleaned = DayDetailView.sanitizeWeight(newValue)
+                        let cleaned = DayPage.sanitizeWeight(newValue)
                         if cleaned != newValue {
                             text = cleaned
                             return

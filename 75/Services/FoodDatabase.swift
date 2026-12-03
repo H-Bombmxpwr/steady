@@ -252,39 +252,94 @@ enum OpenFoodFacts {
     private static let cacheLock = NSLock()
 
     /// Crowd-sourced text search across ~3M products — the main food search.
-    /// Retries transient server errors (backoff) before surfacing anything.
+    ///
+    /// OFF's newer search service goes first: fast and reliable. The classic
+    /// US endpoint (better US coverage, but 503s about every other request)
+    /// is the fallback. Only if both fail does anything surface. Empty
+    /// results aren't cached, so a dry spell doesn't stick for the session.
     static func search(_ query: String, limit: Int = 25) async throws -> [FoodItem] {
-        cacheLock.lock()
-        let cached = cache[query]
-        cacheLock.unlock()
-        if let cached { return cached }
+        if let cached = cacheLock.withLock({ cache[query] }) { return cached }
+        return try await fetchAndCache(query, limit: limit)
+    }
 
+    private static func fetchAndCache(_ query: String, limit: Int) async throws -> [FoodItem] {
         var lastError: Error = OFFError.unreachable
-        for attempt in 0..<3 {
-            if attempt > 0 {
-                try? await Task.sleep(nanoseconds: UInt64(attempt) * 1_500_000_000)
-            }
+        let attempts: [(Int) async throws -> [SearchProduct]] = [
+            { try await searchService(query, limit: $0) },
+            { try await classicSearch(query, limit: $0) },
+            { try await searchService(query, limit: $0) }
+        ]
+        for (i, attempt) in attempts.enumerated() {
             try Task.checkCancellation()
+            if i == 2 { try await Task.sleep(nanoseconds: 1_000_000_000) }
             do {
-                let items = try await performSearch(query, limit: limit)
-                cacheLock.lock()
-                cache[query] = items
-                cacheLock.unlock()
+                let items = rank(build(try await attempt(limit)), for: query)
+                if !items.isEmpty { cacheLock.withLock { cache[query] = items } }
                 return items
-            } catch is CancellationError {
-                throw CancellationError()
             } catch {
+                if Task.isCancelled { throw CancellationError() }
                 lastError = error
             }
         }
         throw lastError
     }
 
-    /// OFF orders by scan popularity, not text relevance, so results are
-    /// re-ranked here (exact word > prefix > substring; popularity tiebreak).
-    private static func performSearch(_ query: String, limit: Int) async throws -> [FoodItem] {
-        // US subdomain: filters to US-market products with English names
-        // (the world index surfaces mostly European entries).
+    /// One product as either search endpoint returns it.
+    private struct SearchProduct: Codable {
+        let productName: String?
+        let brands: LooseStrings?
+        let nutriments: Nutriments?
+        let servingSize: String?
+        let servingQuantity: LooseNumber?
+        enum CodingKeys: String, CodingKey {
+            case productName = "product_name"
+            case brands
+            case nutriments
+            case servingSize = "serving_size"
+            case servingQuantity = "serving_quantity"
+        }
+    }
+
+    /// Brands come as "Tyson, Walmart" from one endpoint and as
+    /// ["xx:tyson", "walmart"] from the other.
+    private struct LooseStrings: Codable {
+        let first: String?
+        init(from decoder: Decoder) throws {
+            let c = try decoder.singleValueContainer()
+            let raw: String?
+            if let s = try? c.decode(String.self) {
+                raw = s.split(separator: ",").first.map(String.init)
+            } else if let a = try? c.decode([String].self) {
+                raw = a.first
+            } else {
+                raw = nil
+            }
+            var cleaned = raw?.trimmingCharacters(in: .whitespaces) ?? ""
+            if let colon = cleaned.firstIndex(of: ":"), cleaned.distance(from: cleaned.startIndex, to: colon) <= 3 {
+                cleaned = String(cleaned[cleaned.index(after: colon)...])
+            }
+            first = cleaned.isEmpty ? nil : cleaned
+        }
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.singleValueContainer()
+            try c.encode(first)
+        }
+    }
+
+    private static func get(_ url: URL) async throws -> Data {
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 8
+        request.setValue("75-fitness-ios - personal use", forHTTPHeaderField: "User-Agent")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        if let http = response as? HTTPURLResponse, http.statusCode != 200 {
+            throw http.statusCode == 429 ? OFFError.rateLimited : OFFError.unreachable
+        }
+        return data
+    }
+
+    /// The classic search, on the US subdomain: US-market products with
+    /// English names (the world index surfaces mostly European entries).
+    private static func classicSearch(_ query: String, limit: Int) async throws -> [SearchProduct] {
         var comps = URLComponents(string: "https://us.openfoodfacts.org/cgi/search.pl")!
         comps.queryItems = [
             URLQueryItem(name: "search_terms", value: query),
@@ -295,40 +350,35 @@ enum OpenFoodFacts {
             URLQueryItem(name: "page_size", value: "\(limit)"),
             URLQueryItem(name: "fields", value: nutrimentFields)
         ]
-        var request = URLRequest(url: comps.url!)
-        request.timeoutInterval = 10
-        request.setValue("75-fitness-ios - personal use", forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        if let http = response as? HTTPURLResponse, http.statusCode != 200 {
-            throw http.statusCode == 429 ? OFFError.rateLimited : OFFError.unreachable
-        }
+        struct Response: Codable { let products: [SearchProduct]? }
+        return try JSONDecoder().decode(Response.self, from: try await get(comps.url!)).products ?? []
+    }
 
-        struct Response: Codable {
-            struct Product: Codable {
-                let productName: String?
-                let brands: String?
-                let nutriments: Nutriments?
-                let servingSize: String?
-                let servingQuantity: LooseNumber?
-                enum CodingKeys: String, CodingKey {
-                    case productName = "product_name"
-                    case brands
-                    case nutriments
-                    case servingSize = "serving_size"
-                    case servingQuantity = "serving_quantity"
-                }
-            }
-            let products: [Product]?
-        }
+    /// OFF's newer search service ("search-a-licious").
+    private static func searchService(_ query: String, limit: Int) async throws -> [SearchProduct] {
+        var comps = URLComponents(string: "https://search.openfoodfacts.org/search")!
+        comps.queryItems = [
+            URLQueryItem(name: "q", value: query),
+            URLQueryItem(name: "langs", value: "en"),
+            URLQueryItem(name: "page_size", value: "\(limit * 2)"),
+            URLQueryItem(name: "fields", value: nutrimentFields)
+        ]
+        struct Response: Codable { let hits: [SearchProduct]? }
+        return try JSONDecoder().decode(Response.self, from: try await get(comps.url!)).hits ?? []
+    }
 
-        let decoded = try JSONDecoder().decode(Response.self, from: data)
-        let items: [FoodItem] = (decoded.products ?? []).compactMap { p in
-            guard let name = p.productName, !name.isEmpty,
+    /// Products with a name and calories, as foods. One entry per name: OFF
+    /// lists the same product under several barcodes, and the list is keyed
+    /// by name.
+    private static func build(_ products: [SearchProduct]) -> [FoodItem] {
+        var seen = Set<String>()
+        return products.compactMap { p in
+            guard let name = p.productName?.trimmingCharacters(in: .whitespaces), !name.isEmpty,
                   let kcal = p.nutriments?.kcal else { return nil }
-            let brand = p.brands?.split(separator: ",").first
-                .map { $0.trimmingCharacters(in: .whitespaces) }
+            let brand = p.brands?.first
             let display = (brand != nil && !name.localizedCaseInsensitiveContains(brand!))
                 ? "\(name) — \(brand!)" : name
+            guard seen.insert(display.lowercased()).inserted else { return nil }
             return FoodItem(n: display, c: kcal,
                             p: p.nutriments?.protein ?? 0,
                             f: p.nutriments?.fat ?? 0,
@@ -338,7 +388,11 @@ enum OpenFoodFacts {
                             pu: p.nutriments?.protein == nil,
                             micro: p.nutriments?.micro)
         }
+    }
 
+    /// OFF orders by scan popularity, not text relevance, so results are
+    /// re-ranked here (exact word > prefix > substring; popularity tiebreak).
+    private static func rank(_ items: [FoodItem], for query: String) -> [FoodItem] {
         // Re-rank by how well the name matches the query; OFF's popularity
         // order breaks ties.
         let tokens = query.lowercased()

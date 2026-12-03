@@ -39,6 +39,11 @@ struct FoodSearchView: View {
     @State private var showScanner = false
     @State private var showDescribe = false
     @State private var searchActive = false
+    /// Foods added this visit. Single foods keep the screen open so a meal
+    /// can be built one search at a time; Done closes it.
+    @State private var addedThisVisit: [String] = []
+    @State private var addedBanner: String?
+    @State private var bannerTask: Task<Void, Never>?
     @State private var customRequest: CustomFoodRequest?
     @State private var scanned: FoodItem?
     @State private var scanError: String?
@@ -85,6 +90,25 @@ struct FoodSearchView: View {
 
     var body: some View {
         List {
+            // ===== Running total while building a meal one food at a time
+            if !addedThisVisit.isEmpty {
+                let soFar = day.foods(for: meal)
+                Section {
+                    HStack(spacing: 10) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.title3)
+                            .foregroundStyle(Theme.foodTint)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(meal.label) so far")
+                                .font(.subheadline.bold())
+                            Text("\(soFar.count) item\(soFar.count == 1 ? "" : "s") · \(soFar.reduce(0) { $0 + $1.calories }) cal · \(soFar.reduce(0) { $0 + $1.proteinGrams }) g protein")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+
             // ===== Fastest paths, one compact row right under the search bar
             if query.isEmpty {
                 Section {
@@ -437,22 +461,44 @@ struct FoodSearchView: View {
             }
         }
         .themedForm()
-        .navigationTitle("Add Food")
+        .navigationTitle(Calendar.current.isDateInToday(day.date)
+                         ? "Add Food"
+                         : "Add Food · \(day.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))")
         .searchable(text: $query, isPresented: $searchActive,
                     placement: .navigationBarDrawer(displayMode: .always),
                     prompt: "Search foods (e.g. chicken breast)")
         .onChange(of: query) { _ in runSearch() }
+        .toolbar {
+            if !addedThisVisit.isEmpty {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done (\(addedThisVisit.count))") { dismiss() }
+                        .bold()
+                }
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if let addedBanner {
+                Label(addedBanner, systemImage: "checkmark.circle.fill")
+                    .font(.subheadline.bold())
+                    .lineLimit(1)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(Capsule().fill(Theme.foodTint))
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
         .onAppear { loadQuickFoods() }
         .sheet(item: $portionItem) { item in
             PortionSheet(item: item, source: "off", mealLabel: meal.label) { log in
-                add(log)
-                dismiss()
+                addAndStay(log)
             }
         }
         .sheet(item: $relogRequest) { req in
             PortionSheet(item: req.item, source: req.source, mealLabel: meal.label) { log in
-                add(log)
-                dismiss()
+                addAndStay(log)
             }
         }
         .alert("Rename Meal", isPresented: Binding(get: { renaming != nil },
@@ -496,9 +542,8 @@ struct FoodSearchView: View {
         }
         .sheet(item: $scanned) { item in
             PortionSheet(item: item, source: "barcode", mealLabel: meal.label) { log in
-                add(log)
                 scanned = nil
-                dismiss()
+                addAndStay(log)
             }
         }
         .sheet(isPresented: $showDescribe) {
@@ -510,8 +555,7 @@ struct FoodSearchView: View {
         }
         .sheet(item: $customRequest) { req in
             CustomFoodSheet(request: req, mealLabel: meal.label) { log in
-                add(log)
-                dismiss()
+                addAndStay(log)
             }
         }
         .sheet(isPresented: $showFoodCamera, onDismiss: {
@@ -552,6 +596,26 @@ struct FoodSearchView: View {
 
     private func add(_ log: FoodLog) {
         day.addFood(log, meal: meal, at: eatenAt)
+    }
+
+    /// Logs one food and stays put, cleared for the next search.
+    private func addAndStay(_ log: FoodLog) {
+        add(log)
+        try? context.save()
+        addedThisVisit.append(log.name)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        query = ""
+        results = []
+        loadQuickFoods()
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+            addedBanner = "Added \(log.name)"
+        }
+        bannerTask?.cancel()
+        bannerTask = Task {
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation { addedBanner = nil }
+        }
     }
 
     /// "Just now" beats a clock time nobody has to read.
@@ -722,14 +786,13 @@ struct FoodSearchView: View {
 
     /// Logs a fresh copy of a previous food into the selected meal.
     private func relog(_ f: FoodLog) {
-        add(FoodLog(name: f.name,
-                    calories: f.calories,
-                    proteinGrams: f.proteinGrams,
-                    grams: f.grams,
-                    source: f.source,
-                    density: f.density,
-                    facts: f.facts))
-        dismiss()
+        addAndStay(FoodLog(name: f.name,
+                           calories: f.calories,
+                           proteinGrams: f.proteinGrams,
+                           grams: f.grams,
+                           source: f.source,
+                           density: f.density,
+                           facts: f.facts))
     }
 
     private func subtitle(for item: FoodItem) -> String {
