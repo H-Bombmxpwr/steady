@@ -15,6 +15,14 @@ struct DayPage: View {
     // Select mode: foods checked for deletion, across every meal.
     @State private var selectedFoods: Set<PersistentIdentifier> = []
     @State private var confirmDelete = false
+    @State private var transfer: FoodTransferKind?
+    @State private var toast: String?
+    @State private var toastTask: Task<Void, Never>?
+
+    /// Meals expanded to show their macro breakdown.
+    @State private var expandedMeals: Set<String> = []
+    /// Add Food, opened from a meal's ⊕.
+    @State private var addingTo: Meal?
 
     // Photo capture/import UI state
     @State private var showCamera = false
@@ -197,37 +205,16 @@ struct DayPage: View {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .fill(Theme.gradient)
                 )
-                // One row per meal — tap in to see and manage what you ate;
-                // Select (toolbar) to delete foods. The aims are built once for
+                // One row per meal — tap in to see and manage what you ate,
+                // ⊕ to add to it, the calories to see its macros; Select
+                // (toolbar) to move, copy or delete foods. The aims are built once for
                 // the day rather than per row; the plan is cheap but not free.
                 let aims = mealAims
                 if isSelecting {
                     selectableFoods
                 } else {
                     ForEach(mealGroups, id: \.meal) { group in
-                        NavigationLink {
-                            MealDetailView(day: day, meal: group.meal,
-                                           label: group.label, icon: group.icon)
-                        } label: {
-                            HStack(spacing: 12) {
-                                SectionIcon(systemImage: group.icon, size: 30,
-                                            tint: group.meal?.color ?? Theme.foodTint)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(group.label)
-                                    Text("\(group.foods.count) item\(group.foods.count == 1 ? "" : "s") · \(group.foods.reduce(0) { $0 + $1.proteinGrams }) g protein")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                    if let meal = group.meal, let aim = aims[meal] {
-                                        Text(aim)
-                                            .font(.caption2)
-                                            .foregroundStyle(group.meal?.color ?? Theme.foodTint)
-                                    }
-                                }
-                                Spacer()
-                                Text("\(group.foods.reduce(0) { $0 + $1.calories }) cal")
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
+                        mealRow(group, aim: group.meal.flatMap { aims[$0] })
                     }
                 }
                 NavigationLink {
@@ -476,21 +463,57 @@ struct DayPage: View {
         .themedForm()
         .safeAreaInset(edge: .bottom) {
             if isSelecting {
-                Button(role: .destructive) {
-                    confirmDelete = true
-                } label: {
-                    Label(selectedFoods.isEmpty ? "Select foods to delete"
-                          : "Delete \(selectedFoods.count) Item\(selectedFoods.count == 1 ? "" : "s")",
-                          systemImage: "trash")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
+                VStack(spacing: 6) {
+                    if selectedFoods.isEmpty {
+                        Text("Tap foods to select them")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    HStack(spacing: 8) {
+                        selectionAction("Move", icon: "arrow.right.circle", tint: Theme.accent) {
+                            transfer = .move
+                        }
+                        selectionAction("Copy", icon: "doc.on.doc", tint: Theme.foodTint) {
+                            transfer = .copy
+                        }
+                        selectionAction("Delete", icon: "trash", tint: Theme.danger) {
+                            confirmDelete = true
+                        }
+                    }
+                    .disabled(selectedFoods.isEmpty)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.danger)
-                .disabled(selectedFoods.isEmpty)
                 .padding(.horizontal, 16)
-                .padding(.bottom, 8)
+                .padding(.vertical, 8)
+                .background(.bar)
+            }
+        }
+        .sheet(item: $transfer) { kind in
+            FoodTransferSheet(kind: kind, count: selectedFoods.count,
+                              from: date,
+                              currentMeals: Set(chosenFoods.compactMap(\.meal))) { meal, target in
+                transferSelected(kind, to: meal, on: target)
+            }
+            .presentationDetents([.medium, .large])
+            .themedRoot()
+        }
+        .sheet(item: $addingTo) { meal in
+            NavigationStack {
+                FoodSearchView(day: day, meal: meal)
+            }
+            .themedRoot()
+        }
+        .overlay(alignment: .bottom) {
+            if let toast {
+                Label(toast, systemImage: "checkmark.circle.fill")
+                    .font(.subheadline.bold())
+                    .lineLimit(2)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(Capsule().fill(Theme.accent))
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 12)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .confirmationDialog("Delete \(selectedFoods.count) item\(selectedFoods.count == 1 ? "" : "s")?",
@@ -581,6 +604,119 @@ struct DayPage: View {
     private var chosenFoods: [FoodLog] {
         day.foods.filter { selectedFoods.contains($0.persistentModelID) }
             .sorted { $0.occurredAt < $1.occurredAt }
+    }
+
+    private func selectionAction(_ title: String, icon: String, tint: Color,
+                                 action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: icon)
+                .font(.subheadline.bold())
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 4)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(tint)
+    }
+
+    /// Moves or copies the checked foods into `meal` on `target`.
+    private func transferSelected(_ kind: FoodTransferKind, to meal: Meal, on target: Date) {
+        let sameDay = Calendar.current.isDate(target, inSameDayAs: date)
+        // Moving into the meal a food already sits in, same day, is a no-op.
+        let foods = chosenFoods.filter { kind == .copy || !sameDay || $0.meal != meal }
+        guard !foods.isEmpty else { return }
+        withAnimation {
+            plan.transferFoods(foods, from: day, to: meal, on: target, copy: kind == .copy)
+        }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        selectedFoods.removeAll()
+        isSelecting = false
+        let n = foods.count
+        let dayText = sameDay ? "" : " · " + target.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        showToast("\(kind == .move ? "Moved" : "Copied") \(n) item\(n == 1 ? "" : "s") to \(meal.label)\(dayText)")
+    }
+
+    private func showToast(_ text: String) {
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { toast = text }
+        toastTask?.cancel()
+        toastTask = Task {
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation { toast = nil }
+        }
+    }
+
+    // MARK: Meal rows
+
+    private typealias MealGroup = (meal: Meal?, label: String, icon: String, foods: [FoodLog])
+
+    /// A meal: tap the row for its screen, ⊕ to add to it, the calories to
+    /// expand its macros in place.
+    @ViewBuilder
+    private func mealRow(_ group: MealGroup, aim: String?) -> some View {
+        let key = group.meal?.rawValue ?? "other"
+        let expanded = expandedMeals.contains(key)
+        let calories = group.foods.reduce(0) { $0 + $1.calories }
+        let tint = group.meal?.color ?? Theme.foodTint
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                SectionIcon(systemImage: group.icon, size: 30, tint: tint)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(group.label)
+                        if let meal = group.meal {
+                            Button { addingTo = meal } label: {
+                                Image(systemName: "plus.circle.fill")
+                                    .font(.title3)
+                                    .foregroundStyle(tint)
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Add food to \(group.label)")
+                        }
+                    }
+                    Text("\(group.foods.count) item\(group.foods.count == 1 ? "" : "s") · \(group.foods.reduce(0) { $0 + $1.proteinGrams }) g protein")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    if let aim {
+                        Text(aim)
+                            .font(.caption2)
+                            .foregroundStyle(tint)
+                    }
+                }
+                Spacer()
+                Button {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                        if expanded { expandedMeals.remove(key) } else { expandedMeals.insert(key) }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text("\(calories) cal")
+                        Image(systemName: "chevron.down")
+                            .font(.caption2.bold())
+                            .rotationEffect(.degrees(expanded ? 180 : 0))
+                    }
+                    .foregroundStyle(.secondary)
+                    .padding(.vertical, 6)
+                    .padding(.leading, 6)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("\(calories) calories")
+                .accessibilityHint(expanded ? "Hide the macro breakdown" : "Show the macro breakdown")
+                Image(systemName: "chevron.right")
+                    .font(.caption.bold())
+                    .foregroundStyle(.tertiary)
+            }
+            if expanded {
+                MealMacroBreakdown(foods: group.foods, tint: tint)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .background(
+            NavigationLink {
+                MealDetailView(day: day, meal: group.meal, label: group.label, icon: group.icon)
+            } label: { EmptyView() }
+            .opacity(0)
+        )
     }
 
     private func deleteSelected() {
