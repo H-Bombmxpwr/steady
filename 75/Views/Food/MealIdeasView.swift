@@ -510,51 +510,49 @@ struct MealIdeasView: View {
     }
 
     /// Add / Log / Save / ↻ — Add only when there's a meal to plan into.
+    ///
+    /// One height, one line, one shape for every control: the two text
+    /// actions share the width, the two icon actions are fixed circles. The
+    /// meal's name stays out of the button — the sheet title already says
+    /// which meal this is, and "Add to afternoon snack" wrapped to three lines.
     private func actionRow(id: String, save: (() -> Void)?, refresh: (() -> Void)?,
                            choice: @escaping () -> FoodPlanningStore.Choice?) -> some View {
-        HStack(spacing: 8) {
+        let added = done.contains("add-\(id)")
+        let logged = done.contains("log-\(id)")
+        let saved = done.contains("save-\(id)")
+        return HStack(spacing: 8) {
             if canPlan {
-                Button { add(id: id, choice()) } label: {
-                    Label(done.contains("add-\(id)") ? "Added" : "Add to \(mealLabel.lowercased())",
-                          systemImage: done.contains("add-\(id)") ? "checkmark.circle.fill" : "calendar.badge.plus")
-                        .font(.caption.bold())
+                IdeaPillButton(title: added ? "Added" : "Add",
+                               icon: added ? "checkmark" : "calendar.badge.plus",
+                               tint: added ? .green : Theme.accent, filled: true) {
+                    add(id: id, choice())
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(done.contains("add-\(id)") ? .green : Theme.accent)
-                .disabled(done.contains("add-\(id)"))
+                .disabled(added)
+                .accessibilityLabel(added ? "Added to \(mealLabel.lowercased())" : "Add to \(mealLabel.lowercased())")
             }
-            Button { logNow(id: id, choice()) } label: {
-                Label(done.contains("log-\(id)") ? "Logged" : "Log",
-                      systemImage: done.contains("log-\(id)") ? "checkmark.circle.fill" : "plus.circle.fill")
-                    .font(.caption.bold())
+            IdeaPillButton(title: logged ? "Logged" : "Log",
+                           icon: logged ? "checkmark" : "plus",
+                           tint: logged ? .green : Theme.foodTint, filled: false) {
+                logNow(id: id, choice())
             }
-            .buttonStyle(.bordered)
-            .tint(done.contains("log-\(id)") ? .green : Theme.foodTint)
-            .disabled(done.contains("log-\(id)"))
+            .disabled(logged)
             if let save {
-                Button {
+                IdeaIconButton(icon: saved ? "bookmark.fill" : "bookmark", tint: Theme.foodTint) {
                     save()
                     done.insert("save-\(id)")
                     Haptics.success()
-                } label: {
-                    Image(systemName: done.contains("save-\(id)") ? "bookmark.fill" : "bookmark").font(.caption.bold())
                 }
-                .buttonStyle(.bordered)
-                .tint(Theme.foodTint)
-                .disabled(done.contains("save-\(id)"))
+                .disabled(saved)
                 .accessibilityLabel("Save for next time")
             }
             if let refresh {
-                Button(action: refresh) {
-                    if refreshing.contains(id) { ProgressView() } else { Image(systemName: "arrow.clockwise").font(.caption.bold()) }
-                }
-                .buttonStyle(.bordered)
-                .tint(Theme.textDim)
-                .disabled(refreshing.contains(id) || loading)
-                .accessibilityLabel("Swap this idea for another")
+                IdeaIconButton(icon: "arrow.clockwise", tint: Theme.textDim,
+                               busy: refreshing.contains(id), action: refresh)
+                    .disabled(refreshing.contains(id) || loading)
+                    .accessibilityLabel("Swap this idea for another")
             }
         }
-        .padding(.top, 2)
+        .padding(.top, 4)
     }
 
     private func stat(_ value: String, _ label: String, tint: Color) -> some View {
@@ -758,5 +756,59 @@ struct MealIdeasView: View {
             count: count,
             avoid: avoid,
             nearby: nearby)
+    }
+}
+
+// MARK: - Idea action controls
+
+private let ideaControlHeight: CGFloat = 36
+
+/// A text action on an idea card: capsule, single line, shares the row's width.
+private struct IdeaPillButton: View {
+    let title: String
+    let icon: String
+    let tint: Color
+    let filled: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Image(systemName: icon).font(.caption.weight(.bold))
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(filled ? Color.white : tint)
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity)
+            .frame(height: ideaControlHeight)
+            .background(Capsule().fill(filled ? AnyShapeStyle(tint) : AnyShapeStyle(tint.opacity(0.15))))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.pressable)
+    }
+}
+
+/// An icon-only action on an idea card: a circle the same height as the pills.
+private struct IdeaIconButton: View {
+    let icon: String
+    let tint: Color
+    var busy = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Group {
+                if busy { ProgressView().controlSize(.small) }
+                else { Image(systemName: icon).font(.subheadline.weight(.semibold)) }
+            }
+            .foregroundStyle(tint)
+            .frame(width: ideaControlHeight, height: ideaControlHeight)
+            .background(Circle().fill(tint.opacity(0.15)))
+            .contentShape(Circle())
+        }
+        .buttonStyle(.pressable)
     }
 }

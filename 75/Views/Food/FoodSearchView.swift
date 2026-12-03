@@ -85,6 +85,34 @@ struct FoodSearchView: View {
 
     var body: some View {
         List {
+            // ===== Fastest paths, one compact row right under the search bar
+            if query.isEmpty {
+                Section {
+                    HStack(spacing: 8) {
+                        Button { showDescribe = true } label: {
+                            quickTile(icon: "sparkles", title: "Describe")
+                                .background(Theme.gradient,
+                                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        }
+                        Button { showFoodCamera = true } label: {
+                            quickTile(icon: "camera.viewfinder", title: "Photo")
+                                .background(LinearGradient(colors: [Theme.foodTint, Theme.photoTint],
+                                                           startPoint: .topLeading, endPoint: .bottomTrailing),
+                                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        }
+                        Button { showScanner = true } label: {
+                            quickTile(icon: "barcode.viewfinder", title: "Barcode")
+                                .background(LinearGradient(colors: [Theme.photoTint, Theme.accent],
+                                                           startPoint: .topLeading, endPoint: .bottomTrailing),
+                                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        }
+                    }
+                    .buttonStyle(.pressable)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                }
+            }
+
             // ===== Which meal this goes into (always visible, no scrolling)
             Section {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3),
@@ -193,46 +221,6 @@ struct FoodSearchView: View {
                     } footer: {
                         Text("Tap ⊕ to log the same amount again, or tap the food to change how much. Star one to keep it at the top.")
                     }
-                }
-
-                // ===== Headline paths: describe it or shoot it — equal billing
-                Section {
-                    Button { showDescribe = true } label: {
-                        headlineLabel(icon: "sparkles",
-                                      title: "Describe Your Meal",
-                                      subtitle: "Type or dictate what you ate — get every item with full nutrition")
-                    }
-                    .buttonStyle(.pressable)
-                    .listRowBackground(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(Theme.gradient)
-                    )
-                }
-                Section {
-                    Button { showFoodCamera = true } label: {
-                        headlineLabel(icon: "camera.viewfinder",
-                                      title: "Photo of Food",
-                                      subtitle: "Point at the plate — every item identified and estimated")
-                    }
-                    .buttonStyle(.pressable)
-                    .listRowBackground(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(LinearGradient(colors: [Theme.foodTint, Theme.photoTint],
-                                                 startPoint: .topLeading, endPoint: .bottomTrailing))
-                    )
-                }
-                Section {
-                    Button { showRecipeLink = true } label: {
-                        headlineLabel(icon: "link",
-                                      title: "Recipe from a Link",
-                                      subtitle: "Paste a recipe page or video — get every ingredient, per serving")
-                    }
-                    .buttonStyle(.pressable)
-                    .listRowBackground(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(LinearGradient(colors: [Theme.photoTint, Theme.accent],
-                                                 startPoint: .topLeading, endPoint: .bottomTrailing))
-                    )
                 }
 
                 // ===== Leftovers: food already made, not promised elsewhere
@@ -371,8 +359,8 @@ struct FoodSearchView: View {
 
                 // ===== Smaller fallbacks
                 Section {
-                    Button { showScanner = true } label: {
-                        Label("Scan Barcode", systemImage: "barcode.viewfinder")
+                    Button { showRecipeLink = true } label: {
+                        Label("Recipe from a Link", systemImage: "link")
                     }
                     Button { searchActive = true } label: {
                         Label("Search the Database", systemImage: "magnifyingglass")
@@ -583,29 +571,17 @@ struct FoodSearchView: View {
 
     /// Shared look for the two headline buttons so describing and shooting
     /// a meal carry equal weight.
-    private func headlineLabel(icon: String, title: String, subtitle: String,
-                               busy: Bool = false) -> some View {
-        HStack(spacing: 14) {
+    private func quickTile(icon: String, title: String) -> some View {
+        VStack(spacing: 4) {
             Image(systemName: icon)
-                .font(.title2.bold())
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title)
-                    .font(.title3.bold())
-                Text(subtitle)
-                    .font(.caption)
-                    .opacity(0.9)
-            }
-            Spacer()
-            if busy {
-                ProgressView().tint(.white)
-            } else {
-                Image(systemName: "chevron.right")
-                    .font(.footnote.bold())
-                    .opacity(0.7)
-            }
+                .font(.title3.bold())
+            Text(title)
+                .font(.caption.bold())
+                .lineLimit(1)
         }
         .foregroundStyle(.white)
-        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
     }
 
     // MARK: Quick log (favorites + recents)
