@@ -816,13 +816,20 @@ struct CameraCaptureView: UIViewControllerRepresentable {
         picker.sourceType = Self.cameraAvailable ? .camera : .photoLibrary
         picker.mediaTypes = ["public.image"]
         picker.delegate = context.coordinator
+        context.coordinator.dismiss = context.environment.dismiss
         return picker
     }
-    func updateUIViewController(_ uiViewController: UIImagePickerController, context: Context) {}
+    func updateUIViewController(_ uiViewController: UIImagePickerController, context: Context) {
+        context.coordinator.dismiss = context.environment.dismiss
+    }
     func makeCoordinator() -> Coordinator { Coordinator(onCapture: onCapture) }
 
     final class Coordinator: NSObject, UINavigationControllerDelegate, UIImagePickerControllerDelegate {
         let onCapture: (UIImage) -> Void
+        /// Closes the sheet through SwiftUI, so the binding that presented it
+        /// goes back to false. Dismissing the picker directly left it stuck
+        /// at true, out of step with what's on screen.
+        var dismiss: DismissAction?
         private var delivered = false
         init(onCapture: @escaping (UIImage) -> Void) { self.onCapture = onCapture }
         func imagePickerController(_ picker: UIImagePickerController,
@@ -833,8 +840,12 @@ struct CameraCaptureView: UIViewControllerRepresentable {
             if let img = (info[.editedImage] ?? info[.originalImage]) as? UIImage {
                 onCapture(img)
             }
-            picker.dismiss(animated: true)
+            close(picker)
         }
-        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { picker.dismiss(animated: true) }
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { close(picker) }
+
+        private func close(_ picker: UIImagePickerController) {
+            if let dismiss { dismiss() } else { picker.dismiss(animated: true) }
+        }
     }
 }

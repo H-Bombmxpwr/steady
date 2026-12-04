@@ -8,12 +8,15 @@ struct DayDetailView: View {
     var plan: Plan
     var profile: UserProfile
 
-    /// Pages are offsets in days from `anchor`, ±10 years.
-    private let anchor: Date
-    private static let span = 3650
+    /// Only a week of pages exists at a time — `center` ±3 days — and the
+    /// window re-centers when a swipe reaches either end. The first version
+    /// laid out ±10 years of pages in a lazy stack; SwiftUI built all 7,301
+    /// of them (each creating its DayLog), pinning the CPU and running the
+    /// app out of memory the moment anything re-rendered the screen.
+    private static let reach = 3
 
-    @State private var offset: Int
-    @State private var position: ScrollPosition
+    @State private var date: Date
+    @State private var center: Date
     @State private var isSelecting = false
     @State private var showDatePicker = false
     @State private var pickedDate = Date()
@@ -21,20 +24,20 @@ struct DayDetailView: View {
     init(plan: Plan, profile: UserProfile, date: Date) {
         self.plan = plan
         self.profile = profile
-        let cal = Calendar.current
-        let today = cal.startOfDay(for: Date())
-        anchor = today
-        let start = cal.dateComponents([.day], from: today, to: cal.startOfDay(for: date)).day ?? 0
-        let clamped = min(max(start, -Self.span), Self.span)
-        _offset = State(initialValue: clamped)
-        _position = State(initialValue: ScrollPosition(id: clamped))
+        let start = Calendar.current.startOfDay(for: date)
+        _date = State(initialValue: start)
+        _center = State(initialValue: start)
     }
 
-    private func date(at offset: Int) -> Date {
-        Calendar.current.date(byAdding: .day, value: offset, to: anchor) ?? anchor
+    private var pages: [Date] {
+        (-Self.reach...Self.reach).compactMap {
+            Calendar.current.date(byAdding: .day, value: $0, to: center)
+        }
     }
 
-    private var date: Date { date(at: offset) }
+    private func distance(_ a: Date, _ b: Date) -> Int {
+        Calendar.current.dateComponents([.day], from: a, to: b).day ?? 0
+    }
 
     private var title: String {
         let cal = Calendar.current
@@ -44,18 +47,18 @@ struct DayDetailView: View {
         return date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
     }
 
-    private func go(to target: Date, animated: Bool = true) {
-        let cal = Calendar.current
-        let days = cal.dateComponents([.day], from: anchor, to: cal.startOfDay(for: target)).day ?? 0
-        let clamped = min(max(days, -Self.span), Self.span)
-        guard clamped != offset else { return }
+    private func go(to target: Date) {
+        let day = Calendar.current.startOfDay(for: target)
+        guard day != date else { return }
         Haptics.selection()
-        if animated {
-            withAnimation(.easeInOut(duration: 0.25)) { position.scrollTo(id: clamped) }
+        if abs(distance(center, day)) < Self.reach {
+            withAnimation(.easeInOut(duration: 0.25)) { date = day }
         } else {
-            position.scrollTo(id: clamped)
+            // Out of the window: rebuild it around the target, no slide
+            // through the days in between.
+            center = day
+            date = day
         }
-        offset = clamped
     }
 
     var body: some View {
@@ -64,28 +67,24 @@ struct DayDetailView: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
 
-            ScrollView(.horizontal) {
-                LazyHStack(spacing: 0) {
-                    ForEach(-Self.span...Self.span, id: \.self) { i in
-                        DayPage(plan: plan, profile: profile, date: date(at: i),
-                                isSelecting: $isSelecting)
-                            .containerRelativeFrame([.horizontal, .vertical])
-                            .id(i)
-                    }
+            TabView(selection: $date) {
+                ForEach(pages, id: \.self) { d in
+                    DayPage(plan: plan, profile: profile, date: d, isSelecting: $isSelecting)
+                        .tag(d)
                 }
-                .scrollTargetLayout()
             }
-            .scrollTargetBehavior(.paging)
-            .scrollIndicators(.hidden)
-            .scrollPosition($position)
-            .onScrollTargetVisibilityChange(idType: Int.self, threshold: 0.6) { visible in
-                if let i = visible.first, i != offset { offset = i }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .onChange(of: date) { _, new in
+                isSelecting = false
+                // Reached the end of the window: re-center so there's always
+                // a day to swipe to. The selected day keeps its tag, so the
+                // page on screen doesn't move.
+                if abs(distance(center, new)) >= Self.reach { center = new }
             }
         }
         .brandBackground()
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: offset) { _, _ in isSelecting = false }
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if isSelecting {
@@ -126,7 +125,7 @@ struct DayDetailView: View {
                         ToolbarItem(placement: .confirmationAction) {
                             Button("Go") {
                                 showDatePicker = false
-                                go(to: pickedDate, animated: false)
+                                go(to: pickedDate)
                             }
                         }
                     }

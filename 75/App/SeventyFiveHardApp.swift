@@ -400,6 +400,7 @@ struct RootRouterView: View {
                 }
                 .task {
                     if plan.removeSetupPlaceholderWorkouts() > 0 { try? context.save() }
+                    plan.removeBlankDays()
                     if !plan.presets.contains(where: \.isRestDay) {
                         plan.ensureRestDayPreset()
                         try? context.save()
