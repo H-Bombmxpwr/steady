@@ -131,4 +131,49 @@ final class FoodSearchTests: XCTestCase {
         XCTAssertEqual(FoodSearch.offStrictQuery(" ,. "), "")
         XCTAssertEqual(FoodSearch.offAnyWordQuery(""), "")
     }
+
+    // MARK: USDA FoodData Central
+
+    private let fdcJSON = """
+    {"foods":[
+     {"description":"Hot dog, beef","dataType":"Survey (FNDDS)",
+      "foodMeasures":[{"disseminationText":"Quantity not specified","gramWeight":57},
+                      {"disseminationText":"1 regular","gramWeight":57}],
+      "foodNutrients":[{"nutrientNumber":"208","value":310},{"nutrientNumber":"203","value":11.7},
+                       {"nutrientNumber":"204","value":28},{"nutrientNumber":"205","value":2.89},
+                       {"nutrientNumber":"307","value":828},{"nutrientNumber":"606","value":11.4}]},
+     {"description":"HOT DOG","dataType":"Branded","brandName":"BROOKLYN",
+      "servingSize":57,"servingSizeUnit":"g","householdServingFullText":"1 HOT DOG",
+      "foodNutrients":[{"nutrientNumber":"208","value":211},{"nutrientNumber":"204","value":14}]},
+     {"description":"Water","dataType":"Foundation","foodNutrients":[]}
+    ]}
+    """
+
+    func testUSDAFoodsDecode() throws {
+        let items = FoodDataCentral.foods(from: Data(fdcJSON.utf8))
+        XCTAssertEqual(items.count, 2, "foods without calories are dropped")
+
+        let generic = items[0]
+        XCTAssertEqual(generic.n, "Hot dog, beef")
+        XCTAssertEqual(generic.c, 310)
+        XCTAssertEqual(generic.p, 11.7)
+        XCTAssertEqual(generic.pd, "1 regular", "skips 'Quantity not specified'")
+        XCTAssertEqual(generic.pg, 57)
+        XCTAssertEqual(generic.micro?.sodiumMg, 828, "USDA minerals are already mg")
+        XCTAssertEqual(generic.src, "usda")
+
+        let branded = items[1]
+        XCTAssertEqual(branded.n, "HOT DOG — BROOKLYN")
+        XCTAssertEqual(branded.pd, "1 hot dog")
+        XCTAssertEqual(branded.pg, 57)
+        XCTAssertTrue(branded.pu ?? false, "no protein value → flagged unknown")
+    }
+
+    func testMergeDedupesAndRanksBothSources() {
+        func item(_ n: String) -> FoodItem { FoodItem(n: n, c: 100, p: 1, f: 1, cb: 1, pd: nil, pg: nil) }
+        let merged = FoodSearchService.merge([item("Hot sauce"), item("Beef Franks")],
+                                             [item("beef franks"), item("Hot dog, beef")],
+                                             query: "beef hot dog")
+        XCTAssertEqual(merged.map(\.n), ["beef franks", "Hot dog, beef", "Hot sauce"], "one entry per name; leading word wins")
+    }
 }

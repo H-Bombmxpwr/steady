@@ -51,6 +51,8 @@ struct FoodItem: Codable, Identifiable, Hashable {
     /// The full panel per 100 g when it came from a log rather than a
     /// database — kept whole instead of squeezed through `Micro`.
     var fx: NutritionFacts? = nil
+    /// Where a search result came from ("usda"); nil means Open Food Facts.
+    var src: String? = nil
 
     /// Extended nutrients per 100 g, when the source knows them.
     struct Micro: Codable, Hashable {

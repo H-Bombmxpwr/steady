@@ -398,7 +398,7 @@ struct FoodSearchView: View {
                     SectionHeader(icon: "tray.full.fill", title: "Other ways to log")
                 } footer: {
                     Text("""
-                    Search covers ~3M crowd-sourced products (Open Food Facts). No internet? Custom Food takes manual numbers.
+                    Search covers ~3M crowd-sourced products (Open Food Facts) plus USDA FoodData Central — generic foods with household servings, US brands and classic fast food. No internet? Custom Food takes manual numbers.
 
                     Food colors are calorie density, Noom-style: 🟢 green = under 1 cal per gram (eat freely) · 🟠 orange = 1–2.4 (moderate) · 🔴 red = over 2.4 (calorie-dense — small portions add up fast).
                     """)
@@ -492,7 +492,7 @@ struct FoodSearchView: View {
         }
         .onAppear { loadQuickFoods() }
         .sheet(item: $portionItem) { item in
-            PortionSheet(item: item, source: "off", mealLabel: meal.label) { log in
+            PortionSheet(item: item, source: item.src ?? "off", mealLabel: meal.label) { log in
                 addAndStay(log)
             }
         }
@@ -815,7 +815,7 @@ struct FoodSearchView: View {
                 guard !Task.isCancelled else { return }
             }
             do {
-                let items = try await OpenFoodFacts.search(q)
+                let items = try await FoodSearchService.search(q)
                 guard !Task.isCancelled else { return }
                 results = items
             } catch {
