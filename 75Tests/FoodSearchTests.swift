@@ -176,4 +176,12 @@ final class FoodSearchTests: XCTestCase {
                                              query: "beef hot dog")
         XCTAssertEqual(merged.map(\.n), ["beef franks", "Hot dog, beef", "Hot sauce"], "one entry per name; leading word wins")
     }
+
+    func testLoadMoreAppendsWithoutReshuffling() {
+        func item(_ n: String) -> FoodItem { FoodItem(n: n, c: 100, p: 1, f: 1, cb: 1, pd: nil, pg: nil) }
+        let shown = [item("Chicken breast"), item("Chicken thigh")]
+        let next = [item("Chicken Breast"), item("Chicken wings"), item("Chicken")]
+        XCTAssertEqual(FoodSearchService.append(next, to: shown).map(\.n),
+                       ["Chicken breast", "Chicken thigh", "Chicken wings", "Chicken"])
+    }
 }

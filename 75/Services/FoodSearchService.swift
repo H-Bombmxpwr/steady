@@ -3,12 +3,16 @@ import Foundation
 /// Online food search: Open Food Facts and USDA FoodData Central queried
 /// together, merged, and ranked as one list by `FoodSearch`.
 enum FoodSearchService {
-    /// Results for what was typed. Throws only when Open Food Facts failed
-    /// and USDA had nothing either — one source down is not an error.
-    static func search(_ query: String) async throws -> [FoodItem] {
-        async let usda = FoodDataCentral.search(query)
+    static let offPageSize = 40
+    static let usdaPageSize = 25
+
+    /// One page of results for what was typed (pages count from 1). Throws
+    /// only when Open Food Facts failed and USDA had nothing either — one
+    /// source down is not an error.
+    static func search(_ query: String, page: Int = 1) async throws -> [FoodItem] {
+        async let usda = FoodDataCentral.search(query, page: page, pageSize: usdaPageSize)
         let off: Result<[FoodItem], Error>
-        do { off = .success(try await OpenFoodFacts.search(query)) }
+        do { off = .success(try await OpenFoodFacts.search(query, page: page, limit: offPageSize)) }
         catch { off = .failure(error) }
         let fdc = await usda
         try Task.checkCancellation()
@@ -21,6 +25,14 @@ enum FoodSearchService {
         case .success(let items):
             return merge(items, fdc, query: query)
         }
+    }
+
+    /// A later page tacked onto what's already showing: the rows on screen
+    /// keep their order, new foods (ranked among themselves) go after, and
+    /// names already listed are skipped.
+    static func append(_ next: [FoodItem], to shown: [FoodItem]) -> [FoodItem] {
+        var seen = Set(shown.map { $0.n.lowercased() })
+        return shown + next.filter { seen.insert($0.n.lowercased()).inserted }
     }
 
     /// Both lists interleaved (so ties don't always favour one source),

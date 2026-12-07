@@ -259,24 +259,26 @@ enum OpenFoodFacts {
     /// US endpoint (better US coverage, but 503s about every other request)
     /// is the fallback. Only if both fail does anything surface. Empty
     /// results aren't cached, so a dry spell doesn't stick for the session.
-    static func search(_ query: String, limit: Int = 25) async throws -> [FoodItem] {
-        if let cached = cacheLock.withLock({ cache[query] }) { return cached }
-        return try await fetchAndCache(query, limit: limit)
+    /// `page` counts from 1; each page is `limit` products.
+    static func search(_ query: String, page: Int = 1, limit: Int = 40) async throws -> [FoodItem] {
+        let key = "\(query)#\(page)#\(limit)"
+        if let cached = cacheLock.withLock({ cache[key] }) { return cached }
+        return try await fetchAndCache(query, page: page, limit: limit, key: key)
     }
 
-    private static func fetchAndCache(_ query: String, limit: Int) async throws -> [FoodItem] {
+    private static func fetchAndCache(_ query: String, page: Int, limit: Int, key: String) async throws -> [FoodItem] {
         var lastError: Error = OFFError.unreachable
         let attempts: [(Int) async throws -> [SearchProduct]] = [
-            { try await widenedSearch(query, limit: $0) },
-            { try await classicSearch(query, limit: $0) },
-            { try await widenedSearch(query, limit: $0) }
+            { try await widenedSearch(query, page: page, limit: $0) },
+            { try await classicSearch(query, page: page, limit: $0) },
+            { try await widenedSearch(query, page: page, limit: $0) }
         ]
         for (i, attempt) in attempts.enumerated() {
             try Task.checkCancellation()
             if i == 2 { try await Task.sleep(nanoseconds: 1_000_000_000) }
             do {
                 let items = rank(build(try await attempt(limit)), for: query)
-                if !items.isEmpty { cacheLock.withLock { cache[query] = items } }
+                if !items.isEmpty { cacheLock.withLock { cache[key] = items } }
                 return items
             } catch {
                 if Task.isCancelled { throw CancellationError() }
@@ -341,7 +343,7 @@ enum OpenFoodFacts {
 
     /// The classic search, on the US subdomain: US-market products with
     /// English names (the world index surfaces mostly European entries).
-    private static func classicSearch(_ query: String, limit: Int) async throws -> [SearchProduct] {
+    private static func classicSearch(_ query: String, page: Int, limit: Int) async throws -> [SearchProduct] {
         var comps = URLComponents(string: "https://us.openfoodfacts.org/cgi/search.pl")!
         comps.queryItems = [
             URLQueryItem(name: "search_terms", value: query),
@@ -350,6 +352,7 @@ enum OpenFoodFacts {
             URLQueryItem(name: "json", value: "1"),
             URLQueryItem(name: "sort_by", value: "unique_scans_n"),
             URLQueryItem(name: "page_size", value: "\(limit)"),
+            URLQueryItem(name: "page", value: "\(page)"),
             URLQueryItem(name: "fields", value: nutrimentFields)
         ]
         struct Response: Codable { let products: [SearchProduct]? }
@@ -361,23 +364,26 @@ enum OpenFoodFacts {
     /// comes back thin, an any-word search tops it up, so "hebrew national
     /// hot dog" still finds Hebrew National Beef Franks. Ranking sorts the
     /// mix out afterwards.
-    private static func widenedSearch(_ query: String, limit: Int) async throws -> [SearchProduct] {
+    /// Paging stays stateless: once the strict pages run dry, later pages
+    /// are any-word pages.
+    private static func widenedSearch(_ query: String, page: Int, limit: Int) async throws -> [SearchProduct] {
         let strict = FoodSearch.offStrictQuery(query)
-        guard !strict.isEmpty else { return try await searchService(query, limit: limit) }
-        let hits = try await searchService(strict, limit: limit)
+        guard !strict.isEmpty else { return try await searchService(query, page: page, limit: limit) }
+        let hits = try await searchService(strict, page: page, limit: limit)
         guard hits.count < limit / 2 else { return hits }
-        let anyWord = (try? await searchService(FoodSearch.offAnyWordQuery(query), limit: limit)) ?? []
+        let anyWord = (try? await searchService(FoodSearch.offAnyWordQuery(query), page: page, limit: limit)) ?? []
         return hits + anyWord
     }
 
     /// OFF's newer search service ("search-a-licious"). Takes its query
     /// language: OR, parentheses, quoted phrases, trailing * wildcards.
-    private static func searchService(_ query: String, limit: Int) async throws -> [SearchProduct] {
+    private static func searchService(_ query: String, page: Int, limit: Int) async throws -> [SearchProduct] {
         var comps = URLComponents(string: "https://search.openfoodfacts.org/search")!
         comps.queryItems = [
             URLQueryItem(name: "q", value: query),
             URLQueryItem(name: "langs", value: "en"),
-            URLQueryItem(name: "page_size", value: "\(limit * 2)"),
+            URLQueryItem(name: "page_size", value: "\(limit)"),
+            URLQueryItem(name: "page", value: "\(page)"),
             URLQueryItem(name: "fields", value: nutrimentFields)
         ]
         struct Response: Codable { let hits: [SearchProduct]? }

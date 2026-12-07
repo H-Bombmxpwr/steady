@@ -35,6 +35,11 @@ struct FoodSearchView: View {
     @State private var searchFailed = false
     @State private var searchErrorText = ""
     @State private var searchTask: Task<Void, Never>?
+    /// Online results paging: the last page fetched, and whether another
+    /// is worth asking for.
+    @State private var resultsPage = 1
+    @State private var canLoadMore = false
+    @State private var loadingMore = false
     @State private var portionItem: FoodItem?
     @State private var showScanner = false
     @State private var showDescribe = false
@@ -447,6 +452,20 @@ struct FoodSearchView: View {
                             }
                         }
                     }
+                    if canLoadMore && !results.isEmpty {
+                        Button {
+                            loadMore()
+                        } label: {
+                            HStack {
+                                Label("Load more results", systemImage: "arrow.down.circle")
+                                if loadingMore {
+                                    Spacer()
+                                    ProgressView()
+                                }
+                            }
+                        }
+                        .disabled(loadingMore)
+                    }
                     if query.count >= 3 {
                         Button {
                             customRequest = CustomFoodRequest(name: query, autoEstimate: true)
@@ -802,6 +821,9 @@ struct FoodSearchView: View {
     private func runSearch(immediately: Bool = false) {
         searchTask?.cancel()
         searchFailed = false
+        resultsPage = 1
+        canLoadMore = false
+        loadingMore = false
         guard query.count >= 3 else {
             results = []
             searching = false
@@ -818,6 +840,7 @@ struct FoodSearchView: View {
                 let items = try await FoodSearchService.search(q)
                 guard !Task.isCancelled else { return }
                 results = items
+                canLoadMore = !items.isEmpty
             } catch {
                 guard !Task.isCancelled else { return }
                 results = []
@@ -825,6 +848,24 @@ struct FoodSearchView: View {
                 searchErrorText = error.localizedDescription
             }
             searching = false
+        }
+    }
+
+    /// The next page from both sources, added under what's showing — rows
+    /// already on screen don't move.
+    private func loadMore() {
+        guard !loadingMore, canLoadMore else { return }
+        loadingMore = true
+        let q = query
+        let next = resultsPage + 1
+        searchTask = Task {
+            let page = (try? await FoodSearchService.search(q, page: next)) ?? []
+            guard !Task.isCancelled, q == query else { return }
+            let combined = FoodSearchService.append(page, to: results)
+            canLoadMore = combined.count > results.count
+            results = combined
+            resultsPage = next
+            loadingMore = false
         }
     }
 
