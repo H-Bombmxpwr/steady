@@ -1,0 +1,240 @@
+import Foundation
+
+/// One way of matching and ranking food names against what was typed, shared
+/// by every source: online results (Open Food Facts, USDA) and your own
+/// foods, favorites and recents.
+///
+/// - Punctuation and apostrophes don't matter ("Hebrew National, hot dog",
+///   "dave's" == "daves").
+/// - Common synonyms match ("hot dog" finds franks / frankfurters / wieners).
+/// - Plurals, word prefixes ("chick") and one-letter typos ("chiken") match.
+/// - Ranking: names matching every word first, then partial matches, then
+///   shorter, more specific names.
+enum FoodSearch {
+
+    // MARK: Normalising
+
+    /// Lowercased, accent-free words. Apostrophes join ("dave's" → "daves");
+    /// every other non-alphanumeric character splits.
+    static func words(_ text: String) -> [String] {
+        let folded = text
+            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .init(identifier: "en_US"))
+            .replacingOccurrences(of: "'", with: "")
+            .replacingOccurrences(of: "\u{2019}", with: "")
+            .replacingOccurrences(of: "\u{2018}", with: "")
+        return folded
+            .split(whereSeparator: { !($0.isLetter || $0.isNumber) })
+            .map(String.init)
+    }
+
+    /// Words that carry no meaning in a food query ("mac and cheese" vs
+    /// "Macaroni & Cheese"). Ignored unless the query is nothing but these.
+    static let stopWords: Set<String> = ["a", "an", "the", "and", "with", "of", "in", "n", "w"]
+
+    /// Groups of names for the same food. Entries may be phrases.
+    static let synonymGroups: [[String]] = [
+        ["hot dog", "hotdog", "frank", "frankfurter", "wiener", "weiner"],
+        ["fries", "french fries", "frites"],
+        ["soda", "pop", "soft drink"],
+        ["yogurt", "yoghurt", "yogourt"],
+        ["donut", "doughnut"],
+        ["burger", "hamburger"],
+        ["ketchup", "catsup"],
+        ["chickpea", "garbanzo"],
+        ["shrimp", "prawn"],
+        ["cilantro", "coriander"],
+        ["eggplant", "aubergine"],
+        ["zucchini", "courgette"],
+        ["mac and cheese", "macaroni and cheese", "mac n cheese", "mac cheese"],
+        ["oatmeal", "porridge"],
+        ["pb", "peanut butter"],
+        ["sub", "hoagie"],
+        ["jello", "gelatin"],
+        ["popsicle", "ice pop"],
+        ["coke", "cola"],
+        ["omelet", "omelette"],
+        ["bbq", "barbecue", "barbeque"],
+    ]
+
+    /// Synonym groups as word lists, stop words removed.
+    private static let synonymPhrases: [[[String]]] = synonymGroups.map { group in
+        group.map { content(words($0)) }
+    }
+
+    private static func content(_ ws: [String]) -> [String] {
+        let kept = ws.filter { !stopWords.contains($0) }
+        return kept.isEmpty ? ws : kept
+    }
+
+    // MARK: Words
+
+    /// A word without its plural ending: berries → berry, tomatoes → tomato,
+    /// peaches → peach, franks → frank. Good enough to compare two words.
+    static func singular(_ w: String) -> String {
+        guard w.count > 3 else { return w }
+        if w.hasSuffix("ies"), w.count > 4 { return String(w.dropLast(3)) + "y" }
+        for suffix in ["oes", "ches", "shes", "xes", "sses"] where w.hasSuffix(suffix) {
+            return String(w.dropLast(2))
+        }
+        if w.hasSuffix("s"), !w.hasSuffix("ss"), !w.hasSuffix("us") { return String(w.dropLast()) }
+        return w
+    }
+
+    /// How one typed word matches one word of a name — nil when it doesn't.
+    /// Lower is better: 0 exact or plural, 1 prefix, 2 typo.
+    /// `strict` (synonyms nobody typed) allows only exact or plural, so
+    /// "soda" → "pop" doesn't drag in popcorn.
+    static func wordMatch(_ q: String, _ w: String, strict: Bool = false) -> Int? {
+        if q == w || singular(q) == singular(w) { return 0 }
+        if strict { return nil }
+        if q.count >= 3, w.hasPrefix(q) { return 1 }
+        if q.count >= 5, w.count >= 5, withinOneEdit(q, w) { return 2 }
+        return nil
+    }
+
+    /// True when one insert, delete or substitution turns `a` into `b`.
+    static func withinOneEdit(_ a: String, _ b: String) -> Bool {
+        let a = Array(a), b = Array(b)
+        guard abs(a.count - b.count) <= 1 else { return false }
+        var i = 0, j = 0, edits = 0
+        while i < a.count && j < b.count {
+            if a[i] == b[j] { i += 1; j += 1; continue }
+            edits += 1
+            if edits > 1 { return false }
+            if a.count > b.count { i += 1 }
+            else if a.count < b.count { j += 1 }
+            else { i += 1; j += 1 }
+        }
+        edits += (a.count - i) + (b.count - j)
+        return edits <= 1
+    }
+
+    // MARK: Queries
+
+    /// One thing the name has to contain: a typed word, or a synonym group
+    /// standing in for the words it replaced (each alternative a phrase).
+    struct Term: Equatable {
+        let typed: [String]
+        let alternatives: [[String]]
+    }
+
+    struct Query: Equatable {
+        let terms: [Term]
+        var isEmpty: Bool { terms.isEmpty }
+    }
+
+    /// Splits what was typed into terms, folding known synonyms in.
+    static func query(_ text: String) -> Query {
+        let ws = content(words(text))
+        var terms: [Term] = []
+        var i = 0
+        outer: while i < ws.count {
+            // Longest synonym phrase starting here wins.
+            for len in stride(from: min(3, ws.count - i), through: 1, by: -1) {
+                let slice = Array(ws[i..<(i + len)])
+                for group in synonymPhrases
+                where group.contains(where: { $0.count == len && zip($0, slice).allSatisfy { singular($0) == singular($1) } }) {
+                    terms.append(Term(typed: slice, alternatives: group))
+                    i += len
+                    continue outer
+                }
+            }
+            terms.append(Term(typed: [ws[i]], alternatives: [[ws[i]]]))
+            i += 1
+        }
+        return Query(terms: terms)
+    }
+
+    // MARK: Matching
+
+    struct Match: Comparable {
+        let matched: Int       // terms found in the name
+        let total: Int         // terms in the query
+        let penalty: Int       // sum of word-match quality (lower = closer)
+        let leads: Bool        // the name starts with the first term
+        let extra: Int         // name words no term accounted for
+
+        var all: Bool { total > 0 && matched == total }
+
+        static func < (l: Match, r: Match) -> Bool {
+            if l.all != r.all { return l.all }
+            if l.matched != r.matched { return l.matched > r.matched }
+            if l.penalty != r.penalty { return l.penalty < r.penalty }
+            if l.leads != r.leads { return l.leads }
+            return l.extra < r.extra
+        }
+    }
+
+    static func match(_ q: Query, name: String) -> Match {
+        let nameWords = content(words(name))
+        var used = Set<Int>()
+        var matched = 0, penalty = 0
+        var leads = false
+        for (t, term) in q.terms.enumerated() {
+            var best: (score: Int, positions: [Int])?
+            for alt in term.alternatives {
+                if let hit = find(alt, in: nameWords, strict: alt != term.typed), best == nil || hit.score < best!.score {
+                    best = hit
+                }
+            }
+            guard let best else { continue }
+            matched += 1
+            penalty += best.score
+            used.formUnion(best.positions)
+            if t == 0, best.positions.first == 0 { leads = true }
+        }
+        return Match(matched: matched, total: q.terms.count, penalty: penalty,
+                     leads: leads, extra: max(0, nameWords.count - used.count))
+    }
+
+    /// Where a phrase sits among a name's words, and how closely it matched.
+    private static func find(_ phrase: [String], in name: [String],
+                             strict: Bool) -> (score: Int, positions: [Int])? {
+        guard !phrase.isEmpty, phrase.count <= name.count else { return nil }
+        var best: (score: Int, positions: [Int])?
+        for start in 0...(name.count - phrase.count) {
+            var score = 0
+            var ok = true
+            for (k, q) in phrase.enumerated() {
+                guard let s = wordMatch(q, name[start + k], strict: strict) else { ok = false; break }
+                score += s
+            }
+            if ok, best == nil || score < best!.score {
+                best = (score, Array(start..<(start + phrase.count)))
+                if score == 0 { break }
+            }
+        }
+        return best
+    }
+
+    static func matchesAll(_ name: String, query text: String) -> Bool {
+        let q = query(text)
+        return !q.isEmpty && match(q, name: name).all
+    }
+
+    // MARK: Ranking
+
+    /// Items best-first for what was typed. Ties keep the source's order
+    /// (popularity, for Open Food Facts). With `requireAll`, items that miss
+    /// any term are dropped; otherwise they trail, partial matches first.
+    static func rank<T>(_ items: [T], query text: String, requireAll: Bool = false,
+                        name: (T) -> String) -> [T] {
+        let q = query(text)
+        guard !q.isEmpty else { return items }
+        return items.enumerated()
+            .map { (index: $0.offset, item: $0.element, match: match(q, name: name($0.element))) }
+            .filter { !requireAll || $0.match.all }
+            .sorted { l, r in
+                if l.match != r.match { return l.match < r.match }
+                return l.index < r.index
+            }
+            .map(\.item)
+    }
+
+    /// How many items match every term — "is this search thin?"
+    static func fullMatchCount<T>(_ items: [T], query text: String, name: (T) -> String) -> Int {
+        let q = query(text)
+        guard !q.isEmpty else { return 0 }
+        return items.reduce(0) { $0 + (match(q, name: name($1)).all ? 1 : 0) }
+    }
+}

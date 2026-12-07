@@ -391,30 +391,8 @@ enum OpenFoodFacts {
     }
 
     /// OFF orders by scan popularity, not text relevance, so results are
-    /// re-ranked here (exact word > prefix > substring; popularity tiebreak).
+    /// re-ranked by `FoodSearch`; popularity breaks ties.
     private static func rank(_ items: [FoodItem], for query: String) -> [FoodItem] {
-        // Re-rank by how well the name matches the query; OFF's popularity
-        // order breaks ties.
-        let tokens = query.lowercased()
-            .split(separator: " ")
-            .map(String.init)
-            .filter { !$0.isEmpty }
-        let scored = items.enumerated().map { index, item in
-            var score = index * 10
-            let name = item.n.lowercased()
-            let words = name.split(whereSeparator: { !$0.isLetter }).map(String.init)
-            for token in tokens {
-                if words.contains(token) || words.contains(token + "s") || words.contains(token + "es") {
-                    score -= 10_000
-                } else if words.contains(where: { $0.hasPrefix(token) }) {
-                    score -= 4_000
-                } else if name.contains(token) {
-                    score -= 1_000
-                }
-            }
-            score += min(name.count, 120)
-            return (item, score)
-        }
-        return scored.sorted { $0.1 < $1.1 }.map(\.0)
+        FoodSearch.rank(items, query: query, name: \.n)
     }
 }

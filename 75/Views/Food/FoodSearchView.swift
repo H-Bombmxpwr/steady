@@ -682,19 +682,12 @@ struct FoodSearchView: View {
         historyFoods = distinct
     }
 
-    /// Foods from your own log matching what's typed, best first: names
-    /// starting with the query, then containing every word of it.
+    /// Foods from your own log (favorites, recents, custom foods) matching
+    /// every word of what's typed, best first — same matching as search.
     private var localMatches: [FoodLog] {
-        let q = query.lowercased().trimmingCharacters(in: .whitespaces)
+        let q = query.trimmingCharacters(in: .whitespaces)
         guard q.count >= 2 else { return [] }
-        let tokens = q.split(separator: " ").map(String.init)
-        let hits = historyFoods.filter { f in
-            let name = f.name.lowercased()
-            return tokens.allSatisfy { name.contains($0) }
-        }
-        let starts = hits.filter { $0.name.lowercased().hasPrefix(q) }
-        let rest = hits.filter { !$0.name.lowercased().hasPrefix(q) }
-        return Array((starts + rest).prefix(6))
+        return Array(FoodSearch.rank(historyFoods, query: q, requireAll: true, name: \.name).prefix(6))
     }
 
     /// One food from your log: tap the name to pick an amount, ⊕ to log the
