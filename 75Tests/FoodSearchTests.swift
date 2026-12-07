@@ -99,4 +99,36 @@ final class FoodSearchTests: XCTestCase {
     func testEmptyQueryLeavesOrderAlone() {
         XCTAssertEqual(FoodSearch.rank(["b", "a"], query: "  ") { $0 }, ["b", "a"])
     }
+
+    // MARK: Open Food Facts queries
+
+    func testPluralForms() {
+        XCTAssertEqual(FoodSearch.plural("berry"), "berries")
+        XCTAssertEqual(FoodSearch.plural("day"), "days")
+        XCTAssertEqual(FoodSearch.plural("peach"), "peaches")
+        XCTAssertEqual(FoodSearch.plural("tomato"), "tomatoes")
+        XCTAssertEqual(FoodSearch.plural("frank"), "franks")
+    }
+
+    func testStrictQueryRequiresEveryTermWithSynonyms() {
+        XCTAssertEqual(FoodSearch.offStrictQuery("Hebrew National, hot dog"),
+                       "(hebrew OR hebrews) (national OR nationals) " +
+                       "(\"hot dog\" OR hotdog OR hotdogs OR frank OR franks OR frankfurter OR frankfurters OR wiener OR wieners OR weiner OR weiners)")
+    }
+
+    func testLastWordGetsAWildcard() {
+        XCTAssertEqual(FoodSearch.offStrictQuery("grilled chick"),
+                       "(grilled OR grilleds) (chick OR chicks OR chick*)")
+        XCTAssertEqual(FoodSearch.offStrictQuery("dave's"), "(daves OR dave OR daves*)")
+    }
+
+    func testAnyWordQueryOrsEverything() {
+        XCTAssertEqual(FoodSearch.offAnyWordQuery("chicken breast"),
+                       "(chicken OR chickens OR breast OR breasts OR breast*)")
+    }
+
+    func testQueriesAreEmptyForNothingSearchable() {
+        XCTAssertEqual(FoodSearch.offStrictQuery(" ,. "), "")
+        XCTAssertEqual(FoodSearch.offAnyWordQuery(""), "")
+    }
 }

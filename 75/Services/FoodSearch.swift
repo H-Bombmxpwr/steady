@@ -212,6 +212,56 @@ enum FoodSearch {
         return !q.isEmpty && match(q, name: name).all
     }
 
+    // MARK: Open Food Facts queries
+
+    /// A word's plural, for widening a search ("berry" → "berries").
+    static func plural(_ w: String) -> String {
+        if w.hasSuffix("y"), let before = w.dropLast().last, !"aeiou".contains(before) {
+            return String(w.dropLast()) + "ies"
+        }
+        if ["ch", "sh", "x", "s", "o"].contains(where: { w.hasSuffix($0) }) { return w + "es" }
+        return w + "s"
+    }
+
+    /// One alternative as OFF's query language wants it: phrases quoted.
+    private static func offPhrase(_ ws: [String]) -> String {
+        ws.count == 1 ? ws[0] : "\"\(ws.joined(separator: " "))\""
+    }
+
+    /// Every spelling a term could appear under: each alternative plus its
+    /// singular and plural, and — for the last word, likely still being
+    /// typed — a prefix wildcard.
+    private static func offAlternatives(_ term: Term, isLast: Bool) -> [String] {
+        var out: [String] = []
+        func add(_ s: String) { if !out.contains(s) { out.append(s) } }
+        for alt in term.alternatives {
+            if alt.count == 1 {
+                let w = alt[0], one = singular(w)
+                add(w); add(one); add(plural(one))
+            } else {
+                add(offPhrase(alt))
+            }
+        }
+        if isLast, term.typed.count == 1, term.typed[0].count >= 3 { add(term.typed[0] + "*") }
+        return out
+    }
+
+    /// Every term required: "(hebrew OR hebrews) ("hot dog" OR frank OR franks …)".
+    /// Empty when nothing searchable was typed.
+    static func offStrictQuery(_ text: String) -> String {
+        let terms = query(text).terms
+        return terms.enumerated().map { i, term in
+            "(" + offAlternatives(term, isLast: i == terms.count - 1).joined(separator: " OR ") + ")"
+        }.joined(separator: " ")
+    }
+
+    /// Any term will do — the fallback when the strict search comes back thin.
+    static func offAnyWordQuery(_ text: String) -> String {
+        let terms = query(text).terms
+        let all = terms.enumerated().flatMap { i, term in offAlternatives(term, isLast: i == terms.count - 1) }
+        return all.isEmpty ? "" : "(" + all.joined(separator: " OR ") + ")"
+    }
+
     // MARK: Ranking
 
     /// Items best-first for what was typed. Ties keep the source's order

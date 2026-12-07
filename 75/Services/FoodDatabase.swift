@@ -265,9 +265,9 @@ enum OpenFoodFacts {
     private static func fetchAndCache(_ query: String, limit: Int) async throws -> [FoodItem] {
         var lastError: Error = OFFError.unreachable
         let attempts: [(Int) async throws -> [SearchProduct]] = [
-            { try await searchService(query, limit: $0) },
+            { try await widenedSearch(query, limit: $0) },
             { try await classicSearch(query, limit: $0) },
-            { try await searchService(query, limit: $0) }
+            { try await widenedSearch(query, limit: $0) }
         ]
         for (i, attempt) in attempts.enumerated() {
             try Task.checkCancellation()
@@ -354,7 +354,22 @@ enum OpenFoodFacts {
         return try JSONDecoder().decode(Response.self, from: try await get(comps.url!)).products ?? []
     }
 
-    /// OFF's newer search service ("search-a-licious").
+    /// The search service with synonyms and plurals folded in: every word
+    /// required first ("(hot OR hots) ("hot dog" OR franks …)"); when that
+    /// comes back thin, an any-word search tops it up, so "hebrew national
+    /// hot dog" still finds Hebrew National Beef Franks. Ranking sorts the
+    /// mix out afterwards.
+    private static func widenedSearch(_ query: String, limit: Int) async throws -> [SearchProduct] {
+        let strict = FoodSearch.offStrictQuery(query)
+        guard !strict.isEmpty else { return try await searchService(query, limit: limit) }
+        let hits = try await searchService(strict, limit: limit)
+        guard hits.count < limit / 2 else { return hits }
+        let anyWord = (try? await searchService(FoodSearch.offAnyWordQuery(query), limit: limit)) ?? []
+        return hits + anyWord
+    }
+
+    /// OFF's newer search service ("search-a-licious"). Takes its query
+    /// language: OR, parentheses, quoted phrases, trailing * wildcards.
     private static func searchService(_ query: String, limit: Int) async throws -> [SearchProduct] {
         var comps = URLComponents(string: "https://search.openfoodfacts.org/search")!
         comps.queryItems = [
