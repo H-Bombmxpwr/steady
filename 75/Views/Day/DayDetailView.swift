@@ -145,7 +145,7 @@ struct DayPage: View {
                 }
                 if breakdownExpanded && (plan.tracks(.calories) || plan.tracks(.protein)) {
                     DayBreakdownView(summary: DaySummary(day: day, targets: targets))
-                        .transition(.opacity.combined(with: .move(edge: .top)))
+                        .transition(.opacity)
                 }
                 if plan.tracks(.water) {
                     HStack {

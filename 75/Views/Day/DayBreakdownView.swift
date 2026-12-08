@@ -78,14 +78,14 @@ struct DayBreakdownView: View {
                     .foregroundStyle(.secondary)
                     .frame(width: 38, alignment: .trailing)
             }
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(tint.opacity(0.15))
+            // No GeometryReader / lazy grid in here: inside a Form row they
+            // feed back into the list's self-sizing and crash it.
+            Capsule().fill(tint.opacity(0.15))
+                .frame(height: 6)
+                .overlay(alignment: .leading) {
                     Capsule().fill(tint)
-                        .frame(width: geo.size.width * min(1, m.progress))
+                        .scaleEffect(x: min(1, max(0, m.progress)), y: 1, anchor: .leading)
                 }
-            }
-            .frame(height: 6)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(m.name): \(Int(m.grams.rounded())) of \(Int(m.target.rounded())) grams, \(summary.percentOfCalories(m)) percent of calories")
@@ -106,22 +106,31 @@ struct DayBreakdownView: View {
             ("Calcium", mg(f.calciumMg), nil),
             ("Iron", mg(f.ironMg), nil),
         ]
-        return LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading),
-                                   GridItem(.flexible(), alignment: .leading)], spacing: 8) {
-            ForEach(rows, id: \.0) { name, value, ref in
-                VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 4) {
-                        Text(name).font(.caption).foregroundStyle(.secondary)
-                        Spacer(minLength: 0)
-                        Text(value).font(.caption.bold().monospacedDigit())
+        let pairs = stride(from: 0, to: rows.count, by: 2).map { Array(rows[$0..<min($0 + 2, rows.count)]) }
+        return VStack(alignment: .leading, spacing: 8) {
+            ForEach(pairs.indices, id: \.self) { i in
+                HStack(alignment: .top, spacing: 16) {
+                    ForEach(pairs[i], id: \.0) { name, value, ref in
+                        nutrient(name, value, ref)
                     }
-                    if let ref {
-                        Text(ref).font(.caption2).foregroundStyle(.tertiary)
-                    }
+                    if pairs[i].count == 1 { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
                 }
-                .padding(.trailing, 8)
             }
         }
+    }
+
+    private func nutrient(_ name: String, _ value: String, _ ref: String?) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 4) {
+                Text(name).font(.caption).foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+                Text(value).font(.caption.bold().monospacedDigit())
+            }
+            if let ref {
+                Text(ref).font(.caption2).foregroundStyle(.tertiary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func g(_ v: Double) -> String { v < 10 && v > 0 ? String(format: "%.1f g", v) : "\(Int(v.rounded())) g" }
