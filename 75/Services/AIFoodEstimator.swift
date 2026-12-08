@@ -1384,7 +1384,7 @@ extension AIFoodEstimator {
             PromptInfo(
                 id: "estimate",
                 title: "Estimate Nutrition",
-                whenUsed: "“Estimate with AI” on a custom food or a “Not listed?” search result.",
+                whenUsed: "“Estimate with AI” on a custom food or “Look up … online” in food search.",
                 sends: "Only the food name you entered.",
                 grounded: true,
                 template: """

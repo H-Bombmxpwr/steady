@@ -40,6 +40,7 @@ struct FoodSearchView: View {
     @State private var resultsPage = 1
     @State private var canLoadMore = false
     @State private var loadingMore = false
+    @State private var showKeySetup = false
     @State private var portionItem: FoodItem?
     @State private var showScanner = false
     @State private var showDescribe = false
@@ -420,6 +421,9 @@ struct FoodSearchView: View {
                     }
                 }
                 Section {
+                    if lookupOnlineFirst {
+                        lookupOnlineRow
+                    }
                     if searching && results.isEmpty {
                         HStack {
                             Text("Searching…").foregroundStyle(.secondary)
@@ -466,13 +470,8 @@ struct FoodSearchView: View {
                         }
                         .disabled(loadingMore)
                     }
-                    if query.count >= 3 {
-                        Button {
-                            customRequest = CustomFoodRequest(name: query, autoEstimate: true)
-                        } label: {
-                            Label("Not listed? Estimate “\(query)”", systemImage: "sparkles")
-                                .lineLimit(1)
-                        }
+                    if query.count >= 3 && !lookupOnlineFirst {
+                        lookupOnlineRow
                     }
                 } footer: {
                     Text("Crowd-sourced data — sanity-check anything that looks off. Missing protein is filled in automatically on the portion screen.")
@@ -510,6 +509,16 @@ struct FoodSearchView: View {
             }
         }
         .onAppear { loadQuickFoods() }
+        .sheet(isPresented: $showKeySetup) {
+            NavigationStack {
+                AISettingsView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showKeySetup = false }
+                        }
+                    }
+            }
+        }
         .sheet(item: $portionItem) { item in
             PortionSheet(item: item, source: item.src ?? "off", mealLabel: meal.label) { log in
                 addAndStay(log)
@@ -848,6 +857,38 @@ struct FoodSearchView: View {
                 searchErrorText = error.localizedDescription
             }
             searching = false
+        }
+    }
+
+    /// Fewer than 3 foods match every word — likely a restaurant item
+    /// (Dave's Hot Chicken slider) the databases don't carry, so the online
+    /// lookup goes above the results instead of under them.
+    private var lookupOnlineFirst: Bool {
+        guard query.count >= 3, !searching else { return false }
+        let names = results.map(\.n) + localMatches.map(\.name)
+        return FoodSearch.fullMatchCount(names, query: query) { $0 } < 3
+    }
+
+    /// Sends only the search text to Gemini (search-grounded: it uses the
+    /// restaurant's or brand's published nutrition), then opens the usual
+    /// review screen. With no key, goes to key setup instead.
+    private var lookupOnlineRow: some View {
+        Button {
+            if AIFoodEstimator.apiKey.isEmpty {
+                showKeySetup = true
+            } else {
+                customRequest = CustomFoodRequest(name: query, autoEstimate: true)
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Label("Look up “\(query)” online", systemImage: "globe")
+                    .lineLimit(1)
+                Text(AIFoodEstimator.apiKey.isEmpty
+                     ? "Add a Gemini key to look up restaurant and brand nutrition"
+                     : "Uses the restaurant's or brand's published nutrition")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 
