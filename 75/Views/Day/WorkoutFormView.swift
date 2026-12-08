@@ -39,10 +39,10 @@ struct WorkoutFormView: View {
     }
     @FocusState private var focusedField: SetField?
 
-    /// Every set box in reading order: reps then weight, set by set,
+    /// Every set box in reading order: weight then reps, set by set,
     /// exercise by exercise.
     private var fieldOrder: [SetField] {
-        entries.flatMap { $0.sets.flatMap { [SetField.reps($0.id), .weight($0.id)] } }
+        entries.flatMap { $0.sets.flatMap { [SetField.weight($0.id), .reps($0.id)] } }
     }
 
     private func move(by step: Int) {
@@ -56,6 +56,7 @@ struct WorkoutFormView: View {
         let id = UUID()
         var reps: Int
         var weight: Double?
+        var type: SetType = .normal
     }
 
     struct ExerciseEntry: Identifiable {
@@ -68,6 +69,9 @@ struct WorkoutFormView: View {
         /// Progressive-overload call from the last session, when it came
         /// from a preset.
         var suggestion: Progression.Suggestion? = nil
+        /// The last session of this exercise before today — what the
+        /// PREVIOUS column and the hints show.
+        var last: Progression.Session? = nil
     }
 
     struct PresetTarget: Equatable {
@@ -133,31 +137,58 @@ struct WorkoutFormView: View {
 
             ForEach($entries) { $entry in
                 Section {
-                    // Column labels once, so each row is just two big boxes.
-                    HStack(spacing: 12) {
-                        Text("Set").frame(width: 34, alignment: .leading)
-                        Text("Reps").frame(maxWidth: .infinity)
-                        Text("Weight (lb)").frame(maxWidth: .infinity)
+                    if let last = entry.last {
+                        Text("Last time: \(SetSlots.summary(last))")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
-                    .font(.caption.bold())
+                    // Column labels once, so each row is just the boxes.
+                    HStack(spacing: 10) {
+                        Text("SET").frame(width: 34)
+                        Text("PREVIOUS").frame(width: 76, alignment: .leading)
+                        Text("LB").frame(maxWidth: .infinity)
+                        Text("REPS").frame(maxWidth: .infinity)
+                    }
+                    .font(.caption2.bold())
                     .foregroundStyle(.secondary)
+                    let types = entry.sets.map(\.type)
+                    let labels = SetSlots.labels(types)
+                    let lastSets = entry.last?.sets ?? []
                     ForEach(Array($entry.sets.enumerated()), id: \.element.id) { index, $set in
-                        HStack(spacing: 12) {
-                            Text("\(index + 1)")
-                                .font(.headline.monospacedDigit())
-                                .foregroundStyle(.secondary)
-                                .frame(width: 34, alignment: .leading)
-                            NumberBox(int: $set.reps, placeholder: "Reps",
-                                      focus: $focusedField, field: .reps(set.id))
-                            NumberBox(value: $set.weight, placeholder: "BW",
+                        let prev = SetSlots.previous(for: types, at: index, in: lastSets)
+                        HStack(spacing: 10) {
+                            setBadge(labels[index], type: $set.type) {
+                                let id = set.id
+                                withAnimation { entry.sets.removeAll { $0.id == id } }
+                            }
+                            Button {
+                                guard let prev else { return }
+                                set.weight = prev.weight
+                                set.reps = prev.reps
+                            } label: {
+                                Text(prev.map(SetSlots.describe) ?? "—")
+                                    .font(.footnote.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.7)
+                                    .frame(width: 76, alignment: .leading)
+                            }
+                            .buttonStyle(.borderless)
+                            .disabled(prev == nil)
+                            .accessibilityLabel(prev.map { "Copy last time: \(SetSlots.describe($0))" } ?? "No previous set")
+                            NumberBox(value: $set.weight,
+                                      placeholder: prev.flatMap { ($0.weight ?? 0) > 0 ? NumberBoxText.format($0.weight) : nil } ?? "BW",
                                       focus: $focusedField, field: .weight(set.id))
+                            NumberBox(int: $set.reps,
+                                      placeholder: prev.map { "\($0.reps)" } ?? "Reps",
+                                      focus: $focusedField, field: .reps(set.id))
                         }
                         .padding(.vertical, 2)
                     }
                     .onDelete { idx in entry.sets.remove(atOffsets: idx) }
                     HStack {
                         Button {
-                            let last = entry.sets.last
+                            let last = entry.sets.last { $0.type.isWorking } ?? entry.sets.last
                             entry.sets.append(SetEntry(reps: last?.reps ?? 10, weight: last?.weight))
                         } label: {
                             Label("Add Set", systemImage: "plus")
@@ -193,7 +224,7 @@ struct WorkoutFormView: View {
             } footer: {
                 entries.isEmpty
                     ? Text("Optional: add exercises to log sets, reps, and weight.")
-                    : Text("Swipe a set to delete it. Leave weight empty for bodyweight.")
+                    : Text("Tap a set's badge to mark it warm-up, drop set or to failure, or to remove it. Tap PREVIOUS to copy last time's numbers. Leave weight empty for bodyweight.")
             }
 
             if let preset = selectedPreset, !presetChanges(for: preset).isEmpty {
@@ -247,9 +278,10 @@ struct WorkoutFormView: View {
         .navigationTitle("Add Workout")
         .sheet(isPresented: $showExercisePicker) {
             ExercisePickerView(plan: plan) { exercise in
-                entries.append(ExerciseEntry(
-                    name: exercise.name,
-                    sets: (0..<3).map { _ in SetEntry(reps: 10, weight: nil) }))
+                let last = Progression.lastSession(of: exercise.name, in: plan, before: day.date)
+                entries.append(ExerciseEntry(name: exercise.name,
+                                             sets: Self.freshSets(after: last),
+                                             last: last))
             }
             .themedRoot()
         }
@@ -304,23 +336,41 @@ struct WorkoutFormView: View {
         // Mobility work isn't a moderate effort by any reading of it.
         if p.category == .mobility { intensity = .easy }
         entries = p.orderedExercises.map { ex in
-            let s = Progression.suggest(for: ex, in: plan)
+            let last = Progression.lastSession(of: ex.name, in: plan, before: day.date)
+            let s = Progression.suggest(for: ex, in: plan, before: day.date)
             let ready = s.verdict == .ready
             let reps = ready ? s.reps : ex.reps
             let weight = ready ? s.weight : ex.weightLbs
+            let working = (0..<max(1, ex.sets)).map { _ in SetEntry(reps: reps, weight: weight) }
             return ExerciseEntry(name: ex.name,
-                                 sets: (0..<max(1, ex.sets)).map { _ in
-                                     SetEntry(reps: reps, weight: weight)
-                                 },
+                                 sets: Self.carriedWarmups(from: last) + working,
                                  target: PresetTarget(sets: ex.sets, reps: ex.reps, weight: ex.weightLbs),
-                                 suggestion: s)
+                                 suggestion: s,
+                                 last: last)
         }
     }
 
-    /// What today's sets say the target is: the heaviest weight used, the
-    /// reps of the first set at it, and how many sets were done.
+    /// Last session's warm-ups, ready to do again ahead of today's working
+    /// sets — the presets only know working sets.
+    static func carriedWarmups(from last: Progression.Session?) -> [SetEntry] {
+        (last?.sets ?? []).filter { $0.type == .warmup }
+            .map { SetEntry(reps: $0.reps, weight: $0.weight, type: .warmup) }
+    }
+
+    /// Sets for an exercise added by hand: last session's shape, left
+    /// empty so its numbers show as hints — or 3 × 10 the first time.
+    static func freshSets(after last: Progression.Session?) -> [SetEntry] {
+        guard let last, !last.sets.isEmpty else {
+            return (0..<3).map { _ in SetEntry(reps: 10, weight: nil) }
+        }
+        return last.sets.map { SetEntry(reps: 0, weight: nil, type: $0.type) }
+    }
+
+    /// What today's working sets say the target is: the heaviest weight
+    /// used, the reps of the first set at it, and how many sets were done.
+    /// Warm-ups and drop sets don't count.
     static func performedTarget(_ sets: [SetEntry]) -> PresetTarget? {
-        let done = sets.filter { $0.reps > 0 }
+        let done = sets.filter { $0.reps > 0 && $0.type.isWorking }
         guard let first = done.first else { return nil }
         let top = done.compactMap(\.weight).filter { $0 > 0 }.max()
         let topSet = done.first { ($0.weight ?? 0) == (top ?? 0) } ?? first
@@ -369,6 +419,37 @@ struct WorkoutFormView: View {
         }
     }
 
+    /// The set's badge: its number or letter, and a menu to change its type
+    /// or remove it.
+    private func setBadge(_ label: String, type: Binding<SetType>,
+                          remove: @escaping () -> Void) -> some View {
+        let tint: Color = switch type.wrappedValue {
+        case .normal: Theme.accent
+        case .warmup: .orange
+        case .drop: .purple
+        case .failure: .red
+        }
+        return Menu {
+            Picker("Set type", selection: type) {
+                ForEach(SetType.allCases) { t in
+                    Text(t.letter.map { "\(t.label) (\($0))" } ?? t.label).tag(t)
+                }
+            }
+            Divider()
+            Button(role: .destructive, action: remove) {
+                Label("Remove Set", systemImage: "trash")
+            }
+        } label: {
+            Text(label)
+                .font(.subheadline.bold().monospacedDigit())
+                .frame(width: 30, height: 30)
+                .background(Circle().fill(tint.opacity(0.18)))
+                .foregroundStyle(tint)
+        }
+        .frame(width: 34)
+        .accessibilityLabel("Set \(label), \(type.wrappedValue.label). Change type or remove.")
+    }
+
     private func badge(_ verdict: Progression.Verdict) -> some View {
         let (text, tint): (String, Color) = switch verdict {
         case .ready: ("Level up", Theme.accent)
@@ -392,7 +473,7 @@ struct WorkoutFormView: View {
         for entry in entries {
             for (index, set) in entry.sets.enumerated() where set.reps > 0 {
                 log.sets.append(SetLog(exerciseName: entry.name, setIndex: index,
-                                       reps: set.reps, weightLbs: set.weight))
+                                       reps: set.reps, weightLbs: set.weight, type: set.type))
             }
         }
         day.workouts.append(log)

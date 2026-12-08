@@ -433,13 +433,18 @@ final class SetLog {
     var reps: Int = 0
     var weightLbs: Double?
     var createdAt: Date = Date()
+    /// `SetType` raw value; nil is a normal working set (and every set
+    /// logged before set types existed).
+    var setType: String? = nil
 
-    init(exerciseName: String, setIndex: Int = 0, reps: Int = 0, weightLbs: Double? = nil) {
+    init(exerciseName: String, setIndex: Int = 0, reps: Int = 0, weightLbs: Double? = nil,
+         type: SetType = .normal) {
         self.exerciseName = exerciseName
         self.setIndex = setIndex
         self.reps = reps
         self.weightLbs = weightLbs
         self.createdAt = Date()
+        self.setType = type.stored
     }
 }
 

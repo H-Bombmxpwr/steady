@@ -59,9 +59,10 @@ struct NumberBox<Field: Hashable>: View {
 }
 
 extension NumberBox {
-    /// Whole-number variant (reps). Empty reads as 0.
+    /// Whole-number variant (reps). Empty reads as 0, and 0 shows empty so
+    /// the placeholder (last time's reps) can show through.
     init(int: Binding<Int>, placeholder: String = "", focus: FocusState<Field?>.Binding, field: Field) {
-        self.init(value: Binding(get: { Double(int.wrappedValue) },
+        self.init(value: Binding(get: { int.wrappedValue == 0 ? nil : Double(int.wrappedValue) },
                                  set: { int.wrappedValue = max(0, Int(($0 ?? 0).rounded())) }),
                   placeholder: placeholder, decimal: false, focus: focus, field: field)
     }

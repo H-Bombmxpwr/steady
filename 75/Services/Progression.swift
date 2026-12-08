@@ -10,6 +10,7 @@ enum Progression {
     struct LoggedSet: Equatable {
         let reps: Int
         let weight: Double?
+        var type: SetType = .normal
     }
 
     struct Session: Equatable {
@@ -33,9 +34,12 @@ enum Progression {
         let note: String
     }
 
-    /// The most recent day this exercise was logged.
-    static func lastSession(of name: String, in plan: Plan) -> Session? {
-        plan.days
+    /// The most recent day this exercise was logged — before `before`'s
+    /// day when given, so a day being logged never compares with itself.
+    static func lastSession(of name: String, in plan: Plan, before: Date? = nil) -> Session? {
+        let cutoff = before.map { Calendar.current.startOfDay(for: $0) }
+        return plan.days
+            .filter { day in cutoff.map { day.date < $0 } ?? true }
             .sorted { $0.date > $1.date }
             .lazy
             .compactMap { day -> Session? in
@@ -45,7 +49,8 @@ enum Progression {
                 guard !sets.isEmpty else { return nil }
                 return Session(date: day.date,
                                sets: sets.sorted { $0.setIndex < $1.setIndex }
-                                   .map { LoggedSet(reps: $0.reps, weight: $0.weightLbs) })
+                                   .map { LoggedSet(reps: $0.reps, weight: $0.weightLbs,
+                                                    type: SetType(stored: $0.setType)) })
             }
             .first
     }
@@ -69,7 +74,9 @@ enum Progression {
                         increment: Double, range: ClosedRange<Int>? = nil, dropToBottom: Bool = true,
                         last: Session?) -> Suggestion {
         let weighted = (targetWeight ?? 0) > 0
-        guard let last else {
+        // Warm-ups and drop sets don't count either way.
+        let last = last.map { Session(date: $0.date, sets: $0.sets.filter(\.type.isWorking)) }
+        guard let last, !last.sets.isEmpty else {
             return Suggestion(verdict: .noHistory, weight: targetWeight, reps: targetReps,
                               note: "Log this exercise once to get a suggestion.")
         }
@@ -111,11 +118,11 @@ enum Progression {
                           note: "\(hit) of \(targetSets) sets hit \(targetReps) reps\(at) last time — stay here until they all do.")
     }
 
-    static func suggest(for exercise: PresetExercise, in plan: Plan) -> Suggestion {
+    static func suggest(for exercise: PresetExercise, in plan: Plan, before: Date? = nil) -> Suggestion {
         let increment = exercise.incrementLbs ?? defaultIncrement(for: plan.exercise(named: exercise.name))
         return suggest(sets: exercise.sets, reps: exercise.reps, weight: exercise.weightLbs,
                        increment: increment, range: exercise.repRange,
                        dropToBottom: exercise.dropToBottomOnIncrease,
-                       last: lastSession(of: exercise.name, in: plan))
+                       last: lastSession(of: exercise.name, in: plan, before: before))
     }
 }
