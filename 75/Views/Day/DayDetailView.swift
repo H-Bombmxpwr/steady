@@ -30,6 +30,8 @@ struct DayPage: View {
 
     // Gemini end-of-day review
     @State private var showDaySummary = false
+    /// The Calories / Protein rows open into the full-day breakdown.
+    @State private var breakdownExpanded = false
 
     // "What should I eat?" — meal ideas that fit the remaining budget
     @State private var showMealIdeas = false
@@ -94,6 +96,17 @@ struct DayPage: View {
     private var targets: DailyTargets { CalorieEngine.targets(profile: profile, plan: plan, on: date) }
     private var workoutScheduled: Bool { plan.isWorkoutScheduled(on: date) }
 
+    private func toggleBreakdown() {
+        withAnimation(.snappy) { breakdownExpanded.toggle() }
+    }
+
+    private var breakdownChevron: some View {
+        Image(systemName: "chevron.down")
+            .font(.caption.bold())
+            .foregroundStyle(.tertiary)
+            .rotationEffect(.degrees(breakdownExpanded ? 180 : 0))
+    }
+
     private func statusDot(_ ok: Bool) -> some View {
         Image(systemName: ok ? "checkmark.circle.fill" : "xmark.circle.fill")
             .foregroundStyle(ok ? Theme.accent : Theme.danger)
@@ -104,20 +117,35 @@ struct DayPage: View {
             // ===== Live status vs today's targets
             Section {
                 if plan.tracks(.calories) {
-                    HStack {
-                        statusDot(day.totalCalories > 0 && day.totalCalories <= targets.calories)
-                        Text("Calories within budget")
-                        Spacer()
-                        Text("\(day.totalCalories) / \(targets.calories)").foregroundStyle(.secondary)
+                    Button(action: toggleBreakdown) {
+                        HStack {
+                            statusDot(day.totalCalories > 0 && day.totalCalories <= targets.calories)
+                            Text("Calories within budget")
+                            Spacer()
+                            Text("\(day.totalCalories) / \(targets.calories)").foregroundStyle(.secondary)
+                            breakdownChevron
+                        }
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(breakdownExpanded ? "Hides the day's breakdown" : "Shows the day's full breakdown")
                 }
                 if plan.tracks(.protein) {
-                    HStack {
-                        statusDot(day.totalProtein >= targets.proteinGrams)
-                        Text("Protein ≥ \(targets.proteinGrams) g")
-                        Spacer()
-                        Text("\(day.totalProtein) g").foregroundStyle(.secondary)
+                    Button(action: toggleBreakdown) {
+                        HStack {
+                            statusDot(day.totalProtein >= targets.proteinGrams)
+                            Text("Protein ≥ \(targets.proteinGrams) g")
+                            Spacer()
+                            Text("\(day.totalProtein) g").foregroundStyle(.secondary)
+                            if !plan.tracks(.calories) { breakdownChevron }
+                        }
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                }
+                if breakdownExpanded && (plan.tracks(.calories) || plan.tracks(.protein)) {
+                    DayBreakdownView(summary: DaySummary(day: day, targets: targets))
+                        .transition(.opacity.combined(with: .move(edge: .top)))
                 }
                 if plan.tracks(.water) {
                     HStack {
