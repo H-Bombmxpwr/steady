@@ -413,6 +413,43 @@ private struct WeightCard: View {
             }
 
             if trend.count >= 2 {
+                NavigationLink {
+                    WeightHistoryView(plan: plan)
+                } label: {
+                    chart(trend)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens weight history")
+
+                HStack {
+                    NavigationLink {
+                        WeightHistoryView(plan: plan)
+                    } label: {
+                        Label("History", systemImage: "clock.arrow.circlepath")
+                            .font(.caption.bold())
+                            .foregroundStyle(Theme.weightTint)
+                    }
+                    .buttonStyle(.plain)
+                    Spacer()
+                    Button {
+                        withAnimation(.easeOut(duration: 0.25)) { showGoal.toggle() }
+                    } label: {
+                        Label(showGoal ? "Hide goal line" : "Show goal line",
+                              systemImage: "target")
+                            .font(.caption)
+                            .foregroundStyle(Theme.textDim)
+                    }
+                    .buttonStyle(.plain)
+                }
+            } else {
+                Text("Log your weight a few days in a row and the trend line appears here.")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.textDim)
+            }
+        }
+    }
+
+    private func chart(_ trend: [TrendPoint]) -> some View {
                 Chart {
                     ForEach(trend) { point in
                         // Each day's actual weigh-in: a visible dot, thin
@@ -460,25 +497,6 @@ private struct WeightCard: View {
                     }
                 }
                 .frame(height: 160)
-
-                HStack {
-                    Spacer()
-                    Button {
-                        withAnimation(.easeOut(duration: 0.25)) { showGoal.toggle() }
-                    } label: {
-                        Label(showGoal ? "Hide goal line" : "Show goal line",
-                              systemImage: "target")
-                            .font(.caption)
-                            .foregroundStyle(Theme.textDim)
-                    }
-                    .buttonStyle(.plain)
-                }
-            } else {
-                Text("Log your weight a few days in a row and the trend line appears here.")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.textDim)
-            }
-        }
     }
 
     private func yDomain(trend: [TrendPoint]) -> ClosedRange<Double> {

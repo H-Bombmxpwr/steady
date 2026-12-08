@@ -346,7 +346,21 @@ struct StatsView: View {
 
     // MARK: - Charts
 
+    /// Tapping anywhere on it (or its History label) opens Weight History.
     private var weightChart: some View {
+        NavigationLink {
+            WeightHistoryView(plan: plan)
+        } label: {
+            weightChartCard
+                .overlay(alignment: .topTrailing) {
+                    WeightHistoryLinkLabel().padding(16)
+                }
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens weight history")
+    }
+
+    private var weightChartCard: some View {
         let trend = CalorieEngine.weightTrend(plan: plan)
             .filter { $0.date >= interval.start && $0.date <= interval.end }
         return ChartCard(title: "Weight", empty: trend.count < 2,

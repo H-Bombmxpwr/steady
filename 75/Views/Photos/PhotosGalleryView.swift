@@ -197,10 +197,14 @@ struct PhotoItem: Identifiable, Equatable {
     let dayNumber: Int
     let date: Date
     let filename: String
+    /// That day's weigh-in, when the caption should show it (Weight History).
+    var weight: Double? = nil
 
-    /// "Day N", or the date for a photo from before the start.
+    /// "Day N", or the date for a photo from before the start — plus the
+    /// weight when there is one.
     var label: String {
-        dayNumber > 0 ? "Day \(dayNumber)" : date.formatted(.dateTime.month(.abbreviated).day())
+        let base = dayNumber > 0 ? "Day \(dayNumber)" : date.formatted(.dateTime.month(.abbreviated).day())
+        return weight.map { "\(base) · \(String(format: "%.1f", $0)) lb" } ?? base
     }
 }
 
