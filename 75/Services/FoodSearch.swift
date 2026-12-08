@@ -212,6 +212,92 @@ enum FoodSearch {
         return !q.isEmpty && match(q, name: name).all
     }
 
+    // MARK: Names
+
+    /// Two names that read the same: case, punctuation and spacing ignored.
+    static func key(_ name: String) -> String {
+        words(name).joined(separator: " ")
+    }
+
+    /// Acronyms that stay capitalised when shouting is fixed.
+    static let acronyms: Set<String> = ["BBQ", "BLT", "KFC", "USA", "NFS", "XL", "PB&J", "IPA", "TV"]
+    private static let smallWords: Set<String> = ["and", "with", "of", "in", "or", "a", "the", "for", "on"]
+
+    /// "HOT DOG" → "Hot Dog"; "HEBREW NATIONAL Lean Beef" → "Hebrew National
+    /// Lean Beef". A fully shouted name is title-cased throughout; otherwise
+    /// only shouted words of 4+ letters are.
+    static func fixShouting(_ text: String) -> String {
+        let letters = text.filter(\.isLetter)
+        let upper = letters.filter(\.isUppercase).count
+        let allShouted = letters.count >= 3 && Double(upper) / Double(letters.count) >= 0.8
+        let parts = text.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+        return parts.enumerated().map { i, word in
+            let ls = word.filter(\.isLetter)
+            guard !ls.isEmpty, ls.allSatisfy(\.isUppercase), !acronyms.contains(word.uppercased()) else { return word }
+            guard allShouted || ls.count >= 4 else { return word }
+            let lower = word.lowercased()
+            if i > 0, allShouted, smallWords.contains(lower) { return lower }
+            return lower.prefix(1).uppercased() + lower.dropFirst()
+        }.joined(separator: " ")
+    }
+
+    /// A brand as people write it: "hebrew-national" → "Hebrew National",
+    /// "tyson" → "Tyson", "BROOKLYN" → "Brooklyn".
+    static func brandName(_ raw: String) -> String {
+        var b = raw.trimmingCharacters(in: .whitespaces)
+        if !b.contains(" "), b.contains("-"), b == b.lowercased() {
+            b = b.replacingOccurrences(of: "-", with: " ")
+        }
+        if b == b.lowercased() {
+            b = b.split(separator: " ").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
+        }
+        return fixShouting(b)
+    }
+
+    private static let packageSize = try! NSRegularExpression(
+        pattern: #"\s*\(?\s*\d+(?:[.,]\d+)?\s*(?:fl\.?\s*oz|oz|ounces?|g|gr|grams?|kg|lbs?|ml|l|ct|count|pk|pack)\.?\s*\)?\s*$"#,
+        options: [.caseInsensitive])
+
+    /// Drops a trailing package size: "Beef Franks 12 OZ" → "Beef Franks".
+    static func dropPackageSize(_ text: String) -> String {
+        let range = NSRange(text.startIndex..., in: text)
+        return packageSize.stringByReplacingMatches(in: text, range: range, withTemplate: "")
+            .trimmingCharacters(in: .whitespaces)
+    }
+
+    /// A product name fit to list: repeated segments removed ("Hebrew
+    /// National, Beef Franks, Hebrew National, Beef Franks"), package sizes
+    /// dropped, shouting fixed, and the brand moved to the end
+    /// ("Beef Franks — Hebrew National").
+    static func displayName(_ raw: String, brand rawBrand: String? = nil) -> String {
+        var seen = Set<String>()
+        var segments = raw.split(separator: ",")
+            .map { dropPackageSize(String($0).trimmingCharacters(in: .whitespaces)) }
+            .filter { !$0.isEmpty && seen.insert(key($0)).inserted }
+        if segments.isEmpty { segments = [raw.trimmingCharacters(in: .whitespaces)] }
+
+        var brand: String?
+        if let rawBrand, !key(rawBrand).isEmpty {
+            let b = brandName(rawBrand)
+            let bk = key(b)
+            let rest: [String] = segments.compactMap { seg in
+                if key(seg) == bk { return nil }
+                let lower = seg.lowercased(), bl = b.lowercased()
+                if lower.hasPrefix(bl + " ") {
+                    let tail = seg.dropFirst(bl.count + 1).trimmingCharacters(in: .whitespaces)
+                    return tail.prefix(1).uppercased() + tail.dropFirst()
+                }
+                return seg
+            }
+            if !rest.isEmpty {
+                segments = rest
+                brand = b
+            }
+        }
+        let name = segments.map(fixShouting).joined(separator: ", ")
+        return brand.map { "\(name) — \($0)" } ?? name
+    }
+
     // MARK: Open Food Facts queries
 
     /// A word's plural, for widening a search ("berry" → "berries").

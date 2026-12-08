@@ -390,18 +390,16 @@ enum OpenFoodFacts {
         return try JSONDecoder().decode(Response.self, from: try await get(comps.url!)).hits ?? []
     }
 
-    /// Products with a name and calories, as foods. One entry per name: OFF
-    /// lists the same product under several barcodes, and the list is keyed
-    /// by name.
+    /// Products with a name and calories, as foods, names cleaned up. One
+    /// entry per name: OFF lists the same product under several barcodes
+    /// (same name, same numbers), and the list is keyed by name.
     private static func build(_ products: [SearchProduct]) -> [FoodItem] {
         var seen = Set<String>()
         return products.compactMap { p in
             guard let name = p.productName?.trimmingCharacters(in: .whitespaces), !name.isEmpty,
                   let kcal = p.nutriments?.kcal else { return nil }
-            let brand = p.brands?.first
-            let display = (brand != nil && !name.localizedCaseInsensitiveContains(brand!))
-                ? "\(name) — \(brand!)" : name
-            guard seen.insert(display.lowercased()).inserted else { return nil }
+            let display = FoodSearch.displayName(name, brand: p.brands?.first)
+            guard seen.insert(FoodSearch.key(display)).inserted else { return nil }
             return FoodItem(n: display, c: kcal,
                             p: p.nutriments?.protein ?? 0,
                             f: p.nutriments?.fat ?? 0,

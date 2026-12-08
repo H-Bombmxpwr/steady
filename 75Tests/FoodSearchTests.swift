@@ -163,7 +163,7 @@ final class FoodSearchTests: XCTestCase {
         XCTAssertEqual(generic.src, "usda")
 
         let branded = items[1]
-        XCTAssertEqual(branded.n, "HOT DOG — BROOKLYN")
+        XCTAssertEqual(branded.n, "Hot Dog — Brooklyn")
         XCTAssertEqual(branded.pd, "1 hot dog")
         XCTAssertEqual(branded.pg, 57)
         XCTAssertTrue(branded.pu ?? false, "no protein value → flagged unknown")
@@ -183,5 +183,49 @@ final class FoodSearchTests: XCTestCase {
         let next = [item("Chicken Breast"), item("Chicken wings"), item("Chicken")]
         XCTAssertEqual(FoodSearchService.append(next, to: shown).map(\.n),
                        ["Chicken breast", "Chicken thigh", "Chicken wings", "Chicken"])
+    }
+
+    // MARK: Name cleanup
+
+    func testRepeatedSegmentsAndBrandMoveToTheEnd() {
+        XCTAssertEqual(FoodSearch.displayName("Hebrew National, Beef Franks, Hebrew National, Beef Franks",
+                                              brand: "hebrew-national"),
+                       "Beef Franks — Hebrew National")
+        XCTAssertEqual(FoodSearch.displayName("Hebrew national beef salami", brand: "hebrew-national"),
+                       "Beef salami — Hebrew National")
+    }
+
+    func testPackageSizesDropped() {
+        XCTAssertEqual(FoodSearch.displayName("Beef Franks, 12 OZ"), "Beef Franks")
+        XCTAssertEqual(FoodSearch.displayName("Greek yogurt 5.3 oz"), "Greek yogurt")
+        XCTAssertEqual(FoodSearch.displayName("Cola (2 L)"), "Cola")
+        XCTAssertEqual(FoodSearch.displayName("2% Milk"), "2% Milk", "numbers without a unit stay")
+    }
+
+    func testShoutingFixed() {
+        XCTAssertEqual(FoodSearch.fixShouting("HOT DOG"), "Hot Dog")
+        XCTAssertEqual(FoodSearch.fixShouting("MAC AND CHEESE"), "Mac and Cheese")
+        XCTAssertEqual(FoodSearch.fixShouting("HEBREW NATIONAL Lean Beef Salami Roll"),
+                       "Hebrew National Lean Beef Salami Roll")
+        XCTAssertEqual(FoodSearch.fixShouting("BBQ Chips"), "BBQ Chips")
+        XCTAssertEqual(FoodSearch.fixShouting("DAVE'S HOT CHICKEN"), "Dave's Hot Chicken")
+    }
+
+    func testBrandSlugsBecomeNames() {
+        XCTAssertEqual(FoodSearch.brandName("hebrew-national"), "Hebrew National")
+        XCTAssertEqual(FoodSearch.brandName("tyson"), "Tyson")
+        XCTAssertEqual(FoodSearch.brandName("BROOKLYN"), "Brooklyn")
+        XCTAssertEqual(FoodSearch.brandName("Ball Park"), "Ball Park")
+    }
+
+    func testNameThatIsOnlyTheBrandStays() {
+        XCTAssertEqual(FoodSearch.displayName("Nutella", brand: "nutella"), "Nutella")
+    }
+
+    func testDuplicatesMergeAcrossCaseAndPunctuation() {
+        func item(_ n: String) -> FoodItem { FoodItem(n: n, c: 100, p: 1, f: 1, cb: 1, pd: nil, pg: nil) }
+        let merged = FoodSearchService.merge([item("Beef Franks — Hebrew National")],
+                                             [item("Beef franks - Hebrew National")], query: "franks")
+        XCTAssertEqual(merged.count, 1)
     }
 }

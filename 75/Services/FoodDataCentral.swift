@@ -112,9 +112,7 @@ enum FoodDataCentral {
         // 208 is kcal; Foundation foods sometimes only carry the Atwater figures.
         guard let kcal = n["208"] ?? n["958"] ?? n["957"], kcal > 0 else { return nil }
 
-        let brand = (food.brandName ?? food.brandOwner)?.trimmingCharacters(in: .whitespaces)
-        let display = (brand?.isEmpty == false && !name.localizedCaseInsensitiveContains(brand!))
-            ? "\(name) — \(brand!)" : name
+        let display = FoodSearch.displayName(name, brand: food.brandName ?? food.brandOwner)
         let serving = Self.serving(food)
         return FoodItem(n: display, c: kcal,
                         p: n["203"] ?? 0,

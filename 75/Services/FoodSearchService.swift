@@ -31,8 +31,8 @@ enum FoodSearchService {
     /// keep their order, new foods (ranked among themselves) go after, and
     /// names already listed are skipped.
     static func append(_ next: [FoodItem], to shown: [FoodItem]) -> [FoodItem] {
-        var seen = Set(shown.map { $0.n.lowercased() })
-        return shown + next.filter { seen.insert($0.n.lowercased()).inserted }
+        var seen = Set(shown.map { FoodSearch.key($0.n) })
+        return shown + next.filter { seen.insert(FoodSearch.key($0.n)).inserted }
     }
 
     /// Both lists interleaved (so ties don't always favour one source),
@@ -42,7 +42,7 @@ enum FoodSearchService {
         var mixed: [FoodItem] = []
         for i in 0..<max(a.count, b.count) {
             for item in [i < a.count ? a[i] : nil, i < b.count ? b[i] : nil].compactMap({ $0 })
-            where seen.insert(item.n.lowercased()).inserted {
+            where seen.insert(FoodSearch.key(item.n)).inserted {
                 mixed.append(item)
             }
         }
