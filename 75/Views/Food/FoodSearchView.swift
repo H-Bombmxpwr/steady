@@ -73,26 +73,30 @@ struct FoodSearchView: View {
     // reads the log's clock time, so this is asked here once and stamped on
     // everything this screen adds — rather than being corrected food by food
     // afterwards.
-    @State private var eatenAt: Date
-    /// False until the time is touched, so switching meals can still move it.
-    @State private var timePicked = false
+    /// nil = the selected meal's usual time (from your meal schedule), so
+    /// switching meals moves it along. Set by "Just now" or the wheel.
+    @State private var pickedTime: Date?
+    /// The override came from the "Just now" button, not the wheel.
+    @State private var pickedIsNow = false
     @State private var showTimePicker = false
 
     init(day: DayLog, meal: Meal = .suggested()) {
         self.day = day
         _meal = State(initialValue: meal)
-        _eatenAt = State(initialValue: Self.defaultTime(for: meal, on: day.date))
     }
 
-    /// Now, on today. On any other day "now" is meaningless, so a back-filled
-    /// log lands at the meal's usual hour instead.
-    private static func defaultTime(for meal: Meal, on day: Date) -> Date {
+    private var eatenAt: Date { pickedTime ?? usualTime(for: meal) }
+
+    /// The meal's slot in your own schedule ("my usual meal times"), falling
+    /// back to the built-in default hour, on this log's day.
+    private func usualTime(for meal: Meal) -> Date {
         let cal = Calendar.current
-        guard !cal.isDateInToday(day) else { return Date() }
-        return cal.date(bySettingHour: meal.typicalMinutesOfDay / 60,
-                        minute: meal.typicalMinutesOfDay % 60,
-                        second: 0, of: cal.startOfDay(for: day)) ?? day
+        let minutes = plans.first?.mealSlot(for: meal)?.minutesOfDay ?? meal.typicalMinutesOfDay
+        return cal.date(bySettingHour: minutes / 60, minute: minutes % 60,
+                        second: 0, of: cal.startOfDay(for: day.date)) ?? day.date
     }
+
+    private var isToday: Bool { Calendar.current.isDateInToday(day.date) }
 
     var body: some View {
         List {
@@ -150,9 +154,6 @@ struct FoodSearchView: View {
                     ForEach(Meal.allCases) { m in
                         Button {
                             meal = m
-                            if !timePicked {
-                                eatenAt = Self.defaultTime(for: m, on: day.date)
-                            }
                         } label: {
                             VStack(spacing: 5) {
                                 Image(systemName: m.icon)
@@ -210,27 +211,39 @@ struct FoodSearchView: View {
                 .accessibilityIdentifier("food.time.toggle")
 
                 if showTimePicker {
-                    // The flag is set in the binding rather than in an
-                    // `onChange`: switching meals moves the time too, and that
-                    // isn't the user picking one.
                     DatePicker("Eaten at",
                                selection: Binding(get: { eatenAt },
-                                                  set: { eatenAt = $0; timePicked = true }),
+                                                  set: { pickedTime = $0; pickedIsNow = false }),
                                displayedComponents: .hourAndMinute)
                         .datePickerStyle(.wheel)
                         .labelsHidden()
                         .frame(maxWidth: .infinity)
-                    if timePicked {
-                        Button {
-                            timePicked = false
-                            eatenAt = Self.defaultTime(for: meal, on: day.date)
-                        } label: {
-                            Label(Calendar.current.isDateInToday(day.date)
-                                    ? "Back to right now"
-                                    : "Back to the usual \(meal.label.lowercased()) time",
-                                  systemImage: "arrow.uturn.backward")
-                                .font(.caption)
+                }
+
+                // Usual time is the default; eating it right now is one tap.
+                if isToday && !pickedIsNow {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            pickedTime = Date()
+                            pickedIsNow = true
                         }
+                        Haptics.selection()
+                    } label: {
+                        Label("Just now", systemImage: "clock.badge.checkmark")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .accessibilityIdentifier("food.time.now")
+                }
+                if pickedTime != nil {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            pickedTime = nil
+                            pickedIsNow = false
+                        }
+                    } label: {
+                        Label("Back to the usual \(meal.label.lowercased()) time",
+                              systemImage: "arrow.uturn.backward")
+                            .font(.caption)
                     }
                 }
             } header: {
@@ -646,19 +659,18 @@ struct FoodSearchView: View {
         }
     }
 
-    /// "Just now" beats a clock time nobody has to read.
     private var timeLabel: String {
-        if !timePicked, Calendar.current.isDateInToday(day.date) { return "Just now" }
-        return eatenAt.formatted(date: .omitted, time: .shortened)
+        let clock = eatenAt.formatted(date: .omitted, time: .shortened)
+        if pickedIsNow { return "Just now · \(clock)" }
+        if pickedTime == nil { return "Usual · \(clock)" }
+        return clock
     }
 
     private var timeFooter: String {
-        if timePicked {
-            return "Everything you add here lands at \(eatenAt.formatted(date: .omitted, time: .shortened)) — the plan reads that time, so logging late doesn't drag the rest of the day with it."
+        if pickedTime == nil {
+            return "Logged at your usual \(meal.label.lowercased()) time. Eating it now? Tap Just now — or set the time you actually ate."
         }
-        return Calendar.current.isDateInToday(day.date)
-            ? "Logging late? Set the time you actually ate and the day plan keeps its shape."
-            : "Back-filling an earlier day — food lands at the usual \(meal.label.lowercased()) time unless you set one."
+        return "Everything you add here lands at \(eatenAt.formatted(date: .omitted, time: .shortened)) — the plan reads that time, so logging late doesn't drag the rest of the day with it."
     }
 
     /// Shared look for the two headline buttons so describing and shooting
@@ -797,7 +809,7 @@ struct FoodSearchView: View {
         do {
             let a = try store.assign(store.choice(for: batch), date: day.date, meal: meal,
                                      occurrenceKey: "now-\(UUID().uuidString.prefix(8))", label: meal.label, resync: false)
-            try store.log(a, meal: meal, at: timePicked || Calendar.current.isDateInToday(day.date) ? eatenAt : nil)
+            try store.log(a, meal: meal, at: eatenAt)
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             dismiss()
         } catch {

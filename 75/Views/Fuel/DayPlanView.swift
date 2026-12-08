@@ -142,6 +142,11 @@ struct DayPlanView: View {
         // Workout times and starts too, not just the count: a log moved to
         // when it really happened moves the meals around it.
         parts.append(d.workouts.map { "\($0.minutesOfDay)" }.sorted().joined(separator: ","))
+        // Same for food: moving a meal to when it was eaten changes no count
+        // or total, so without the times here the plan kept its cached shape.
+        parts.append(d.foods
+            .map { "\($0.meal?.rawValue ?? "-")@\(Int($0.occurredAt.timeIntervalSince1970 / 60))" }
+            .sorted().joined(separator: ","))
         _ = clockTick   // read, so the tick re-evaluates this; the key only moves per quarter-hour
         if Calendar.current.isDateInToday(date) {
             let c = Calendar.current.dateComponents([.hour, .minute], from: Date())
