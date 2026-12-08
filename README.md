@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="75/AppIcon_1024.png" width="112" alt="Steady app icon">
+<img src="75/Assets.xcassets/AppIcon.appiconset/Steady.png" width="112" alt="Steady app icon">
 
 # Steady
 
