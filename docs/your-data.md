@@ -41,7 +41,7 @@ It's included in your **normal iPhone backup** (iCloud or Finder) if you have th
 
 ## Apple Health
 
-With your permission, Steady **reads** steps, sleep, weigh-ins, and workouts (including from Apple Watch and Garmin), and **writes** the weight, water, nutrition, and workouts you log. All of it happens on your phone. Health data is never sent to Steady, never used for advertising, and never shared — not even with friends. Revoke access any time in the Health app under **Sources**.
+With your permission, Steady **reads** steps, sleep, weigh-ins, and workouts with their calories, distance, and heart rate (including from Apple Watch and Garmin), and **writes** the weight, water, nutrition, and workouts you log. All of it happens on your phone. Health data is never sent to Steady, never used for advertising, and never shared — not even with friends. Revoke access any time in the Health app under **Sources**.
 
 ## Friends and iCloud
 

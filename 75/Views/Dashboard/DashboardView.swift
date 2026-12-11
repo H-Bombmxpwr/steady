@@ -304,6 +304,7 @@ struct DashboardView: View {
                 }
                 .padding()
             }
+            .refreshesAllData(plan: plan, profile: profile)
             .brandBackground()
             .navigationDestination(for: Date.self) { d in
                 DayDetailView(plan: plan, profile: profile, date: d)

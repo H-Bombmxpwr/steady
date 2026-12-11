@@ -124,6 +124,44 @@ final class ImportedWorkoutTests: XCTestCase {
         XCTAssertEqual(s.intensity, .hard, "Health doesn't know the effort; the plan does")
     }
 
+    func testARecordedRideReplacesThePlannedNumbers() {
+        let p = add("Bike - Threshold", minutes: 90)
+        p.tss = 90
+        let estimated = CalorieEngine.trainingBurn(plan: plan, on: today)
+        var w = recorded("Cycling · Garmin Connect", hour: 17, minutes: 80)
+        w.stats = RecordedStats(calories: 712, miles: 24.3, heartRate: 151)
+        _ = plan.record(w)
+        XCTAssertNotEqual(estimated, 712)
+        XCTAssertEqual(CalorieEngine.trainingBurn(plan: plan, on: today), 712)
+        let s = plan.allSessions(on: today)[0]
+        XCTAssertEqual(s.name, "Bike - Threshold")
+        XCTAssertEqual(s.minutes, 80)
+        XCTAssertEqual(s.tss, 80, "planned score, for the time actually ridden")
+        XCTAssertEqual(s.recorded?.distanceAndHeartRate, "24.3 mi · 151 bpm avg")
+        XCTAssertEqual(plan.dayLog(on: today)?.workouts.map(\.name), ["Bike - Threshold"])
+    }
+
+    func testMeasurementsThatArriveLateFillInWithoutOverwriting() {
+        var w = recorded("Running · Strava")
+        w.stats.miles = 6
+        _ = plan.record(w)
+        var twin = recorded("Running · Garmin Connect")
+        twin.stats = RecordedStats(calories: 500, miles: 9, heartRate: 150)
+        XCTAssertFalse(plan.record(twin))
+        let log = plan.dayLog(on: today)!.workouts[0]
+        XCTAssertEqual(log.recorded, RecordedStats(calories: 500, miles: 6, heartRate: 150))
+        XCTAssertFalse(log.fill(from: twin.stats), "nothing new the second time")
+    }
+
+    func testARunGoesToTheNearestOfTwoPlanned() {
+        add("Easy Run", minutes: 30, intensity: .easy)
+        let pm = add("Track Run", minutes: 40)
+        pm.hour = 18
+        _ = plan.record(recorded("Running · Garmin Connect", hour: 17, minutes: 45))
+        let sessions = plan.allSessions(on: today)
+        XCTAssertEqual(sessions.filter(\.completed).map(\.name), ["Track Run"])
+    }
+
     func testTheWrongSportOrAShortOneDoesNot() {
         add("Long Run w/ strides", minutes: 90)
         _ = plan.record(recorded("Walking · Runkeeper", hour: 6, minutes: 60))

@@ -142,7 +142,7 @@ struct DayPlanView: View {
         parts.append(profile.mode.rawValue)
         // Workout times and starts too, not just the count: a log moved to
         // when it really happened moves the meals around it.
-        parts.append(d.workouts.map { "\($0.minutesOfDay)" }.sorted().joined(separator: ","))
+        parts.append(d.workouts.map { "\($0.minutesOfDay)/\($0.recordedCalories ?? 0)/\($0.recordedHeartRate ?? 0)/\($0.recordedMiles ?? 0)" }.sorted().joined(separator: ","))
         // Same for food: moving a meal to when it was eaten changes no count
         // or total, so without the times here the plan kept its cached shape.
         parts.append(d.foods
@@ -202,6 +202,7 @@ struct DayPlanView: View {
                 ScrollView {
                     dayStack(proxy: proxy).padding()
                 }
+                .refreshesAllData(plan: plan, profile: profile) { refreshCache(force: true) }
                 .onAppear {
                     refreshCache()
                     scrollToNow(plan: dayPlan, proxy: proxy)
@@ -1366,6 +1367,11 @@ private struct SessionPlanRow: View {
                 Text("\(block.session.minutes) min · \(block.session.intensity.label) · \(block.fuel.burnCalories) cal\(showsFueling ? "" : " burned")")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if let stats = block.session.recorded?.distanceAndHeartRate {
+                    Label(stats, systemImage: "applewatch")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 if showsFueling {
                     if let during = block.duringLine {
                         Label(during, systemImage: "bolt.fill")

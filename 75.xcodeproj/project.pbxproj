@@ -516,7 +516,7 @@
 				INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription = "To add your planned workouts to your calendar as repeating events.";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Take progress photos and snap a photo of your food for AI nutrition estimates.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Unlock your private progress photos with Face ID.";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "To read steps, sleep, and weigh-ins from your devices (including Garmin via Apple Health) for your stats and trends.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "To read steps, sleep, weigh-ins, and workouts with their calories, distance, and heart rate from your devices (including Garmin via Apple Health), for your stats and to check off planned sessions.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "To save your logged weight, water, nutrition, and workouts to Apple Health.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "A few things ask for this, only when you use them: the temperature and humidity where you're training, so your hydration and sodium targets match the conditions; finding healthy things to eat at restaurants near you; and finding grocery stores near you for your shopping list. Your location is used for that lookup and nothing else — it isn't stored or shared, though a neighbourhood name may be sent with a restaurant search.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "To dictate your meal so AI can estimate its calories and protein.";
@@ -559,7 +559,7 @@
 				INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription = "To add your planned workouts to your calendar as repeating events.";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Take progress photos and snap a photo of your food for AI nutrition estimates.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Unlock your private progress photos with Face ID.";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "To read steps, sleep, and weigh-ins from your devices (including Garmin via Apple Health) for your stats and trends.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "To read steps, sleep, weigh-ins, and workouts with their calories, distance, and heart rate from your devices (including Garmin via Apple Health), for your stats and to check off planned sessions.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "To save your logged weight, water, nutrition, and workouts to Apple Health.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "A few things ask for this, only when you use them: the temperature and humidity where you're training, so your hydration and sodium targets match the conditions; finding healthy things to eat at restaurants near you; and finding grocery stores near you for your shopping list. Your location is used for that lookup and nothing else — it isn't stored or shared, though a neighbourhood name may be sent with a restaurant search.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "To dictate your meal so AI can estimate its calories and protein.";

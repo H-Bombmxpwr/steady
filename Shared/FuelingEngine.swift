@@ -26,7 +26,9 @@ struct FuelingPlan: Identifiable {
     let preCarbs: Int             // top-up in the hour or two before
     let recoveryCarbs: Int        // after, to refill glycogen
     let recoveryProtein: Int      // after, for repair
-    let burnCalories: Int         // estimated session energy cost
+    var burnCalories: Int         // session energy cost: estimated, or measured
+    /// The burn came off a watch rather than out of the formula.
+    var burnIsMeasured = false
 
     /// True when the fluid and sodium numbers came from this athlete's own
     /// sweat tests rather than the generic table.
@@ -241,12 +243,17 @@ enum FuelingEngine {
                      sweat: SweatProfile? = nil,
                      weather: WeatherContext? = nil,
                      cyclePhase: CyclePhase? = nil) -> FuelingPlan {
-        plan(category: session.category,
-             intensity: session.intensity,
-             minutes: session.minutes,
-             bodyweightLbs: bodyweightLbs,
-             sweat: sweat,
-             weather: weather,
-             cyclePhase: cyclePhase)
+        var result = plan(category: session.category,
+                          intensity: session.intensity,
+                          minutes: session.minutes,
+                          bodyweightLbs: bodyweightLbs,
+                          sweat: sweat,
+                          weather: weather,
+                          cyclePhase: cyclePhase)
+        if let measured = session.recorded?.calories, measured > 0 {
+            result.burnCalories = measured
+            result.burnIsMeasured = true
+        }
+        return result
     }
 }

@@ -56,6 +56,9 @@ struct SleepCard: View {
             }
         }
         .task { await load() }
+        .onReceive(NotificationCenter.default.publisher(for: .dataRefreshed)) { _ in
+            Task { await load() }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await load() } }
         }

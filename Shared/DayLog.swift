@@ -362,6 +362,21 @@ final class DayLog {
     }
 }
 
+/// What a watch measured during a workout, as far as Health passed it on.
+struct RecordedStats: Hashable {
+    var calories: Int?
+    var miles: Double?
+    var heartRate: Int?
+
+    /// "5.2 mi · 148 bpm avg"; nil when there's neither.
+    var distanceAndHeartRate: String? {
+        var parts: [String] = []
+        if let miles, miles > 0 { parts.append("\(miles.formatted(.number.precision(.fractionLength(0...1)))) mi") }
+        if let heartRate, heartRate > 0 { parts.append("\(heartRate) bpm avg") }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+}
+
 @Model
 final class WorkoutLog {
     var name: String
@@ -383,6 +398,10 @@ final class WorkoutLog {
     /// Set when this log came from checking off a scheduled session (its
     /// `TrainingSession.skipKey`), so unchecking removes exactly this one.
     var scheduledKey: String? = nil
+    /// What the watch measured, for logs that came from Health.
+    var recordedCalories: Int? = nil
+    var recordedMiles: Double? = nil
+    var recordedHeartRate: Int? = nil
     @Relationship(deleteRule: .cascade) var sets: [SetLog] = []
 
     init(name: String, minutes: Int, outdoor: Bool = false,
@@ -416,6 +435,32 @@ final class WorkoutLog {
         if let startHour { return startHour * 60 + (startMinute ?? 0) }
         let c = Calendar.current.dateComponents([.hour, .minute], from: createdAt)
         return (c.hour ?? 12) * 60 + (c.minute ?? 0)
+    }
+
+    /// "52 min · outdoors · 480 cal · 5.2 mi · 148 bpm avg"
+    var summary: String {
+        var parts = ["\(minutes) min"]
+        if outdoor { parts.append("outdoors") }
+        if let recordedCalories { parts.append("\(recordedCalories) cal") }
+        if let stats = recorded?.distanceAndHeartRate { parts.append(stats) }
+        return parts.joined(separator: " · ")
+    }
+
+    /// Nil unless a device recorded this.
+    var recorded: RecordedStats? {
+        guard healthKitID != nil else { return nil }
+        return RecordedStats(calories: recordedCalories, miles: recordedMiles, heartRate: recordedHeartRate)
+    }
+
+    /// Take on what a device measured, keeping anything it didn't. Returns
+    /// whether that changed anything.
+    @discardableResult
+    func fill(from stats: RecordedStats) -> Bool {
+        let before = recorded
+        recordedCalories = recordedCalories ?? stats.calories
+        recordedMiles = recordedMiles ?? stats.miles
+        recordedHeartRate = recordedHeartRate ?? stats.heartRate
+        return recorded != before
     }
 
     var timeString: String {

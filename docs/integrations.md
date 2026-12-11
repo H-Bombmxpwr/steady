@@ -38,7 +38,7 @@ Each upcoming session also becomes a workout under **Workouts → All Workouts**
 
 ### How it syncs
 
-Steady refreshes at most once an hour while you're using it, plus whenever you tap **Sync**. It's a **read in one direction only** — nothing you log is ever sent to TrainingPeaks.
+Steady refreshes at most once an hour while you're using it, plus whenever you tap **Sync** or pull down to refresh on the dashboard or Day Plan. It's a **read in one direction only** — nothing you log is ever sent to TrainingPeaks.
 
 Re-syncing reconciles rather than piles up: moved sessions update in place, and sessions your coach deleted are removed, so a cancelled Thursday stops adding calories to Thursday's budget. Sessions you added by hand are never touched.
 
@@ -68,7 +68,7 @@ Any workout written to Health imports into your day log — Apple Watch sessions
 
 Each one imports **exactly once** (Steady remembers the identifier), gets mapped to one of its workout categories, and counts toward your minutes and your streak. Track your runs wherever you like; they'll be here.
 
-**Planned sessions check themselves off.** When an imported workout matches what TrainingPeaks had for that day (the same sport, at least half the planned length), that session is marked done. If you'd already checked it off, or both Garmin and Strava sent it, it still counts once. Steady looks whenever you open it.
+**Planned sessions check themselves off.** When an imported workout matches what TrainingPeaks had for that day (the same sport, at least half the planned length), that session is marked done, and the day switches to what you actually did: the real start time, length, calories, distance, and heart rate in place of the planned numbers. If you'd already checked it off, or both Garmin and Strava sent it, it still counts once. Steady looks whenever you open it, and whenever you pull down to refresh on the dashboard or Day Plan.
 
 To set it up, turn on Apple Health in Steady's Settings, then turn on sharing to Apple Health in Garmin Connect or Strava.
 

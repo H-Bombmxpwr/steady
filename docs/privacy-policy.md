@@ -40,7 +40,7 @@ To delete everything, delete the app. That removes the container and all of its 
 
 With your permission, Steady:
 
-- **Reads** steps, sleep, and body-weight entries so your stats and trends reflect data from your devices — including third-party devices such as Garmin that sync into Apple Health.
+- **Reads** steps, sleep, body-weight entries, and workouts (with their calories, distance, and heart rate) so your stats, trends, and planned sessions reflect data from your devices — including third-party devices such as Garmin that sync into Apple Health.
 - **Writes** the weight, water, nutrition, and workouts you log, so the rest of your Health ecosystem stays in sync.
 
 Health data is read and written only on your device, for the purpose of showing you your own statistics. **It is never used for advertising or marketing, never sold, and never disclosed to any third party.** You can revoke access at any time in the Health app under Sources, or in iOS Settings under Privacy & Security → Health.
@@ -109,7 +109,7 @@ Steady only offers cycle tracking when your profile makes it relevant, and asks 
 
 | Permission | Why |
 | --- | --- |
-| Apple Health | Read steps, sleep, and weigh-ins; write your logged weight, water, nutrition, and workouts |
+| Apple Health | Read steps, sleep, weigh-ins, and workouts with their calories, distance, and heart rate; write your logged weight, water, nutrition, and workouts |
 | Camera | Progress photos, food photos for AI estimates, and barcode scanning |
 | Microphone & Speech Recognition | Dictating a meal description so it can be turned into text for an AI estimate |
 | Face ID | Unlocking your private progress photos and, if you use it, your cycle log |

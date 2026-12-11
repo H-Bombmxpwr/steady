@@ -409,7 +409,7 @@ struct DayPage: View {
                     HStack {
                         VStack(alignment: .leading) {
                             Text(w.name)
-                            Text("\(w.minutes) min\(w.outdoor ? " · outdoors" : "")")
+                            Text(w.summary)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }

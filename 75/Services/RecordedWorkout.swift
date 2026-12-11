@@ -8,6 +8,7 @@ struct RecordedWorkout {
     let minutes: Int
     var outdoor = false
     let category: WorkoutCategory
+    var stats = RecordedStats()
 
     /// Minutes into its day.
     var startMinutes: Int {
@@ -34,9 +35,13 @@ extension Plan {
     func record(_ w: RecordedWorkout) -> Bool {
         let day = ensureDay(plan: self, date: w.start)
 
-        if day.workouts.contains(where: {
+        if let twin = day.workouts.first(where: {
             $0.healthKitID != nil && $0.category == w.category && w.overlaps($0)
-        }) { return false }
+        }) {
+            // Whichever copy arrived second may know what the first didn't.
+            twin.fill(from: w.stats)
+            return false
+        }
 
         let booked = bookedSessions(on: w.start)
         func nearest(_ logs: [WorkoutLog]) -> WorkoutLog? {
@@ -63,17 +68,23 @@ extension Plan {
             // No longer just a check-off: un-checking would delete a workout
             // the watch would only bring back. It pairs by name from here.
             mine.scheduledKey = nil
+            mine.fill(from: w.stats)
             return true
         }
 
         let log = WorkoutLog(name: w.name, minutes: w.minutes, outdoor: w.outdoor, category: w.category)
         log.healthKitID = w.id
         log.createdAt = w.start
-        // Health doesn't say how hard it was, so the plan's word stands.
-        if let session = allSessions(on: w.start).first(where: {
-            !$0.completed && $0.isAnswered(by: w.name, category: w.category, minutes: w.minutes)
-        }) {
-            log.intensity = session.intensity
+        log.fill(from: w.stats)
+        // The planned session it answers, if there is one: this is that
+        // session, done. Health doesn't say how hard it was, so the plan's
+        // word on effort stands.
+        let answered = allSessions(on: w.start)
+            .filter { !$0.completed && $0.isAnswered(by: w.name, category: w.category, minutes: w.minutes) }
+            .min { abs($0.hour * 60 + $0.minute - w.startMinutes) < abs($1.hour * 60 + $1.minute - w.startMinutes) }
+        if let answered {
+            log.name = answered.name
+            log.intensity = answered.intensity
         }
         day.workouts.append(log)
         return true

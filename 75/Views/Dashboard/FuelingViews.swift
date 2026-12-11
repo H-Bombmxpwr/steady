@@ -294,7 +294,7 @@ struct FuelPlanBreakdown: View {
         }
 
         Section {
-            row("Estimated burn", "\(plan.burnCalories) cal")
+            row(plan.burnIsMeasured ? "Recorded burn" : "Estimated burn", "\(plan.burnCalories) cal")
         } footer: {
             Text("Guidance, not a prescription — dial it to how you feel. Numbers follow mainstream endurance nutrition (≈30–60 g carb/hr for 1–2.5 h, up to ~90 beyond that; 1 g/kg carb + ~0.3 g/kg protein to recover) and scale with your weight, the duration, and how hard the session is.")
         }

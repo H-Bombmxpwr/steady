@@ -199,4 +199,20 @@ final class DayPlanUITests: XCTestCase {
         row.tap()
         XCTAssertTrue(app.buttons["Undo check-off"].waitForExistence(timeout: 5))
     }
+
+    /// Pulling down on the Day Plan and the dashboard refreshes everything
+    /// and says how it went.
+    func testPullingDownRefreshes() {
+        let app = launch()
+        for tab in ["Dashboard", "Day Plan"] {
+            app.tabBars.buttons[tab].tap()
+            let note = app.staticTexts["refresh.note"]
+            XCTAssertTrue(note.waitForNonExistence(timeout: 10))
+            app.scrollViews.firstMatch.swipeDown(velocity: .fast)   // to the top
+            XCTAssertTrue(note.waitForNonExistence(timeout: 15))
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.25))
+            start.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.85)))
+            XCTAssertTrue(note.waitForExistence(timeout: 20), "no refresh on \(tab)")
+        }
+    }
 }

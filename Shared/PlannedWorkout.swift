@@ -102,7 +102,7 @@ struct TrainingSession: Identifiable, Hashable {
     let category: WorkoutCategory
     let intensity: WorkoutIntensity
     let details: String?
-    let tss: Double?
+    var tss: Double?
     let distanceMiles: Double?
     let origin: Origin
     let completed: Bool
@@ -119,6 +119,8 @@ struct TrainingSession: Identifiable, Hashable {
     /// yet, so the day plan assumes it's still to come. Nil when it's where
     /// the plan put it.
     var rescheduledFrom: Int? = nil
+    /// What a watch measured, once one has recorded this session.
+    var recorded: RecordedStats? = nil
 
     var timeString: String {
         let comps = DateComponents(hour: hour, minute: minute)
@@ -129,7 +131,8 @@ struct TrainingSession: Identifiable, Hashable {
     /// "90 min · Hard · 7:00 AM"
     var subtitle: String {
         var parts = ["\(minutes) min", intensity.label]
-        if let tss, tss > 0 { parts.append("\(Int(tss.rounded())) TSS") }
+        // A planned score isn't what a recorded workout scored.
+        if let tss, tss > 0, recorded == nil { parts.append("\(Int(tss.rounded())) TSS") }
         parts.append(timeString)
         return parts.joined(separator: " · ")
     }
@@ -200,6 +203,7 @@ struct TrainingSession: Identifiable, Hashable {
         self.details = nil
         self.tss = nil
         self.distanceMiles = nil
+        self.recorded = log.recorded
         self.origin = .logged
         self.completed = true
         self.skipKey = TrainingSession.skipKey(name: log.name,
@@ -242,6 +246,7 @@ struct TrainingSession: Identifiable, Hashable {
                                    distanceMiles: distanceMiles, origin: origin, completed: true,
                                    skipKey: skipKey)
         copy.rescheduledFrom = rescheduledFrom
+        copy.recorded = recorded
         return copy
     }
 
@@ -257,6 +262,7 @@ struct TrainingSession: Identifiable, Hashable {
                                    origin: origin, completed: done ?? completed, skipKey: skipKey)
         let from = rescheduledFrom ?? original
         copy.rescheduledFrom = from == start ? nil : from
+        copy.recorded = recorded
         return copy
     }
 
@@ -267,10 +273,16 @@ struct TrainingSession: Identifiable, Hashable {
         // A one-tap check-off copies the plan, so it has nothing new to say
         // about effort; a full log asked "how hard", and that answer wins.
         let checkedOff = log.scheduledKey == skipKey
-        return moved(toMinutesOfDay: log.minutesOfDay,
-                     minutes: log.minutes > 0 ? log.minutes : minutes,
-                     intensity: checkedOff ? intensity : log.intensity,
-                     completed: true)
+        var done = moved(toMinutesOfDay: log.minutesOfDay,
+                         minutes: log.minutes > 0 ? log.minutes : minutes,
+                         intensity: checkedOff ? intensity : log.intensity,
+                         completed: true)
+        if let stats = log.recorded {
+            done.recorded = stats
+            // The planned training score, for the length actually done.
+            if let tss, minutes > 0 { done.tss = tss * Double(done.minutes) / Double(minutes) }
+        }
+        return done
     }
 
     /// Pair the day's logged workouts with what was planned.

@@ -95,6 +95,7 @@ struct AthleteDashboardView: View {
                 }
                 .padding()
             }
+            .refreshesAllData(plan: plan, profile: profile)
             .brandBackground()
             .navigationDestination(for: Date.self) { d in
                 DayDetailView(plan: plan, profile: profile, date: d)
@@ -337,7 +338,7 @@ struct TodaysSessionCard: View {
                     if fp.sodiumMgPerHour > 0 {
                         pill("bolt.horizontal.fill", "\(fp.sodiumMgPerHour) mg Na/hr", Theme.supplementTint)
                     }
-                    pill("flame.fill", "~\(fp.burnCalories) cal", Theme.foodTint)
+                    pill("flame.fill", "\(fp.burnIsMeasured ? "" : "~")\(fp.burnCalories) cal", Theme.foodTint)
                 }
 
                 if session.origin == .trainingPeaks {

@@ -10,6 +10,7 @@ import HealthKit
 final class HealthKitService {
     static let shared = HealthKitService()
     private let store = HKHealthStore()
+    @MainActor private var askedThisLaunch = false
 
     static let enabledKey = "health.sync"
     var isEnabled: Bool { UserDefaults.standard.bool(forKey: Self.enabledKey) }
@@ -26,7 +27,13 @@ final class HealthKitService {
         let toWrite: Set<HKSampleType> = [weightType, waterType, energyType, proteinType,
                                           HKObjectType.workoutType()]
         let toRead: Set<HKObjectType> = [weightType, stepsType, sleepType,
-                                         HKObjectType.workoutType()]
+                                         HKObjectType.workoutType(),
+                                         // What a recorded workout measured.
+                                         HKQuantityType(.activeEnergyBurned),
+                                         HKQuantityType(.heartRate),
+                                         HKQuantityType(.distanceWalkingRunning),
+                                         HKQuantityType(.distanceCycling),
+                                         HKQuantityType(.distanceSwimming)]
         do {
             try await store.requestAuthorization(toShare: toWrite, read: toRead)
             return true
@@ -217,6 +224,7 @@ final class HealthKitService {
     }
 
     /// Pull external weights into the plan (fills days with no in-app weigh-in).
+    @MainActor
     func importExternalWeights(into plan: Plan) async -> Int {
         let weights = await externalWeights(days: 90)
         var imported = 0
@@ -263,12 +271,25 @@ final class HealthKitService {
     /// the fetch has to run as one step or a workout could import twice.
     @MainActor
     func importExternalWorkouts(into plan: Plan) async -> Int {
+        // Someone who connected before calories, distance, and heart rate
+        // were read gets asked for those once; iOS ignores the repeat.
+        if isEnabled, !askedThisLaunch {
+            askedThisLaunch = true
+            _ = await requestAuthorization()
+        }
         let workouts = await externalWorkouts(days: 90)
         guard !workouts.isEmpty else { return 0 }
-        var known = Set(plan.days.flatMap { $0.workouts.compactMap(\.healthKitID) })
+        let logs = plan.days.flatMap(\.workouts)
+        var known = Set(logs.compactMap(\.healthKitID))
         var imported = 0
+        var filledIn = false
         for w in workouts {
             let id = w.uuid.uuidString
+            if let log = logs.first(where: { $0.healthKitID == id }) {
+                // Measurements can reach Health after the workout does.
+                if log.fill(from: Self.stats(w)) { filledIn = true }
+                continue
+            }
             guard !known.contains(id), w.startDate >= plan.startDate else { continue }
             let minutes = Int((w.duration / 60).rounded())
             guard minutes >= 1 else { continue }
@@ -276,12 +297,29 @@ final class HealthKitService {
             let recorded = RecordedWorkout(
                 id: id, name: Self.workoutName(w), start: w.startDate, minutes: minutes,
                 outdoor: (w.metadata?[HKMetadataKeyIndoorWorkout] as? Bool) == false,
-                category: Self.category(for: w.workoutActivityType))
+                category: Self.category(for: w.workoutActivityType),
+                stats: Self.stats(w))
             if plan.record(recorded) { imported += 1 }
             known.insert(id)
         }
-        if imported > 0 { try? plan.modelContext?.save() }
+        if imported > 0 || filledIn { try? plan.modelContext?.save() }
         return imported
+    }
+
+    private static func stats(_ w: HKWorkout) -> RecordedStats {
+        func total(_ type: HKQuantityType, _ unit: HKUnit) -> Double? {
+            w.statistics(for: type)?.sumQuantity()?.doubleValue(for: unit)
+        }
+        let miles = [HKQuantityType(.distanceWalkingRunning), HKQuantityType(.distanceCycling),
+                     HKQuantityType(.distanceSwimming)]
+            .compactMap { total($0, .mile()) }
+            .max()
+        let bpm = w.statistics(for: HKQuantityType(.heartRate))?.averageQuantity()?
+            .doubleValue(for: .count().unitDivided(by: .minute()))
+        return RecordedStats(
+            calories: total(HKQuantityType(.activeEnergyBurned), .kilocalorie()).flatMap { $0 >= 1 ? Int($0.rounded()) : nil },
+            miles: miles.flatMap { $0 > 0 ? $0 : nil },
+            heartRate: bpm.map { Int($0.rounded()) })
     }
 
     /// "Running · Garmin Connect" — activity plus where it came from.
