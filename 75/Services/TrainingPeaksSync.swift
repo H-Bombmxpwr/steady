@@ -143,7 +143,12 @@ enum TrainingPeaksSync {
                     || match.intensityRaw != parsed.intensity.rawValue
                     || match.hour != parsed.hour
                     || match.minute != parsed.minute
+                    || match.details != parsed.details
+                    || match.tss != parsed.tss
+                    || match.distanceMiles != parsed.distanceMiles
                 if changed {
+                    // A different session now, so it earns its own workout.
+                    if match.name != parsed.name { match.workoutBuilt = false }
                     match.date = parsed.date
                     match.name = parsed.name
                     match.minutes = parsed.minutes
@@ -185,6 +190,8 @@ enum TrainingPeaksSync {
             plan.plannedWorkouts.removeAll { staleIDs.contains($0.persistentModelID) }
             stale.forEach { $0.modelContext?.delete($0) }
         }
+
+        plan.buildImportedWorkouts()
 
         return Result(added: added, updated: updated, removed: stale.count)
     }

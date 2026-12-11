@@ -377,6 +377,10 @@ final class WorkoutPreset {
     /// When this workout was built — shown to tell same-named workouts
     /// apart in the library and picker. Additive default for old rows.
     var createdAt: Date = Date()
+    /// Set when this was built from an imported session: what it looked like
+    /// as built. While it still matches, re-syncing may refresh or retire it;
+    /// once it doesn't, the person has edited it and it's theirs.
+    var importFingerprint: String? = nil
     @Relationship(deleteRule: .cascade) var exercises: [PresetExercise] = []
 
     init(name: String, defaultMinutes: Int = 45, outdoor: Bool = false,

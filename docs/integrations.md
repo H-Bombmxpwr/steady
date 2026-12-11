@@ -34,6 +34,8 @@ Each planned session brings its name, date, start time, duration, and TSS when y
 
 Rest days are recognised and skipped rather than imported as empty sessions.
 
+Each upcoming session also becomes a workout under **Workouts → All Workouts**, with its length, type, and your coach's notes, ready to log. Sessions that share a name share one workout. For strength sessions, lines in the notes such as *Back Squat 3x8 @ 185 lb* become exercises. Edit one and it's yours: syncing won't change or remove it.
+
 ### How it syncs
 
 Steady refreshes at most once an hour while you're using it, plus whenever you tap **Sync**. It's a **read in one direction only** — nothing you log is ever sent to TrainingPeaks.
@@ -65,6 +67,10 @@ You control every category individually in **iOS Settings → Privacy & Security
 Any workout written to Health imports into your day log — Apple Watch sessions, Garmin activities, Strava rides, whatever writes there.
 
 Each one imports **exactly once** (Steady remembers the identifier), gets mapped to one of its workout categories, and counts toward your minutes and your streak. Track your runs wherever you like; they'll be here.
+
+**Planned sessions check themselves off.** When an imported workout matches what TrainingPeaks had for that day (the same sport, at least half the planned length), that session is marked done. If you'd already checked it off, or both Garmin and Strava sent it, it still counts once. Steady looks whenever you open it.
+
+To set it up, turn on Apple Health in Steady's Settings, then turn on sharing to Apple Health in Garmin Connect or Strava.
 
 ## Widgets
 

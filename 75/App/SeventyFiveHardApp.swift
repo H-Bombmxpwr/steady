@@ -401,6 +401,11 @@ struct RootRouterView: View {
                 .task {
                     if plan.removeSetupPlaceholderWorkouts() > 0 { try? context.save() }
                     plan.removeBlankDays()
+                    // Sessions imported before workouts were built from them.
+                    if plan.usesDatedPlan {
+                        plan.buildImportedWorkouts()
+                        try? context.save()
+                    }
                     if !plan.presets.contains(where: \.isRestDay) {
                         plan.ensureRestDayPreset()
                         try? context.save()

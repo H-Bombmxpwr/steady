@@ -13,6 +13,8 @@ struct WorkoutFormView: View {
     @Environment(\.dismiss) private var dismiss
     var day: DayLog
     var plan: Plan
+    /// Open with this workout loaded, rather than whatever's scheduled.
+    var startWith: WorkoutPreset? = nil
 
     @State private var selectedPreset: WorkoutPreset?
     @State private var name: String = ""
@@ -114,9 +116,13 @@ struct WorkoutFormView: View {
                         Label(c.label, systemImage: c.icon).tag(c)
                     }
                 }
-                Stepper("Minutes: \(minutes)", value: $minutes, in: 5...300, step: 5)
+                Stepper("Minutes: \(minutes)", value: $minutes, in: 5...600, step: 5)
                 DatePicker("Started at", selection: $startTime, displayedComponents: .hourAndMinute)
                 Toggle("Outdoors", isOn: $outdoor)
+            }
+
+            if let preset = selectedPreset, preset.isImported, let notes = preset.notes, !notes.isEmpty {
+                Section("Coach's notes") { Text(notes).font(.footnote) }
             }
 
             Section {
@@ -312,16 +318,29 @@ struct WorkoutFormView: View {
         guard !didPreload else { return }
         didPreload = true
         guard selectedPreset == nil, entries.isEmpty, name.isEmpty else { return }
+        if let startWith {
+            let session = plan.sessions(on: day.date).first {
+                !$0.completed && plan.preset(named: $0.name) === startWith
+            }
+            load(startWith, for: session)
+            return
+        }
         let done = Set(day.workouts.map { $0.name.lowercased() })
         for session in plan.sessions(on: day.date) where !session.completed {
             let key = session.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            guard !done.contains(key),
-                  let preset = plan.presets.first(where: {
-                      !$0.isRestDay && $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == key
-                  }) else { continue }
-            applyPreset(preset)
-            intensity = session.intensity
+            guard !done.contains(key), let preset = plan.preset(named: session.name) else { continue }
+            load(preset, for: session)
             return
+        }
+    }
+
+    /// A workout, sized to the session it's being logged for: today's easy
+    /// run may be longer than the last one that shared its name.
+    private func load(_ preset: WorkoutPreset, for session: TrainingSession?) {
+        applyPreset(preset)
+        if let session {
+            minutes = session.minutes
+            intensity = session.intensity
         }
     }
 

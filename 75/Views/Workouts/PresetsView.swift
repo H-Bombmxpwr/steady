@@ -7,6 +7,13 @@ import SwiftData
 struct WorkoutsView: View {
     @Environment(\.modelContext) private var context
     var plan: Plan
+    /// A workout opened from another screen, pushed as the tab appears.
+    @State private var opened: OpenedWorkout?
+
+    init(plan: Plan, open: OpenedWorkout? = nil) {
+        self.plan = plan
+        _opened = State(initialValue: open)
+    }
 
     // New workout
     @State private var presetName = ""
@@ -225,6 +232,9 @@ struct WorkoutsView: View {
             .themedForm()
             .keyboardDoneButton()
             .navigationTitle("Workouts")
+            .navigationDestination(item: $opened) { request in
+                WorkoutDetailView(plan: plan, preset: request.preset, logDate: request.date)
+            }
             .onAppear {
                 if !plan.presets.contains(where: \.isRestDay) {
                     plan.ensureRestDayPreset()
@@ -338,10 +348,24 @@ struct TemplatesView: View {
 
 // MARK: - Workout (preset) editor
 
+/// A workout to show in the Workouts tab, and the day it's being done.
+struct OpenedWorkout: Identifiable, Hashable {
+    let id = UUID()
+    let preset: WorkoutPreset
+    let date: Date
+}
+
+extension EnvironmentValues {
+    /// Switch to the Workouts tab with a workout open.
+    @Entry var openWorkout: (OpenedWorkout) -> Void = { _ in }
+}
+
 struct WorkoutDetailView: View {
     @Environment(\.modelContext) private var context
     var plan: Plan
     @Bindable var preset: WorkoutPreset
+    /// The day Log This Workout logs to.
+    var logDate = Date()
 
     @State private var showExercisePicker = false
     @State private var scheduleWeekday = 2
@@ -363,6 +387,21 @@ struct WorkoutDetailView: View {
                         .font(.footnote)
                 }
             } else {
+            Section {
+                NavigationLink {
+                    WorkoutFormView(day: ensureDay(plan: plan, date: logDate), plan: plan, startWith: preset)
+                } label: {
+                    Label("Log This Workout", systemImage: "checkmark.circle.fill")
+                        .font(.headline)
+                        .foregroundStyle(Theme.accent)
+                }
+                .accessibilityIdentifier("workout.log")
+            }
+
+            if preset.isImported, let notes = preset.notes, !notes.isEmpty {
+                Section("Coach's notes") { Text(notes).font(.footnote) }
+            }
+
             Section("Workout") {
                 TextField("Name", text: $preset.name)
                 Picker("Type", selection: Binding(get: { preset.category }, set: { preset.category = $0 })) {
@@ -371,7 +410,7 @@ struct WorkoutDetailView: View {
                     }
                 }
                 Stepper("Default minutes: \(preset.defaultMinutes)",
-                        value: $preset.defaultMinutes, in: 5...180, step: 5)
+                        value: $preset.defaultMinutes, in: 5...600, step: 5)
                 Toggle("Outdoors", isOn: $preset.outdoor)
             }
 

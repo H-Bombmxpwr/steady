@@ -71,7 +71,7 @@ final class PersistenceController {
     /// Bump when the schema gains models or fields, so the store is copied
     /// aside once before the new build migrates it. An older build may not
     /// read a migrated store; this copy is the way back.
-    static let schemaVersion = 2
+    static let schemaVersion = 3
     private static let schemaVersionKey = "persistence.schemaVersion"
 
     private static func backUpBeforeSchemaChange(storeAt url: URL) {

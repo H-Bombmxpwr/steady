@@ -48,6 +48,7 @@ struct PresetRow: View {
                     Text(" · \(preset.defaultMinutes) min")
                     if !preset.exercises.isEmpty { Text(" · \(preset.exercises.count) exercises") }
                     if preset.outdoor { Text(" · outdoor") }
+                    if preset.isImported { Text(" · TrainingPeaks") }
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)

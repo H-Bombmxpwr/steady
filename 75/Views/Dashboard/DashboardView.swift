@@ -23,6 +23,8 @@ struct MainTabView: View {
     @State private var pending: DeepLink?
     @State private var readyForLinks = false
     @State private var foodLink: FoodDestination?
+    /// A workout opened from the day plan, shown in the Workouts tab.
+    @State private var openedWorkout: OpenedWorkout?
 
     enum DeepLink: String, Identifiable {
         case food, workout, today
@@ -68,7 +70,9 @@ struct MainTabView: View {
         case 1: DayPlanView(plan: plan, profile: profile)
         case 2: StatsView(plan: plan, profile: profile)
         case 3: CalendarScreen(plan: plan, profile: profile)
-        default: WorkoutsView(plan: plan)
+        // A fresh identity per request: the tab starts over on the workout
+        // asked for, however deep it was left.
+        default: WorkoutsView(plan: plan, open: openedWorkout).id(openedWorkout?.id)
         }
     }
 
@@ -79,6 +83,10 @@ struct MainTabView: View {
                     .tabItem { Label(Self.tabs[i].label, systemImage: Self.tabs[i].icon) }
                     .tag(i)
             }
+        }
+        .environment(\.openWorkout) { request in
+            openedWorkout = request
+            tab = 4
         }
         .onOpenURL { url in
             // Widget buttons that go to a tab rather than a sheet.
@@ -111,6 +119,13 @@ struct MainTabView: View {
                 let food = FoodPlanningStore(context: context, plan: plan)
                 ShoppingPublisher.applyWidgetCommands(store: food)
                 Task { await SocialService.shared.refresh() }
+                // Back from a ride: whatever the watch has put in Health
+                // since checks itself off.
+                Task {
+                    if await HealthKitService.shared.importExternalWorkouts(into: plan) > 0 {
+                        try? context.save()
+                    }
+                }
             }
         }
         // A cheer or nudge that arrives while you're in the app.

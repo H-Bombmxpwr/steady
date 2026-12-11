@@ -31,6 +31,9 @@ final class PlannedWorkout {
     var tss: Double?
     var distanceMiles: Double?
     var completedAt: Date?
+    /// A workout has been built in the library for this session. Once is
+    /// enough: deleting that workout shouldn't bring it back on every sync.
+    var workoutBuilt: Bool = false
     var createdAt: Date = Date()
 
     init(date: Date,
@@ -309,7 +312,53 @@ struct TrainingSession: Identifiable, Hashable {
 
         claim { session, log in log.scheduledKey == session.skipKey }
         claim { session, log in !normalized(log.name).isEmpty && normalized(log.name) == normalized(session.name) }
-        claim({ session, log in log.scheduledKey == nil && log.category == session.category }, nearest: true)
+        claim({ session, log in
+            guard log.scheduledKey == nil else { return false }
+            // A watch records the dog walk too. It shouldn't tick off the
+            // coach's long run just because both are cardio.
+            if log.healthKitID != nil, session.origin == .trainingPeaks {
+                return session.isAnswered(by: log.name, category: log.category, minutes: log.minutes)
+            }
+            return log.category == session.category
+        }, nearest: true)
         return (result, pending)
+    }
+}
+
+// MARK: - Recognising a recorded workout
+
+/// The sport a workout's name says it is, when it says.
+enum Sport: Hashable {
+    case bike, run, swim, row, walk
+
+    private static let stems: [(String, Sport)] = [
+        ("bik", .bike), ("cycl", .bike), ("ride", .bike), ("riding", .bike),
+        ("mtb", .bike), ("gravel", .bike),
+        ("run", .run), ("jog", .run), ("swim", .swim),
+        ("rowing", .row), ("rower", .row),
+        ("walk", .walk), ("hike", .walk), ("hiking", .walk)
+    ]
+
+    /// Matched on the start of each word, so "strides" isn't a ride. Anything
+    /// after " · " is the recording app ("Walking · Runkeeper"), not the sport.
+    static func named(in text: String) -> Set<Sport> {
+        let name = text.components(separatedBy: " · ").first ?? text
+        let words = name.lowercased().split { !$0.isLetter }
+        return Set(words.flatMap { word in
+            stems.filter { word.hasPrefix($0.0) }.map(\.1)
+        })
+    }
+}
+
+extension TrainingSession {
+    /// Whether a workout a device recorded is plausibly this session: the
+    /// same sport when both names say (the same kind of training when they
+    /// don't), and at least half the planned length.
+    func isAnswered(by name: String, category other: WorkoutCategory, minutes done: Int) -> Bool {
+        guard done * 2 >= minutes else { return false }
+        let mine = Sport.named(in: self.name), theirs = Sport.named(in: name)
+        if !mine.isEmpty && !theirs.isEmpty { return !mine.isDisjoint(with: theirs) }
+        // An unnamed cardio session could be most things, but not a walk.
+        return other == category && theirs != [.walk]
     }
 }

@@ -11,6 +11,7 @@ import SwiftData
 /// itself the moment the day stops going to plan.
 struct DayPlanView: View {
     @Environment(\.modelContext) private var context
+    @Environment(\.openWorkout) private var openWorkout
     @StateObject private var weather = WeatherService.shared
     var plan: Plan
     var profile: UserProfile
@@ -468,6 +469,9 @@ struct DayPlanView: View {
                         SessionPlanRow(block: block,
                                        showsFueling: showsFueling,
                                        weekday: date.formatted(.dateTime.weekday(.wide)),
+                                       check: checkState(block, log: log),
+                                       onCheck: { toggleCheck(block) },
+                                       onOpen: canOpen(block) ? { open(block) } : nil,
                                        onDetail: { fuelDetail = block.fuel },
                                        onToggleSkip: { toggleSkip(block) },
                                        onDeleteSeries: block.session.origin == .schedule
@@ -639,6 +643,37 @@ struct DayPlanView: View {
         withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
             day.setWorkoutSkipped(block.session.skipKey, !block.isSkipped)
         }
+    }
+
+    /// What tapping a session offers: check it off, take that back, or
+    /// neither (logged in full, or the day hasn't come yet).
+    private func checkState(_ block: MealPlanEngine.SessionBlock, log: DayLog) -> SessionPlanRow.Check {
+        if log.isCheckedOff(block.session) { return .done }
+        if block.session.completed || date > Date() { return .unavailable }
+        return .open
+    }
+
+    private func toggleCheck(_ block: MealPlanEngine.SessionBlock) {
+        // As booked, not where an overdue session has slid to on the timeline.
+        let session = plan.bookedSessions(on: date).first { $0.skipKey == block.session.skipKey }
+            ?? block.session
+        Haptics.success()
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+            day.setCheckedOff(session, !day.isCheckedOff(session))
+        }
+        try? context.save()
+        WidgetSnapshot.refreshTotals(from: day)
+    }
+
+    private func canOpen(_ block: MealPlanEngine.SessionBlock) -> Bool {
+        block.session.origin != .logged || plan.preset(named: block.session.name) != nil
+    }
+
+    private func open(_ block: MealPlanEngine.SessionBlock) {
+        guard let preset = plan.presetToOpen(for: block.session) else { return }
+        try? context.save()
+        Haptics.tap()
+        openWorkout(OpenedWorkout(preset: preset, date: date))
     }
 
     /// Take a weekly slot off the week for good — every future week, not
@@ -1189,6 +1224,11 @@ private struct SessionPlanRow: View {
     let showsFueling: Bool
     /// "Monday" — so deleting a series says which one.
     let weekday: String
+    enum Check { case open, done, unavailable }
+    let check: Check
+    let onCheck: () -> Void
+    /// Show it in the Workouts tab.
+    let onOpen: (() -> Void)?
     let onDetail: () -> Void
     let onToggleSkip: () -> Void
     /// Weekly slots: take it off every week.
@@ -1201,11 +1241,6 @@ private struct SessionPlanRow: View {
 
     private var tint: Color { block.isSkipped ? Theme.textDim : Theme.workoutTint }
 
-    private var hasActions: Bool {
-        block.session.canBeSkipped || onDeleteSeries != nil || onDelete != nil
-    }
-
-    /// Same actions in the ⋯ menu and on a long-press of the whole row.
     @ViewBuilder
     private var actions: some View {
         if block.isSkipped {
@@ -1215,6 +1250,18 @@ private struct SessionPlanRow: View {
                 Label("Put it back on the plan", systemImage: "arrow.uturn.backward")
             }
         } else {
+            switch check {
+            case .open:
+                Button(action: onCheck) { Label("Check it off", systemImage: "checkmark.circle") }
+            case .done:
+                Button(action: onCheck) { Label("Undo check-off", systemImage: "arrow.uturn.backward.circle") }
+            case .unavailable:
+                EmptyView()
+            }
+            if let onOpen {
+                Button(action: onOpen) { Label("Open workout", systemImage: "figure.strengthtraining.traditional") }
+            }
+            Divider()
             if showsFueling {
                 Button {
                     onDetail()
@@ -1222,7 +1269,7 @@ private struct SessionPlanRow: View {
                     Label("See the fueling", systemImage: "drop.fill")
                 }
             }
-            if block.session.canBeSkipped {
+            if block.session.canBeSkipped && !block.session.completed {
                 Button {
                     onToggleSkip()
                 } label: {
@@ -1246,7 +1293,34 @@ private struct SessionPlanRow: View {
         }
     }
 
+    /// Tap anywhere on the row for the menu.
     var body: some View {
+        Menu {
+            actions
+        } label: {
+            card
+        }
+        .menuOrder(.fixed)
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("session.menu")
+        .confirmationDialog("Delete \(block.session.name) from every \(weekday)?",
+                            isPresented: $confirmSeries, titleVisibility: .visible) {
+            Button("Delete this series", role: .destructive) { onDeleteSeries?() }
+            Button("Just not today") { if !block.isSkipped { onToggleSkip() } }
+        } message: {
+            Text("It comes off your weekly schedule for good. Past workouts you logged stay.")
+        }
+        .confirmationDialog("Delete \(block.session.name)?",
+                            isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { onDelete?() }
+        } message: {
+            Text(block.session.origin == .logged
+                 ? "Removes this logged workout, its sets, and the calories it added back."
+                 : "Removes it from this day.")
+        }
+    }
+
+    private var card: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Image(systemName: block.session.category.icon)
@@ -1263,22 +1337,10 @@ private struct SessionPlanRow: View {
                         .foregroundStyle(.green)
                 }
                 Spacer(minLength: 0)
-
-                if hasActions {
-                    Menu {
-                        actions
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                            .font(.subheadline)
-                            .foregroundStyle(Theme.textDim)
-                            .padding(.leading, 4)
-                    }
-                    .accessibilityIdentifier("session.menu")
-                } else if showsFueling {
-                    Image(systemName: "chevron.right")
-                        .font(.caption2)
-                        .foregroundStyle(Theme.textDim)
-                }
+                Image(systemName: "ellipsis.circle")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.textDim)
+                    .padding(.leading, 4)
             }
 
             if let from = block.session.rescheduledFrom, !block.isSkipped {
@@ -1294,47 +1356,30 @@ private struct SessionPlanRow: View {
             }
 
             if block.isSkipped {
-                Text("Called off — the day's calories and carbs came down with it.")
+                Text("Called off — the day's calories and carbs came down with it. Tap to put it back.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Button(action: onToggleSkip) {
-                    Label("Put it back", systemImage: "arrow.uturn.backward")
-                        .font(.caption.bold())
-                        .foregroundStyle(Theme.workoutTint)
-                }
-                .buttonStyle(.pressable)
-                .padding(.top, 2)
-            } else if showsFueling {
-                Button(action: onDetail) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("\(block.session.minutes) min · \(block.session.intensity.label) · \(block.fuel.burnCalories) cal")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-
-                        if let during = block.duringLine {
-                            Label(during, systemImage: "bolt.fill")
-                                .font(.caption)
-                                .foregroundStyle(Theme.foodTint)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-
-                        Label(block.hydrationLine, systemImage: "drop.fill")
-                            .font(.caption)
-                            .foregroundStyle(Theme.waterTint)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
             } else {
-                // Not a training block: what it is, how long, what it's worth
-                // against the day's budget. Nothing to drink, nothing to time.
-                Text("\(block.session.minutes) min · \(block.session.intensity.label) · \(block.fuel.burnCalories) cal burned")
+                // Outside a training block: what it is, how long, what it's
+                // worth against the day's budget. Nothing to drink or time.
+                Text("\(block.session.minutes) min · \(block.session.intensity.label) · \(block.fuel.burnCalories) cal\(showsFueling ? "" : " burned")")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if showsFueling {
+                    if let during = block.duringLine {
+                        Label(during, systemImage: "bolt.fill")
+                            .font(.caption)
+                            .foregroundStyle(Theme.foodTint)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Label(block.hydrationLine, systemImage: "drop.fill")
+                        .font(.caption)
+                        .foregroundStyle(Theme.waterTint)
+                }
             }
         }
+        .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .background(
@@ -1346,22 +1391,7 @@ private struct SessionPlanRow: View {
                 )
         )
         .opacity(block.isSkipped ? 0.65 : 1)
-        .contextMenu { if hasActions { actions } }
-        .confirmationDialog("Delete \(block.session.name) from every \(weekday)?",
-                            isPresented: $confirmSeries, titleVisibility: .visible) {
-            Button("Delete this series", role: .destructive) { onDeleteSeries?() }
-            Button("Just not today") { if !block.isSkipped { onToggleSkip() } }
-        } message: {
-            Text("It comes off your weekly schedule for good. Past workouts you logged stay.")
-        }
-        .confirmationDialog("Delete \(block.session.name)?",
-                            isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { onDelete?() }
-        } message: {
-            Text(block.session.origin == .logged
-                 ? "Removes this logged workout, its sets, and the calories it added back."
-                 : "Removes it from this day.")
-        }
+        .contentShape(Rectangle())
     }
 }
 

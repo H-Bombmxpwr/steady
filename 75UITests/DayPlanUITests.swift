@@ -156,4 +156,47 @@ final class DayPlanUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars.buttons.element(boundBy: 0).exists,
                       "no back button — the push replaced the stack instead of adding to it")
     }
+
+    /// Tapping a session offers a menu: check it off, or open it as a workout
+    /// in the Workouts tab.
+    func testTappingASessionChecksItOffOrOpensIt() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-resetStore", "-seedAthlete"]
+        app.launch()
+        let tab = app.tabBars.buttons["Day Plan"]
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        XCTAssertTrue(tab.waitForExistence(timeout: 15))
+
+        // Twice: the second must replace whatever the first left open.
+        for name in ["Core & Mobility", "Threshold 3x12"] {
+            tab.tap()
+            let row = app.buttons.matching(NSPredicate(
+                format: "identifier == 'session.menu' AND label CONTAINS %@", name)).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 10))
+            for _ in 0..<6 where !row.isHittable { scroll(app) }
+            sleep(1)
+            row.tap()
+            XCTAssertTrue(app.buttons["Open workout"].waitForExistence(timeout: 5))
+            // The seed already logged a ride, which answers the threshold one.
+            XCTAssertEqual(app.buttons["Check it off"].exists, name == "Core & Mobility")
+            app.buttons["Open workout"].tap()
+            XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 10))
+            XCTAssertTrue(app.tabBars.buttons["Workouts"].isSelected)
+        }
+        app.buttons["workout.log"].tap()
+        XCTAssertTrue(app.navigationBars["Add Workout"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.textFields["Name (e.g., Upper body, Run)"].value as? String, "Threshold 3x12")
+
+        tab.tap()
+        let row = app.buttons.matching(NSPredicate(
+            format: "identifier == 'session.menu' AND label CONTAINS 'Core'")).firstMatch
+        for _ in 0..<6 where !row.isHittable { scroll(app) }
+        row.tap()
+        app.buttons["Check it off"].tap()
+        sleep(1)
+        for _ in 0..<6 where !row.isHittable { scroll(app) }
+        row.tap()
+        XCTAssertTrue(app.buttons["Undo check-off"].waitForExistence(timeout: 5))
+    }
 }

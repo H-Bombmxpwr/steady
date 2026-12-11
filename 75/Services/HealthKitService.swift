@@ -257,6 +257,11 @@ final class HealthKitService {
     /// Import external workouts as WorkoutLogs so watch runs and Garmin
     /// rides count toward workout minutes and the streak without retyping.
     /// Each Health workout imports once (UUID remembered on the log).
+    ///
+    /// On the main actor because it edits the plan: the dashboard and a
+    /// return to the foreground can both ask at once, and everything after
+    /// the fetch has to run as one step or a workout could import twice.
+    @MainActor
     func importExternalWorkouts(into plan: Plan) async -> Int {
         let workouts = await externalWorkouts(days: 90)
         guard !workouts.isEmpty else { return 0 }
@@ -268,15 +273,12 @@ final class HealthKitService {
             let minutes = Int((w.duration / 60).rounded())
             guard minutes >= 1 else { continue }
 
-            let log = WorkoutLog(name: Self.workoutName(w),
-                                 minutes: minutes,
-                                 outdoor: (w.metadata?[HKMetadataKeyIndoorWorkout] as? Bool) == false,
-                                 category: Self.category(for: w.workoutActivityType))
-            log.healthKitID = id
-            log.createdAt = w.startDate
-            ensureDay(plan: plan, date: w.startDate).workouts.append(log)
+            let recorded = RecordedWorkout(
+                id: id, name: Self.workoutName(w), start: w.startDate, minutes: minutes,
+                outdoor: (w.metadata?[HKMetadataKeyIndoorWorkout] as? Bool) == false,
+                category: Self.category(for: w.workoutActivityType))
+            if plan.record(recorded) { imported += 1 }
             known.insert(id)
-            imported += 1
         }
         if imported > 0 { try? plan.modelContext?.save() }
         return imported
