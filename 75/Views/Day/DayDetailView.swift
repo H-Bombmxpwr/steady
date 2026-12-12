@@ -418,7 +418,14 @@ struct DayPage: View {
                     }
                 }
                 .onDelete { idx in
-                    idx.map { day.workouts[$0] }.forEach { context.delete($0) }
+                    // Off the day's own array too, or the row (and its
+                    // calories) stays until the next relaunch.
+                    let doomed = idx.map { day.workouts[$0] }
+                    let ids = Set(doomed.map(\.persistentModelID))
+                    day.workouts.removeAll { ids.contains($0.persistentModelID) }
+                    doomed.forEach { context.delete($0) }
+                    try? context.save()
+                    WidgetSnapshot.refreshTotals(from: day)
                 }
                 NavigationLink("Log Workout") {
                     WorkoutFormView(day: day, plan: plan)

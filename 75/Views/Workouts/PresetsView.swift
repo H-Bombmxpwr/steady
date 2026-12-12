@@ -430,7 +430,7 @@ struct WorkoutDetailView: View {
                 }
                 .onDelete { idx in
                     let ordered = preset.orderedExercises
-                    idx.map { ordered[$0] }.forEach { context.delete($0) }
+                    preset.removeExercises(idx.map { ordered[$0] })
                     try? context.save()
                 }
                 Button {

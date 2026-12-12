@@ -402,6 +402,17 @@ final class WorkoutPreset {
     var orderedExercises: [PresetExercise] {
         exercises.sorted { $0.orderIndex < $1.orderIndex }
     }
+
+    /// Take exercises out of this workout. Same trap as
+    /// `Plan.removeScheduleEntries`: `context.delete` alone leaves them in
+    /// `exercises`, so the editor kept listing them and Log Workout kept
+    /// pre-filling them.
+    func removeExercises(_ doomed: [PresetExercise]) {
+        guard !doomed.isEmpty else { return }
+        let ids = Set(doomed.map(\.persistentModelID))
+        exercises.removeAll { ids.contains($0.persistentModelID) }
+        doomed.forEach { modelContext?.delete($0) }
+    }
 }
 
 /// One exercise inside a workout preset, with target sets × reps (× weight).
