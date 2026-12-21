@@ -156,7 +156,7 @@ struct FriendsCard: View {
         NavigationLink {
             FriendsView(plan: plan, profile: profile)
         } label: {
-            Card(title: "Friends", icon: "person.2.fill", tint: Theme.accent) {
+            Card(title: "Friends", icon: "person.2.fill", tint: Theme.accent, opens: true) {
                 if !social.enabled {
                     HStack(spacing: 10) {
                         Text("Add friends and keep each other honest — see who's closed their goals today.")
@@ -164,14 +164,12 @@ struct FriendsCard: View {
                             .foregroundStyle(Theme.textDim)
                             .multilineTextAlignment(.leading)
                         Spacer()
-                        Image(systemName: "chevron.right").foregroundStyle(Theme.textDim)
                     }
                 } else if social.friends.isEmpty {
                     HStack {
                         Label("Invite a friend", systemImage: "person.crop.circle.badge.plus")
                             .font(.subheadline.bold())
                         Spacer()
-                        Image(systemName: "chevron.right").foregroundStyle(Theme.textDim)
                     }
                 } else {
                     let today = DayKey.string(Date())
@@ -190,7 +188,6 @@ struct FriendsCard: View {
                                 }
                             }
                         }
-                        Image(systemName: "chevron.right").foregroundStyle(Theme.textDim)
                     }
                 }
                 // The newest cheer or nudge you haven't opened Friends to see.

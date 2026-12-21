@@ -411,9 +411,10 @@ private struct WeightCard: View {
     /// Goal line on the weight charts — hiding it re-fits the y-axis to
     /// just your data, which matters when the goal is still far away.
     @AppStorage("chart.showGoal") private var showGoal = true
+    @State private var showHistory = false
 
     var body: some View {
-        Card(title: "Weight", icon: "scalemass.fill", tint: Theme.weightTint) {
+        Card(title: "Weight", icon: "scalemass.fill", tint: Theme.weightTint, opens: true) {
             let trend = CalorieEngine.weightTrend(plan: plan)
             let headline = trend.last?.trend ?? plan.startingWeight
 
@@ -429,24 +430,17 @@ private struct WeightCard: View {
             }
 
             if trend.count >= 2 {
-                NavigationLink {
-                    WeightHistoryView(plan: plan)
-                } label: {
-                    chart(trend)
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("Opens weight history")
+                chart(trend)
+
+                Text("Dots are each day's weigh-in; the bold line is your trend, which smooths out daily water and food swings to show where your weight is really heading.")
+                    .font(.caption)
+                    .foregroundStyle(Theme.textDim)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 HStack {
-                    NavigationLink {
-                        WeightHistoryView(plan: plan)
-                    } label: {
-                        Label("History", systemImage: "clock.arrow.circlepath")
-                            .font(.caption.bold())
-                            .foregroundStyle(Theme.weightTint)
-                    }
-                    .buttonStyle(.plain)
                     Spacer()
+                    // A real Button wins the tap over the card's own
+                    // tap-to-open, so this toggles without navigating.
                     Button {
                         withAnimation(.easeOut(duration: 0.25)) { showGoal.toggle() }
                     } label: {
@@ -462,6 +456,14 @@ private struct WeightCard: View {
                     .font(.footnote)
                     .foregroundStyle(Theme.textDim)
             }
+        }
+        // The whole card opens history, not just the chart — a tap gesture
+        // rather than a NavigationLink so the goal toggle inside still works.
+        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .onTapGesture { showHistory = true }
+        .accessibilityAction(named: "Open weight history") { showHistory = true }
+        .navigationDestination(isPresented: $showHistory) {
+            WeightHistoryView(plan: plan)
         }
     }
 
@@ -533,7 +535,17 @@ struct TodayCard: View {
     let plan: Plan
 
     var body: some View {
-        Card(title: "Today", icon: "sun.max.fill", tint: Theme.foodTint) {
+        // Opens the day itself — both dashboards route Date values to
+        // DayDetailView.
+        NavigationLink(value: Calendar.current.startOfDay(for: day.date)) {
+            card
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens today's log")
+    }
+
+    private var card: some View {
+        Card(title: "Today", icon: "sun.max.fill", tint: Theme.foodTint, opens: true) {
             // Only the goals this person tracks (Settings → Daily Goals).
             if plan.tracks(.calories) || plan.tracks(.protein) || plan.tracks(.water) {
                 HStack {
@@ -699,7 +711,17 @@ private struct ProjectionCard: View {
     let dayNumber: Int
 
     var body: some View {
-        Card(title: "Goal", icon: "target", tint: Theme.accent) {
+        NavigationLink {
+            WeightHistoryView(plan: plan)
+        } label: {
+            card
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens weight history")
+    }
+
+    private var card: some View {
+        Card(title: "Goal", icon: "target", tint: Theme.accent, opens: true) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(plan.goalWeight.formatted(.number.precision(.fractionLength(0...1)))) lb")
                     .font(.system(size: 26, weight: .bold, design: .rounded))

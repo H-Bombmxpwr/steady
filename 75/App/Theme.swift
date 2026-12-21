@@ -223,6 +223,10 @@ struct Card<Content: View>: View {
     var title: String? = nil
     var icon: String? = nil
     var tint: Color? = nil
+    /// Shows a chevron at the end of the title row: the card opens
+    /// something when tapped. Every tappable dashboard card sets it, so
+    /// a card with no chevron is one you only read.
+    var opens = false
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -236,6 +240,12 @@ struct Card<Content: View>: View {
                         .font(.caption.bold())
                         .foregroundStyle(Theme.textDim)
                         .kerning(1.2)
+                    if opens {
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.caption.bold())
+                            .foregroundStyle(Theme.textDim)
+                    }
                 }
             }
             content

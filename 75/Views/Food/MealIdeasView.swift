@@ -288,7 +288,10 @@ struct MealIdeasView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Button { Task { await loadCook(reset: true) } } label: {
-                Label(cookIdeas.isEmpty ? "Find recipes" : "New ideas", systemImage: "sparkles")
+                HStack {
+                    Label(cookIdeas.isEmpty ? "Find recipes" : "New ideas", systemImage: "sparkles")
+                    if loading { Spacer(); ProgressView() }
+                }
             }
             .disabled(loading)
         } header: {
@@ -359,7 +362,10 @@ struct MealIdeasView: View {
     private var buySections: some View {
         Section {
             Button { Task { await loadBuy(reset: true) } } label: {
-                Label(storeMeals.isEmpty ? "Find something to buy" : "New ideas", systemImage: "cart")
+                HStack {
+                    Label(storeMeals.isEmpty ? "Find something to buy" : "New ideas", systemImage: "cart")
+                    if loading { Spacer(); ProgressView() }
+                }
             }
             .disabled(loading)
         } header: {
