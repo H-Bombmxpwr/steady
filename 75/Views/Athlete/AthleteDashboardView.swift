@@ -335,7 +335,7 @@ struct FuelTodayCard: View {
     private var card: some View {
         Card(title: "Fuel Today", icon: "fork.knife", tint: Theme.foodTint, opens: true) {
             HeroDial(eaten: day.totalCalories, budget: targets.calories, arcs: [
-                .init(label: "Carbs", have: Int(facts.carbsGrams.rounded()), goal: targets.carbGrams, unit: "g", tint: Theme.weightTint),
+                .init(label: targets.netCarbs ? "Net carbs" : "Carbs", have: Int(facts.carbs(net: targets.netCarbs).rounded()), goal: targets.carbGrams, unit: "g", tint: Theme.weightTint),
                 .init(label: "Protein", have: day.totalProtein, goal: targets.proteinGrams, unit: "g", tint: Theme.workoutTint),
                 .init(label: "Fat", have: Int(facts.fatGrams.rounded()), goal: targets.fatGrams, unit: "g", tint: Theme.warn)
             ])

@@ -445,7 +445,7 @@ struct DayPlanView: View {
                 Divider().opacity(0.4)
 
                 HStack(spacing: 14) {
-                    macroStat("\(p.targets.carbGrams ?? derivedCarbs(p))", "g carbs", Theme.foodTint)
+                    macroStat("\(p.targets.carbGrams ?? derivedCarbs(p))", p.targets.netCarbs ? "g net carbs" : "g carbs", Theme.foodTint)
                     macroStat("\(p.targets.proteinGrams)", "g protein", Theme.workoutTint)
                     macroStat("\(p.targets.fatGrams ?? derivedFat(p))", "g fat", Theme.alcoholTint)
                     if p.duringSessionCarbs > 0, showsFueling {

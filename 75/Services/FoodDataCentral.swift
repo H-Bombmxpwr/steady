@@ -66,6 +66,37 @@ enum FoodDataCentral {
         }
     }
 
+    /// The branded food with one of these barcodes; the newest entry when it's
+    /// listed more than once. nil on any failure, like search.
+    static func lookup(barcodes: [String]) async -> FoodItem? {
+        if let until = lock.withLock({ pausedUntil }), until > Date() { return nil }
+        guard !barcodes.isEmpty, let url = URL(string: "https://api.nal.usda.gov/fdc/v1/foods/search?api_key=\(apiKey)") else { return nil }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 8
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        // Any of the words may match, so one request tries every length.
+        request.httpBody = try? JSONSerialization.data(withJSONObject: [
+            "query": barcodes.joined(separator: " "), "pageSize": 10, "dataType": ["Branded"],
+            "sortBy": "publishedDate", "sortOrder": "desc"
+        ] as [String: Any])
+        guard let (data, response) = try? await URLSession.shared.data(for: request) else { return nil }
+        if let status = (response as? HTTPURLResponse)?.statusCode, status != 200 {
+            if status == 429 || status == 403 { lock.withLock { pausedUntil = Date().addingTimeInterval(coolDown) } }
+            return nil
+        }
+        return food(barcodes: barcodes, in: data)
+    }
+
+    static func food(barcodes: [String], in data: Data) -> FoodItem? {
+        func bare(_ s: String) -> Substring { s.drop { $0 == "0" } }
+        let wanted = Set(barcodes.map(bare))
+        // A code can also turn up as a word in some other product's text.
+        return (try? JSONDecoder().decode(Response.self, from: data))?.foods?
+            .filter { $0.gtinUpc.map { wanted.contains(bare($0)) } ?? false }
+            .lazy.compactMap(item).first
+    }
+
     // MARK: Decoding
 
     struct Response: Decodable {
@@ -73,6 +104,7 @@ enum FoodDataCentral {
     }
 
     struct Food: Decodable {
+        var gtinUpc: String? = nil
         let description: String?
         let dataType: String?
         let brandOwner: String?
@@ -136,8 +168,9 @@ enum FoodDataCentral {
     /// A household serving: the label's for branded foods ("1 HOT DOG" =
     /// 57 g), the first real measure for generic ones ("1 regular" = 57 g).
     static func serving(_ food: Food) -> (text: String, grams: Double)? {
-        if let size = food.servingSize, size > 0,
-           let unit = food.servingSizeUnit?.lowercased(), unit == "g" || unit == "grm" || unit == "ml" {
+        // Some entries say "MG" for what are plainly grams.
+        if let size = food.servingSize, size > 0, let unit = food.servingSizeUnit?.lowercased(),
+           ["g", "grm", "ml", "mlt"].contains(unit) || (unit == "mg" && size >= 5) {
             let text = food.householdServingFullText?.trimmingCharacters(in: .whitespaces)
             return ((text?.isEmpty == false ? text!.lowercased() : "1 serving"), size)
         }

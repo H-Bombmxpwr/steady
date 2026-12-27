@@ -14,10 +14,17 @@ struct FoodTransferSheet: View {
     var from: Date
     /// The meals the checked foods are in now.
     var currentMeals: Set<Meal>
-    var onConfirm: (Meal, Date) -> Void
+    var onConfirm: (Meal, [Date]) -> Void
 
     @State private var meal: Meal?
     @State private var dayOffset = 0
+    /// Copying to more than one day.
+    @State private var several = false
+    @State private var picked: Set<DateComponents> = []
+
+    private var days: [Date] {
+        several ? picked.compactMap { Calendar.current.date(from: $0) }.sorted() : [target]
+    }
 
     private var target: Date {
         Calendar.current.date(byAdding: .day, value: dayOffset, to: from) ?? from
@@ -55,7 +62,7 @@ struct FoodTransferSheet: View {
                     }
                 }
                 Section {
-                    HStack {
+                    if !several { HStack {
                         Button { dayOffset -= 1 } label: {
                             Image(systemName: "chevron.left").font(.headline)
                         }
@@ -76,6 +83,10 @@ struct FoodTransferSheet: View {
                         }
                         .buttonStyle(.borderless)
                         .accessibilityLabel("Next day")
+                    } }
+                    if kind == .copy {
+                        Toggle("Several days", isOn: $several.animation()).accessibilityIdentifier("transfer.several")
+                        if several { MultiDatePicker("Days", selection: $picked).tint(Theme.accent) }
                     }
                 } header: {
                     Text("Day")
@@ -92,10 +103,10 @@ struct FoodTransferSheet: View {
                     Button(kind.verb) {
                         guard let meal else { return }
                         dismiss()
-                        onConfirm(meal, target)
+                        onConfirm(meal, days)
                     }
                     .bold()
-                    .disabled(meal == nil || meal.map(isNoOp) == true)
+                    .disabled(meal == nil || meal.map(isNoOp) == true || days.isEmpty)
                 }
             }
             .onChange(of: dayOffset) { _, _ in

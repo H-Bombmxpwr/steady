@@ -41,7 +41,7 @@ Steady asks for these as you first use the feature that needs them, not all at o
 | Permission | What it's for |
 |---|---|
 | **Apple Health** | Reads workouts, steps, sleep, resting heart rate, heart rate variability, and weigh-ins from your devices, and your height, birth date, and sex during setup; writes back the weight, water, nutrition, and workouts you log |
-| **Camera** | Progress photos, photographing food for AI estimates, and barcode scanning |
+| **Camera** | Progress photos, photographing food for AI estimates, reading nutrition labels, and barcode scanning |
 | **Microphone & Speech** | Dictating a meal description instead of typing it |
 | **Face ID** | Unlocking your private progress photos |
 | **Photos (add only)** | Saving a progress photo to your library when you explicitly export one |

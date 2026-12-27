@@ -2,9 +2,9 @@ import Foundation
 
 /// Daily targets derived from the user's profile and plan.
 ///
-/// Carbs and fat are only filled in by athlete mode, which periodizes macros
-/// against the day's training load; weight-loss mode leaves them nil and keeps
-/// the original calories/protein/water contract untouched.
+/// Carbs and fat are filled in by athlete mode, which periodizes macros
+/// against the day's training load, or by goals the person set themselves
+/// (`MacroGoals`). Otherwise they're nil.
 struct DailyTargets {
     let calories: Int
     let proteinGrams: Int
@@ -12,6 +12,8 @@ struct DailyTargets {
     var carbGrams: Int? = nil
     var fatGrams: Int? = nil
     var trainingLoad: TrainingLoad? = nil
+    /// `carbGrams` is a goal for carbs less fiber.
+    var netCarbs = false
 }
 
 /// A smoothed weight sample.
@@ -74,13 +76,15 @@ enum CalorieEngine {
     /// are widely considered unsafe without medical supervision.
     static func dailyBudget(tdee: Double, paceLbsPerWeek: Double, sex: BiologicalSex) -> Int {
         let deficit = paceLbsPerWeek * 3500.0 / 7.0
-        let floor: Double
+        return Int(max(Double(budgetFloor(sex)), tdee - deficit).rounded())
+    }
+
+    static func budgetFloor(_ sex: BiologicalSex) -> Int {
         switch sex {
-        case .male: floor = 1500
-        case .female: floor = 1200
-        case .unspecified: floor = 1350
+        case .male: 1500
+        case .female: 1200
+        case .unspecified: 1350
         }
-        return Int(max(floor, tdee - deficit).rounded())
     }
 
     /// 0.8 g protein per lb of goal body weight (muscle retention in a deficit).
@@ -205,9 +209,10 @@ enum CalorieEngine {
         let pace = profile.mode.deficitByDefault ? plan.paceLbsPerWeek : 0
         let calories = plan.calorieBudgetOverride
             ?? dailyBudget(tdee: t, paceLbsPerWeek: pace, sex: profile.sex)
-        return DailyTargets(calories: calories,
-                            proteinGrams: plan.proteinTargetGrams,
-                            waterOunces: plan.waterGoalOunces)
+        let usual = DailyTargets(calories: calories,
+                                 proteinGrams: plan.proteinTargetGrams,
+                                 waterOunces: plan.waterGoalOunces)
+        return plan.macroGoals.applied(to: usual, weekday: nil, floor: budgetFloor(profile.sex))
     }
 
     // MARK: - Daily goal scoring
@@ -494,7 +499,14 @@ final class TargetBook {
     private let plan: Plan
     private lazy var base = CalorieEngine.targets(profile: profile, plan: plan)
     private lazy var maintenance = CalorieEngine.maintenanceTDEE(profile: profile, plan: plan)
+    private lazy var goals = plan.macroGoals
     private var known: [Date: DailyTargets] = [:]
+
+    /// The person's own goals for this day of the week, over what was worked out.
+    private func personal(_ t: DailyTargets, on date: Date) -> DailyTargets {
+        goals.applied(to: t, weekday: Calendar.current.component(.weekday, from: date),
+                      floor: CalorieEngine.budgetFloor(profile.sex))
+    }
 
     init(profile: UserProfile, plan: Plan) {
         self.profile = profile
@@ -511,33 +523,39 @@ final class TargetBook {
     func targets(on date: Date, weather: WeatherContext?, cyclePhase: CyclePhase?) -> DailyTargets {
         if profile.mode == .athlete {
             let a = athlete(on: date, weather: weather, cyclePhase: cyclePhase)
-            // A manual override still wins — but only over the calorie total;
-            // the macro split stays keyed to the day's training load.
-            return DailyTargets(calories: plan.calorieBudgetOverride ?? a.calories,
+            return DailyTargets(calories: a.calories,
                                 proteinGrams: a.proteinGrams,
                                 waterOunces: a.waterOunces,
                                 carbGrams: a.carbGrams,
                                 fatGrams: a.fatGrams,
-                                trainingLoad: a.load)
+                                trainingLoad: a.load,
+                                netCarbs: a.netCarbs)
         }
 
-        guard plan.fuelTrainingDays else { return base }
+        guard plan.fuelTrainingDays else { return personal(base, on: date) }
         let c = conditions(date, weather, cyclePhase)
         let plans = CalorieEngine.fuelingPlans(plan: plan, on: date, weather: c.weather, cyclePhase: c.phase)
         let bump = plans.reduce(0) { $0 + $1.burnCalories }
-        guard bump > 0 else { return base }
-        return DailyTargets(calories: base.calories + bump,
-                            proteinGrams: base.proteinGrams,
-                            waterOunces: base.waterOunces + plans.reduce(0) { $0 + $1.totalFluidOz })
+        guard bump > 0 else { return personal(base, on: date) }
+        return personal(DailyTargets(calories: base.calories + bump,
+                                     proteinGrams: base.proteinGrams,
+                                     waterOunces: base.waterOunces + plans.reduce(0) { $0 + $1.totalFluidOz }), on: date)
     }
 
     func athlete(on date: Date, weather: WeatherContext? = nil, cyclePhase: CyclePhase? = nil) -> AthleteTargets {
         let c = conditions(date, weather, cyclePhase)
-        return AthleteEngine.targets(profile: profile, plan: plan, maintenanceTDEE: maintenance,
+        let a = AthleteEngine.targets(profile: profile, plan: plan, maintenanceTDEE: maintenance,
                                      // An unplanned ride burns the same as a planned one.
                                      sessions: plan.sessions(on: date)
                                          + plan.bonusWorkouts(on: date).filter { $0.minutes > 0 }.map(TrainingSession.init),
                                      weather: c.weather, cyclePhase: c.phase)
+        // A manual override wins over the calorie total only; carbs and fat
+        // stay keyed to the day's training unless they've been set by hand.
+        let t = personal(DailyTargets(calories: plan.calorieBudgetOverride ?? a.calories, proteinGrams: a.proteinGrams,
+                                      waterOunces: a.waterOunces, carbGrams: a.carbGrams, fatGrams: a.fatGrams), on: date)
+        return AthleteTargets(load: a.load, calories: t.calories, carbGrams: t.carbGrams ?? a.carbGrams,
+                              proteinGrams: t.proteinGrams, fatGrams: t.fatGrams ?? a.fatGrams, waterOunces: t.waterOunces,
+                              trainingBurn: a.trainingBurn, trainingMinutes: a.trainingMinutes, netCarbs: t.netCarbs)
     }
 
     private func conditions(_ date: Date, _ weather: WeatherContext?, _ phase: CyclePhase?) -> (weather: WeatherContext?, phase: CyclePhase?) {

@@ -64,6 +64,7 @@ Only what a specific AI feature needs, only when you tap the button that uses it
 - If blood work is enabled, the bare marker numbers — nothing identifying
 
 **Sent to USDA and Open Food Facts:**
+- The number of a barcode you scan
 - The food names you search for, and the food names from a described meal when Gemini is busy
 
 **Never sent anywhere:**

@@ -79,6 +79,9 @@ final class Plan {
     /// setup). The dashboard's sleep card compares last night against it.
     var sleepGoalHours: Double = 8
 
+    /// Carb, fat and by-day goals (`MacroGoals`), as JSON.
+    var macroGoalsData: Data? = nil
+
     @Relationship(deleteRule: .cascade) var days: [DayLog]
     @Relationship(deleteRule: .cascade) var presets: [WorkoutPreset]
     @Relationship(deleteRule: .cascade) var schedule: [WorkoutScheduleEntry]

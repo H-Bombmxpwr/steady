@@ -327,6 +327,13 @@ struct DayNutritionView: View {
             Section {
                 TargetRow(label: "Protein", value: Double(day.totalProtein),
                           target: Double(targets.proteinGrams), unit: "g")
+                if let goal = targets.carbGrams {
+                    TargetRow(label: targets.netCarbs ? "Net carbs" : "Carbs", value: facts.carbs(net: targets.netCarbs),
+                              target: Double(goal), unit: "g", limit: targets.netCarbs)
+                }
+                if let goal = targets.fatGrams {
+                    TargetRow(label: "Fat", value: facts.fatGrams, target: Double(goal), unit: "g")
+                }
                 macroRow("Protein", grams: Double(day.foodProtein), cal: proteinCal)
                 macroRow("Carbs", grams: facts.carbsGrams, cal: carbsCal)
                 macroRow("Fat", grams: facts.fatGrams, cal: fatCal)

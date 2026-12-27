@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 import SwiftData
 
@@ -56,6 +57,9 @@ struct FoodSearchView: View {
     @State private var customRequest: CustomFoodRequest?
     @State private var scanned: FoodItem?
     @State private var scanError: String?
+    @State private var missedCode: String?
+    /// Entering a barcode's food again, once the portion sheet has gone.
+    @State private var redo: CustomFoodRequest?
     @State private var problem: String?
     @State private var looking = false
     @State private var loggingPlanned: MealAssignment?
@@ -508,8 +512,14 @@ struct FoodSearchView: View {
             }
             .themedRoot()
         }
-        .sheet(item: $scanned) { item in
-            PortionSheet(item: item, source: "barcode", mealLabel: meal.label) { log in
+        .sheet(item: $scanned, onDismiss: {
+            customRequest = redo ?? customRequest
+            redo = nil
+        }) { item in
+            PortionSheet(item: item, source: "barcode", mealLabel: meal.label, onWrong: {
+                redo = CustomFoodRequest(barcode: missedCode, scanLabel: false, name: item.name)
+                scanned = nil
+            }) { log in
                 scanned = nil
                 addAndStay(log)
             }
@@ -554,7 +564,8 @@ struct FoodSearchView: View {
         // A miss offers the ways on, rather than an OK that leads nowhere.
         .confirmationDialog("No nutrition for that barcode", isPresented: Binding(
             get: { scanError != nil }, set: { if !$0 { scanError = nil } }), titleVisibility: .visible) {
-            Button("Enter it from the label") { customRequest = CustomFoodRequest(name: "", autoEstimate: false) }
+            Button("Photograph the label") { customRequest = CustomFoodRequest(barcode: missedCode, scanLabel: true) }
+            Button("Type it in") { customRequest = CustomFoodRequest(barcode: missedCode, scanLabel: false) }
             Button("Search by name") { searchActive = true }
             Button("Scan again") { showScanner = true }
         } message: {
@@ -954,16 +965,17 @@ struct FoodSearchView: View {
     }
 
     private func lookup(_ code: String) async {
+        missedCode = code
         looking = true
         defer { looking = false }
         do {
-            if let item = try await OpenFoodFacts.lookup(barcode: code) {
+            if let item = try await BarcodeLookup.find(code) {
                 scanned = item
             } else {
-                scanError = "That product isn't in Open Food Facts yet."
+                scanError = "It isn't in Open Food Facts or USDA's list. Photograph the label once and Steady will know it next time."
             }
         } catch {
-            scanError = "Couldn't reach Open Food Facts. Check your connection, or type the numbers from the label."
+            scanError = "Couldn't reach the food databases. Photographing the label works without a connection."
         }
     }
 }
@@ -980,6 +992,15 @@ private struct CustomFoodRequest: Identifiable {
     var density: String?
     var assumed = ""
     var autoEstimate = false
+    /// The scanned code to remember this food by.
+    var barcode: String?
+    var scanLabel = false
+
+    init(barcode: String?, scanLabel: Bool, name: String = "") {
+        self.name = name
+        self.barcode = barcode
+        self.scanLabel = scanLabel
+    }
 
     init(name: String, autoEstimate: Bool) {
         self.name = name
@@ -1012,6 +1033,8 @@ struct PortionSheet: View {
     let item: FoodItem
     var source: String = "off"
     var mealLabel: String = "Today"
+    /// Offered for a scanned product whose numbers don't match its label.
+    var onWrong: (() -> Void)?
     let onAdd: (FoodLog) -> Void
 
     private let serving: FoodMeasure.Serving?
@@ -1027,7 +1050,8 @@ struct PortionSheet: View {
     @State private var aiFetching = false
 
     init(item: FoodItem, source: String = "off", mealLabel: String = "Today",
-         onAdd: @escaping (FoodLog) -> Void) {
+         onWrong: (() -> Void)? = nil, onAdd: @escaping (FoodLog) -> Void) {
+        self.onWrong = onWrong
         self.item = item
         self.source = source
         self.mealLabel = mealLabel
@@ -1213,6 +1237,10 @@ struct PortionSheet: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(amount <= 0)
+                if let onWrong {
+                    Button("Doesn't match the label? Enter it yourself", action: onWrong)
+                        .font(.footnote)
+                }
             }
             .themedForm()
             .keyboardDoneButton()
@@ -1262,6 +1290,12 @@ private struct CustomFoodSheet: View {
     let onAdd: (FoodLog) -> Void
     private let autoEstimate: Bool
     private let mealLabel: String
+    private let barcode: String?
+    private let scanLabel: Bool
+    @State private var showCamera = false
+    @State private var labelPhoto: PhotosPickerItem?
+    @State private var readingLabel = false
+    @State private var labelNote: String?
 
     @State private var name: String
     @State private var calories = 0
@@ -1292,6 +1326,8 @@ private struct CustomFoodSheet: View {
         self.onAdd = onAdd
         self.mealLabel = mealLabel
         self.autoEstimate = request.autoEstimate && !request.name.isEmpty
+        barcode = request.barcode
+        scanLabel = request.scanLabel
         _name = State(initialValue: request.name)
         _calories = State(initialValue: request.calories)
         _protein = State(initialValue: request.protein)
@@ -1305,6 +1341,19 @@ private struct CustomFoodSheet: View {
         NavigationStack {
             PanelForm {
                 TextField("Name", text: $name)
+                    .accessibilityIdentifier("custom.name")
+                Section {
+                    if CameraCaptureView.cameraAvailable {
+                        Button { showCamera = true } label: { Label("Photograph Nutrition Label", systemImage: "text.viewfinder") }
+                    }
+                    PhotosPicker(selection: $labelPhoto, matching: .images) {
+                        Label("Label from Photos", systemImage: "photo")
+                    }
+                    if readingLabel { HStack { Text("Reading…").foregroundStyle(.secondary); Spacer(); ProgressView() } }
+                    if let labelNote { Text(labelNote).font(.footnote).foregroundStyle(.secondary) }
+                } footer: {
+                    Text("Read on your phone. The photo isn't sent anywhere or kept.")
+                }
                 Section {
                     Button {
                         Task { await estimate() }
@@ -1371,19 +1420,23 @@ private struct CustomFoodSheet: View {
                             .frame(width: 90)
                     }
                 }
+                gramsRow("Carbs (g)", $facts.carbsGrams)
+                gramsRow("Fat (g)", $facts.fatGrams)
                 if facts != NutritionFacts() {
                     Section("Full Nutrition") {
                         NutritionFactsRows(facts: facts, compact: true)
                     }
                 }
                 Button("Add to \(mealLabel)") {
-                    onAdd(FoodLog(name: name.trimmingCharacters(in: .whitespacesAndNewlines),
-                                  calories: calories,
-                                  proteinGrams: proteinUnknown ? 0 : protein,
-                                  grams: grams,
-                                  source: "custom",
-                                  density: density,
-                                  facts: facts))
+                    let log = FoodLog(name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+                                      calories: calories,
+                                      proteinGrams: proteinUnknown ? 0 : protein,
+                                      grams: grams,
+                                      source: "custom",
+                                      density: density,
+                                      facts: facts)
+                    if let barcode { BarcodeLookup.remember(FoodItem(log: log, servings: servings), for: barcode) }
+                    onAdd(log)
                     dismiss()
                 }
                 .buttonStyle(.borderedProminent)
@@ -1400,10 +1453,60 @@ private struct CustomFoodSheet: View {
             }
             .task {
                 if autoEstimate { await estimate() }
+                if scanLabel, CameraCaptureView.cameraAvailable { showCamera = true }
+            }
+            .sheet(isPresented: $showCamera) {
+                CameraCaptureView { image in
+                    showCamera = false
+                    Task { await readLabel(image) }
+                }
+                .ignoresSafeArea()
+            }
+            .onChange(of: labelPhoto) { _, picked in
+                guard let picked else { return }
+                Task {
+                    guard let data = try? await picked.loadTransferable(type: Data.self), let image = UIImage(data: data) else {
+                        labelNote = "That photo couldn't be opened."
+                        return
+                    }
+                    await readLabel(image)
+                    labelPhoto = nil
+                }
             }
         }
         .themedRoot()
         .presentationDetents([.medium, .large])
+    }
+
+    private func gramsRow(_ label: String, _ value: Binding<Double>) -> some View {
+        HStack {
+            Text(label)
+            Spacer()
+            TextField("0", value: value, format: .number.precision(.fractionLength(0...1)))
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.trailing)
+                .frame(width: 90)
+        }
+    }
+
+    private func readLabel(_ image: UIImage) async {
+        readingLabel = true
+        defer { readingLabel = false }
+        guard let label = await NutritionLabelReader.read(image) else {
+            labelNote = "Couldn't find a nutrition label in that. Fill the frame with it, straight on and well lit."
+            return
+        }
+        calories = label.calories
+        protein = Int((label.protein ?? 0).rounded())
+        proteinUnknown = label.protein == nil
+        grams = label.grams
+        facts = label.facts
+        density = grams.flatMap { $0 > 0 ? FoodDensity(caloriesPer100g: Double(calories) / $0 * 100)?.rawValue : nil }
+        servings = 1
+        assumedText = ""
+        labelNote = (label.per100g ? "Filled in for 100 g. Set Portion to what you're having. " : "Filled in for one serving. ")
+            + (label.looksOff ? "The calories and macros don't quite add up, so check them against the label." : "Give it a glance against the label.")
+        Haptics.success()
     }
 
     private func estimate() async {

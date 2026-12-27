@@ -530,8 +530,8 @@ struct DayPage: View {
         .sheet(item: $transfer) { kind in
             FoodTransferSheet(kind: kind, count: selectedFoods.count,
                               from: date,
-                              currentMeals: Set(chosenFoods.compactMap(\.meal))) { meal, target in
-                transferSelected(kind, to: meal, on: target)
+                              currentMeals: Set(chosenFoods.compactMap(\.meal))) { meal, days in
+                transferSelected(kind, to: meal, on: days)
             }
             .presentationDetents([.medium, .large])
             .themedRoot()
@@ -705,20 +705,21 @@ struct DayPage: View {
         .tint(tint)
     }
 
-    /// Moves or copies the checked foods into `meal` on `target`.
-    private func transferSelected(_ kind: FoodTransferKind, to meal: Meal, on target: Date) {
+    /// Moves the checked foods into `meal` on a day, or copies them to several.
+    private func transferSelected(_ kind: FoodTransferKind, to meal: Meal, on days: [Date]) {
+        guard let target = days.first else { return }
         let sameDay = Calendar.current.isDate(target, inSameDayAs: date)
         // Moving into the meal a food already sits in, same day, is a no-op.
         let foods = chosenFoods.filter { kind == .copy || !sameDay || $0.meal != meal }
         guard !foods.isEmpty else { return }
         withAnimation {
-            plan.transferFoods(foods, from: day, to: meal, on: target, copy: kind == .copy)
+            for each in days { plan.transferFoods(foods, from: day, to: meal, on: each, copy: kind == .copy) }
         }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         selectedFoods.removeAll()
         isSelecting = false
         let n = foods.count
-        let dayText = sameDay ? "" : " · " + target.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        let dayText = days.count > 1 ? " on \(days.count) days" : sameDay ? "" : " · " + target.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
         showToast("\(kind == .move ? "Moved" : "Copied") \(n) item\(n == 1 ? "" : "s") to \(meal.label)\(dayText)")
     }
 

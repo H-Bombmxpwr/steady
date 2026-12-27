@@ -48,10 +48,32 @@ Your log is stored in an on-device container. Progress photos and the cycle log 
 Steady requires iOS 18 or later and Xcode 16 or later. It has no third-party dependencies.
 
 1. Open `75.xcodeproj`. The project keeps its original name so existing installs retain their data.
-2. Optionally, add your own Gemini API key, either at runtime under **Settings > AI & Estimates** or in a git-ignored `75/Resources/Secrets.plist` with a `GeminiAPIKey` entry. A shared key is bundled for convenience.
+2. Optionally, add your own Gemini API key, either at runtime under **Settings > Food > AI & Estimates** or in a git-ignored `75/Resources/Secrets.plist` with a `GeminiAPIKey` entry. A shared key is bundled for convenience.
 3. Build to a device with automatic signing so Xcode can register the App Group and HealthKit capabilities.
 
-For distributing builds to testers, see [TESTFLIGHT.md](TESTFLIGHT.md).
+### Common commands
+
+Run these from the top of the repository. `iPhone 17` can be any simulator from `xcrun simctl list devices available`.
+
+```bash
+# Build
+xcodebuild build -project 75.xcodeproj -scheme 75 -destination 'platform=iOS Simulator,name=iPhone 17'
+
+# Run in the simulator, with sample data (-resetStore erases what's there)
+xcodebuild build -project 75.xcodeproj -scheme 75 -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath build
+xcrun simctl boot 'iPhone 17'; open -a Simulator
+xcrun simctl install 'iPhone 17' build/Build/Products/Debug-iphonesimulator/75.app
+xcrun simctl launch 'iPhone 17' com.hunter.seventyfivehard -resetStore -seedDemo
+
+# Test everything (about 15 minutes), or only the unit tests (seconds), plus the build
+xcodebuild test -project 75.xcodeproj -scheme 75 -destination 'platform=iOS Simulator,name=iPhone 17'
+xcodebuild test -project 75.xcodeproj -scheme 75 -destination 'platform=iOS Simulator,name=iPhone 17' -only-testing:75Tests
+
+# Clean
+xcodebuild clean -project 75.xcodeproj -scheme 75
+```
+
+[Development](https://h-bombmxpwr.github.io/steady/development.html) has the rest: single tests, sample data, screenshots, and freeing up space. For distributing builds to testers, see [TESTFLIGHT.md](TESTFLIGHT.md).
 
 ## Documentation
 
@@ -59,5 +81,6 @@ The user guide lives in [`docs/`](docs/) and is published to [h-bombmxpwr.github
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r docs/requirements.txt
-.venv/bin/sphinx-build -W -b html docs docs/_build/html
+.venv/bin/sphinx-build -W --keep-going -b html docs docs/_build/html
+open docs/_build/html/index.html
 ```

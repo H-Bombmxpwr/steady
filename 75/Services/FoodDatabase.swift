@@ -99,10 +99,13 @@ extension FoodItem {
     /// A food from your own log, as something that can be portioned again.
     /// With a weight it's per-100 g like anything else, and "your usual" is
     /// the serving; without one, the log itself is the one serving.
-    init(log: FoodLog) {
-        let g: Double? = (log.grams ?? 0) > 0 ? log.grams : nil
+    init(log: FoodLog) { self.init(log: log, servings: 1) }
+
+    /// `servings` is how many of them the log holds, so one is one again.
+    init(log: FoodLog, servings: Double) {
+        let g: Double? = (log.grams ?? 0) > 0 ? log.grams.map { $0 / servings } : nil
         let base: Double = g ?? 100
-        let per100: Double = 100 / base
+        let per100: Double = 100 / base / servings
         let kcal: Double = Double(log.calories) * per100
         let protein: Double = Double(log.proteinGrams) * per100
         let fat: Double = log.fatGrams * per100

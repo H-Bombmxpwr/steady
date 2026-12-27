@@ -96,6 +96,7 @@ struct BackupPayload: Codable {
     let waterStepOunces: Int
     let proteinTargetGrams: Int
     let calorieBudgetOverride: Int?
+    var macroGoals: MacroGoals? = nil
 
     let profile: BProfile
     let days: [BDay]
@@ -167,6 +168,7 @@ enum BackupService {
             waterStepOunces: plan.waterStepOunces,
             proteinTargetGrams: plan.proteinTargetGrams,
             calorieBudgetOverride: plan.calorieBudgetOverride,
+            macroGoals: plan.macroGoals,
             profile: .init(birthDate: profile.birthDate,
                            heightInches: profile.heightInches,
                            sex: profile.sexRaw,

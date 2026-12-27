@@ -21,6 +21,20 @@ final class HealthKitService {
     private var waterType: HKQuantityType { HKQuantityType(.dietaryWater) }
     private var energyType: HKQuantityType { HKQuantityType(.dietaryEnergyConsumed) }
     private var proteinType: HKQuantityType { HKQuantityType(.dietaryProtein) }
+    /// The rest of the nutrition panel. Added sugar and trans fat have no
+    /// place in Health.
+    private static let nutrients: [(type: HKQuantityType, unit: HKUnit, amount: (NutritionFacts) -> Double)] = [
+        (HKQuantityType(.dietaryCarbohydrates), .gram(), \.carbsGrams),
+        (HKQuantityType(.dietaryFatTotal), .gram(), \.fatGrams),
+        (HKQuantityType(.dietaryFatSaturated), .gram(), \.saturatedFatGrams),
+        (HKQuantityType(.dietaryFiber), .gram(), \.fiberGrams),
+        (HKQuantityType(.dietarySugar), .gram(), \.sugarGrams),
+        (HKQuantityType(.dietaryCholesterol), .gramUnit(with: .milli), \.cholesterolMg),
+        (HKQuantityType(.dietarySodium), .gramUnit(with: .milli), \.sodiumMg),
+        (HKQuantityType(.dietaryPotassium), .gramUnit(with: .milli), \.potassiumMg),
+        (HKQuantityType(.dietaryCalcium), .gramUnit(with: .milli), \.calciumMg),
+        (HKQuantityType(.dietaryIron), .gramUnit(with: .milli), \.ironMg)
+    ]
     private var stepsType: HKQuantityType { HKQuantityType(.stepCount) }
     private var sleepType: HKCategoryType { HKCategoryType(.sleepAnalysis) }
 
@@ -30,8 +44,9 @@ final class HealthKitService {
     /// else is asked: the answers are only used there.
     func requestAuthorization(forSetup: Bool = false) async -> Bool {
         guard HKHealthStore.isHealthDataAvailable() else { return false }
-        let toWrite: Set<HKSampleType> = [weightType, waterType, energyType, proteinType,
+        var toWrite: Set<HKSampleType> = [weightType, waterType, energyType, proteinType,
                                           HKObjectType.workoutType()]
+        toWrite.formUnion(Self.nutrients.map(\.type))
         var toRead: Set<HKObjectType> = [weightType, stepsType, sleepType,
                                          HKObjectType.workoutType(),
                                          HKSeriesType.workoutRoute(),
@@ -119,7 +134,10 @@ final class HealthKitService {
         // Samples land mid-day so they sort naturally among other sources.
         let sampleDate = min(Date(), Calendar.current.date(byAdding: .hour, value: 12, to: dayStart)!)
 
-        for type in [weightType, waterType, energyType, proteinType] {
+        // Only what's allowed: Health refuses the whole batch over one type it
+        // hasn't been given, which would take calories and weight down too.
+        let nutrients = Self.nutrients.filter { store.authorizationStatus(for: $0.type) == .sharingAuthorized }
+        for type in [weightType, waterType, energyType, proteinType] + nutrients.map(\.type) {
             await deleteOwnSamples(of: type, from: dayStart, to: dayEnd)
         }
 
@@ -148,8 +166,21 @@ final class HealthKitService {
                 quantity: HKQuantity(unit: .gram(), doubleValue: Double(day.totalProtein)),
                 start: sampleDate, end: sampleDate))
         }
+        samples += Self.samples(of: day.totalFacts, nutrients: nutrients, at: sampleDate)
         if !samples.isEmpty {
             try? await store.save(samples)
+        }
+    }
+
+    /// One total per nutrient. Zero usually means the source didn't say, so
+    /// it's left out rather than recorded as none.
+    static func samples(of facts: NutritionFacts,
+                        nutrients: [(type: HKQuantityType, unit: HKUnit, amount: (NutritionFacts) -> Double)] = nutrients,
+                        at date: Date) -> [HKQuantitySample] {
+        nutrients.compactMap { n in
+            let amount = n.amount(facts)
+            guard amount > 0 else { return nil }
+            return HKQuantitySample(type: n.type, quantity: HKQuantity(unit: n.unit, doubleValue: amount), start: date, end: date)
         }
     }
 

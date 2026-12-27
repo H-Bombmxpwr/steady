@@ -27,7 +27,8 @@ It's included in your **normal iPhone backup** (iCloud or Finder) if you have th
 |---|---|---|---|
 | AI food logging | The meal text, food photo, or recipe link you send; for reviews and coaching, food names and totals for the days reviewed; bare blood-work numbers if you've enabled them | Google (Gemini) | Only when you tap an AI feature |
 | Meal ideas near you | A neighbourhood name such as "Ballard, Seattle" — never coordinates | Google (Gemini) | Only when you ask for ideas nearby |
-| Barcode scan | The barcode number | Open Food Facts | When you scan |
+| Barcode scan | The barcode number | Open Food Facts, then USDA if it isn't there | When you scan |
+| Nutrition label photo | Nothing; it's read on your phone | Nowhere | – |
 | Food search | The words you search for | Open Food Facts, USDA | When you search the food database |
 | Describe Your Meal, when Gemini is busy | The names of the foods in it | Open Food Facts, USDA | When you build an estimate |
 | Exercise photos | A request for that exercise's photo, like any web image | GitHub (free-exercise-db) | The first time you open an exercise; cached after |

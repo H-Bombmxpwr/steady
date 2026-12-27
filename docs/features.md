@@ -30,6 +30,9 @@ You can switch modes at any time without losing anything you've logged.
 See [Food logging](food-logging.md) and [AI features](ai-features.md).
 
 - **Six ways to log** — describe a meal in a sentence, photograph the plate, paste a recipe link, scan a barcode, search a 3-million-product database, or re-log a saved meal.
+- **Label scanning** — when a barcode isn't in Open Food Facts or USDA's list, photograph the label. It's read on your phone, and Steady knows that barcode next time.
+- **Your own carb and fat goals**, net carbs if you like, and different goals by day of the week.
+- **Copy meals** to several days at once.
 - **A full nutrition panel** on every food, with calorie-density colours and a daily nutrition report.
 - **Meal ideas** — suggestions that fit what's left of your day, including places to eat near you.
 - **A day plan** — meals and training laid out on the clock, adjusting when the day starts late, a meal gets skipped, or one meal is the big one. A line marks the current time, and you can hold and drag a meal or workout to another time for that day.

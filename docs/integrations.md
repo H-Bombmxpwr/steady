@@ -96,7 +96,7 @@ Steady doesn't ask for location until you switch weather on, and never asks for 
 
 The connection runs **both directions**.
 
-**Steady writes** the weight, water, nutrition, and workouts you log, so the rest of your Health ecosystem stays current.
+**Steady writes** the weight, water, nutrition, and workouts you log, so the rest of your Health ecosystem stays current. Nutrition is calories, protein, carbs, fat, saturated fat, fiber, sugar, cholesterol, sodium, potassium, calcium, and iron. A nutrient your foods don't list is left out, not written as zero.
 
 **Steady reads** workouts, steps, sleep, body-weight entries, resting heart rate, heart rate variability, and, to fill in setup, your height, birth date, and sex — which is what makes third-party hardware work without any special integration. A **Garmin**, an **Apple Watch**, a **Withings scale**, or anything else that syncs into Apple Health shows up in Steady automatically.
 

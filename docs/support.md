@@ -43,7 +43,7 @@ Worth knowing: consistent logging matters more than perfect logging. The [adapti
 Recipe websites and YouTube work best. Short-form video — TikTok, Instagram Reels — is genuinely hit-or-miss, because the ingredients often only exist in a caption or in speech. Paste the ingredients into **Describe Your Meal** instead; it handles a pasted list well.
 
 **A barcode won't scan.**
-Steady only reads inside the crosshair frame, so line the barcode up within it. If the product genuinely isn't in Open Food Facts, use **Describe Your Meal** or enter it by hand — and consider adding it to Open Food Facts, which is a community database.
+Steady only reads inside the crosshair frame, so line the barcode up within it. If the product isn't in Open Food Facts or USDA's list, [photograph its label](food-logging.md) — and consider adding it to Open Food Facts, which is a community database.
 
 ## Health and devices
 

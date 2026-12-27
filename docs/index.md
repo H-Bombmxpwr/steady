@@ -37,6 +37,7 @@ Most tracking apps ask you to weigh every gram and trust a textbook formula for 
 | See everything Steady does | [Features](features.md) |
 | Know exactly what leaves your phone | [Your data & privacy](your-data.md) |
 | Fix something that isn't working | [Support & FAQ](support.md) |
+| Build and test Steady yourself | [Development](development.md) |
 
 ## Everything it does
 
@@ -62,4 +63,5 @@ Integrations <integrations>
 Your data & privacy <your-data>
 Support & FAQ <support>
 Privacy policy <privacy-policy>
+Development <development>
 ```

@@ -65,6 +65,66 @@ final class FaceliftUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Done (1)"].waitForExistence(timeout: 5), "logging left the screen")
     }
 
+    private func keepScreenshot(_ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    func testCarbGoalAndADayOfItsOwn() {
+        launch("-seedDemo")
+        app.buttons["Settings"].firstMatch.tap()
+        app.buttons["settings.goals"].tap()
+        let macros = app.buttons["settings.macros"]
+        for _ in 0..<5 where !(macros.exists && macros.isHittable) { app.swipeUp() }
+        macros.tap()
+        let carbs = app.switches["Set my own carbs"]
+        XCTAssertTrue(carbs.waitForExistence(timeout: 5))
+        carbs.switches.firstMatch.tap()
+        XCTAssertTrue(app.switches["Count net carbs"].waitForExistence(timeout: 3))
+        keepScreenshot("macros")
+        let saturday = app.buttons["macro.day.7"]
+        for _ in 0..<3 where !(saturday.exists && saturday.isHittable) { app.swipeUp() }
+        saturday.tap()
+        XCTAssertTrue(app.navigationBars["Saturday"].waitForExistence(timeout: 5))
+        app.steppers["macro.shift"].buttons.element(boundBy: 1).tap()
+        keepScreenshot("saturday")
+        app.navigationBars["Saturday"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["Saturday, +50 cal"].waitForExistence(timeout: 5), "the shift isn't listed")
+        keepScreenshot("days")
+    }
+
+    func testCopyingFoodToSeveralDays() {
+        launch("-seedDemo")
+        app.buttons["dashboard.todayCard"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 5))
+        app.buttons["Select"].firstMatch.tap()
+        let all = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Select all'")).firstMatch
+        for _ in 0..<5 where !(all.exists && all.isHittable) { app.swipeUp() }
+        all.tap()
+        app.buttons["Copy"].firstMatch.tap()
+        let several = app.switches["transfer.several"]
+        for _ in 0..<4 where !(several.exists && several.isHittable) { app.swipeUp() }
+        several.switches.firstMatch.tap()
+        app.swipeUp()
+        keepScreenshot("several")
+        XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 5) || app.collectionViews.count > 1, "no calendar")
+        XCTAssertFalse(app.navigationBars.buttons["Copy"].isEnabled, "nothing picked yet")
+    }
+
+    func testCustomFoodOffersTheLabel() {
+        launch("-seedDemo")
+        app.buttons["quick.food"].tap()
+        let custom = app.buttons["Custom Food"].firstMatch
+        XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 5))
+        for _ in 0..<6 where !(custom.exists && custom.isHittable) { app.swipeUp() }
+        custom.tap()
+        XCTAssertTrue(app.textFields["custom.name"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Label from Photos"].exists)
+        keepScreenshot("custom")
+    }
+
     func testEverySettingsPageOpens() {
         launch("-seedAthlete")
         app.buttons["Settings"].firstMatch.tap()

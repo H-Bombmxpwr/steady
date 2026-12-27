@@ -395,7 +395,7 @@ enum MealPlanEngine {
 
         let openIndices = entries.indices.filter { !entries[$0].skipped && !entries[$0].isLocked }
         let remaining = reconciled(Macros(calories: macros.calories - lockedCalories,
-                                          carbs: macros.carbs - lockedFacts.carbsGrams,
+                                          carbs: macros.carbs - lockedFacts.carbs(net: targets.netCarbs),
                                           protein: macros.protein - lockedProtein,
                                           fat: macros.fat - lockedFacts.fatGrams))
 

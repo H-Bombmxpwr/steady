@@ -246,7 +246,7 @@ struct SettingsView: View {
         switch page {
         case .goals:
             let n = plan.enabledGoals.count
-            return "\(CalorieEngine.targets(profile: profile, plan: plan, on: Date()).calories) cal · \(plan.proteinTargetGrams) g protein · \(n) goal\(n == 1 ? "" : "s")"
+            return "\(CalorieEngine.targets(profile: profile, plan: plan, on: Date()).calories) cal · \(CalorieEngine.targets(profile: profile, plan: plan, on: Date()).proteinGrams) g protein · \(n) goal\(n == 1 ? "" : "s")"
         case .food: return "Meals, preferences, supplements, estimates"
         case .connections:
             let on = [healthEnabled ? "Apple Health" : nil, Intervals.isConnected ? Intervals.name : nil,
@@ -368,7 +368,11 @@ struct SettingsView: View {
             Toggle("Override budget", isOn: Binding(
                 get: { plan.calorieBudgetOverride != nil },
                 set: { on in
-                    plan.calorieBudgetOverride = on ? targets.calories : nil
+                    // Athlete targets are today's, with today's own shift in
+                    // them; that gets added again on top of an override.
+                    let shift = profile.mode == .athlete
+                        ? plan.macroGoals.day(Calendar.current.component(.weekday, from: Date())).calorieShift ?? 0 : 0
+                    plan.calorieBudgetOverride = on ? targets.calories - shift : nil
                 }
             ))
             if plan.calorieBudgetOverride != nil {
@@ -387,6 +391,10 @@ struct SettingsView: View {
             }
             Stepper("Protein target: \(plan.proteinTargetGrams) g",
                     value: $plan.proteinTargetGrams, in: 40...400, step: 5)
+            NavigationLink { MacroGoalsView(plan: plan, profile: profile) } label: {
+                Text("Carbs, fat & goals by day")
+            }
+            .accessibilityIdentifier("settings.macros")
             Stepper("Water goal: \(plan.waterGoalOunces) oz",
                     value: $plan.waterGoalOunces, in: 32...256, step: 8)
             Stepper("Sleep goal: \(SleepCard.hoursText(plan.sleepGoalHours)) a night",

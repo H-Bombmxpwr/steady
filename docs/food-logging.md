@@ -17,7 +17,7 @@ Food is logged into **meals** — breakfast, morning snack, lunch, afternoon sna
 | **Describe Your Meal** | Type or dictate a sentence; AI itemizes every component separately with a portion assumption for each | Home cooking, restaurant meals, anything without a label |
 | **Photo of Food** | Photograph the plate and AI reads it into separate items | When describing it is more work than shooting it |
 | **Recipe from a Link** | Paste a recipe page or YouTube URL; reads the ingredients into items with a servings stepper | Cooking from a recipe you found online |
-| **Barcode scan** | Crosshair reticle that reads only inside the frame | Packaged food |
+| **Barcode scan** | Crosshair reticle that reads only inside the frame; looks in Open Food Facts, then USDA | Packaged food |
 | **Database search** | Live search of Open Food Facts (~3 million products, US-first, relevance ranked) | Branded items without the package handy |
 | **Saved Meals / Quick Log / Custom** | Re-log a whole saved combo, a starred or recent food, or type the numbers yourself | The things you eat constantly |
 
@@ -28,6 +28,14 @@ The first three are covered in detail on the [AI features](ai-features.md) page,
 Type or hit the microphone and say it: *"two eggs, sourdough toast with butter, and a flat white."* You get back four separate line items — not one lump called "breakfast" — each with its own calories, protein, full nutrition panel, and a note about the portion it assumed.
 
 Every item is editable before it lands in your day, and you can swipe away anything you didn't actually eat.
+
+### When a barcode isn't found
+
+Choose **Photograph the label**. Steady reads the Nutrition Facts panel on your phone and fills in Custom Food: serving size, calories, protein, carbs, fat, and the rest. It works offline, and the photo isn't sent or kept. Check the numbers, type a name, and add it. Scanning that barcode again brings it straight up.
+
+If a scanned product's numbers don't match its label, tap **Doesn't match the label?** on the portion screen. Yours are used from then on.
+
+You can also photograph a label any time from **Custom Food**. Labels per 100 g work too; set the portion to what you're having.
 
 ### Recipe from a Link
 
@@ -47,6 +55,8 @@ carbohydrates · fat (including saturated and trans) · cholesterol · sodium ·
 
 **Everything stays editable.** Tap any logged food to fix its name, move it to a different meal, change the portion, or correct a single nutrient by hand. Swipe to delete. Changes save immediately.
 
+**Copy to several days.** In a day's log, tap **Select**, pick foods, then **Copy**. Turn on **Several days** and tap each day on the calendar.
+
 ## Calorie-density colors
 
 Every food gets a colored dot, computed locally from calories ÷ grams:
@@ -62,6 +72,7 @@ This isn't a moral ranking — olive oil and almonds are red — it's a volume s
 Beyond the daily rings, Steady grades the day properly:
 
 - **Macro split** — how your calories divided across protein, carbs, and fat
+- **Your carb and fat goals**, if you [set them](calorie-budget.md#your-own-carbs-fat-and-days)
 - **Keep under** — sodium, saturated fat, added sugar against FDA reference limits
 - **Get enough** — fiber, protein, potassium, calcium, iron against daily goals
 - **Density mix** — how much of the day was green, orange, and red

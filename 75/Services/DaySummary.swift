@@ -37,7 +37,7 @@ struct DaySummary: Equatable {
 
     init(goal: Int, food: Int, alcohol: Int, quickAdd: Int,
          proteinGrams: Double, facts: NutritionFacts,
-         proteinTarget: Int, carbTarget: Int? = nil, fatTarget: Int? = nil) {
+         proteinTarget: Int, carbTarget: Int? = nil, fatTarget: Int? = nil, netCarbs: Bool = false) {
         self.goal = goal
         self.food = food
         self.alcohol = alcohol
@@ -45,7 +45,7 @@ struct DaySummary: Equatable {
         self.facts = facts
         let split = Self.macroTargets(calories: goal, protein: proteinTarget, carbs: carbTarget, fat: fatTarget)
         protein = Macro(name: "Protein", grams: proteinGrams, target: Double(proteinTarget), kcalPerGram: 4)
-        carbs = Macro(name: "Carbs", grams: facts.carbsGrams, target: split.carbs, kcalPerGram: 4)
+        carbs = Macro(name: netCarbs ? "Net carbs" : "Carbs", grams: facts.carbs(net: netCarbs), target: split.carbs, kcalPerGram: 4)
         fat = Macro(name: "Fat", grams: facts.fatGrams, target: split.fat, kcalPerGram: 9)
     }
 
@@ -53,10 +53,11 @@ struct DaySummary: Equatable {
         self.init(goal: targets.calories, food: day.foodCalories, alcohol: day.alcoholCalories,
                   quickAdd: day.caloriesEaten, proteinGrams: Double(day.totalProtein),
                   facts: day.totalFacts, proteinTarget: targets.proteinGrams,
-                  carbTarget: targets.carbGrams, fatTarget: targets.fatGrams)
+                  carbTarget: targets.carbGrams, fatTarget: targets.fatGrams, netCarbs: targets.netCarbs)
     }
 
-    /// Carb and fat targets: the plan's when it has them (athlete mode),
+    /// Carb and fat targets: the plan's when it has them (athlete
+    /// mode, or goals of your own),
     /// otherwise the usual split — 30% of calories from fat, carbs filling
     /// what protein and fat leave.
     static func macroTargets(calories: Int, protein: Int, carbs: Int?, fat: Int?) -> (carbs: Double, fat: Double) {

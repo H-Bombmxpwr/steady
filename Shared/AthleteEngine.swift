@@ -80,6 +80,7 @@ struct AthleteTargets {
     let trainingBurn: Int
     /// Total planned training minutes.
     let trainingMinutes: Int
+    var netCarbs = false
 }
 
 enum AthleteEngine {

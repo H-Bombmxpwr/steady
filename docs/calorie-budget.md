@@ -59,9 +59,20 @@ Your budget is three numbers, not one:
 
 On days with a **scheduled workout**, Steady adjusts both the calorie and water targets upward to cover the session, so eating and drinking what training requires doesn't read as going over. That math is explained in [Workouts & fueling](workouts-and-fueling.md).
 
+(your-own-carbs-fat-and-days)=
+## Your own carbs, fat, and days
+
+**Settings → Goals & Targets → Carbs, fat & goals by day** works in every mode:
+
+- **Carbs and fat** are worked out for you until you set your own. Set one, and the other takes the calories that are left.
+- **Net carbs** counts carbs less fiber toward your carb goal.
+- **Any day of the week** can differ, in calories, protein, carbs, or fat. Calories are a change from your usual budget, such as +300 on Saturdays, so the budget Steady learns from your weight keeps working underneath. A cut stops at 1,500 calories for men, 1,200 for women, and 1,350 if you haven't said.
+
+Extra calories on some days slow your weekly progress unless you take them off others, so the screen shows what your changes average out to. These goals count in your streak, stats, widgets, and Day Plan.
+
 ## Changing your goals
 
-Everything is editable at any time in **Settings** — goal weight, pace, protein target, water target. Changing a goal recalculates your budget going forward and **never rewrites your history**; past days stay exactly as you logged them, judged against the targets that were in effect at the time.
+Everything is editable at any time in **Settings** — goal weight, pace, protein target, water target. Changing a goal **never rewrites what you logged**. Past days are scored against your current goals, so a change can move old scores and your streak.
 
 ## The streak
 

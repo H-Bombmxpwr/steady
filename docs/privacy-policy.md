@@ -66,11 +66,13 @@ When you use an AI feature — describing a meal, photographing a plate, pasting
 - Google's handling of that data is governed by the [Google APIs Terms of Service](https://developers.google.com/terms) and the [Google Privacy Policy](https://policies.google.com/privacy).
 - Nothing is sent unless you use an AI feature. Your weight, progress photos, Apple Health data, Intervals.icu fitness and recovery data, and cycle data are never included.
 
-### Barcode lookup and food search (Open Food Facts)
+### Barcode lookup and food search (Open Food Facts and USDA)
 
 Scanning a barcode sends the numeric barcode, and searching the food database sends the words you search for, to the [Open Food Facts](https://world.openfoodfacts.org/) public database to retrieve nutrition information. No personal information, device identifier, or account is attached to the request.
 
-Food searches also go to the US Department of Agriculture's [FoodData Central](https://fdc.nal.usda.gov/). When you describe a meal and Gemini is unavailable, the names of the foods in it are looked up in these same two databases instead.
+Food searches, and barcodes Open Food Facts doesn't have, also go to the US Department of Agriculture's [FoodData Central](https://fdc.nal.usda.gov/). When you describe a meal and Gemini is unavailable, the names of the foods in it are looked up in these same two databases instead.
+
+Photos of nutrition labels are read on your phone. They aren't sent anywhere or kept.
 
 ### Exercise photos (GitHub)
 
@@ -132,7 +134,7 @@ Steady only offers cycle tracking when your profile makes it relevant, and asks 
 | Permission | Why |
 | --- | --- |
 | Apple Health | Read steps, sleep, resting heart rate, heart rate variability, weigh-ins, and workouts with their calories, distance, heart rate, and route maps; read your height, birth date, and sex to fill in setup; write your logged weight, water, nutrition, and workouts |
-| Camera | Progress photos, food photos for AI estimates, and barcode scanning |
+| Camera | Progress photos, food photos for AI estimates, reading nutrition labels, and barcode scanning |
 | Microphone & Speech Recognition | Dictating a meal description so it can be turned into text for an AI estimate |
 | Face ID | Unlocking your private progress photos and, if you use it, your cycle log |
 | Photos (add only) | Saving a progress photo to your library when you choose to export one |
