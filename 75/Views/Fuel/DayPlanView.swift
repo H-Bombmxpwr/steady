@@ -10,6 +10,7 @@ import SwiftData
 /// than a share of an abstract daily number, and the whole thing re-plans
 /// itself the moment the day stops going to plan.
 struct DayPlanView: View {
+    @AppStorage("labs.enabled") private var labsEnabled = false
     @Environment(\.modelContext) private var context
     @Environment(\.openWorkout) private var openWorkout
     @StateObject private var weather = WeatherService.shared
@@ -377,8 +378,9 @@ struct DayPlanView: View {
         }
     }
 
+    /// Leaves the phone with a restaurant search, so only with the switch on.
     private var labSnapshot: AIFoodEstimator.LabSnapshot? {
-        guard profile.showsGeneralHealth || profile.mode == .athlete else { return nil }
+        guard labsEnabled, profile.showsGeneralHealth || profile.mode == .athlete else { return nil }
         let iron = IronCoach.evaluate(labs: plan.latestIronLabs, sex: profile.sex)
         return AIFoodEstimator.LabSnapshot(labs: plan.latestLabs ?? plan.latestIronLabs, iron: iron)
     }

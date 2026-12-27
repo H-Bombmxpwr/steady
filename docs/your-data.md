@@ -10,9 +10,9 @@ Where everything you log lives, exactly what leaves your phone and when, how you
 
 ## The short version
 
-- **Everything you log stays on your iPhone.** There is no Steady account and no Steady server — nothing to sign in to, nothing to breach.
-- **No analytics, no advertising, no tracking.** No analytics or ad SDKs, and no crash reporter phoning home.
-- **A few features talk to outside services, only when you use them** — every one is listed below, with exactly what it sends.
+- **Everything you log stays on your iPhone.** There is no Steady account and no Steady server.
+- **No analytics, no advertising, no tracking.** No analytics or ad SDKs, and no third-party crash reporter.
+- **Some features talk to outside services** — every one is listed below, with what it sends and when. The AI ones are optional.
 - **Your progress photos and cycle log never leave your phone.** Neither does your weight, unless you connect Intervals.icu and turn on sending it. The only other Health numbers that leave are the daily totals in a challenge with friends.
 
 ## Where it lives
@@ -25,12 +25,14 @@ It's included in your **normal iPhone backup** (iCloud or Finder) if you have th
 
 | Feature | What's sent | To whom | When |
 |---|---|---|---|
-| AI food logging | The meal text, food photo, or recipe link you send; for reviews and coaching, food names and totals for the days reviewed; bare blood-work numbers if you've enabled them | Google (Gemini) | Only when you tap an AI feature |
-| Meal ideas near you | A neighbourhood name such as "Ballard, Seattle" — never coordinates | Google (Gemini) | Only when you ask for ideas nearby |
 | Barcode scan | The barcode number | Open Food Facts, then USDA if it isn't there | When you scan |
 | Nutrition label photo | Nothing; it's read on your phone | Nowhere | – |
 | Food search | The words you search for | Open Food Facts, USDA | When you search the food database |
 | Describe Your Meal, when Gemini is busy | The names of the foods in it | Open Food Facts, USDA | When you build an estimate |
+| AI estimates and recipes *(optional)* | The meal text, food photo, food name, or recipe | Google (Gemini) | When you ask for one, and when a database food has no protein value |
+| AI meal ideas and plans *(optional)* | Meal targets, food preferences, and recipes you've planned, saved, or rated; for Eat out, an area name such as "Ballard, Seattle" (never coordinates) and foods logged today | Google (Gemini) | When you open or refresh ideas, or tap Plan with AI |
+| AI reviews *(optional)* | Your targets, and food names and totals for the days reviewed | Google (Gemini) | When you ask for one |
+| AI price estimates *(optional)* | Store names and items to buy | Google (Gemini) | When you tap Estimate prices |
 | Exercise photos | A request for that exercise's photo, like any web image | GitHub (free-exercise-db) | The first time you open an exercise; cached after |
 | Recipe ideas | A request for the recipe's page or picture, like any web visit | The recipe's own site | When you browse, refresh, or pick an idea |
 | Training calendars | A request to your private calendar link — nothing you log is uploaded | The app that issued the link | When you sync, at most hourly |
@@ -40,7 +42,7 @@ It's included in your **normal iPhone backup** (iCloud or Finder) if you have th
 | Friends | Your Friends profile and messages — [details below](#friends-and-icloud) | Your iCloud (Apple CloudKit) | Only if you turn Friends on |
 | Exports | Whatever you export | Wherever you send it | Only when you export |
 
-**AI requests** go straight from your phone to Google. Steady's AI works out of the box with a built-in key; if you add your own free key in **Settings → Food → AI & Estimates**, requests go under your own Google account instead. Either way nothing passes through a Steady server, and Google's handling is governed by the [Google APIs Terms](https://developers.google.com/terms) and [Privacy Policy](https://policies.google.com/privacy). More in [AI features](ai-features.md).
+**AI requests** can be turned off with one switch, **Settings → Food → AI & Estimates → Use AI**. They go straight from your phone to Google, using a built-in key or your own. If you turn on *Lab-aware coaching*, Eat out ideas and reviews include the values you entered. Under the terms of Google's free service, it may use what's submitted to improve its products, and people may review it. [AI features](ai-features.md) covers when each request is sent, and [AI prompts](ai-prompts.md) has the full text of all of them.
 
 **Never sent anywhere, by any feature:** progress photos, your sleep, your precise location, or your cycle log. **Steps and recorded workouts** from Apple Health stay on your phone except for the daily totals in a [challenge with friends](#friends-and-icloud). **Your weight** goes only to Intervals.icu, and only if you turn on *Send food, water and weight*; that includes weigh-ins that came from Apple Health.
 
@@ -85,11 +87,11 @@ Photos you take in Steady are stored **inside the app's own container** — not 
 
 ## Cycle tracking
 
-Held to a stricter standard than everything else: stored **only on your phone**, never sent anywhere by any feature, **not written to Apple Health**, never included in anything sent for an AI estimate, and **locked behind Face ID** — it re-locks every time you leave the app.
+Stored **only on your phone**, never sent anywhere by any feature, **not written to Apple Health**, never included in anything sent for an AI estimate, and **locked behind Face ID** — it re-locks every time you leave the app.
 
 ## Backup and export
 
-**Settings → Privacy & Data** gives you a **single file with everything, photos included**. iOS hands you the share sheet and you choose where it goes. Once it leaves the app it's governed by wherever you sent it — treat it like what it is, a complete copy of your health log. AirDrop to your own Mac is a good habit; email is a worse one.
+**Settings → Privacy & Data** gives you a **single file with everything, photos included**. iOS hands you the share sheet and you choose where it goes. Once it leaves the app it's governed by wherever you sent it — and it's a complete copy of your health log, so choose somewhere private. AirDrop to your own Mac is safer than email.
 
 Your data survives app updates, because it lives in the app's container rather than the app itself.
 

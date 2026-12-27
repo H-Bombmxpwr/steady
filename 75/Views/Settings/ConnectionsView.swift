@@ -71,9 +71,9 @@ struct ConnectionsView: View {
                 Button { Task { await importHealth() } } label: {
                     Label("Check for New Data", systemImage: "arrow.down.heart")
                 }
-                if HealthKitService.usesGarmin {
-                    Button { GarminConnect.open(openURL) } label: {
-                        Label("Open Garmin Connect to Sync", systemImage: "arrow.triangle.2.circlepath")
+                if let watch = Watch.toSync, let app = watch.app {
+                    Button { watch.openApp(openURL) } label: {
+                        Label("Open \(app.name) to Sync", systemImage: "arrow.triangle.2.circlepath")
                     }
                 }
             }
@@ -81,17 +81,16 @@ struct ConnectionsView: View {
         } header: {
             Text("Apple Health")
         } footer: {
-            Text("Brings in workouts, sleep, weigh-ins, steps, resting heart rate and heart rate variability. What you log here goes back to Health. New workouts and weigh-ins come in as soon as Health has them; Garmin sends its data when Garmin Connect runs.")
+            Text("Brings in workouts, sleep, weigh-ins, steps, resting heart rate and heart rate variability. What you log here goes back to Health. New workouts and weigh-ins come in as soon as Health has them.")
         }
     }
 
     private var apps: some View {
         Section {
             NavigationLink { ConnectionSteps.strava } label: { Label("Strava", systemImage: "figure.outdoor.cycle") }
-            NavigationLink { ConnectionSteps.garmin } label: { Label("Garmin", systemImage: "applewatch.side.right") }
-            NavigationLink { ConnectionSteps.watch } label: { Label("Apple Watch", systemImage: "applewatch") }
+            NavigationLink { DevicesView(plan: plan, profile: profile) } label: { Label("Your Watch", systemImage: "applewatch") }
         } header: {
-            Text("Workout Apps")
+            Text("Workout Apps and Devices")
         } footer: {
             Text("These reach Steady through Apple Health. If two of them record the same workout, it's counted once.")
         }
@@ -383,6 +382,19 @@ struct ConnectionSteps: View {
                 "Allow workouts, sleep, heart rate and weight.",
                 "Sync your watch, then come back here and tap Check for New Data."],
         note: "Garmin decides what it shares with Health and when. It may leave out the route map, and it sends new data when Garmin Connect runs, so open it if a workout is late.")
+    static let samsung = ConnectionSteps(
+        title: "Samsung Galaxy Watch",
+        steps: ["Set the watch up on this iPhone with the Samsung Galaxy Watch app, and install Samsung Health.",
+                "Open the Health app, tap your picture, then Apps, and choose Samsung Health.",
+                "Turn on everything it offers to write.",
+                "Open Samsung Health to sync, then come back here and refresh."],
+        note: "Samsung supports the iPhone only for older watches, up to Galaxy Watch3 and Active2. Newer ones need an Android phone. Samsung Health may send little more than steps, so you may need to log workouts yourself.")
+    static let otherWatch = ConnectionSteps(
+        title: "Another Watch",
+        steps: ["Open your watch's own app and look for Apple Health in its settings, often under connected apps.",
+                "Allow workouts, sleep, heart rate and weight.",
+                "Sync the watch, then come back here and refresh."],
+        note: "If its app doesn't offer Apple Health, Steady can't read it. You can still log workouts yourself.")
     static let watch = ConnectionSteps(
         title: "Apple Watch",
         steps: ["Record workouts with the Workout app, or any watch app that saves to Health.",

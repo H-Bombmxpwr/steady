@@ -98,14 +98,6 @@ extension Notification.Name {
     static let dataRefreshed = Notification.Name("dataRefreshed")
 }
 
-enum GarminConnect {
-    @MainActor
-    static func open(_ openURL: OpenURLAction) {
-        guard let app = URL(string: "gcm-ciq://"), let store = URL(string: "https://apps.apple.com/app/id583446403") else { return }
-        openURL(app) { opened in if !opened { openURL(store) } }
-    }
-}
-
 private struct PullToRefresh: ViewModifier {
     @Environment(\.modelContext) private var context
     let plan: Plan
@@ -129,20 +121,20 @@ private struct PullToRefresh: ViewModifier {
                         Text(note)
                             .font(.caption.weight(.semibold))
                             .multilineTextAlignment(.center)
-                        // Garmin only hands data to Health when its own app
-                        // runs. Opening it is the one nudge there is; coming
-                        // back here reads whatever it sent.
-                        if HealthKitService.usesGarmin {
-                            Button("Missing something? Sync Garmin") { GarminConnect.open(openURL) }
+                        // Some watches only hand data to Health when their own
+                        // app runs. Opening it is the one nudge there is;
+                        // coming back here reads whatever it sent.
+                        if let watch = Watch.toSync, let app = watch.app {
+                            Button("Missing something? \(watch == .garmin ? "Sync Garmin" : "Open \(app.name)")") { watch.openApp(openURL) }
                                 .font(.caption.weight(.semibold))
-                                .accessibilityIdentifier("refresh.garmin")
+                                .accessibilityIdentifier("refresh.watch")
                         }
                     }
                         .padding(.horizontal, 14).padding(.vertical, 8)
                         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                         .padding(.horizontal)
                         .transition(.move(edge: .top).combined(with: .opacity))
-                        .allowsHitTesting(HealthKitService.usesGarmin)
+                        .allowsHitTesting(Watch.toSync != nil)
                         .accessibilityIdentifier("refresh.note")
                 }
             }

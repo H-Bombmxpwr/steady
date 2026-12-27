@@ -1,6 +1,6 @@
 ---
 title: Friends
-summary: Add friends who use Steady and keep each other on track — rings, streaks, cheers, a weekly leaderboard, and challenges.
+summary: Share goal progress with friends who use Steady: rings, streaks, messages, a weekly leaderboard, and challenges.
 ---
 
 # Friends
@@ -10,7 +10,7 @@ Friends is opt-in. Nothing goes to iCloud until you turn it on, and friends only
 
 ## Your daily goals
 
-Under **Settings → Goals & Targets** you choose which goals count: calories, protein, water, progress photo, workout (on days you've scheduled one), and supplements (on days one is due). Turn off the ones you don't care about. Your daily score, streak, calendar, and what friends see all count only the goals that are on. At least one goal always stays on.
+Under **Settings → Goals & Targets** you choose which goals count: calories, protein, water, progress photo, workout (on days you've scheduled one), and supplements (on days one is due). Turn off any you don't want. Your daily score, streak, calendar, and what friends see all count only the goals that are on. At least one goal always stays on.
 
 ## Adding friends
 
@@ -18,13 +18,14 @@ Under **Settings → Goals & Targets** you choose which goals count: calories, p
 2. Tap **Invite a friend** and send the link however you like (iMessage, AirDrop, anything).
 3. When they open it and tap **Accept**, you're friends both ways — their app sends their own invite back to yours automatically.
 
-Friends works across every mode. Because everyone is scored against their own targets, someone losing weight, an athlete, and someone tracking general health can all be friends and compete fairly.
+Friends works across all modes. Everyone is scored against their own targets.
 
 ## What you see
 
 - **Today** — each friend's rings for the goals they track, and their streak.
 - **One-tap cheers** — the clapping hands beside a friend sends a ready-made cheer.
 - **Cheers & nudges** — open a friend to write your own message (or start from a suggestion) and send a cheer, or nudge a friend who hasn't closed their goals yet — up to 30 messages a day per friend. They arrive as notifications; nudges and cheers each have their own switch in Friends settings, both on by default.
+- **Notifications** — tap one to open the message, workout, or invite it was about.
 - **Replies** — answer a message from the notification itself (press and hold it) or with the arrow beside it in Friends.
 - **Streaks together** — the two-person badge counts the days in a row you *both* closed every goal.
 - **Last week** — on Sundays and Mondays: who led, who improved most, the longest streak, and challenges that finished.
@@ -50,7 +51,7 @@ Workouts and invites you send are shown only to the friends you picked, but they
 
 What's never shared: calories, food, body weight, measurements, progress photos, cycle data, or anything else you log.
 
-It's shared through your own iCloud account, only with people who accept your invite. **Remove friend** stops sharing both ways. **Turn off Friends** deletes your shared profile from iCloud and removes everyone's access. If iCloud can't be reached, Friends stays on and says so, so it never claims to have stopped sharing when it hasn't.
+It's shared through your own iCloud account, only with people who accept your invite. **Remove friend** stops sharing both ways. **Turn off Friends** deletes your shared profile from iCloud and removes everyone's access. If iCloud can't be reached, Friends stays on and says so.
 
 ## For developers: one-time CloudKit setup
 

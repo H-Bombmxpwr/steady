@@ -29,7 +29,7 @@ struct MainTabView: View {
     @State private var dayRequest: DayRequest?
 
     enum DeepLink: String, Identifiable {
-        case food, workout, today
+        case food, workout, today, friends
         var id: String { rawValue }
 
         init?(host: String?) {
@@ -183,9 +183,18 @@ struct MainTabView: View {
                     FoodSearchView(day: today, meal: plan.suggestedMeal(for: today))
                 case .workout:
                     WorkoutFormView(day: ensureDay(plan: plan, date: Date()), plan: plan)
+                case .friends:
+                    FriendsView(plan: plan, profile: profile, forNotification: true)
                 }
             }
             .themedRoot()
+        }
+        // A friend's notification was tapped. With Friends already up from an
+        // earlier one, that screen takes it.
+        .onChange(of: SocialService.shared.tapped, initial: true) { _, tapped in
+            guard tapped != nil, link != .friends else { return }
+            pending = .friends
+            presentPendingLinkIfReady()
         }
         .overlay(alignment: .bottom) { UndoBar().padding(.bottom, 62) }
         .onAppear {

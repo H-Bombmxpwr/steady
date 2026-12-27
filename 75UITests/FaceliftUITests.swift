@@ -407,6 +407,10 @@ final class FaceliftUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'Weight Loss'")).firstMatch.tap()
         next.tap()
         XCTAssertTrue(app.buttons["setup.health"].waitForExistence(timeout: 5))
+        let garmin = app.buttons["watch.garmin"]
+        XCTAssertTrue(garmin.exists)
+        garmin.tap()
+        XCTAssertTrue(garmin.isSelected)
         XCTAssertEqual(next.label, "Not Now")
         next.tap()
         next.tap()

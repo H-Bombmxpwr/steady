@@ -6,37 +6,37 @@ summary: Everything Steady does, in one place — logging, goals, training, frie
 # Features
 
 {.lede}
-Everything Steady does, grouped by what you'd use it for. Each section links to the page that explains it properly.
+A list of what Steady does. Each section links to the page with the details.
 
-## Three apps in one
+## Three modes
 
-Setup's first question is what you're here for, and the answer changes the app — see [Modes](modes.md).
+Chosen in setup. See [Modes](modes.md).
 
-- **Weight loss** — an adaptive calorie budget, a smoothed weight trend, and a goal date.
-- **Athlete** — today's training session leads, with the fuel built around it and carbs periodized to the day's load.
-- **General health** — a day scored on how well you ate and how much you moved, with no number to chase.
+- **Weight loss** — a calorie budget, a smoothed weight trend, and a goal date.
+- **Athlete** — today's training session, what to eat around it, and carbs set by the day's load.
+- **General health** — what you ate and how much you moved, with no weight goal.
 
 You can switch modes at any time without losing anything you've logged.
 
 ## Your daily goals
 
-- **Pick your goals** — calories, protein, water, a progress photo, your scheduled workout, and supplements. Switch off the ones you don't care about; everything else (score, streak, calendar, friends) only counts what's on.
-- **Streak your way** — a day counts when you *meet at least one goal* (the default), *meet all of them*, or *log anything at all*.
+- **Pick your goals** — calories, protein, water, a progress photo, your scheduled workout, and supplements. Switch off any you don't want; everything else (score, streak, calendar, friends) only counts what's on.
+- **Streak rules** — a day counts when you *meet at least one goal* (the default), *meet all of them*, or *log anything at all*.
 - **Backfill any day** — open the calendar, tap any past day (even from before you installed the app) and log it. Streaks and stats pick it up.
-- **Daily targets that adapt** — the [calorie budget](calorie-budget.md) learns your real burn rate from what you eat versus how your weight trend moves.
+- **Adaptive calorie budget** — [adjusted](calorie-budget.md) from what you eat and how your weight trend moves.
 
 ## Food
 
 See [Food logging](food-logging.md) and [AI features](ai-features.md).
 
-- **Six ways to log** — describe a meal in a sentence, photograph the plate, paste a recipe link, scan a barcode, search a 3-million-product database, or re-log a saved meal.
+- **Six ways to log** — scan a barcode, search a 3-million-product database, or re-log a saved meal; or, with [optional AI](ai-features.md), describe a meal, photograph it, or paste a recipe link.
 - **Label scanning** — when a barcode isn't in Open Food Facts or USDA's list, photograph the label. It's read on your phone, and Steady knows that barcode next time.
 - **Your own carb and fat goals**, net carbs if you like, and different goals by day of the week.
 - **Copy meals** to several days at once.
 - **A full nutrition panel** on every food, with calorie-density colours and a daily nutrition report.
-- **Meal ideas** — suggestions that fit what's left of your day, including places to eat near you.
+- **Meal ideas** — suggestions for a meal's target, including places to eat near you. Uses [AI](ai-features.md).
 - **A day plan** — meals and training laid out on the clock, adjusting when the day starts late, a meal gets skipped, or one meal is the big one. A line marks the current time, and you can hold and drag a meal or workout to another time for that day.
-- **A coach's review** — a week, month, 90 days or the year so far, with the swaps that would matter most.
+- **A coach's review** — a week, month, 90 days or the year so far, with suggested swaps. Uses [AI](ai-features.md).
 
 ## Workouts
 
@@ -75,11 +75,11 @@ See [Tracking & stats](tracking-and-stats.md).
 
 - **Weight, water, fasting, supplements, measurements, blood work**, and **cycle tracking** (on-device only, locked behind Face ID).
 - **Sleep** on the dashboard and the Day Plan, against a nightly goal you set, with a bedtime worked out from what tomorrow starts with. Athlete mode adds resting heart rate and heart rate variability.
-- **Charts that lead with the answer** in large type, for everything, over today, 7 days, 30 days, 90 days, the year so far, all time, or a custom range.
+- **Charts** for everything you track, over today, 7 days, 30 days, 90 days, the year so far, all time, or a custom range.
 - **A shareable review** of whichever range you pick — pounds, streaks, workouts, wins.
 - **Face ID-protected progress photos**, side-by-side compare, and an on-device timelapse.
 
-## On your phone, everywhere
+## iPhone features
 
 See [Integrations](integrations.md).
 
@@ -90,15 +90,15 @@ See [Integrations](integrations.md).
 - **Your plan in the iPhone calendar**, kept up to date as you move and skip things.
 - **Quick log** at the top of the dashboard: a glass of water in one tap (hold for other sizes), plus food, weight, and workouts.
 - **Arrange cards** at the bottom of the dashboard to reorder cards or hide ones you don't use.
-- **A sky that follows your day** — it shifts from dawn to night around sunrise and sunset, estimated from the date and your time zone rather than your location, and the planet's edge lights up as you close your goals. The stars shift as you tilt your phone. Now and then a rocket crosses the dashboard by day, or an astronaut drifts by after dark, in Artemis orange or moonwalk white. It all holds still under Reduce Motion or Low Power Mode.
+- **An animated sky** behind the dashboard — it shifts from dawn to night around sunrise and sunset, estimated from the date and your time zone rather than your location, and the planet's edge lights up as you close your goals. The stars shift as you tilt your phone. Now and then a rocket crosses the dashboard by day, or an astronaut drifts by after dark, in Artemis orange or moonwalk white. It all holds still under Reduce Motion or Low Power Mode.
 - **Home-screen widgets** in three sizes — choose what each one shows and which buttons it has (log food, add water, log a workout, today's log, the day plan, or the calendar), with a live preview.
 - **Lock Screen widgets, a Live Activity, and Siri shortcuts** for logging without opening the app.
 - **Calendar sync** for your workout schedule, and reminders for weigh-ins, water, workouts, and supplements.
 - **Five themes** — sunset (the default), emerald, ocean, violet, rose — in light and dark, with matching app icons in light and dark.
 
-## Private by design
+## Privacy
 
-No account, no analytics, no advertising, and no Steady server. What does leave your phone — and when — is all on one page: [Your data & privacy](your-data.md).
+No account, no analytics, no advertising, and no Steady server. [Your data & privacy](your-data.md) lists what leaves your phone and when.
 
 Requires **iOS 18 or later**. iPhone only.
 

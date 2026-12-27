@@ -106,17 +106,30 @@ You control every category individually in **iOS Settings → Privacy & Security
 
 Any workout written to Health imports into your day log — Apple Watch sessions, Garmin activities, Strava rides, whatever writes there.
 
-Each one imports **exactly once** (Steady remembers the identifier), gets mapped to one of its workout categories, and counts toward your minutes and your streak. Track your runs wherever you like; they'll be here.
+Each one imports **exactly once** (Steady remembers the identifier), gets mapped to one of its workout categories, and counts toward your minutes and your streak.
 
 **Planned sessions check themselves off.** When an imported workout matches what your training plan had for that day (the same sport, at least half the planned length), that session is marked done, and the day switches to what you actually did: the real start time, length, calories, distance, and heart rate in place of the planned numbers. If you'd already checked it off, or both Garmin and Strava sent it, it still counts once. Delete an imported workout and it stays deleted. New workouts and weigh-ins come in as soon as Health has them, and Steady looks again whenever you open it or pull down to refresh on the dashboard or Day Plan.
 
+### Your watch
+
+Setup asks which watch you wear, and **Settings → Devices** changes it. Every watch reaches Steady through Apple Health; the choice decides what a refresh offers.
+
+| Watch | How its data arrives |
+|---|---|
+| **Apple Watch** | By itself. There's nothing to open |
+| **Garmin** | When Garmin Connect runs. A refresh offers **Sync Garmin**, which opens it |
+| **Samsung Galaxy Watch** | Through Samsung Health, and only for watches Samsung supports on iPhone: up to Galaxy Watch3 and Active2. Newer ones need an Android phone. It may send little more than steps |
+| **Another watch** | If its app can share with Apple Health |
+
+If you set up Steady before it asked, it's set to Garmin, and the offer appears only if a Garmin has sent something.
+
 ### Strava and Garmin
 
-Turn on Apple Health in **Settings → Connections**, then turn on sharing to Apple Health inside Strava or Garmin Connect. Steady shows the steps for each, and lists what arrived in the last two weeks, which app it came from, and whether it was counted.
+Turn on Apple Health in **Settings → Connections**, then turn on sharing to Apple Health inside Strava or Garmin Connect. Steady shows the steps for each, under **Connections** and **Devices**, and lists what arrived in the last two weeks, which app it came from, and whether it was counted.
 
 Strava only sends Health the activities recorded in Strava itself. A ride that reached Strava from a Garmin or Zwift has to come from that app, so connect it to Health directly.
 
-**Garmin decides when it sends.** iOS doesn't let one app make another sync, so Steady can't force it. If a workout is late, tap **Sync Garmin** after a refresh (or **Open Garmin Connect to Sync** in Connections), let Garmin Connect finish, and come back: Steady reads what arrived.
+**Garmin decides when it sends.** iOS doesn't let one app make another sync, so Steady can't force it. If a workout is late, tap **Sync Garmin** after a refresh (or **Open Garmin Connect to Sync** in Devices), let Garmin Connect finish, and come back: Steady reads what arrived.
 
 ### Maps and heart rate
 
@@ -136,7 +149,7 @@ In **Settings → Appearance → Widgets** you pick what each size shows (calori
 
 Widgets follow your accent palette and light or dark setting, and **Add water** logs without opening Steady.
 
-Widgets refresh on a schedule iOS controls, not one Steady picks. Opening the app always forces an update. If a widget goes stale or blank, remove it and add it back — that's the standard fix and it works.
+Widgets refresh on a schedule iOS controls, not one Steady picks. Opening the app always forces an update. If a widget goes stale or blank, remove it and add it back.
 
 ## Siri shortcuts
 
@@ -147,7 +160,7 @@ Four built in:
 - *"What's next in Steady?"* — the next meal or workout on your Day Plan
 - *"Open today in Steady"*
 
-The meal one is genuinely useful hands-free: describe dinner while you're cleaning up and it lands in the right meal with a full breakdown.
+The meal shortcut uses [AI](ai-features.md). With AI off, it matches the foods in public databases.
 
 ## Live Activity
 
@@ -167,7 +180,7 @@ All local. Nothing is sent from any server, because there isn't one.
 | **Streak at risk** | Late in the day, only if you haven't logged anything yet |
 | **Supplements** | On your daily or weekly schedule |
 
-Each one is individually switchable in **Settings → Notifications**. The streak guard is deliberately quiet — it only fires when the streak is genuinely at risk, not as a daily nag.
+Each one is individually switchable in **Settings → Notifications**. The streak reminder is sent only when the streak is at risk.
 
 ## Calendar sync
 

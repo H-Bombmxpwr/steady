@@ -5,12 +5,13 @@ import UserNotifications
 
 /// The rows of the Settings menu.
 enum SettingsPage: String {
-    case goals, food, connections, training, appearance, notifications, data
+    case goals, food, devices, connections, training, appearance, notifications, data
 
     var title: String {
         switch self {
         case .goals: "Goals & Targets"
         case .food: "Food"
+        case .devices: "Devices"
         case .connections: "Connections"
         case .training: "Training & Health"
         case .appearance: "Appearance"
@@ -23,6 +24,7 @@ enum SettingsPage: String {
         switch self {
         case .goals: "target"
         case .food: "fork.knife"
+        case .devices: "applewatch"
         case .connections: "link"
         case .training: "heart.fill"
         case .appearance: "paintpalette.fill"
@@ -35,6 +37,7 @@ enum SettingsPage: String {
         switch self {
         case .goals: Theme.accent
         case .food: Theme.foodTint
+        case .devices: Theme.sleepTint
         case .connections: Theme.supplementTint
         case .training: Theme.workoutTint
         case .appearance: Theme.weightTint
@@ -124,6 +127,8 @@ struct SettingsView: View {
     var body: some View {
         if page == .connections {
             ConnectionsView(plan: plan, profile: profile)
+        } else if page == .devices {
+            DevicesView(plan: plan, profile: profile)
         } else if let page {
             form.navigationTitle(page.title).navigationBarTitleDisplayMode(.inline)
         } else {
@@ -138,7 +143,7 @@ struct SettingsView: View {
             case nil: menu
             case .goals: goalsPage
             case .food: foodPage
-            case .connections: EmptyView()   // its own view, above
+            case .devices, .connections: EmptyView()   // their own views, above
             case .training: trainingPage
             case .appearance: appearancePage
             case .notifications: notificationsPage
@@ -199,6 +204,7 @@ struct SettingsView: View {
         Section {
             row(.goals)
             row(.food)
+            row(.devices)
             row(.connections)
             row(.training)
             NavigationLink {
@@ -248,11 +254,12 @@ struct SettingsView: View {
             let n = plan.enabledGoals.count
             return "\(CalorieEngine.targets(profile: profile, plan: plan, on: Date()).calories) cal · \(CalorieEngine.targets(profile: profile, plan: plan, on: Date()).proteinGrams) g protein · \(n) goal\(n == 1 ? "" : "s")"
         case .food: return "Meals, preferences, supplements, estimates"
+        case .devices: return (Watch.chosen ?? .garmin).label
         case .connections:
             let on = [healthEnabled ? "Apple Health" : nil, Intervals.isConnected ? Intervals.name : nil,
                       plan.trainingPeaksConnected || !plan.trainingFeeds.isEmpty ? "training calendar" : nil,
                       CalendarSync.isEnabled ? "iPhone calendar" : nil].compactMap { $0 }
-            return on.isEmpty ? Intervals.canConnect ? "Health, Intervals.icu, Strava, Garmin" : "Health, Strava, Garmin, training calendars" : on.joined(separator: ", ")
+            return on.isEmpty ? Intervals.canConnect ? "Health, Intervals.icu, Strava" : "Health, Strava, training calendars" : on.joined(separator: ", ")
         case .training: return profile.mode == .athlete ? "Sweat rate, weather, blood work" : "Blood work"
         case .appearance: return "\(theme.palette.label) · \(theme.mode.label)"
         case .notifications:

@@ -53,18 +53,19 @@ Health data is read and written on your device, for the purpose of showing you y
 
 ## Optional network features
 
-The app makes no network requests at all unless you use one of the following:
+Apart from the features below, the app makes no network requests:
 
-### AI food logging (Google Gemini)
+### Optional AI features (Google Gemini)
 
-When you use an AI feature — describing a meal, photographing a plate, pasting a recipe link, asking for meal ideas, or requesting a review of your eating — the content that feature needs is sent to Google's Gemini API: the meal text, image, or link; for reviews, the names and nutrition totals of the foods logged over the period reviewed; and, only if you have enabled blood work, the bare marker values. Asking for meal ideas *near you* sends a neighbourhood name (for example, "Ballard, Seattle"), never coordinates — or whatever area you type instead.
+Steady can be used without AI, and **Use AI** in Settings turns every AI request off. When you use an AI feature — describing a meal, photographing a plate, pasting a recipe link, opening meal ideas, or requesting a review of your eating — the content that feature needs is sent to Google's Gemini API: the meal text, image, or link; for reviews, your calorie and protein targets and the names and nutrition totals of the foods logged over the period reviewed; and, for reviews and restaurant ideas, only if you have enabled blood work, the bare marker values. When a food from the database has no protein value, its name is sent automatically to estimate one. Asking for restaurant ideas sends the names of foods logged that day and a neighbourhood name (for example, "Ballard, Seattle"), never coordinates — or whatever area you type instead.
 
-**Meal planning.** When you ask the AI to plan meals or suggest something to cook or buy, it receives each chosen meal's date, label, and calorie and macro target; how often you cook and your work-lunch setup; your store names, exclusions, allergies, and diet; the names of dishes you've rated; and recipe titles from the bundled catalog. It never receives your weight, food log, health data, or location. Importing a recipe sends the recipe text. Estimating grocery prices sends your store names and the items on your list. Planned meals, prepared food, purchases, and your stores' saved names and addresses stay on your device.
+**Meal planning.** When you ask the AI to plan meals or suggest something to cook or buy, it receives each chosen meal's date, label, and calorie and macro target, and any training near it; which mode you use; how often you cook and your work-lunch setup; your store names, exclusions, allergies, and diet; anything you type as a request; dishes you've planned, saved, or rated; and recipes from the bundled catalog. It never receives your weight, food log, Apple Health data, or location. The full text of every request is published in [AI prompts](ai-prompts.md). Importing a recipe sends the recipe text. Estimating grocery prices sends your store names and the items on your list. Planned meals, prepared food, purchases, and your stores' saved names and addresses stay on your device.
 
-- The app includes a built-in key so AI features work without setup. If you add your own Google Gemini API key in Settings, your key is used instead, and requests are made under your own Google account.
+- The app includes a built-in key. If you add your own Google Gemini API key in Settings, your key is used instead, and requests are made under your own Google account.
 - Requests go directly from your device to Google. They do not pass through any server of ours, and we never see the contents.
 - Google's handling of that data is governed by the [Google APIs Terms of Service](https://developers.google.com/terms) and the [Google Privacy Policy](https://policies.google.com/privacy).
-- Nothing is sent unless you use an AI feature. Your weight, progress photos, Apple Health data, Intervals.icu fitness and recovery data, and cycle data are never included.
+- Under the [Gemini API terms](https://ai.google.dev/gemini-api/terms), Google may use content sent through its free service to improve its products, and human reviewers may read it after it is disconnected from the account and key.
+- Apart from the missing-protein lookup, nothing is sent unless you use an AI feature. Your weight, progress photos, Apple Health data, Intervals.icu fitness and recovery data, and cycle data are never included.
 
 ### Barcode lookup and food search (Open Food Facts and USDA)
 
@@ -134,8 +135,8 @@ Steady only offers cycle tracking when your profile makes it relevant, and asks 
 | Permission | Why |
 | --- | --- |
 | Apple Health | Read steps, sleep, resting heart rate, heart rate variability, weigh-ins, and workouts with their calories, distance, heart rate, and route maps; read your height, birth date, and sex to fill in setup; write your logged weight, water, nutrition, and workouts |
-| Camera | Progress photos, food photos for AI estimates, reading nutrition labels, and barcode scanning |
-| Microphone & Speech Recognition | Dictating a meal description so it can be turned into text for an AI estimate |
+| Camera | Progress photos, barcode scanning, reading nutrition labels, and food photos if you use AI estimates |
+| Microphone & Speech Recognition | Dictating a meal description, if you use AI estimates |
 | Face ID | Unlocking your private progress photos and, if you use it, your cycle log |
 | Photos (add only) | Saving a progress photo to your library when you choose to export one |
 | Calendar (full access) | Keeping a calendar named "Steady" in step with your plan, if you turn that on. iOS requires full access for an app to update its own events; Steady reads and changes only the calendar it created |

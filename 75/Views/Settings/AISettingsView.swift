@@ -7,6 +7,7 @@ import SwiftUI
 struct AISettingsView: View {
     @AppStorage(AIFoodEstimator.apiKeyKey) private var geminiKey = ""
     @AppStorage(AIFoodEstimator.accurateModelKey) private var accurateModel = false
+    @AppStorage(AIFoodEstimator.onKey) private var aiOn = true
     @FocusState private var keyFocused: Bool
 
     // A live check, because the shape of a key says nothing about whether
@@ -17,6 +18,13 @@ struct AISettingsView: View {
 
     var body: some View {
         PanelForm {
+            Section {
+                Toggle("Use AI", isOn: $aiOn)
+                    .accessibilityIdentifier("ai.enabled")
+            } footer: {
+                Text("Off means Steady sends no AI requests at all. Described meals are matched against your own foods, USDA and Open Food Facts, and everything else works as usual.")
+            }
+
             // --- What it powers / what leaves the device
             Section {
                 Text("""
@@ -31,7 +39,7 @@ struct AISettingsView: View {
                 • Feeling Restaurants? — healthy orders at real places near you
                 • Summarize My Day — the end-of-day review and swaps
 
-                Only food descriptions, food photos, and — if you tap Restaurants — the name of the neighbourhood you're in are sent to Google. When Gemini is busy, a described meal is matched against your own foods, USDA and Open Food Facts instead; only the food names are sent. Progress photos, weight, and everything else never leave the device. Estimates are good, not perfect — every number stays editable after logging, and a green “Looked up” badge marks numbers checked against real published data (vs an orange “Best guess”).
+                Each request sends only what that feature needs: the food you describe or photograph, a recipe, your meal targets and food preferences, the foods in a day you ask to have reviewed, or — for restaurants — an area name. Lab numbers go only while Lab-aware coaching is on. When Gemini is busy, a described meal is matched against your own foods, USDA and Open Food Facts instead; only the food names are sent. Your weight, progress photos, cycle log and Health data are never sent. Estimates are good, not perfect — every number stays editable after logging, and a green “Looked up” badge marks numbers checked against real published data (vs an orange “Best guess”).
                 """)
                 .font(.footnote)
                 .foregroundStyle(.secondary)

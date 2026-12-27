@@ -387,9 +387,22 @@ struct SeventyFiveHardApp: App {
 
 /// Handles notification actions (e.g. "Log a bottle" on hydration nudges)
 /// and keeps banners visible while the app is foregrounded.
+///
+/// `didReceive` takes a completion handler on purpose. UIKit asserts that it's
+/// called on the main thread, and the `async` form calls it from whichever
+/// thread the work ended on, which crashed the app on every notification tap.
 final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
     func userNotificationCenter(_ center: UNUserNotificationCenter,
-                                didReceive response: UNNotificationResponse) async {
+                                didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        Task { @MainActor in
+            await self.handle(response, center: center)
+            completionHandler()
+        }
+    }
+
+    @MainActor
+    private func handle(_ response: UNNotificationResponse, center: UNUserNotificationCenter) async {
         if let text = NotificationManager.friendReply(from: response) {
             let userInfo = response.notification.request.content.userInfo
             if let problem = await SocialService.shared.reply(toPush: userInfo, text: text) {
@@ -399,6 +412,10 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
                 content.body = problem
                 try? await center.add(UNNotificationRequest(identifier: "friend.reply.failed", content: content, trigger: nil))
             }
+            return
+        }
+        if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
+            SocialService.shared.opened(response.notification.request)
             return
         }
         guard response.actionIdentifier == NotificationManager.logWaterAction else { return }

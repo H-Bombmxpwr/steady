@@ -6,7 +6,7 @@ summary: Installing Steady, setting up your plan, and what each permission is fo
 # Getting started
 
 {.lede}
-Installing Steady, walking through onboarding, and understanding what each permission is actually used for.
+Installing Steady, walking through onboarding, and what each permission is used for.
 
 ## Installing
 
@@ -20,17 +20,17 @@ You need **iOS 18 or later** on an iPhone. TestFlight builds expire after 90 day
 
 ## Onboarding
 
-The first launch walks through a short setup. Nothing here is permanent — every value can be changed later in **Settings**, and changing a goal never breaks your logged history.
+The first launch walks through a short setup. Every value can be changed later in **Settings**, and changing a goal doesn't change what you've logged.
 
-**1 · How you'll use it.** Weight loss, athlete, or general health. This is the first question because it decides your dashboard, how your targets are worked out, and which of the questions below you're even asked. See [Modes](modes.md).
+**1 · How you'll use it.** Weight loss, athlete, or general health. This is the first question because it decides your dashboard, how your targets are worked out, and which of the questions below you're asked. See [Modes](modes.md).
 
-**2 · Apple Health** *(optional)*. Allow it and Steady fills in your height, age, sex, and latest weight on the next step, then keeps importing workouts, weigh-ins, and sleep. Tap **Not Now** to type them instead.
+**2 · Watch and Apple Health** *(optional)*. Say which watch you wear, if any, so a refresh offers to sync the right app. Allow Apple Health and Steady fills in your height, age, sex, and latest weight on the next step, then keeps importing workouts, weigh-ins, and sleep. Tap **Not Now** to type them instead.
 
-**3 · About you.** Age, height, biological sex, and how much you move outside of workouts. These feed the Mifflin-St Jeor equation that estimates your starting daily burn. Choosing *Prefer not to say* uses the midpoint between the male and female formulas. Don't agonize over activity; the app corrects itself once you've logged for a couple of weeks.
+**3 · About you.** Age, height, biological sex, and how much you move outside of workouts. These feed the Mifflin-St Jeor equation that estimates your starting daily burn. Choosing *Prefer not to say* uses the midpoint between the male and female formulas. A rough activity level is fine; the estimate is adjusted after about two weeks of logs.
 
-**4 and 5 · Your goal.** *Weight loss* asks for your target weight and pace, then shows the daily calorie budget that follows, so you can see the trade-off before committing. *Athlete mode* asks how you eat around training. *General health* asks only for your current weight.
+**4 and 5 · Your goal.** *Weight loss* asks for your target weight and pace, then shows the daily calorie budget that follows. *Athlete mode* asks how you eat around training. *General health* asks only for your current weight.
 
-That's all that's needed to start. A **Finish setting up** card on the dashboard holds the rest: your training plan (athlete mode), water, sleep, and streak goals, blood work, your own AI key, a backup PIN, and, where they apply, sweat rate and cycle tracking. Do them in any order, or close the card.
+That's all that's needed to start. A **Finish setting up** card on the dashboard holds the rest: your training plan (athlete mode), water, sleep, and streak goals, blood work, your own key for the optional AI features, a backup PIN, and, where they apply, sweat rate and cycle tracking. Do them in any order, or close the card.
 
 Your week starts empty. When you're ready, build your workouts in the [Workouts tab](workouts-and-fueling.md) and add them to your weekly schedule — the Day Plan only ever shows workouts you've put there, with the same name and time.
 
@@ -41,7 +41,7 @@ Steady asks for these as you first use the feature that needs them, not all at o
 | Permission | What it's for |
 |---|---|
 | **Apple Health** | Reads workouts, steps, sleep, resting heart rate, heart rate variability, and weigh-ins from your devices, and your height, birth date, and sex during setup; writes back the weight, water, nutrition, and workouts you log |
-| **Camera** | Progress photos, photographing food for AI estimates, reading nutrition labels, and barcode scanning |
+| **Camera** | Progress photos, barcode scanning, reading nutrition labels, and, if you use it, photographing food for an AI estimate |
 | **Microphone & Speech** | Dictating a meal description instead of typing it |
 | **Face ID** | Unlocking your private progress photos |
 | **Photos (add only)** | Saving a progress photo to your library when you explicitly export one |
@@ -52,13 +52,13 @@ Steady never asks for permission to *read* your photo library, and it can't see 
 
 ## Your first few days
 
-The app is most useful once it has data to reason about, so the first week looks a little different from the rest:
+Some numbers need a week or two of logs first:
 
-- **Weigh in daily if you can.** Daily weight is noisy — water, salt, and timing move it pounds at a time — so Steady charts a smoothed trend line rather than reacting to any single morning. It needs a handful of readings before that trend means anything.
-- **Log food even when it's ugly.** A rough estimate beats a blank day. The adaptive budget needs about two weeks of logs before it starts correcting your burn rate, and it only counts days you actually logged.
-- **Don't chase the daily number.** One day over budget changes almost nothing. The weekly average is what moves the scale.
+- **Weigh in daily if you can.** Daily weight is noisy — water, salt, and timing move it pounds at a time — so Steady charts a smoothed trend. It needs several readings to be useful.
+- **Log food, even roughly.** The budget adjustment needs about two weeks of logs, and only counts days you logged.
+- **Look at the weekly average.** One day over budget has little effect.
 
-After roughly two weeks of consistent logging, Steady switches from *estimating* your metabolism to *measuring* it. That's when the budget starts getting personal — see [Your calorie budget](calorie-budget.md).
+After about two weeks of logging, Steady starts adjusting your budget from your own results. See [Your calorie budget](calorie-budget.md).
 
 {.next}
 Next: [Your calorie budget →](calorie-budget.md)

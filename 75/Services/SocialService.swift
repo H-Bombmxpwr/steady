@@ -97,6 +97,24 @@ final class SocialService {
     /// in-app banner instead of a system notification.
     var banner: CheerMessage?
 
+    /// A friend's notification that was just tapped. The tab view opens
+    /// Friends for it, and Friends opens the message and clears it.
+    struct Tapped: Equatable {
+        let id = UUID()
+        /// The `Cheer` record, when the notification was for a message.
+        var messageID: String?
+    }
+    var tapped: Tapped?
+
+    /// Ignores notifications that aren't about friends.
+    func opened(_ request: UNNotificationRequest) {
+        if let note = CKNotification(fromRemoteNotificationDictionary: request.content.userInfo) {
+            tapped = Tapped(messageID: (note as? CKQueryNotification)?.recordID?.recordName)
+        } else if request.identifier.hasPrefix("social-") {
+            tapped = Tapped()
+        }
+    }
+
     /// The newest message not yet seen on the Friends screen — the dashboard
     /// card previews it.
     var latestUnread: CheerMessage? {

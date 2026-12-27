@@ -1,9 +1,9 @@
 # Meal planning & prep
 
-Steady can help with three related questions: *what could I eat for this meal*, *what should I buy or cook so the next few meals are easy*, and *what do I already have ready*. It all hangs off one **Food** menu on Day Plan, and none of it is required — if you only log food, nothing else changes.
+Steady can help with three related questions: *what could I eat for this meal*, *what should I buy or cook so the next few meals are easy*, and *what do I already have ready*. It's all in the **Food** menu on Day Plan, and it's optional.
 
 ```{note}
-Steady replaces the separate EatRight meal-prep app. Everything EatRight did now lives here, built on Steady's own targets and logging.
+Steady replaces the separate EatRight meal-prep app.
 ```
 
 ## Choosing a meal
@@ -17,11 +17,11 @@ Tap a meal on Day Plan, then **Choose** (or **Change** if something's already pl
 
 **Add to lunch** plans it — nothing is counted as eaten. **Log** records it now.
 
-**Today → Log food → What should I eat?** uses the scheduled meal's own target, just like Day Plan. If that target is too small for useful food, suggestions become a light meal or a small snack, with a note that they may exceed the target. Water, ice, and negligible-calorie items are not meal suggestions. Invalid AI recipes are filtered out; Cook and Buy try once more before asking you to retry or choose saved food.
+**Today → Log food → What should I eat?** uses the scheduled meal's own target, just like Day Plan. If that target is too small for useful food, suggestions become a light meal or a small snack, with a note that they may exceed the target. Water, ice, and negligible-calorie items are not meal suggestions. Cook, Buy, and Eat out ideas come from an [optional AI request](ai-features.md), sent when you open them. Ideas that break your restrictions are dropped; Cook and Buy try once more before asking you to retry or choose saved food.
 
 ## Planning several meals
 
-**Food → Plan meals**: pick the days and meals (three work lunches, or a full week), how often you'll cook each, and whether you're cooking for others too. Then either **Choose recipes myself** — no AI needed — or **Plan with AI**, which drafts recipes against each meal's own target. You review portions, cooking time, groceries, and anything it couldn't satisfy before anything is saved. A meal that would break an allergy or exclusion is left open, not accepted with a warning.
+**Food → Plan meals**: pick the days and meals (three work lunches, or a full week), how often you'll cook each, and whether you're cooking for others too. Then either **Choose recipes myself**, or use the optional **Plan with AI**, which drafts recipes against each meal's own target. You review portions, cooking time, groceries, and anything it couldn't satisfy before anything is saved. A meal that would break an allergy or exclusion is left open, not accepted with a warning.
 
 ## Prep and leftovers
 
@@ -41,8 +41,8 @@ Day Plan is the one place a day is laid out. Days on the calendar, workouts, and
 
 ## Groceries
 
-One list covers everything still to be made or bought, minus what you have (tap an item to enter a partial amount) and what you've already bought. Purchases are kept, so if your plan changes after shopping you'll see what you already have rather than losing track. Add your stores in **Settings → Food Preferences** to group the list by store, note aisles, and get optional price estimates — always labelled as estimates, and shown as incomplete when some items have no price. Add the **Grocery List** widget, or turn on **Show list on Lock Screen** while you shop.
+One list covers everything still to be made or bought, minus what you have (tap an item to enter a partial amount) and what you've already bought. Purchases are kept, so if your plan changes after shopping you'll see what you already have rather than losing track. Add your stores in **Settings → Food Preferences** to group the list by store, note aisles, and get optional AI price estimates — always labelled as estimates, and shown as incomplete when some items have no price. Add the **Grocery List** widget, or turn on **Show list on Lock Screen** while you shop.
 
 ## Recipes
 
-**Food → Saved meals & recipes** holds your quick-log meals and full recipes in one place. **Discover** has real recipes people are making, with links to their sources. Saving one reads the ingredients from its own page; when a post doesn't list any, Steady says so and estimates them. If you've set an allergy or diet, plans only draw on ideas whose full ingredients are known; **+** adds one from a link or pasted text. Rate what you cook and future plans lean toward what you liked.
+**Food → Saved meals & recipes** holds your quick-log meals and full recipes in one place. **Discover** has real recipes people are making, with links to their sources. Saving one reads the ingredients from its own page; when a post doesn't list any, Steady says so and estimates them. Saving an idea and refreshing the list use [AI](ai-features.md). If you've set an allergy or diet, plans only draw on ideas whose full ingredients are known; **+** adds one from a link or pasted text. Rate what you cook and future plans lean toward what you liked.

@@ -22,6 +22,10 @@ enum AIFoodEstimator {
 
     /// A key entered in Settings wins; otherwise the one bundled from
     /// Resources/Secrets.plist (git-ignored, so it never leaves this machine).
+    /// The switch for every AI request. On unless someone turns it off.
+    static let onKey = "ai.enabled"
+    static var isOn: Bool { UserDefaults.standard.object(forKey: onKey) as? Bool ?? true }
+
     static var apiKey: String {
         let user = UserDefaults.standard.string(forKey: apiKeyKey)?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -850,6 +854,8 @@ enum AIFoodEstimator {
         case overloaded
         case offline
         case timedOut
+        /// Settings → Food → AI & Estimates → Use AI is off. Nothing was sent.
+        case turnedOff
         /// Anything else Google said, passed through rather than swallowed.
         case server(code: Int, message: String?)
 
@@ -879,6 +885,8 @@ enum AIFoodEstimator {
                 return "No connection. Custom Food still works offline — type the numbers in and fix them later."
             case .timedOut:
                 return "Gemini took too long to answer. Try again — or turn off “Higher accuracy” in Settings → Food → AI & Estimates, which trades some precision for a much faster reply."
+            case .turnedOff:
+                return "AI is off, so nothing was sent. You can turn it on in Settings → Food → AI & Estimates."
             case .server(let code, let message):
                 if let message, !message.isEmpty { return "Gemini returned an error (\(code)): \(message)" }
                 return "Gemini returned an error (\(code)). Try again in a moment."

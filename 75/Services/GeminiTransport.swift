@@ -84,6 +84,8 @@ enum GeminiTransport {
     static func send(body: Data, models: [String], key: String, grounded: Bool = false,
                      attemptTimeout: TimeInterval = 20, budget: TimeInterval = 45,
                      fetch: Fetch = { try await URLSession.shared.data(for: $0) }) async throws -> Data {
+        // Every AI request in the app goes through here, so this is the switch.
+        guard AIFoodEstimator.isOn else { throw AIFoodEstimator.EstimatorError.turnedOff }
         let deadline = Date().addingTimeInterval(budget)
         var last: AIFoodEstimator.EstimatorError?
 
@@ -145,7 +147,7 @@ extension AIFoodEstimator.EstimatorError {
     /// so another route is worth taking.
     var isBusy: Bool {
         switch self {
-        case .overloaded, .timedOut, .quotaExhausted, .noKey, .invalidKey: true
+        case .overloaded, .timedOut, .quotaExhausted, .noKey, .invalidKey, .turnedOff: true
         default: false
         }
     }

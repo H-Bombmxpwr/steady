@@ -19,6 +19,8 @@ struct FriendTrainingSection: View {
     let onOpen: (FriendOffer) -> Void
     let onPlan: () -> Void
     let onProblem: (String) -> Void
+    /// Only sessions friends have invited me to.
+    var invitesOnly = false
     private var social: SocialService { .shared }
     @State private var working: String?
 
@@ -26,7 +28,7 @@ struct FriendTrainingSection: View {
         let mine = social.offers.filter { $0.fromID == social.myID }
         let theirs = social.offers.filter { $0.fromID != social.myID }
         Section("Train with friends") {
-            ForEach(social.openWorkouts) { offer in
+            ForEach(invitesOnly ? [] : social.openWorkouts) { offer in
                 Button { onOpen(offer) } label: {
                     row(offer, "\(offer.fromName) sent you a workout",
                         "\(offer.minutes) min · \(offer.workout?.exercises.count ?? 0) exercises")
@@ -35,9 +37,11 @@ struct FriendTrainingSection: View {
                 .accessibilityIdentifier("offer.workout")
             }
             ForEach(theirs.filter(\.isSession)) { invitation($0) }
-            ForEach(mine) { sent($0) }
-            Button(action: onPlan) { Label("Plan a session together", systemImage: "calendar.badge.plus") }
-                .accessibilityIdentifier("friends.train")
+            if !invitesOnly {
+                ForEach(mine) { sent($0) }
+                Button(action: onPlan) { Label("Plan a session together", systemImage: "calendar.badge.plus") }
+                    .accessibilityIdentifier("friends.train")
+            }
         }
     }
 

@@ -1252,7 +1252,7 @@ struct PortionSheet: View {
                 }
             }
             .task {
-                guard !item.proteinKnown, !AIFoodEstimator.apiKey.isEmpty else { return }
+                guard !item.proteinKnown, AIFoodEstimator.isOn, !AIFoodEstimator.apiKey.isEmpty else { return }
                 aiFetching = true
                 if let est = try? await AIFoodEstimator.proteinPer100g(food: item.name) {
                     aiProteinPer100g = est.gramsPer100g

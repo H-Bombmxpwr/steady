@@ -20,7 +20,7 @@ struct OnboardingView: View {
         var title: String {
             switch self {
             case .mode: return "How You'll Use It"
-            case .health: return "Apple Health"
+            case .health: return "Watch & Health"
             case .profile: return "About You"
             case .goal: return "Your Goal"
             case .budget: return "Your Budget"
@@ -81,6 +81,7 @@ struct OnboardingView: View {
     // Apple Health
     @AppStorage(HealthKitService.enabledKey) private var healthEnabled = false
     @State private var askingHealth = false
+    @State private var watch: Watch?
     /// What it filled in, said back.
     @State private var healthFound: String?
 
@@ -293,11 +294,18 @@ struct OnboardingView: View {
     private var healthStep: some View {
         PanelForm {
             Section {
-                Label("Workouts from your watch, Garmin or Strava", systemImage: "figure.run")
+                WatchChoices(selected: watch) { picked in withAnimation(.easeOut(duration: 0.2)) { watch = picked } }
+            } header: {
+                Text("Do you wear a watch?")
+            }
+            Section {
+                Label("Workouts from your watch or Strava", systemImage: "figure.run")
                 Label("Sleep, steps and weigh-ins", systemImage: "bed.double.fill")
                 Label("Your height, weight and birth date, so you don't type them", systemImage: "person.fill")
+            } header: {
+                Text("Apple Health brings in")
             } footer: {
-                Text("What you log in Steady goes back to Health too. It all stays on this iPhone, and you can change it any time in Settings → Connections.")
+                Text("What you log in Steady goes back to Health too. It all stays on this iPhone, and you can change any of this in Settings, under Devices and Connections.")
             }
             Section {
                 if healthEnabled, !askingHealth {
@@ -514,6 +522,7 @@ struct OnboardingView: View {
                         proteinTargetGrams: CalorieEngine.proteinTargetGrams(goalWeightLbs: g))
         plan.eatAtMaintenance = eatAtMaintenance
         if profile.showsGeneralHealth { UserDefaults.standard.set(true, forKey: "labs.enabled") }
+        UserDefaults.standard.set((watch ?? .none).rawValue, forKey: Watch.key)
         // Water, blood work, PIN and the rest wait on the dashboard.
         FinishSetupCard.offer()
 

@@ -262,6 +262,10 @@ struct FriendsCard: View {
 struct FriendsView: View {
     let plan: Plan
     let profile: UserProfile
+    /// Opened over everything by tapping a notification, to show what it was
+    /// about. Any other Friends screen leaves the tap alone.
+    var forNotification = false
+    @Environment(\.dismiss) private var dismiss
     private var social: SocialService { .shared }
 
     @State private var sheet: Sheet?
@@ -281,7 +285,7 @@ struct FriendsView: View {
                                  results: social.results)
     }
 
-    private enum Sheet: String, Identifiable { case settings, challenge, points, training; var id: String { rawValue } }
+    private enum Sheet: String, Identifiable { case settings, challenge, points, training, invites; var id: String { rawValue } }
 
     var body: some View {
         Group {
@@ -293,6 +297,9 @@ struct FriendsView: View {
         }
         .navigationTitle("Friends")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if forNotification { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
+        }
     }
 
     private func rebuildMe() {
@@ -408,6 +415,15 @@ struct FriendsView: View {
             social.markInboxRead()
             await sync()
             social.markInboxRead()
+            openTapped()
+        }
+        // Tapped while this screen was already up.
+        .onChange(of: social.tapped) { _, new in
+            guard forNotification, new != nil else { return }
+            Task {
+                await sync()
+                openTapped()
+            }
         }
         .onChange(of: social.challenges) { _, _ in rebuildMe() }
         .sheet(item: $received) { offer in
@@ -415,7 +431,7 @@ struct FriendsView: View {
         }
         .sheet(item: $replyingTo) { message in
             NavigationStack {
-                MessageComposer(kind: .cheer, friendName: message.fromName, replying: true) { text in
+                MessageComposer(kind: .cheer, friendName: message.fromName, replying: true, about: message.text) { text in
                     Task {
                         actionProblem = await social.send(.cheer, text: text, to: message.fromID, topic: .reply)
                         if actionProblem == nil { Haptics.success() }
@@ -432,6 +448,15 @@ struct FriendsView: View {
                 case .settings: SocialSettingsView(plan: plan, profile: profile)
                 case .points: PointsExplainer()
                 case .training: TrainTogetherView(plan: plan)
+                case .invites:
+                    PanelList {
+                        FriendTrainingSection(plan: plan, onOpen: { _ in }, onPlan: {}, onProblem: { actionProblem = $0 },
+                                              invitesOnly: true)
+                    }
+                    .themedForm()
+                    .navigationTitle("Training Invites")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { self.sheet = nil } } }
                 case .challenge:
                     NewChallengeView(plan: plan, friends: social.friends) {
                         // So my side of a new workout challenge shows straight away.
@@ -442,6 +467,21 @@ struct FriendsView: View {
             .themedRoot()
         }
         .friendProblem($actionProblem)
+    }
+
+    /// Straight to what a tapped notification was about: the workout or
+    /// invite it brought, or the message, ready to answer. A reply or a
+    /// challenge is already here on the screen.
+    private func openTapped() {
+        guard forNotification, let tapped = social.tapped else { return }
+        social.tapped = nil
+        guard let id = tapped.messageID, let message = social.inbox.first(where: { $0.id == id }) else { return }
+        switch message.topic {
+        case .workout: received = social.openWorkouts.filter { $0.fromID == message.fromID }.max { $0.createdAt < $1.createdAt }
+        case .session: sheet = .invites
+        case .reply: break
+        case nil: if message.kind != .challenge { replyingTo = message }
+        }
     }
 
     @ViewBuilder
@@ -752,6 +792,8 @@ private struct MessageComposer: View {
     let kind: CheerMessage.Kind
     let friendName: String
     var replying = false
+    /// The message being answered.
+    var about: String?
     let onSend: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
@@ -766,6 +808,7 @@ private struct MessageComposer: View {
 
     var body: some View {
         PanelForm {
+            if let about { Section("\(friendName) said") { Text(about) } }
             Section {
                 TextField(presets.first ?? "", text: $text, axis: .vertical)
                     .lineLimit(2...5)

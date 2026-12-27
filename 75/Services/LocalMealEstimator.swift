@@ -252,7 +252,7 @@ enum MealEstimates {
                 try Task.checkCancellation()
                 throw error
             }
-            return Result(meal: local, note: "Gemini is busy, so these numbers come from your own foods and public databases. Check the portions.")
+            return Result(meal: local, note: "\(AIFoodEstimator.isOn ? "Gemini is busy" : "AI is off"), so these numbers come from your own foods and public databases. Check the portions.")
         }
     }
 
@@ -281,7 +281,10 @@ enum MealEstimates {
     struct PhotoBusy: LocalizedError {
         let reason: AIFoodEstimator.EstimatorError
         var errorDescription: String? {
-            "Photos need Gemini, and it can't take this one right now. Type what's on the plate above and it'll be matched against food databases instead."
+            if case .turnedOff = reason {
+                return "Photos need AI, and it's off. Type what's on the plate above and it'll be matched against food databases instead."
+            }
+            return "Photos need Gemini, and it can't take this one right now. Type what's on the plate above and it'll be matched against food databases instead."
         }
     }
 }

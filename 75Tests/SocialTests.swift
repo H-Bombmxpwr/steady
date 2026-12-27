@@ -1,4 +1,5 @@
 import XCTest
+import UserNotifications
 @testable import _5
 
 final class SocialTests: XCTestCase {
@@ -345,5 +346,56 @@ final class FriendTrainingTests: XCTestCase {
         XCTAssertTrue(offer(startsAt: now.addingTimeInterval(-600)).isCurrent(now: now), "still going")
         XCTAssertFalse(offer(startsAt: now.addingTimeInterval(-4000)).isCurrent(now: now))
         XCTAssertFalse(offer().isCurrent(now: now.addingTimeInterval(31 * 86400)))
+    }
+}
+
+final class NotificationTapTests: XCTestCase {
+    @MainActor private func request(_ id: String, _ info: [AnyHashable: Any] = [:]) -> UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.userInfo = info
+        return UNNotificationRequest(identifier: id, content: content, trigger: nil)
+    }
+
+    @MainActor func testOnlyFriendNotificationsOpenFriends() {
+        let social = SocialService.shared
+        social.tapped = nil
+        social.opened(request("hydration-1"))
+        XCTAssertNil(social.tapped)
+        social.opened(request("social-f0-2026-12-27-closed"))
+        XCTAssertNotNil(social.tapped)
+        social.tapped = nil
+    }
+}
+
+final class AISwitchTests: XCTestCase {
+    func testOffSendsNothing() async {
+        UserDefaults.standard.set(false, forKey: AIFoodEstimator.onKey)
+        defer { UserDefaults.standard.removeObject(forKey: AIFoodEstimator.onKey) }
+        var sent = 0
+        do {
+            _ = try await GeminiTransport.send(body: Data(), models: GeminiTransport.fast, key: "k") { _ in
+                sent += 1
+                throw URLError(.badURL)
+            }
+            XCTFail("sent with AI off")
+        } catch AIFoodEstimator.EstimatorError.turnedOff {
+        } catch { XCTFail("\(error)") }
+        XCTAssertEqual(sent, 0)
+    }
+}
+
+final class WatchTests: XCTestCase {
+    func testOnlyAWatchWithItsOwnAppOffersASync() {
+        XCTAssertEqual(Watch.toSync(chosen: .garmin, garminSeen: false, healthOn: true), .garmin)
+        XCTAssertEqual(Watch.toSync(chosen: .samsung, garminSeen: false, healthOn: true), .samsung)
+        XCTAssertNil(Watch.toSync(chosen: .apple, garminSeen: true, healthOn: true))
+        XCTAssertNil(Watch.toSync(chosen: Watch.none, garminSeen: true, healthOn: true))
+        XCTAssertNil(Watch.toSync(chosen: .garmin, garminSeen: true, healthOn: false))
+    }
+
+    /// Set up before the question existed: exactly what it was.
+    func testNeverAskedKeepsGarmin() {
+        XCTAssertEqual(Watch.toSync(chosen: nil, garminSeen: true, healthOn: true), .garmin)
+        XCTAssertNil(Watch.toSync(chosen: nil, garminSeen: false, healthOn: true))
     }
 }

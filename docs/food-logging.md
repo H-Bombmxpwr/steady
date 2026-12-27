@@ -14,18 +14,18 @@ Food is logged into **meals** — breakfast, morning snack, lunch, afternoon sna
 
 | Path | What it does | Best for |
 |---|---|---|
-| **Describe Your Meal** | Type or dictate a sentence; AI itemizes every component separately with a portion assumption for each | Home cooking, restaurant meals, anything without a label |
-| **Photo of Food** | Photograph the plate and AI reads it into separate items | When describing it is more work than shooting it |
-| **Recipe from a Link** | Paste a recipe page or YouTube URL; reads the ingredients into items with a servings stepper | Cooking from a recipe you found online |
 | **Barcode scan** | Crosshair reticle that reads only inside the frame; looks in Open Food Facts, then USDA | Packaged food |
 | **Database search** | Live search of Open Food Facts (~3 million products, US-first, relevance ranked) | Branded items without the package handy |
 | **Saved Meals / Quick Log / Custom** | Re-log a whole saved combo, a starred or recent food, or type the numbers yourself | The things you eat constantly |
+| **Describe Your Meal** *(optional AI)* | Type or dictate a sentence; each food comes back as its own estimate | Home cooking, restaurant meals, anything without a label |
+| **Photo of Food** *(optional AI)* | Estimates the foods in a picture | When there's no label and it's hard to describe |
+| **Recipe from a Link** *(optional AI)* | Paste a recipe page or YouTube URL; reads the ingredients into items with a servings stepper | Cooking from a recipe you found online |
 
-The first three are covered in detail on the [AI features](ai-features.md) page, including exactly what gets sent.
+The last three send a request to Google Gemini. [AI features](ai-features.md) says what each one sends, and [AI prompts](ai-prompts.md) has the full text. The rest don't use AI, except that a database food with no protein value has its protein estimated from its name.
 
 ### Describe Your Meal
 
-Type or hit the microphone and say it: *"two eggs, sourdough toast with butter, and a flat white."* You get back four separate line items — not one lump called "breakfast" — each with its own calories, protein, full nutrition panel, and a note about the portion it assumed.
+Type or hit the microphone and say it: *"two eggs, sourdough toast with butter, and a flat white."* You get back four separate items, each with its own calories, protein, full nutrition panel, and a note about the portion it assumed.
 
 Every item is editable before it lands in your day, and you can swipe away anything you didn't actually eat.
 
@@ -41,17 +41,17 @@ You can also photograph a label any time from **Custom Food**. Labels per 100 g 
 
 Paste a recipe website or a YouTube cooking video. Steady reads the ingredient list — for videos, it uses the description and top comments too, since that's usually where exact quantities end up — and breaks the **whole recipe** into ingredients with nutrition for each.
 
-Then it asks the question that actually matters: **how many servings did you eat?** The recipe knows roughly how many it makes, and a stepper scales every number to the fraction you're logging. Cook a pot of chili, log one bowl, come back tomorrow and log another.
+Then it asks **how many servings you ate**, and scales every number to match.
 
-If a link can't be read — short-form video is hit-or-miss — Steady says so rather than inventing numbers.
+If a link can't be read, Steady says so. Short videos often can't be.
 
 ## What gets recorded
 
-Every logged food carries a **full nutrition panel**, not just calories and protein:
+Besides calories and protein, every logged food has:
 
 carbohydrates · fat (including saturated and trans) · cholesterol · sodium · fiber · sugars (including added) · potassium · calcium · iron
 
-**Portion steppers are everywhere.** Change the portion and every number scales with it — you never rebuild an entry because you had one and a half servings.
+**Portions.** Change the portion and every number scales with it.
 
 **Everything stays editable.** Tap any logged food to fix its name, move it to a different meal, change the portion, or correct a single nutrient by hand. Swipe to delete. Changes save immediately.
 
@@ -65,29 +65,30 @@ Every food gets a colored dot, computed locally from calories ÷ grams:
 - 🟠 **Orange** — 1 to 2.4 cal/g. Most cooked dishes, bread, lean meats.
 - 🔴 **Red** — above 2.4 cal/g. Oils, nuts, cheese, chocolate, most snack food. Easy to eat a lot of calories without noticing.
 
-This isn't a moral ranking — olive oil and almonds are red — it's a volume signal. When you're hungry all afternoon on the same calories, the fix is usually shifting the mix greener, not eating less.
+The color shows how filling a food is for its calories, not whether it's good for you. Olive oil and almonds are red.
 
 ## The Nutrition Report
 
-Beyond the daily rings, Steady grades the day properly:
+The report covers:
 
 - **Macro split** — how your calories divided across protein, carbs, and fat
 - **Your carb and fat goals**, if you [set them](calorie-budget.md#your-own-carbs-fat-and-days)
 - **Keep under** — sodium, saturated fat, added sugar against FDA reference limits
 - **Get enough** — fiber, protein, potassium, calcium, iron against daily goals
 - **Density mix** — how much of the day was green, orange, and red
-- **Per-meal breakdown** — where the calories actually went
+- **Per-meal breakdown** — the calories in each meal
 
 If you've opted into [blood work tracking](tracking-and-stats.md), the relevant limits tighten to match the markers you're trying to move.
 
 ## Grounding badge
 
-AI estimates run with Google Search enabled, so named restaurant items and branded products get checked against published nutrition rather than guessed at. A badge tells you which happened:
+An AI estimate carries a badge that says where its numbers came from. When you name a brand or restaurant, Steady also asks with Google Search switched on, if the key allows it.
 
-- **Looked up** *(green)* — the numbers came from a real source it found
-- **Best guess** *(orange)* — it estimated from what the food is made of
+- **Looked up** *(green)* — the request ran with web search
+- **Best guess** *(orange)* — the model estimated it without looking anything up
+- **From databases** — Gemini was busy, so the foods were matched in your log, USDA, and Open Food Facts
 
-A best guess is still useful. It just deserves more skepticism, and it's a hint that a quick portion edit might be worth your time.
+Any of them can be wrong. Check the portion it assumed, and edit it if yours was different.
 
 {.next}
 Next: [AI features →](ai-features.md)

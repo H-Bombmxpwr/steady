@@ -1,100 +1,100 @@
 ---
 title: AI features
-summary: What the AI does, how to use your own Gemini key, and exactly what leaves your phone.
+summary: Which optional features use AI, what each one sends, and how to do without them.
 ---
 
 # AI features
 
 {.lede}
-Steady uses Google Gemini for the parts of tracking that are genuinely tedious — turning a sentence, a photo, or a recipe link into real numbers. Here's what it powers, and exactly what leaves your phone.
+Steady is a local app. Your log, your budget, and your stats live on your phone and are worked out there. A few features can send a request to Google Gemini, an AI model, to save typing. They're optional, and this page lists all of them.
 
-## What the AI does
+## What uses AI
 
-| Feature | What you give it | What you get back |
+| Feature | What it does | Without AI |
 |---|---|---|
-| **Describe Your Meal** | A typed or spoken sentence | Every component as its own item, with nutrition and portion assumptions |
-| **Photo of Food** | A photo of the plate | The same, read from the image |
-| **Recipe from a Link** | A recipe URL or YouTube link | The whole recipe broken into ingredients, plus a servings count |
-| **Estimate Nutrition** | A food name with no database match | A full nutrition panel |
-| **Missing protein fill-in** | A food logged without protein data | A protein estimate for that item |
-| **What Should I Eat?** | Nothing — it reads your day | Three realistic options that fit your remaining calories and protein gap |
-| **Summarize My Day / Week in Review** | Nothing — it reads your log | A review with concrete substitutions |
+| **Describe Your Meal** | Splits a sentence into foods and estimates each one | Search, scan a barcode, or enter it yourself |
+| **Photo of Food** | Estimates the foods in a picture | The same |
+| **Recipe from a Link**, **Add a recipe** | Turns a recipe into ingredients and nutrition | Build a saved meal from foods you log |
+| **Estimate Nutrition** | Estimates a food you name | Type the numbers from the label, or photograph it; labels are read on your phone |
+| **Missing protein** | Estimates protein when a database entry has none | Enter the food as a custom food |
+| **What should I eat?** (Cook, Buy, Eat out) | Suggests meals | Pick from your saved meals and recipes |
+| **Plan with AI** | Drafts recipes for several meals | **Choose recipes myself** |
+| **Refresh** and **save** in Discover | Picks dishes from public recipe feeds; writes one up as a recipe | Browse the ideas that come with the app |
+| **Estimate prices** | Estimates what a grocery list costs | Use the list without prices |
+| **Summarize My Day** and longer reviews | Comments on what you ate | The same totals and charts are in Stats |
 
-Everything else in Steady — the calorie budget, weight trends, streaks, fueling math, patterns, stats — is **plain arithmetic running on your phone**. No AI involved, no network needed.
+The calorie budget, weight trend, streaks, fueling, and stats don't use AI.
 
-## Using your own key
+## When a request is sent
 
-Steady's AI works as soon as you install it, with no setup. But **adding your own free Gemini key is recommended**, and takes about a minute:
+**Settings → Food → AI & Estimates → Use AI** turns all of this off with one switch. It's on by default. While it's off, Steady sends no AI requests; a described meal is matched against your own log, USDA, and Open Food Facts instead.
 
-1. Go to **[aistudio.google.com/apikey](https://aistudio.google.com/apikey)** and sign in with a Google account.
-2. Tap **Create API key**.
-3. Copy it.
-4. In Steady: **Settings → Food → AI & Estimates**, paste it into the key field.
+While it's on, most requests are sent when you tap the button for that feature. Three are sent without a separate tap:
 
-The app has this guide built in, with a button that opens the right page directly — **Settings → Food → AI & Estimates → How to get a free key**.
+- Opening **What should I eat?** asks for Cook ideas, and switching to Buy asks for those.
+- Opening **Eat out** again repeats the search for the last area you used.
+- Opening the portion screen for a database food with no protein value asks for an estimate, sending the food's name.
 
-**Why bother?** Two reasons. You get your own rate limits rather than sharing a pool, so estimates stay fast when lots of people are using the app at once. And your food descriptions go to Google under *your* account rather than someone else's.
+## What is sent
 
-Google's free tier is generous — normal food logging won't come close to the limits. A key you enter always overrides the built-in one, and you can clear it any time to go back.
+Each request holds a fixed set of instructions and the few details that feature needs. **[AI prompts](ai-prompts.md)** has the full text of every one, with the parts Steady fills in marked `{like_this}`.
+
+| Feature | Details filled in |
+|---|---|
+| Describe Your Meal | The text you entered |
+| Photo of Food | The photo, scaled down, and any notes |
+| Recipe from a Link, Add a recipe | The link, or the recipe's text |
+| Estimate Nutrition, Missing protein | The food's name |
+| Cook, Buy | The meal and its target, your stores, diet, allergies, and exclusions; for Cook, also your time limit, what you typed, and dishes you rated |
+| Eat out | An area name, the meal and its target, the names of foods logged today, and foods you excluded |
+| Plan with AI | Meal dates and targets, training near a meal, which mode you use, cooking and work-lunch setup, food preferences, and recipes you've planned, saved, or rated |
+| Discover | Titles of public posts, or the recipe you chose, with your diet, allergies, and exclusions |
+| Estimate prices | Store names and the items to buy |
+| Day and longer reviews | Calorie and protein targets, dates for longer reviews, food names, and nutrition totals |
+
+**If Lab-aware coaching is on** in Settings, Eat out and the reviews also include the values you entered, such as LDL or A1C. It starts off, except that choosing general health in setup turns it on. Nothing is included until you've entered results.
+
+**Never sent to an AI:** your weight or measurements, progress photos, cycle log, Apple Health data, precise location, or name. Your calorie target is worked out from your weight, and Plan with AI says whether you're in weight loss, athlete, or general health mode.
+
+The app also lists its AI prompts under **Settings → Food → AI & Estimates**. Some of the longer ones are shortened there; the [AI prompts](ai-prompts.md) page has them in full.
+
+## Who receives it
+
+Requests go from your phone to Google. Steady has no server, so nothing passes through one, and the developer doesn't see them.
+
+Google's terms for its free service allow it to use what's submitted to improve its products, and allow people to review it after it's been separated from the account and key. They ask you not to submit sensitive or personal information. Paid keys have different terms. See the [Gemini API terms](https://ai.google.dev/gemini-api/terms) and Google's [Privacy Policy](https://policies.google.com/privacy).
+
+## Which key is used
+
+Steady includes a shared key, so these features work without setup. The shared key has limits that everyone using the app counts toward.
+
+You can use your own instead. Requests then go under your Google account and your own limits.
+
+1. Go to [aistudio.google.com/apikey](https://aistudio.google.com/apikey) and sign in.
+2. Tap **Create API key** and copy it.
+3. Paste it into **Settings → Food → AI & Estimates**.
+
+Clear the field to go back to the shared key. If Google rejects your key, Steady uses the shared one for that request.
 
 ### When Gemini is busy
 
-The built-in key is shared by everyone using Steady, so it can hit Google's free limits. When that happens Steady tries its other free models, and then works the meal out without Gemini: it splits your sentence into foods and matches each one against your own log, USDA, and Open Food Facts. The badge reads **From databases**, and anything it couldn't match is listed. Photos still need Gemini.
+Steady tries other Gemini models. If none answers, a described meal is split into foods on your phone, and each is matched against your own log, USDA, and Open Food Facts. The badge then reads **From databases**, and foods that couldn't be matched are listed. Photos can't be read this way.
 
-Describing the same meal again reuses the earlier answer instead of asking twice. Build it again unchanged to get a fresh one.
+Asking about the same meal again reuses the saved answer without sending a request.
 
-### Fast vs. accurate
+### Higher accuracy
 
-**Settings → Food → AI & Estimates** has a *Higher accuracy* toggle:
+This setting uses a larger model for estimates. It's slower and reaches its limits sooner. Recipe links always use the larger model.
 
-- **Off** (default) — a lighter model that answers in about a second, with a higher free-tier rate limit. Fine for the vast majority of meals.
-- **On** — the fuller model. Slower and more rate-limited, but noticeably better on complicated plates with a lot of components.
+## How far to trust the numbers
 
-Recipe imports always use the fuller model regardless of the toggle, since reading a recipe is an occasional get-it-right action rather than something you do ten times a day.
+They're estimates, and they can be wrong. Portion size is the most common reason: "a bowl of pasta" could be 400 calories more or less than yours.
 
-## What actually leaves your phone
+- Each item shows the portion it assumed.
+- You can change every number before and after logging it.
+- A badge says where the numbers came from: **Looked up**, **Best guess**, or **From databases**.
 
-Only what a specific AI feature needs, only when you tap the button that uses it:
-
-**Sent to Google:**
-- The meal text you typed or dictated
-- The food photo you took, when you use Photo of Food
-- The URL you pasted, when you import a recipe
-- For coaching features, the day's food names and totals
-- If blood work is enabled, the bare marker numbers — nothing identifying
-
-**Sent to USDA and Open Food Facts:**
-- The number of a barcode you scan
-- The food names you search for, and the food names from a described meal when Gemini is busy
-
-**Never sent anywhere:**
-- Your weight, weight history, or goals
-- Progress photos
-- Your name, email, or any identifier — there isn't an account to identify you with
-- Steps, sleep, or anything else from Apple Health
-- Your precise location — "meal ideas near me" sends only a neighbourhood name, like "Ballard, Seattle"
-- Anything at all, if you never use an AI feature
-
-Requests go **directly from your phone to Google's API**. They don't pass through any server belonging to Steady, because there isn't one. Nobody but you and Google sees them, and Google's handling is governed by the [Google APIs Terms](https://developers.google.com/terms) and [Privacy Policy](https://policies.google.com/privacy).
-
-## Seeing the prompts yourself
-
-**Settings → Food → AI & Estimates** lists every AI feature and shows you the **verbatim prompt** it sends, with your input rendered as `‹placeholders›`. Nothing is paraphrased for the settings screen — it's the actual text.
-
-If you want to know what the app says about you before it says it, that screen is the answer, and it's worth two minutes of reading.
-
-## When the AI is wrong
-
-It sometimes will be. Portion size is the usual culprit — "a bowl of pasta" spans a 400-calorie range, and the model has to pick one.
-
-Steady is built around that rather than pretending otherwise:
-
-- **Every item shows its assumption** — "assumed 2 cups, ~250 g" — so you can see what it guessed.
-- **Every number is editable** before it lands in your day, and after.
-- **The grounding badge** tells you whether the numbers came from a real lookup or an estimate.
-- **Items are separate**, so fixing the rice doesn't mean rebuilding the whole plate.
-
-And a wrong estimate matters less than it feels like it should. The [adaptive budget](calorie-budget.md) learns from the relationship between your logging and your actual weight trend — so if you consistently under-log by 10%, Steady works out that your real burn rate is lower than the formula says and adjusts your budget to compensate. Consistency beats precision.
+For exact numbers, use a label, a barcode, or a kitchen scale.
 
 {.next}
-Next: [Workouts & fueling →](workouts-and-fueling.md)
+Next: [AI prompts →](ai-prompts.md)
