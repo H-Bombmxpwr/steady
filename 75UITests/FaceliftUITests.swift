@@ -309,6 +309,35 @@ final class FaceliftUITests: XCTestCase {
         XCTAssertTrue(tabs["Dashboard"].isSelected, "swiping the badges changed tabs")
     }
 
+    func testDraggingTheGlassChangesTabs() {
+        launch("-seedDemo")
+        let bar = app.tabBars.firstMatch
+        let first = bar.buttons["Dashboard"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let calendar = bar.buttons["Calendar"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        first.press(forDuration: 0.3, thenDragTo: calendar, withVelocity: .slow, thenHoldForDuration: 0.5)
+        sleep(1)
+        XCTAssertTrue(bar.buttons["Calendar"].isSelected)
+        XCTAssertTrue(app.navigationBars["Calendar"].isHittable || app.staticTexts["Calendar"].firstMatch.isHittable)
+        // Tapping still works afterwards, and so does what's on the screen.
+        bar.buttons["Dashboard"].tap()
+        XCTAssertTrue(app.buttons["quick.food"].waitForExistence(timeout: 5))
+        app.buttons["quick.weight"].tap()
+        XCTAssertTrue(app.textFields["Weight in pounds"].waitForExistence(timeout: 5))
+    }
+
+    func testEveryAppIconIsListed() {
+        launch("-seedDemo")
+        app.buttons["Settings"].firstMatch.tap()
+        let row = app.buttons["settings.appearance"]
+        for _ in 0..<4 where !(row.exists && row.isHittable) { app.swipeUp() }
+        row.tap()
+        let last = app.buttons["Rose, dark"]
+        for _ in 0..<5 where !(last.exists && last.isHittable) { app.swipeUp() }
+        XCTAssertTrue(last.isHittable)
+        XCTAssertTrue(app.buttons["Emerald, dark"].exists)
+        keepScreenshot("icons")
+    }
+
     func testTodayCardOpensTodaysLog() {
         launch("-seedDemo")
         app.buttons["dashboard.todayCard"].firstMatch.tap()

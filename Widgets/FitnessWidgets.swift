@@ -108,7 +108,7 @@ struct TodayProvider: TimelineProvider {
 /// Widgets follow the in-app accent and light/dark choice, which the app
 /// mirrors into the App Group.
 private var appPalette: ThemePalette {
-    ThemePalette(rawValue: UserDefaults(suiteName: appGroupID)?.string(forKey: "theme.palette") ?? "") ?? .emerald
+    ThemePalette(rawValue: UserDefaults(suiteName: appGroupID)?.string(forKey: "theme.palette") ?? "") ?? .standard
 }
 var accent: Color { appPalette.accents.0 }
 var accent2: Color { appPalette.accents.1 }

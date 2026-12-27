@@ -54,6 +54,33 @@ final class FaceliftTests: XCTestCase {
         }
     }
 
+    func testEveryIconHasItsPicture() {
+        for option in AppIconOption.all { XCTAssertNotNil(UIImage(named: option.preview), option.preview) }
+        XCTAssertEqual(AppIconOption.standard.assetName, "Icon-Sunset-Dark")
+        XCTAssertNil(AppIconOption.standard.alternateName, "the primary icon has no name")
+        // Nothing chosen, and "Sunset, dark" chosen before it was the default.
+        XCTAssertEqual(AppIconOption.named(""), .standard)
+        XCTAssertEqual(AppIconOption.named("Icon-Sunset-Dark"), .standard)
+        XCTAssertEqual(ThemePalette.standard, .sunset)
+    }
+
+    @MainActor func testScreensFollowTheGlass() {
+        let c: [CGFloat] = [68, 139, 204, 270, 338]
+        XCTAssertEqual(c.map { TabSwipe.Coordinator.page(at: $0, centers: c) }, [0, 1, 2, 3, 4])
+        XCTAssertEqual(TabSwipe.Coordinator.page(at: 103.5, centers: c), 0.5, accuracy: 0.001)
+        XCTAssertEqual(TabSwipe.Coordinator.page(at: 10, centers: c), 0)
+        XCTAssertEqual(TabSwipe.Coordinator.page(at: 400, centers: c), 4)
+        XCTAssertEqual(TabSwipe.Coordinator.page(at: 338, centers: c.reversed()), 0, "right to left")
+    }
+
+    @MainActor func testLettingGoOfASwipe() {
+        XCTAssertEqual(TabSwipe.Coordinator.landing(moved: 0.5, speed: 0), 1)
+        XCTAssertEqual(TabSwipe.Coordinator.landing(moved: -0.1, speed: -2), -1, "a flick")
+        XCTAssertEqual(TabSwipe.Coordinator.landing(moved: 0.2, speed: 0.1), 0, "not far enough")
+        XCTAssertEqual(TabSwipe.Coordinator.landing(moved: 0.5, speed: -1), 0, "on the way back")
+        XCTAssertEqual(TabSwipe.Coordinator.held(-0.5, last: 4), -0.11, accuracy: 0.001)
+    }
+
     func testRocketsByDayAstronautsByNight() {
         XCTAssertEqual(SkyVisitor.options(for: .day), [.launch, .flyby])
         XCTAssertEqual(SkyVisitor.options(for: .dawn), [.launch, .flyby])

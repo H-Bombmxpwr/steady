@@ -11,11 +11,10 @@ import SwiftUI
 /// you tapped.
 struct BrandMark: View {
     var size: CGFloat = 88
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: size * 0.23, style: .continuous)
-        Image(AppIconOption.preview(.current, dark: scheme == .dark))
+        Image(AppIconOption.current.preview)
             .resizable()
             .frame(width: size, height: size)
             .clipShape(shape)
@@ -29,7 +28,7 @@ struct BrandSplashView: View {
     var showProgress = false
     var progress: Double = 0
 
-    private var accents: (Color, Color) { (AppIconOption.current?.palette ?? .emerald).accents }
+    private var accents: (Color, Color) { AppIconOption.current.palette.accents }
 
     var body: some View {
         let gradient = LinearGradient(colors: [accents.0, accents.1], startPoint: .topLeading, endPoint: .bottomTrailing)

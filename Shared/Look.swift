@@ -6,6 +6,9 @@ import UIKit
 enum ThemePalette: String, CaseIterable, Identifiable {
     case emerald, ocean, sunset, violet, rose
 
+    /// Until someone picks their own.
+    static let standard = ThemePalette.sunset
+
     var id: String { rawValue }
     var label: String { rawValue.capitalized }
 

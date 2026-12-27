@@ -10,7 +10,7 @@ import WidgetKit
 /// style. Both styles of every palette ship as fixed, single-appearance
 /// alternate icons, so any of them can be chosen at any time regardless of
 /// the in-app theme or the system's light/dark setting. The empty selection
-/// (`nil` name) is the primary icon, which follows the system appearance.
+/// (`nil` name) is the primary icon: Sunset, dark.
 struct AppIconOption: Identifiable, Equatable {
     let palette: ThemePalette
     let dark: Bool
@@ -22,17 +22,22 @@ struct AppIconOption: Identifiable, Equatable {
 
     static let storageKey = "ui.appIcon"
 
-    /// The icon on the home screen now; nil for the primary one.
-    static var current: AppIconOption? {
-        let name = UserDefaults.standard.string(forKey: storageKey) ?? ""
-        return all.first { $0.assetName == name }
-    }
+    /// Steady's own icon, the one TestFlight and the App Store show.
+    static let standard = AppIconOption(palette: .standard, dark: true)
+
+    /// What to ask iOS for: the primary icon has no name.
+    var alternateName: String? { self == .standard ? nil : assetName }
+
+    /// The icon on the home screen now.
+    static var current: AppIconOption { named(UserDefaults.standard.string(forKey: storageKey) ?? "") }
+
+    static func named(_ name: String) -> AppIconOption { all.first { $0.assetName == name } ?? .standard }
 
     /// A picture of an icon the app can draw. App icons themselves can't be
     /// loaded by name.
-    static func preview(_ option: AppIconOption?, dark: Bool) -> String {
-        "IconPreview-\(option?.palette.label ?? "Default")-\((option?.dark ?? dark) ? "Dark" : "Light")"
-    }
+    /// (Not "IconPreview-": Xcode's asset compiler loses the dark Emerald one
+    /// under that name.)
+    var preview: String { "IconArt-\(palette.label)-\(dark ? "Dark" : "Light")" }
 
     /// Every palette in both styles, grouped palette-by-palette.
     static let all: [AppIconOption] = ThemePalette.allCases.flatMap {
@@ -75,7 +80,7 @@ final class ThemeStore {
     }
 
     private init() {
-        palette = ThemePalette(rawValue: UserDefaults.standard.string(forKey: Theme.paletteKey) ?? "") ?? .emerald
+        palette = ThemePalette(rawValue: UserDefaults.standard.string(forKey: Theme.paletteKey) ?? "") ?? .standard
         mode = ThemeMode(rawValue: UserDefaults.standard.string(forKey: Theme.modeKey) ?? "") ?? .dark
         Self.mirrorToWidgets(palette)
         Self.mirrorToWidgets(mode)

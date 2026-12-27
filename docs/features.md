@@ -94,7 +94,7 @@ See [Integrations](integrations.md).
 - **Home-screen widgets** in three sizes — choose what each one shows and which buttons it has (log food, add water, log a workout, today's log, the day plan, or the calendar), with a live preview.
 - **Lock Screen widgets, a Live Activity, and Siri shortcuts** for logging without opening the app.
 - **Calendar sync** for your workout schedule, and reminders for weigh-ins, water, workouts, and supplements.
-- **Five themes** — emerald, ocean, sunset, violet, rose — in light and dark, with matching app icons in light and dark.
+- **Five themes** — sunset (the default), emerald, ocean, violet, rose — in light and dark, with matching app icons in light and dark.
 
 ## Private by design
 

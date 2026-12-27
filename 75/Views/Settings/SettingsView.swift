@@ -661,7 +661,7 @@ struct SettingsView: View {
         } header: {
             Text("Appearance")
         } footer: {
-            Text("App icon: pick any palette in light (color background, white line) or dark (black background, color line), or “Match appearance” to follow the system. Live Activity keeps today's remaining calories, protein, and water on the Lock Screen and Dynamic Island — it refreshes whenever the app runs.")
+            Text("App icon: pick any palette in light (color background, white line) or dark (black background, color line). Sunset in dark is Steady's own. Live Activity keeps today's remaining calories, protein, and water on the Lock Screen and Dynamic Island — it refreshes whenever the app runs.")
         }
 
         // --- What the home-screen widgets show
@@ -972,40 +972,32 @@ struct SettingsView: View {
 
     // MARK: App icon picker
 
-    /// "Match appearance" (the primary icon, follows the system) plus every
-    /// palette in both light and dark styles — all selectable at any time.
+    /// Every palette in both light and dark styles — all selectable at any time.
     private var appIconPicker: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Button { selectIcon(nil) } label: {
-                HStack(spacing: 10) {
-                    Image(AppIconOption.preview(nil, dark: colorScheme == .dark))
-                        .resizable()
-                        .frame(width: 44, height: 44)
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Match appearance").foregroundStyle(.primary)
-                        Text("Emerald — follows Light / Dark")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    if appIconChoice.isEmpty {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent)
-                    }
-                }
+            HStack(spacing: 12) {
+                Color.clear.frame(width: 84, height: 1)
+                Text("Light").frame(width: 44)
+                Text("Dark").frame(width: 44)
             }
-            .buttonStyle(.plain)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .accessibilityHidden(true)
 
             ForEach(ThemePalette.allCases) { p in
                 HStack(spacing: 12) {
                     Text(p.label)
                         .font(.subheadline)
-                        .frame(width: 62, alignment: .leading)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(width: 84, alignment: .leading)
                     ForEach([false, true], id: \.self) { dark in
                         let option = AppIconOption(palette: p, dark: dark)
-                        Button { selectIcon(option.assetName) } label: {
+                        Button { selectIcon(option) } label: {
                             IconSwatch(palette: p, dark: dark,
-                                       selected: appIconChoice == option.assetName)
+                                       selected: AppIconOption.named(appIconChoice) == option)
                         }
+                        .accessibilityLabel("\(p.label), \(dark ? "dark" : "light")")
                         .buttonStyle(.plain)
                     }
                     Spacer()
@@ -1015,12 +1007,12 @@ struct SettingsView: View {
         .padding(.vertical, 4)
     }
 
-    private func selectIcon(_ name: String?) {
-        UIApplication.shared.setAlternateIconName(name) { error in
+    private func selectIcon(_ option: AppIconOption) {
+        UIApplication.shared.setAlternateIconName(option.alternateName) { error in
             iconMessage = error == nil
                 ? nil : "Couldn't switch the icon — \(error!.localizedDescription)"
         }
-        appIconChoice = name ?? ""
+        appIconChoice = option.alternateName ?? ""
     }
 
     private func reschedule() {
@@ -1123,7 +1115,7 @@ private struct IconSwatch: View {
     let selected: Bool
 
     var body: some View {
-        Image(AppIconOption.preview(AppIconOption(palette: palette, dark: dark), dark: dark))
+        Image(AppIconOption(palette: palette, dark: dark).preview)
             .resizable()
         .frame(width: 44, height: 44)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))

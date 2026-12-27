@@ -2,11 +2,11 @@
    75/App/Theme.swift, 75/App/Sky.swift). */
 :root {
   color-scheme: light dark;
-  /* The app's emerald palette. Lines and fills use these; words use --link,
+  /* The app's sunset palette. Lines and fills use these; words use --link,
      which is dark enough to read on a light page. */
-  --accent: #34d399;
-  --accent-2: #22d3ee;
-  --link: #08775c;
+  --accent: #fb923c;
+  --accent-2: #f43f5e;
+  --link: #a83c0a;
   --bg: #eff2f7;
   --surface: #ffffff;
   --surface-2: #e4e8ee;
@@ -16,7 +16,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --link: #34d399;
+    --link: #fb923c;
     --bg: #0a0d13;
     --surface: #141922;
     --surface-2: #212834;
@@ -45,7 +45,7 @@ body {
 .planet {
   position: absolute; left: 50%; top: 150px; width: 240vw; height: 1400px;   /* drops 64px at the edges, however wide the window */
   transform: translateX(-50%); border-radius: 50%; background: var(--bg);
-  box-shadow: 0 0 50px 8px rgba(52, 211, 153, .45), 0 0 120px 26px rgba(34, 211, 238, .22);
+  box-shadow: 0 0 50px 8px rgba(251, 146, 60, .45), 0 0 120px 26px rgba(244, 63, 94, .22);
 }
 /* Its lit edge, brightest at the crest. */
 .planet::before {
