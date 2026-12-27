@@ -361,8 +361,8 @@ extension View {
     }
 
     /// Scroll-screen version of the same backdrop.
-    func brandBackground(horizon: CGFloat = 176) -> some View {
-        background(SkyBackdrop(horizon: horizon))
+    func brandBackground(horizon: CGFloat = 176, visitors: Bool = false) -> some View {
+        background(SkyBackdrop(horizon: horizon, visitors: visitors))
     }
 
     func themedRoot() -> some View {

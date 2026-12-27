@@ -125,7 +125,7 @@ struct WidgetSky: View {
 
     var body: some View {
         GeometryReader { geo in
-            let phase = SkyPhase(hour: Calendar.current.component(.hour, from: date))
+            let phase = SkyPhase(date: date)
             let y = geo.size.height * horizon
             let edge = PlanetCurve(horizon: y)
             let lit = min(1, max(0, progress))

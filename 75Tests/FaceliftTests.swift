@@ -35,8 +35,49 @@ final class FaceliftTests: XCTestCase {
     }
 
     func testSkyFollowsTheClock() {
-        XCTAssertEqual([0, 4, 5, 7, 8, 16, 17, 20, 21].map(SkyPhase.init(hour:)),
-                       [.night, .night, .dawn, .dawn, .day, .day, .dusk, .dusk, .night])
+        func phases(_ zone: String, _ month: Int, _ hours: [Int]) -> [SkyPhase] {
+            var cal = Calendar(identifier: .gregorian)
+            cal.timeZone = TimeZone(identifier: zone)!
+            return hours.map { h in
+                SkyPhase(date: cal.date(from: DateComponents(year: 2026, month: month, day: 21, hour: h))!, timeZone: cal.timeZone)
+            }
+        }
+        // Chicago: sunrise 7:15 and sunset 4:23 in December, 5:16 and 8:29 in June.
+        XCTAssertEqual(phases("America/Chicago", 12, [5, 7, 12, 16, 18, 23]), [.night, .dawn, .day, .dusk, .night, .night])
+        XCTAssertEqual(phases("America/Chicago", 6, [2, 5, 7, 18, 20, 23]), [.night, .dawn, .day, .day, .dusk, .night])
+        // Upside down in Sydney, and across the date line from UTC.
+        XCTAssertEqual(phases("Australia/Sydney", 12, [6, 12, 18, 23]), [.dawn, .day, .day, .night])
+        XCTAssertEqual(phases("Australia/Sydney", 6, [7, 12, 18, 23]), [.dawn, .day, .night, .night])
+        for zone in TimeZone.knownTimeZoneIdentifiers where !zone.hasPrefix("Antarctica") {
+            XCTAssertEqual(phases(zone, 3, [12]), [.day], zone)
+            XCTAssertEqual(phases(zone, 3, [0]), [.night], zone)
+        }
+    }
+
+    func testRocketsByDayAstronautsByNight() {
+        XCTAssertEqual(SkyVisitor.options(for: .day), [.launch, .flyby])
+        XCTAssertEqual(SkyVisitor.options(for: .dawn), [.launch, .flyby])
+        XCTAssertEqual(SkyVisitor.options(for: .night), [.orion, .moonwalker])
+        XCTAssertEqual(SkyVisitor.options(for: .dusk), [.orion, .moonwalker])
+    }
+
+    func testVisitorsComeNowAndThen() {
+        let hits = stride(from: 0.0, to: 1, by: 0.001).compactMap { SkyVisitor.delay(roll: $0, sinceLast: 9999) }
+        XCTAssertEqual(Double(hits.count) / 1000, 1.0 / 3, accuracy: 0.01)
+        XCTAssertTrue(hits.allSatisfy { (4...7.1).contains($0) })
+        XCTAssertNil(SkyVisitor.delay(roll: 0, sinceLast: 30), "two in a row")
+    }
+
+    func testTiltFollowsThePhoneThenSettles() {
+        var t = TiltTracker()
+        var p = CGPoint.zero
+        // 17° in a third of a second.
+        for _ in 0..<20 { p = t.step(rateX: 0, rateY: 0.9, dt: 1.0 / 60) }
+        XCTAssertLessThan(p.x, -0.65); XCTAssertEqual(p.y, 0)
+        for _ in 0..<1800 { p = t.step(rateX: 0, rateY: 0, dt: 1.0 / 60) }
+        XCTAssertEqual(p.x, 0, accuracy: 0.01)
+        for _ in 0..<600 { p = t.step(rateX: 3, rateY: 0, dt: 1.0 / 60) }
+        XCTAssertGreaterThanOrEqual(p.y, -1)
     }
 
     func testWidgetSlots() {

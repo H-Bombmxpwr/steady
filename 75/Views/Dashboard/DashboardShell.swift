@@ -149,7 +149,7 @@ struct DashboardShell<Accessory: View, CardView: View>: View {
                 withAnimation(.easeInOut(duration: 0.2)) { slim = past }
             }
             .refreshesAllData(plan: plan, profile: profile)
-            .brandBackground(horizon: 216)
+            .brandBackground(horizon: 216, visitors: true)
             .navigationDestination(for: Date.self) { d in
                 DayDetailView(plan: plan, profile: profile, date: d)
             }

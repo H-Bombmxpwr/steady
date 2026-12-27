@@ -44,22 +44,27 @@ extension UIColor {
 enum SkyPhase: CaseIterable {
     case night, dawn, day, dusk
 
-    init(hour: Int) {
-        switch hour {
-        case 5..<8: self = .dawn
-        case 8..<17: self = .day
-        case 17..<21: self = .dusk
-        default: self = .night
+    /// From where the sun roughly is. Dawn and dusk are the hour either side
+    /// of sunrise and sunset, so they move with the season.
+    init(date: Date, timeZone: TimeZone = .current) {
+        let sun = Sun(date: date, timeZone: timeZone)
+        if abs(sun.fromNoon) < sun.halfDay - 60 {
+            self = .day
+        } else if abs(sun.fromNoon) > sun.halfDay + 60 {
+            self = .night
+        } else {
+            self = sun.fromNoon < 0 ? .dawn : .dusk
         }
     }
 
     static func now(_ date: Date = Date()) -> SkyPhase {
         #if DEBUG
         if UserDefaults.standard.object(forKey: "sky.hour") != nil {
-            return SkyPhase(hour: UserDefaults.standard.integer(forKey: "sky.hour"))
+            let hour = UserDefaults.standard.integer(forKey: "sky.hour")
+            return SkyPhase(date: Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: date) ?? date)
         }
         #endif
-        return SkyPhase(hour: Calendar.current.component(.hour, from: date))
+        return SkyPhase(date: date)
     }
 
     /// Top of the sky, and where it meets the planet.
@@ -68,7 +73,7 @@ enum SkyPhase: CaseIterable {
         switch (self, dark) {
         case (.night, true): pair = (0x04060C, 0x0D1524)
         case (.dawn, true): pair = (0x0A0D1C, 0x35233A)
-        case (.day, true): pair = (0x06101C, 0x12304A)
+        case (.day, true): pair = (0x0A2747, 0x174A75)
         case (.dusk, true): pair = (0x0A0A1A, 0x3A2433)
         case (.night, false): pair = (0xCDD5E6, 0xE9EDF5)
         case (.dawn, false): pair = (0xDADDF0, 0xFBE9E2)
@@ -82,7 +87,63 @@ enum SkyPhase: CaseIterable {
         switch self {
         case .night: 1
         case .dawn, .dusk: 0.75
-        case .day: 0.5
+        case .day: 0.18
+        }
+    }
+}
+
+/// The sun's place in the sky from the date and time zone alone: no location is
+/// asked for, so sunrise can be an hour or so out near a wide zone's edges.
+struct Sun {
+    /// Minutes since the sun was highest; negative before it.
+    let fromNoon: Double
+    /// Minutes from sunrise to noon.
+    let halfDay: Double
+
+    init(date: Date, timeZone: TimeZone) {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(secondsFromGMT: 0)!
+        let day = Double(utc.ordinality(of: .day, in: .year, for: date) ?? 1)
+        let parts = utc.dateComponents([.hour, .minute], from: date)
+        let now = Double((parts.hour ?? 0) * 60 + (parts.minute ?? 0))
+
+        // A zone's standard time is set by the sun over its middle.
+        let standard = Double(timeZone.secondsFromGMT(for: date)) - timeZone.daylightSavingTimeOffset(for: date)
+        let longitude = standard / 240
+        let b = 2 * Double.pi * (day - 81) / 365
+        let clockDrift = 9.87 * sin(2 * b) - 7.53 * cos(b) - 1.5 * sin(b)
+        let since = now - (720 - 4 * longitude - clockDrift)
+        fromNoon = since - 1440 * (since / 1440).rounded()
+
+        let tilt = 23.44 * Double.pi / 180 * sin(b)
+        let latitude = Self.latitude(timeZone.identifier) * .pi / 180
+        // 90.83° counts the sun's own width and the air bending its light.
+        let angle = (cos(90.83 * Double.pi / 180) - sin(latitude) * sin(tilt)) / (cos(latitude) * cos(tilt))
+        halfDay = acos(min(1, max(-1, angle))) * 180 / .pi * 4
+    }
+
+    /// Where most people in the zone live, near enough for a sky.
+    static func latitude(_ zone: String) -> Double {
+        let city = zone.split(separator: "/").dropFirst().joined(separator: "/")
+        switch zone.split(separator: "/").first {
+        case "Australia": return city == "Darwin" ? -12 : city == "Brisbane" ? -27 : -34
+        case "Antarctica": return -55
+        case "Europe": return 50
+        case "Africa":
+            if ["Johannesburg", "Maseru", "Mbabane", "Windhoek", "Gaborone", "Maputo", "Harare"].contains(city) { return -27 }
+            return ["Cairo", "Casablanca", "Algiers", "Tunis", "Tripoli"].contains(city) ? 32 : 4
+        case "Asia":
+            if ["Singapore", "Kuala_Lumpur", "Jakarta", "Makassar", "Jayapura", "Brunei", "Colombo"].contains(city) { return 0 }
+            return ["Bangkok", "Manila", "Ho_Chi_Minh", "Saigon", "Kolkata", "Calcutta", "Dhaka", "Yangon"].contains(city) ? 18 : 35
+        case "Pacific": return ["Auckland", "Chatham"].contains(city) ? -39 : city == "Honolulu" ? 21 : -10
+        case "Indian": return -10
+        case "America":
+            if city.hasPrefix("Argentina") || ["Buenos_Aires", "Santiago", "Montevideo"].contains(city) { return -34 }
+            if ["Sao_Paulo", "Asuncion"].contains(city) { return -23 }
+            if ["Anchorage", "Juneau", "Nome", "Sitka"].contains(city) { return 55 }
+            if ["Bogota", "Caracas", "Lima", "Guayaquil", "La_Paz", "Manaus", "Fortaleza", "Bahia", "Recife"].contains(city) { return -5 }
+            return ["Mexico_City", "Puerto_Rico", "Panama", "Costa_Rica", "Guatemala", "Havana", "Jamaica"].contains(city) ? 17 : 39
+        default: return 40
         }
     }
 }

@@ -73,6 +73,8 @@ Debug builds can start with sample data. Put these after the bundle ID, or in Xc
 | `-seedHealth` | General health mode |
 | `-seedPlanned` | A dish planned for today's lunch |
 | `-seedRoute` | A recorded run with a map |
+| `-sky.hour 22` | The dashboard's sky at that hour, 0 to 23 |
+| `-sky.visitor orion` | Shows a sky visitor as soon as the dashboard opens: `orion`, `moonwalker`, `launch`, or `flyby` |
 
 ```bash
 xcrun simctl launch 'iPhone 17' com.hunter.seventyfivehard -resetStore -seedDemo

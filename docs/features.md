@@ -90,7 +90,7 @@ See [Integrations](integrations.md).
 - **Your plan in the iPhone calendar**, kept up to date as you move and skip things.
 - **Quick log** at the top of the dashboard: a glass of water in one tap (hold for other sizes), plus food, weight, and workouts.
 - **Arrange cards** at the bottom of the dashboard to reorder cards or hide ones you don't use.
-- **A sky that follows your day** — it shifts from dawn to night, and the planet's edge lights up as you close your goals. It holds still under Reduce Motion or Low Power Mode.
+- **A sky that follows your day** — it shifts from dawn to night around sunrise and sunset, estimated from the date and your time zone rather than your location, and the planet's edge lights up as you close your goals. The stars shift as you tilt your phone. Now and then a rocket crosses the dashboard by day, or an astronaut drifts by after dark, in Artemis orange or moonwalk white. It all holds still under Reduce Motion or Low Power Mode.
 - **Home-screen widgets** in three sizes — choose what each one shows and which buttons it has (log food, add water, log a workout, today's log, the day plan, or the calendar), with a live preview.
 - **Lock Screen widgets, a Live Activity, and Siri shortcuts** for logging without opening the app.
 - **Calendar sync** for your workout schedule, and reminders for weigh-ins, water, workouts, and supplements.

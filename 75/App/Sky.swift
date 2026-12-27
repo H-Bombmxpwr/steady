@@ -76,6 +76,8 @@ struct SkyBackdrop: View {
     var horizon: CGFloat = 176
     /// The planet's edge, when it isn't today's accent.
     var accents: (Color, Color)?
+    /// A rocket or an astronaut passes now and then.
+    var visitors = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -90,6 +92,8 @@ struct SkyBackdrop: View {
                           dark: scheme == .dark,
                           crossings: SkyState.shared.crossings)
                     .frame(height: horizon + 50)
+                // Behind the planet, so a launch rises from its edge.
+                if visitors { SkyVisitors().frame(height: horizon + 50) }
                 PlanetEdge(horizon: horizon, dark: scheme == .dark, accents: accents ?? (Theme.accent, Theme.accent2))
             }
             .animation(.easeInOut(duration: 1.5), value: phase)
@@ -127,8 +131,8 @@ private struct PlanetEdge: View {
 
 // MARK: - Stars
 
-/// Core Animation rather than SwiftUI: drift, twinkle and tilt all run in the
-/// render server, so a moving sky costs the app no work per frame.
+/// Core Animation rather than SwiftUI: drift and twinkle run in the render
+/// server, and tilt only moves three layers.
 private struct Starfield: UIViewRepresentable {
     let strength: Double
     let dark: Bool
@@ -153,7 +157,7 @@ final class StarfieldView: UIView {
     fileprivate var lastCrossing = 0
     /// Far to near: more, smaller, slower first.
     private let depths: [(count: Int, size: ClosedRange<CGFloat>, alpha: CGFloat, tilt: CGFloat, drift: CGFloat)] = [
-        (70, 0.5...0.9, 0.45, 4, 6), (34, 0.8...1.3, 0.7, 9, 12), (12, 1.3...2.0, 0.95, 16, 20)
+        (70, 0.5...0.9, 0.45, 12, 6), (34, 0.8...1.3, 0.7, 27, 12), (12, 1.3...2.0, 0.95, 48, 20)
     ]
     private var planes: [UIImageView] = []
     private var twinklers: [CALayer] = []
@@ -164,17 +168,8 @@ final class StarfieldView: UIView {
         super.init(frame: frame)
         isUserInteractionEnabled = false
         clipsToBounds = true
-        for depth in depths {
+        for _ in depths {
             let plane = UIImageView()
-            // Follows the tilt of the phone, and switches itself off with
-            // Reduce Motion.
-            for (key, type) in [("center.x", UIInterpolatingMotionEffect.EffectType.tiltAlongHorizontalAxis),
-                                ("center.y", .tiltAlongVerticalAxis)] {
-                let effect = UIInterpolatingMotionEffect(keyPath: key, type: type)
-                effect.minimumRelativeValue = -depth.tilt
-                effect.maximumRelativeValue = depth.tilt
-                plane.addMotionEffect(effect)
-            }
             addSubview(plane)
             planes.append(plane)
         }
@@ -210,8 +205,13 @@ final class StarfieldView: UIView {
         for (i, plane) in planes.enumerated() {
             let margin = depths[i].tilt + depths[i].drift
             plane.frame = bounds.insetBy(dx: -margin, dy: -margin)
-            plane.image = Self.stars(size: plane.bounds.size, depth: i, spec: depths[i])
+            // As thick with stars as the part that shows was meant to be.
+            var spec = depths[i]
+            let area = plane.bounds.width * plane.bounds.height / (bounds.width * bounds.height)
+            spec.count = Int((CGFloat(spec.count) * area).rounded())
+            plane.image = Self.stars(size: plane.bounds.size, depth: i, spec: spec)
         }
+        lean(SkyMotion.shared.tilt)
         twinklers.forEach { $0.removeFromSuperlayer() }
         var rng = SeededRandom(seed: 75)
         twinklers = (0..<5).map { _ in
@@ -244,14 +244,23 @@ final class StarfieldView: UIView {
         return image
     }
 
-    private var mayMove: Bool {
-        window != nil && !UIAccessibility.isReduceMotionEnabled && !ProcessInfo.processInfo.isLowPowerModeEnabled
+    private var mayMove: Bool { window != nil && SkyMotion.allowed }
+
+    /// Shifts the stars with the phone, near ones furthest.
+    func lean(_ tilt: CGPoint) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for (i, plane) in planes.enumerated() {
+            plane.center = CGPoint(x: bounds.midX + tilt.x * depths[i].tilt, y: bounds.midY + tilt.y * depths[i].tilt)
+        }
+        CATransaction.commit()
     }
 
     private func animate() {
         planes.forEach { $0.layer.removeAnimation(forKey: "drift") }
         twinklers.forEach { $0.removeAnimation(forKey: "twinkle") }
-        guard mayMove else { return }
+        SkyMotion.shared.watch(self, mayMove)
+        guard mayMove else { return lean(.zero) }
         for (i, plane) in planes.enumerated() {
             let drift = CABasicAnimation(keyPath: "transform.translation.x")
             drift.fromValue = -depths[i].drift
