@@ -510,8 +510,9 @@ final class SocialService {
 
     private func performRefresh(retrySetup: Bool) async {
         // Seeing friends needs only an iCloud identity, not a working invite
-        // link of your own.
-        if myID == nil || !setUpDone { await setUp(retry: retrySetup) }
+        // link of your own. A step that failed is tried again here, or its
+        // message would outlive the problem until the next launch.
+        if myID == nil || !setUpDone || setupProblem != nil { await setUp(retry: retrySetup) }
         guard let myID else { return }
 
         do {

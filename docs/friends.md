@@ -48,4 +48,6 @@ The app uses the container `iCloud.com.hunter.seventyfivehard`.
 3. In the [CloudKit Console](https://icloud.developer.apple.com/) → Schema → Indexes, add a **QUERYABLE** index on the `to` field of both `Cheer` and `Handshake`, and on the `kind` field of `Cheer`. The inbox, the mutual-friend handshake, and push subscriptions query on them (`kind` lets nudges and cheers have separate notification switches).
 4. **Deploy Schema Changes** to Production before shipping a TestFlight or App Store build.
 
+Keep a copy with **Export Schema**, and export again whenever the schema changes. To rebuild from it, choose **Import Schema** in the console's Development environment, then deploy.
+
 Push needs a real device, not the simulator.
