@@ -61,7 +61,7 @@ Treat the link like a password: anyone holding it can read your training calenda
 
 ### TrainingPeaks
 
-TrainingPeaks has a link like this too, but **planned workouts come through it only for its paid Premium accounts**. A Basic account's link sends a "you need Premium" notice instead, which Steady keeps off your plan. [Intervals.icu](#intervals-icu) is free.
+TrainingPeaks has a link like this too, but **planned workouts come through it only for its paid Premium accounts**. A Basic account's link sends a "you need Premium" notice instead, which Steady keeps off your plan. [Intervals.icu](#intervalsicu) is free.
 
 With Premium: on **app.trainingpeaks.com**, go to **Account Settings → Calendar Sync**, copy the whole URL, and add it with **TrainingPeaks** selected.
 
@@ -120,7 +120,7 @@ Strava only sends Health the activities recorded in Strava itself. A ride that r
 
 ### Maps and heart rate
 
-Tap a recorded workout on the Day Plan or in the day's log for its route on a map, heart rate, elevation, and mile splits. How much you see depends on what the recording app shares with Health. Apple Watch includes the route. Garmin Connect may leave it out, and [Intervals.icu](#intervals-icu) can fill it in. Each recorded workout with a route also shows its shape beside its name. Steady reads these when you open them and doesn't keep a copy.
+Tap a recorded workout on the Day Plan or in the day's log for its route on a map, heart rate, elevation, and mile splits. How much you see depends on what the recording app shares with Health. Apple Watch includes the route. Garmin Connect may leave it out, and [Intervals.icu](#intervalsicu) can fill it in. Each recorded workout with a route also shows its shape beside its name. Steady reads these when you open them and doesn't keep a copy.
 
 ### Sleep and recovery
 

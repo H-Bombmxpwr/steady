@@ -54,10 +54,10 @@ Look at **Settings → Connections** first: it lists what arrived and from which
 Steady reads from Apple Health rather than connecting to each service directly. Confirm your device's own app is syncing into Apple Health first — once it's in Health, Steady picks it up. Garmin sends new data when Garmin Connect runs, so open that app if something is late.
 
 **My training calendar says I need TrainingPeaks Premium.**
-TrainingPeaks only sends planned workouts through its calendar link for Premium accounts. Steady keeps that notice off your plan. [Intervals.icu](integrations.md#intervals-icu) is a free way to bring one in. If you have a link from a Premium account, use **Settings → Connections → TrainingPeaks → Replace the link**.
+TrainingPeaks only sends planned workouts through its calendar link for Premium accounts. Steady keeps that notice off your plan. [Intervals.icu](integrations.md#intervalsicu) is a free way to bring one in. If you have a link from a Premium account, use **Settings → Connections → TrainingPeaks → Replace the link**.
 
 **A workout has no map.**
-The app that recorded it didn't share the route with Apple Health. Connecting [Intervals.icu](integrations.md#intervals-icu) can fill it in, except for workouts that reached it from Strava.
+The app that recorded it didn't share the route with Apple Health. Connecting [Intervals.icu](integrations.md#intervalsicu) can fill it in, except for workouts that reached it from Strava.
 
 **A workout I planned in Steady isn't on my Garmin.**
 It goes by way of [Intervals.icu](integrations.md#sending-workouts-to-a-garmin). Check that **Send my workouts** is on in Steady, that **Upload planned workouts** is on in Intervals.icu's settings, and that it's within the next seven days. Then sync the watch.

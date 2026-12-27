@@ -1,6 +1,6 @@
-{#- Steady docs layout: the same design the site had under Jekyll — brand
-    mark, a quiet sidebar with the current page highlighted, and one
-    readable column. Navigation comes from the toctree in index.md. -#}
+{#- Steady docs layout. Same look as the app: the view from low orbit, with
+    the sky as the header and the pages laid over the planet's face.
+    Navigation comes from the toctree in index.md. -#}
 <!doctype html>
 <html lang="en">
 <head>
@@ -10,32 +10,34 @@
 <meta name="description" content="{{ meta.summary|default('Private health logging for iPhone')|e if meta else 'Private health logging for iPhone' }}">
 <link rel="stylesheet" href="{{ pathto('_static/steady.css', 1) }}">
 <link rel="stylesheet" href="{{ pathto('_static/pygments.css', 1) }}">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2310a37f'/%3E%3Cpath d='M3 16.5 C 7 16.5, 8.5 7.5, 13 7.5 S 19 12, 21 12' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" href="{{ pathto('_static/icon-dark.png', 1) }}">
+<link rel="apple-touch-icon" href="{{ pathto('_static/icon-dark.png', 1) }}">
+<meta name="theme-color" content="#04070d">
 </head>
-<body>
+<body{% if pagename == root_doc %} class="home"{% endif %}>
+<a class="skip" href="#content">Skip to the page</a>
+
+<header class="sky">
+  <div class="planet" aria-hidden="true"></div>
+  <a class="brand" href="{{ pathto(root_doc) }}">
+    <img src="{{ pathto('_static/icon-dark.png', 1) }}" alt="" width="144" height="144">
+    <span class="brand-text">
+      <b>{{ docstitle }}</b>
+      <em>Private health logging for iPhone</em>
+    </span>
+  </a>
+</header>
+
 <div class="wrap">
 
   <aside class="side">
-    <a class="brand" href="{{ pathto(root_doc) }}">
-      <span class="mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"
-             stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3 16.5 C 7 16.5, 8.5 7.5, 13 7.5 S 19 12, 21 12"/>
-        </svg>
-      </span>
-      <span class="brand-text">
-        <b>{{ docstitle }}</b>
-        <em>Private health logging for iPhone</em>
-      </span>
-    </a>
-
     <nav aria-label="Pages">
       <a href="{{ pathto(root_doc) }}"{% if pagename == root_doc %} class="on" aria-current="page"{% endif %}>Overview</a>
       {{ toctree(maxdepth=1, collapse=True, titles_only=True, includehidden=True) }}
     </nav>
   </aside>
 
-  <main>
+  <main id="content">
     {% block body %}{% endblock %}
 
     <p class="foot">
@@ -59,6 +61,9 @@
   document.querySelectorAll('nav li.current > a').forEach(function (a) {
     a.setAttribute('aria-current', 'page');
   });
+  // On a phone the pages are one swipeable row: start at this one.
+  var here = document.querySelector('nav [aria-current]'), row = document.querySelector('nav');
+  if (row.scrollWidth > row.clientWidth) row.scrollLeft = here.offsetLeft - row.offsetLeft - 16;
 </script>
 </body>
 </html>
