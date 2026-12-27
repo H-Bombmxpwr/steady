@@ -70,6 +70,8 @@ enum MealPlanEngine {
         /// Minutes-of-day this meal sits at on the schedule, when training
         /// moved it somewhere else today.
         let movedFrom: Int?
+        /// Someone dragged it there, rather than training moving it.
+        var movedByHand = false
 
         let calories: Int
         let carbGrams: Int
@@ -118,6 +120,7 @@ enum MealPlanEngine {
             let comps = DateComponents(hour: movedFrom / 60, minute: movedFrom % 60)
             let date = Calendar.current.date(from: comps) ?? Date()
             let was = date.formatted(date: .omitted, time: .shortened)
+            if movedByHand && !isLocked { return "Moved from \(was)." }
             if isLocked { return "Planned for \(was) — this is when you actually ate." }
             if role == .recovery && movedFrom > minutesOfDay {
                 return "Moved up from \(was) to land in the window after you train."
@@ -361,7 +364,7 @@ enum MealPlanEngine {
                                .map(Item.session),
                            targets: targets,
                            headline: headline(targets: targets, mealCount: 0, blocks: blocks),
-                           subhead: "No meals are switched on. Add some under Settings → Meal Schedule.",
+                           subhead: "No meals are switched on. Add some under Settings → Food → Meal Schedule.",
                            advisories: [], iron: iron, duringSessionCarbs: duringCarbs)
         }
 
@@ -517,6 +520,9 @@ enum MealPlanEngine {
         var isLocked = false
         /// Where this meal sat on the schedule before training moved it.
         var shiftedFrom: Int?
+        /// Dragged to a time on purpose. Training works around it, not the
+        /// other way round.
+        var pinned = false
 
         /// How long before a session this meal needs in order to have cleared.
         ///
@@ -557,7 +563,7 @@ enum MealPlanEngine {
         func finish(day: DayLog, blocks: [SessionBlock], ironNote: String) -> MealTarget {
             var notes: [String] = []
             if isIronFocus, !ironNote.isEmpty { notes.append(ironNote) }
-            if let shiftedFrom {
+            if let shiftedFrom, !pinned {
                 let comps = DateComponents(hour: shiftedFrom / 60, minute: shiftedFrom % 60)
                 let date = Calendar.current.date(from: comps) ?? Date()
                 notes.append(shiftedFrom > minutesOfDay
@@ -578,6 +584,7 @@ enum MealPlanEngine {
                               isSynthetic: isSynthetic,
                               isLocked: isLocked,
                               movedFrom: shiftedFrom,
+                              movedByHand: pinned,
                               calories: Int(calories.rounded()),
                               carbGrams: Int(carbs.rounded()),
                               proteinGrams: Int(protein.rounded()),
@@ -616,6 +623,13 @@ enum MealPlanEngine {
         // hours — come out.
         if let wake = day.wakeMinutesOfDay {
             entries = recompressed(entries, wake: wake)
+        }
+
+        for i in entries.indices {
+            guard let to = day.movedTime(DayLog.moveKey(entries[i].meal)) else { continue }
+            if to != entries[i].minutesOfDay { entries[i].shiftedFrom = entries[i].minutesOfDay }
+            entries[i].minutesOfDay = to
+            entries[i].pinned = true
         }
 
         // Training gets the clock. A session is a commitment with a time on
@@ -716,7 +730,7 @@ enum MealPlanEngine {
             }
         }
 
-        for i in result.indices where !result[i].skipped {
+        for i in result.indices where !result[i].skipped && !result[i].pinned {
             let original = result[i].minutesOfDay
             var time = original
             let lead = result[i].digestionLead(base: baseLead)
@@ -765,7 +779,7 @@ enum MealPlanEngine {
     /// a session on the way.
     private static func spaced(_ entries: [Entry], blocks: [SessionBlock]) -> [Entry] {
         var result = entries.sorted { $0.minutesOfDay < $1.minutesOfDay }
-        for i in result.indices.dropFirst() where !result[i].skipped && !result[i].isLocked {
+        for i in result.indices.dropFirst() where !result[i].skipped && !result[i].isLocked && !result[i].pinned {
             let earliest = result[i - 1].minutesOfDay + minimumMealGap
             guard result[i].minutesOfDay < earliest else { continue }
             var time = snapped(earliest, .up)
@@ -824,7 +838,7 @@ enum MealPlanEngine {
             // nudge. Locked meals are facts about when someone ate and don't
             // move for anyone.
             guard let i = result.indices.first(where: {
-                !result[$0].skipped && !result[$0].isLocked
+                !result[$0].skipped && !result[$0].isLocked && !result[$0].pinned
                     && result[$0].minutesOfDay > end + window
                     && result[$0].minutesOfDay <= end + window + recoveryPullReach
             }) else { continue }
@@ -1330,11 +1344,10 @@ extension MealPlanEngine {
                      now: Date = Date()) -> DayPlan {
         planModel.ensureMealSchedule()
 
-        let sweat = planModel.sweatProfile()
         func fuel(_ session: TrainingSession) -> FuelingPlan {
             FuelingEngine.plan(for: session,
                                bodyweightLbs: planModel.currentWeight,
-                               sweat: sweat,
+                               sweat: planModel.sweatProfile(matching: session.category, intensity: session.intensity),
                                weather: planModel.weatherAwareFueling ? weather : nil,
                                cyclePhase: cyclePhase)
         }

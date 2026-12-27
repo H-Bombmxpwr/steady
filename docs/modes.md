@@ -16,11 +16,12 @@ You can switch modes later in **Settings → Mode** without losing anything you'
 
 | | Weight Loss | Athlete | General Health |
 |---|---|---|---|
-| **Dashboard opens on** | Your weight trend and today's budget | Today's session and the fuel for it | Today, and how well you ate it |
+| **Dashboard opens on** | Today's budget and your weight trend | Today's session and the fuel for it | Today, and how well you ate it |
 | **Calories** | Maintenance minus a deficit set by your pace | Maintenance **plus** the day's training | Maintenance, plus training-day fuel |
 | **Macros** | A protein target; calories do the rest | Carbs, protein, and fat periodized to the day's load | A protein target; calories do the rest |
 | **Hydration** | A flat daily goal | Your measured sweat rate, scaled to the weather | A flat daily goal |
 | **Weight** | The scoreboard | A data point, watched for under-fuelling | A trend you keep an eye on |
+| **Fueling (carbs per hour, sodium)** | Once you link a training plan | Always | Once you link a training plan |
 | **Plan** | A weekly grid of workout days | Dated sessions, imported or entered | A weekly grid, if you want one |
 | **Health metrics** | Optional add-on | Optional add-on | Built in |
 
@@ -32,7 +33,9 @@ Unchanged, and still the default: an adaptive calorie budget, a smoothed weight 
 
 Built for training for something rather than shrinking.
 
-**Today's session leads.** Imported from [TrainingPeaks](integrations.md#trainingpeaks) or entered by hand, with carbs-per-hour, fluid, sodium, and estimated burn on the card itself. Tap through for the full before/during/after breakdown.
+**Today's session leads.** Imported from a [training calendar](integrations.md#training-calendars), or entered by hand, with carbs-per-hour, fluid, sodium, and estimated burn on the card itself. Tap it to see it on the Day Plan with the meals around it, or hold it for the full before/during/after breakdown.
+
+**It tells you when to push.** The **Fitness & Form** card weighs six weeks of your training against the last one and says what that means today: go hard, hold steady, or take it easy. It looks at the week you've planned, and at your resting heart rate and heart rate variability when a watch records them. It's worked out on your phone from the workouts in your log, needs about three weeks of them, and never changes your plan.
 
 **Calories start at maintenance and add the training on top.** An athlete eating one fixed number on a rest day and a five-hour day is under-fuelling one of them. Steady is careful not to double-count here: the maintenance figure has training stripped out of it, so each day's sessions can be added back individually.
 

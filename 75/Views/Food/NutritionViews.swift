@@ -103,7 +103,7 @@ struct FoodNutritionSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PanelForm {
                 Section {
                     HStack(spacing: 8) {
                         if let d = FoodDensity(rawValue: food.density ?? "") {
@@ -300,7 +300,7 @@ struct DayNutritionView: View {
     private var macroCal: Double { max(proteinCal + carbsCal + fatCal, 1) }
 
     var body: some View {
-        Form {
+        PanelForm {
             Section {
                 TargetRow(label: "Calories", value: Double(day.totalCalories),
                           target: Double(targets.calories), unit: "cal", limit: true)

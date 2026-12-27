@@ -110,7 +110,7 @@ struct MealIdeasView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PanelForm {
                 targetSection
                 Section {
                     Picker("Where from", selection: $source) {

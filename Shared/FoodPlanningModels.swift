@@ -564,6 +564,8 @@ struct RecipeIdea: Codable, Hashable, Identifiable {
     var sourceURL: String?
     var imageURL: String?
     var ingredients: [String]?
+    /// The source lists more than is here, so it can't be vouched for.
+    var partialIngredients: Bool? = nil
     var crockPot: Bool?
     var tags: [String]?
     /// "trending", "allTime", "crockPot", nil for an alternative.

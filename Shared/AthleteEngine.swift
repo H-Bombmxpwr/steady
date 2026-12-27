@@ -53,7 +53,7 @@ enum TrainingLoad: String, CaseIterable, Identifiable {
     var detail: String {
         switch self {
         case .rest:
-            return "No session planned. Carbs come down, protein stays put."
+            return "Little or no training. Carbs come down, protein stays put."
         case .light:
             return "Low demand. Don't over-fuel an easy day."
         case .moderate:
@@ -99,7 +99,14 @@ enum AthleteEngine {
         let weighted = sessions.reduce(0.0) {
             $0 + Double($1.minutes) * $1.intensity.burnFactor
         }
-        let tss = sessions.compactMap(\.tss).reduce(0, +)
+        // A session the coach didn't score still counts: at a typical score for
+        // its length and effort, or a long run beside a scored swim vanished.
+        let scored = sessions.contains { ($0.tss ?? 0) > 0 }
+        let tss = !scored ? 0 : sessions.reduce(0.0) { sum, s in
+            if let tss = s.tss, tss > 0 { return sum + tss }
+            let perHour: Double = switch s.intensity { case .easy: 45; case .moderate: 65; case .hard: 90 }
+            return sum + Double(s.minutes) / 60 * perHour * (s.category == .mobility ? 0.3 : 1)
+        }
 
         // TSS is the better signal whenever the plan published one — 100 TSS
         // is by definition an hour at threshold, so an ordinary hard hour is
@@ -137,12 +144,11 @@ enum AthleteEngine {
                         cyclePhase: CyclePhase? = nil) -> AthleteTargets {
         let load = load(for: sessions)
         let kg = max(30, plan.currentWeight * 0.45359237)
-        let sweat = plan.sweatProfile()
 
         let plans = sessions.map {
             FuelingEngine.plan(for: $0,
                                bodyweightLbs: plan.currentWeight,
-                               sweat: sweat,
+                               sweat: plan.sweatProfile(matching: $0.category, intensity: $0.intensity),
                                weather: plan.weatherAwareFueling ? weather : nil,
                                cyclePhase: cyclePhase)
         }

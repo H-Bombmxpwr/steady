@@ -2,7 +2,7 @@ import Foundation
 
 /// What can go on a home-screen widget.
 enum WidgetMetric: String, CaseIterable, Identifiable, Codable {
-    case calories, protein, water, carbs, workout, weight
+    case calories, protein, water, carbs, workout, weight, next, sleep
 
     var id: String { rawValue }
 
@@ -14,6 +14,8 @@ enum WidgetMetric: String, CaseIterable, Identifiable, Codable {
         case .carbs: "Carbs"
         case .workout: "Workout"
         case .weight: "Weight"
+        case .next: "Up next"
+        case .sleep: "Sleep"
         }
     }
 
@@ -25,6 +27,8 @@ enum WidgetMetric: String, CaseIterable, Identifiable, Codable {
         case .carbs: "laurel.leading"
         case .workout: "figure.run"
         case .weight: "scalemass.fill"
+        case .next: "arrow.forward.circle.fill"
+        case .sleep: "bed.double.fill"
         }
     }
 }
@@ -87,6 +91,28 @@ enum WidgetLayout {
     }
 }
 
+// MARK: - Editing slots
+
+extension WidgetLayout {
+    /// Put `item` in slot `index`. One already showing elsewhere trades places,
+    /// so nothing doubles up; nil empties the slot and the rest close the gap.
+    /// The last one can't be removed: an empty widget is no use.
+    static func placing<T: Equatable>(_ item: T?, at index: Int, in slots: [T], capacity: Int) -> [T] {
+        var next = slots
+        guard let item else {
+            if next.count > 1, next.indices.contains(index) { next.remove(at: index) }
+            return next
+        }
+        let old = next.firstIndex(of: item)
+        if next.indices.contains(index) {
+            if let old { next.swapAt(old, index) } else { next[index] = item }
+        } else if old == nil, next.count < capacity {
+            next.append(item)
+        }
+        return next
+    }
+}
+
 // MARK: - Buttons
 
 /// What a widget button does: most open a spot in the app, water logs
@@ -101,7 +127,7 @@ enum WidgetAction: String, CaseIterable, Identifiable, Codable {
         case .logFood: "Log food"
         case .logWater: "Add water"
         case .logWorkout: "Log workout"
-        case .today: "Today"
+        case .today: "Today's log"
         case .dayPlan: "Day plan"
         case .calendar: "Calendar"
         }
@@ -113,7 +139,7 @@ enum WidgetAction: String, CaseIterable, Identifiable, Codable {
         case .logFood: "Food"
         case .logWater: "Water"
         case .logWorkout: "Workout"
-        case .today: "Today"
+        case .today: "Log"
         case .dayPlan: "Plan"
         case .calendar: "Calendar"
         }
@@ -145,7 +171,7 @@ enum WidgetAction: String, CaseIterable, Identifiable, Codable {
 
 extension WidgetLayout {
     static let buttonCapacity = 3
-    static let defaultButtons: [WidgetAction] = [.logFood, .today, .logWater]
+    static let defaultButtons: [WidgetAction] = [.logFood, .dayPlan, .logWater]
 
     private static func buttonsKey(_ size: WidgetSize) -> String { "widget.buttons.\(size.rawValue)" }
 
@@ -173,7 +199,7 @@ extension WidgetLayout {
 /// size's two buttons. Separate from the Today widget's choices.
 extension WidgetLayout {
     static let proteinButtonCapacity = 2
-    static let defaultProteinButtons: [WidgetAction] = [.logFood, .today]
+    static let defaultProteinButtons: [WidgetAction] = [.logFood, .dayPlan]
     /// Actions that can be the whole-widget tap — anything that opens a link.
     static var proteinTapChoices: [WidgetAction] { WidgetAction.allCases.filter { $0.url != nil } }
 

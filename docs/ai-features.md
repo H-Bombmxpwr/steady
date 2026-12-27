@@ -29,17 +29,23 @@ Steady's AI works as soon as you install it, with no setup. But **adding your ow
 1. Go to **[aistudio.google.com/apikey](https://aistudio.google.com/apikey)** and sign in with a Google account.
 2. Tap **Create API key**.
 3. Copy it.
-4. In Steady: **Settings → AI & Estimates**, paste it into the key field.
+4. In Steady: **Settings → Food → AI & Estimates**, paste it into the key field.
 
-The app has this guide built in, with a button that opens the right page directly — **Settings → AI & Estimates → How to get a free key**.
+The app has this guide built in, with a button that opens the right page directly — **Settings → Food → AI & Estimates → How to get a free key**.
 
 **Why bother?** Two reasons. You get your own rate limits rather than sharing a pool, so estimates stay fast when lots of people are using the app at once. And your food descriptions go to Google under *your* account rather than someone else's.
 
 Google's free tier is generous — normal food logging won't come close to the limits. A key you enter always overrides the built-in one, and you can clear it any time to go back.
 
+### When Gemini is busy
+
+The built-in key is shared by everyone using Steady, so it can hit Google's free limits. When that happens Steady tries its other free models, and then works the meal out without Gemini: it splits your sentence into foods and matches each one against your own log, USDA, and Open Food Facts. The badge reads **From databases**, and anything it couldn't match is listed. Photos still need Gemini.
+
+Describing the same meal again reuses the earlier answer instead of asking twice. Build it again unchanged to get a fresh one.
+
 ### Fast vs. accurate
 
-**Settings → AI & Estimates** has a *Higher accuracy* toggle:
+**Settings → Food → AI & Estimates** has a *Higher accuracy* toggle:
 
 - **Off** (default) — a lighter model that answers in about a second, with a higher free-tier rate limit. Fine for the vast majority of meals.
 - **On** — the fuller model. Slower and more rate-limited, but noticeably better on complicated plates with a lot of components.
@@ -57,6 +63,9 @@ Only what a specific AI feature needs, only when you tap the button that uses it
 - For coaching features, the day's food names and totals
 - If blood work is enabled, the bare marker numbers — nothing identifying
 
+**Sent to USDA and Open Food Facts:**
+- The food names you search for, and the food names from a described meal when Gemini is busy
+
 **Never sent anywhere:**
 - Your weight, weight history, or goals
 - Progress photos
@@ -69,7 +78,7 @@ Requests go **directly from your phone to Google's API**. They don't pass throug
 
 ## Seeing the prompts yourself
 
-**Settings → AI & Estimates** lists every AI feature and shows you the **verbatim prompt** it sends, with your input rendered as `‹placeholders›`. Nothing is paraphrased for the settings screen — it's the actual text.
+**Settings → Food → AI & Estimates** lists every AI feature and shows you the **verbatim prompt** it sends, with your input rendered as `‹placeholders›`. Nothing is paraphrased for the settings screen — it's the actual text.
 
 If you want to know what the app says about you before it says it, that screen is the answer, and it's worth two minutes of reading.
 

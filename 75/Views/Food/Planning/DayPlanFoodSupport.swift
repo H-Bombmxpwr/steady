@@ -13,6 +13,9 @@ struct PlannedMealLine: View {
     let readiness: Readiness
     var driftNote: String?
     let tint: Color
+    /// Other food logged at this meal, when nobody's said how it relates.
+    var eatenInstead: [String] = []
+    var onNotYet: () -> Void = {}
     let onLog: () -> Void
     let onChange: () -> Void
     let onOpen: () -> Void
@@ -56,7 +59,26 @@ struct PlannedMealLine: View {
             .accessibilityElement(children: .combine)
             .accessibilityHint("Opens the details")
 
-            HStack(spacing: 8) {
+            if !eatenInstead.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("You logged \(eatenInstead.formatted(.list(type: .and))). Instead of this?")
+                        .font(.caption)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 8) {
+                        smallButton("Instead", icon: nil, filled: true) { onRelease(.ateElse, false) }
+                            .accessibilityIdentifier("plan.instead")
+                        smallButton("Had both", icon: nil, filled: false, action: onLog)
+                            .accessibilityIdentifier("plan.both")
+                        smallButton("Not yet", icon: nil, filled: false, action: onNotYet)
+                            .accessibilityIdentifier("plan.notYet")
+                    }
+                }
+                .padding(8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(tint.opacity(0.1)))
+            }
+
+            if eatenInstead.isEmpty { HStack(spacing: 8) {
                 switch assignment.status {
                 case .planned:
                     if readiness.state == .thawPlanned, assignment.storage == .freezer {
@@ -92,16 +114,16 @@ struct PlannedMealLine: View {
                         .frame(width: 34, height: 30)
                 }
                 .accessibilityLabel("More for \(assignment.title)")
-            }
+            } }
         }
         .padding(10)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(tint.opacity(0.07)))
     }
 
-    private func smallButton(_ title: String, icon: String, filled: Bool, action: @escaping () -> Void) -> some View {
+    private func smallButton(_ title: String, icon: String?, filled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                Image(systemName: icon).font(.caption2.weight(.bold))
+                if let icon { Image(systemName: icon).font(.caption2.weight(.bold)) }
                 Text(title).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
             }
             .padding(.horizontal, 10)
@@ -203,7 +225,7 @@ struct LogPlannedMealSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PanelForm {
                 Section {
                     Text(assignment.title).font(.headline)
                     PortionStepper(title: "Portions you ate", servings: $servings,

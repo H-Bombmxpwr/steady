@@ -1,207 +1,205 @@
 import SwiftUI
 import WidgetKit
 
-/// Settings → Widgets: what each home-screen widget size shows.
+/// Settings → Appearance → Widgets. Pick a widget, see it with today's real
+/// numbers, and change it slot by slot.
 struct WidgetLayoutSettingsView: View {
     var plan: Plan
+    var profile: UserProfile
+    @Environment(\.colorScheme) private var scheme
 
-    @State private var choices: [WidgetSize: [WidgetMetric]] = [:]
-    @State private var following: [WidgetSize: Bool] = [:]
-    @State private var buttons: [WidgetSize: [WidgetAction]] = [:]
-    @State private var proteinTap: WidgetAction = WidgetLayout.proteinTap
-    @State private var proteinButtons: [WidgetAction] = WidgetLayout.proteinButtons
+    enum Kind: String, CaseIterable, Identifiable {
+        case small, medium, large, protein
+        var id: String { rawValue }
+        var label: String { rawValue.capitalized }
+        var size: WidgetSize? { WidgetSize(rawValue: rawValue) }
+    }
+
+    @State private var kind: Kind = .medium
+    @State private var following = true
+    @State private var metrics: [WidgetMetric] = []
+    @State private var buttons: [WidgetAction] = []
+    @State private var proteinTap = WidgetLayout.proteinTap
+    @State private var snapshot = TodaySnapshot.sample
 
     private var tracked: [String] { plan.enabledGoals.map(\.rawValue) }
+    private var palette: WidgetPalette {
+        WidgetPalette(accent: Theme.accent, accent2: Theme.accent2, dark: scheme == .dark)
+    }
 
     var body: some View {
-        Form {
-            ForEach(WidgetSize.allCases) { size in
+        PanelForm {
+            Section {
+                Picker("Widget", selection: $kind) {
+                    ForEach(Kind.allCases) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                preview.frame(maxWidth: .infinity)
+            }
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
+            .listRowSeparator(.hidden)
+
+            if let size = kind.size {
                 Section {
-                    Toggle("Match my daily goals", isOn: Binding(
-                        get: { following[size] ?? true },
-                        set: { follow in
-                            following[size] = follow
-                            choices[size] = WidgetLayout.defaults(for: size, trackedGoals: tracked)
-                            save(size)
-                        }
-                    ))
-                    if following[size] == false {
-                        ForEach(WidgetMetric.allCases) { metric in
-                            row(metric, size: size)
-                        }
-                    } else {
-                        Text(WidgetLayout.defaults(for: size, trackedGoals: tracked).map(\.label).joined(separator: ", "))
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                    Toggle("Match my daily goals", isOn: Binding(get: { following }, set: { on in
+                        following = on
+                        metrics = WidgetLayout.defaults(for: size, trackedGoals: tracked)
+                        saveMetrics()
+                    }))
+                    if !following {
+                        slots(metrics, all: WidgetMetric.allCases, capacity: size.capacity, noun: "Dial",
+                              label: \.label, icon: \.icon) { metrics = $0; saveMetrics() }
                     }
                 } header: {
-                    Text("\(size.label) widget — what it shows")
+                    Text("Shows")
                 } footer: {
-                    Text(size == .small
-                         ? "Shows your streak and one ring. Tapping it opens the app."
-                         : "Up to \(size.capacity), in the order you tap them.")
-                }
-                if size != .small {
-                    Section {
-                        ForEach(WidgetAction.allCases) { action in
-                            buttonRow(action, size: size)
-                        }
-                    } header: {
-                        Text("\(size.label) widget — buttons")
-                    } footer: {
-                        Text("Pick \(WidgetLayout.buttonCapacity), in the order they'll sit. Add water logs right from the widget; the rest open the app there.")
-                    }
+                    if following { Text("Follows the goals you track in Goals & Targets. Turn this off to choose.") }
                 }
             }
-            proteinSections
+
+            if kind == .protein {
+                Section {
+                    Picker("Tapping it opens", selection: $proteinTap) {
+                        ForEach(WidgetLayout.proteinTapChoices) { Label($0.label, systemImage: $0.icon).tag($0) }
+                    }
+                } footer: {
+                    Text("For the small, medium and Lock Screen sizes.")
+                }
+            }
+
+            if kind != .small {
+                Section {
+                    slots(buttons, all: WidgetAction.allCases, capacity: buttonCapacity, noun: "Button",
+                          label: \.label, icon: \.icon) { buttons = $0; saveButtons() }
+                } header: {
+                    Text(kind == .protein ? "Buttons on the medium size" : "Buttons")
+                } footer: {
+                    Text("Add water logs right from the widget. The rest open Steady there.")
+                }
+            }
+
+            Section {
+                Label("Touch and hold your Home Screen, tap Edit, then Add Widget, and search for Steady.",
+                      systemImage: "plus.square.on.square")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
         }
         .themedForm()
         .navigationTitle("Widgets")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
-            for size in WidgetSize.allCases {
-                let custom = WidgetLayout.custom(size)
-                following[size] = custom == nil
-                choices[size] = custom ?? WidgetLayout.defaults(for: size, trackedGoals: tracked)
-            }
+            // Today's numbers and targets as they are now, for the preview and
+            // for the widgets themselves.
+            WidgetSnapshot.build(plan: plan, profile: profile, today: plan.dayLog(on: Date())).save()
+            snapshot = .load()
+            load()
         }
-    }
-
-    private func row(_ metric: WidgetMetric, size: WidgetSize) -> some View {
-        let picked = choices[size] ?? []
-        let index = picked.firstIndex(of: metric)
-        let full = picked.count >= size.capacity
-        return Button {
-            var next = picked
-            if let index {
-                guard next.count > 1 else { return }   // keep at least one
-                next.remove(at: index)
-            } else if size == .small {
-                next = [metric]
-            } else if !full {
-                next.append(metric)
-            }
-            choices[size] = next
-            save(size)
-        } label: {
-            HStack {
-                Label(metric.label, systemImage: metric.icon).foregroundStyle(.primary)
-                Spacer()
-                if let index {
-                    if size == .small {
-                        Image(systemName: "checkmark").foregroundStyle(Theme.accent)
-                    } else {
-                        Text("\(index + 1)")
-                            .font(.caption.bold())
-                            .frame(width: 22, height: 22)
-                            .background(Circle().fill(Theme.accent))
-                            .foregroundStyle(.white)
-                    }
-                }
-            }
-        }
-        .disabled(index == nil && full && size != .small)
-    }
-
-    private func buttonRow(_ action: WidgetAction, size: WidgetSize) -> some View {
-        let picked = buttons[size] ?? WidgetLayout.buttons(for: size)
-        let index = picked.firstIndex(of: action)
-        let full = picked.count >= WidgetLayout.buttonCapacity
-        return Button {
-            var next = picked
-            if let index {
-                guard next.count > 1 else { return }
-                next.remove(at: index)
-            } else if !full {
-                next.append(action)
-            }
-            buttons[size] = next
-            WidgetLayout.setButtons(next, for: size)
-            WidgetCenter.shared.reloadAllTimelines()
-        } label: {
-            HStack {
-                Label(action.label, systemImage: action.icon).foregroundStyle(.primary)
-                Spacer()
-                if let index {
-                    Text("\(index + 1)")
-                        .font(.caption.bold())
-                        .frame(width: 22, height: 22)
-                        .background(Circle().fill(Theme.accent))
-                        .foregroundStyle(.white)
-                }
-            }
-        }
-        .disabled(index == nil && full)
-    }
-
-    // MARK: Protein widget
-
-    @ViewBuilder
-    private var proteinSections: some View {
-        Section {
-            Picker(selection: Binding(
-                get: { proteinTap },
-                set: { action in
-                    proteinTap = action
-                    WidgetLayout.proteinTap = action
-                    WidgetCenter.shared.reloadTimelines(ofKind: "ProteinWidget")
-                }
-            )) {
-                ForEach(WidgetLayout.proteinTapChoices) { action in
-                    Label(action.label, systemImage: action.icon).tag(action)
-                }
-            } label: {
-                Label("Tapping it opens", systemImage: "hand.tap")
-            }
-        } header: {
-            Text("Protein widget")
-        } footer: {
-            Text("Counts today's protein up to your target as you log food. This is where the small and Lock Screen sizes go when tapped.")
-        }
-
-        Section {
-            ForEach(WidgetAction.allCases) { action in
-                proteinButtonRow(action)
-            }
-        } header: {
-            Text("Protein widget — medium buttons")
-        } footer: {
-            Text("Pick \(WidgetLayout.proteinButtonCapacity), in the order they'll sit.")
-        }
-    }
-
-    private func proteinButtonRow(_ action: WidgetAction) -> some View {
-        let index = proteinButtons.firstIndex(of: action)
-        let full = proteinButtons.count >= WidgetLayout.proteinButtonCapacity
-        return Button {
-            var next = proteinButtons
-            if let index {
-                guard next.count > 1 else { return }
-                next.remove(at: index)
-            } else if !full {
-                next.append(action)
-            }
-            proteinButtons = next
-            WidgetLayout.setProteinButtons(next)
+        .onChange(of: kind) { _, _ in load() }
+        .onChange(of: proteinTap) { _, action in
+            WidgetLayout.proteinTap = action
             WidgetCenter.shared.reloadTimelines(ofKind: "ProteinWidget")
-        } label: {
-            HStack {
-                Label(action.label, systemImage: action.icon).foregroundStyle(.primary)
-                Spacer()
-                if let index {
-                    Text("\(index + 1)")
-                        .font(.caption.bold())
-                        .frame(width: 22, height: 22)
-                        .background(Circle().fill(Theme.accent))
-                        .foregroundStyle(.white)
-                }
-            }
         }
-        .disabled(index == nil && full)
     }
 
-    private func save(_ size: WidgetSize) {
-        WidgetLayout.setCustom(following[size] == false ? choices[size] : nil, for: size)
-        WidgetCenter.shared.reloadAllTimelines()
+    // MARK: Slots
+
+    /// One row per place on the widget. Choosing something that's already on
+    /// it trades places, so there's never a dead end to back out of.
+    @ViewBuilder
+    private func slots<T: Identifiable & Hashable>(
+        _ picked: [T], all: [T], capacity: Int, noun: String,
+        label: KeyPath<T, String>, icon: KeyPath<T, String>, set: @escaping ([T]) -> Void
+    ) -> some View {
+        ForEach(0..<min(capacity, picked.count + 1), id: \.self) { i in
+            let current = i < picked.count ? picked[i] : nil
+            Picker(capacity == 1 ? noun : "\(noun) \(i + 1)", selection: Binding<T?>(
+                get: { current },
+                set: { new in
+                    withAnimation(.snappy) { set(WidgetLayout.placing(new, at: i, in: picked, capacity: capacity)) }
+                    Haptics.selection()
+                })) {
+                if current == nil || picked.count > 1 { Text("None").tag(T?.none) }
+                // An empty slot only offers what isn't on the widget yet.
+                ForEach(current == nil ? all.filter { !picked.contains($0) } : all) { item in
+                    Label(item[keyPath: label], systemImage: item[keyPath: icon]).tag(T?.some(item))
+                }
+            }
+            // Read out what's chosen, not just which slot this is.
+            .accessibilityValue(current.map { $0[keyPath: label] } ?? "None")
+            .accessibilityIdentifier("widget.\(noun.lowercased()).\(i + 1)")
+        }
+    }
+
+    private var buttonCapacity: Int {
+        kind == .protein ? WidgetLayout.proteinButtonCapacity : WidgetLayout.buttonCapacity
+    }
+
+    // MARK: Loading and saving
+
+    private func load() {
+        if let size = kind.size {
+            following = WidgetLayout.custom(size) == nil
+            metrics = WidgetLayout.metrics(for: size, trackedGoals: tracked)
+            buttons = WidgetLayout.buttons(for: size)
+        } else {
+            buttons = WidgetLayout.proteinButtons
+        }
+    }
+
+    private func saveMetrics() {
+        guard let size = kind.size else { return }
+        WidgetLayout.setCustom(following ? nil : metrics, for: size)
+        WidgetCenter.shared.reloadTimelines(ofKind: "TodayWidget")
+    }
+
+    private func saveButtons() {
+        if let size = kind.size {
+            WidgetLayout.setButtons(buttons, for: size)
+            WidgetCenter.shared.reloadTimelines(ofKind: "TodayWidget")
+        } else {
+            WidgetLayout.setProteinButtons(buttons)
+            WidgetCenter.shared.reloadTimelines(ofKind: "ProteinWidget")
+        }
+    }
+
+    // MARK: Preview
+
+    private var preview: some View {
+        let large = kind == .large, small = kind == .small
+        return Group {
+            switch kind {
+            case .small: SmallTodayFace(s: snapshot, metric: metrics.first ?? .calories, palette: palette)
+            case .medium: MediumTodayFace(s: snapshot, metrics: metrics, palette: palette) { buttonFaces }
+            case .large: LargeTodayFace(s: snapshot, metrics: metrics, palette: palette) { buttonFaces }
+            case .protein: MediumProteinFace(s: snapshot, palette: palette) { buttonFaces }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: small ? 164 : 350)
+        .frame(height: large ? 366 : 164)
+        .background(WidgetSky(palette: palette, date: Date(), progress: snapshot.dayProgress,
+                              horizon: horizon))
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Theme.hairline))
+        .animation(.snappy, value: kind)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Preview of the \(kind.label.lowercased()) widget")
+    }
+
+    /// Same places the widgets use: the planet's line runs through the gaps
+    /// in each layout, never through a number.
+    private var horizon: CGFloat {
+        switch kind {
+        case .small: 0.235
+        case .medium: 0.92
+        case .large: 0.12
+        case .protein: 0.88
+        }
+    }
+
+    private var buttonFaces: some View {
+        ForEach(buttons) { WidgetButtonFace(action: $0, waterStep: snapshot.waterStep, palette: palette) }
     }
 }

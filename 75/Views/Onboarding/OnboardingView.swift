@@ -15,24 +15,41 @@ struct OnboardingView: View {
     /// The steps that apply to the chosen mode, in order. Rebuilt whenever the
     /// mode changes, so the flow has no dead branches in it.
     private enum Step: Hashable {
-        case mode, profile, goal, budget, baseline, training, trainingPeaks
-        case sweat, hydration, cycle, labs, ai, privacy
+        case mode, health, profile, goal, budget, baseline, training
 
         var title: String {
             switch self {
             case .mode: return "How You'll Use It"
+            case .health: return "Apple Health"
             case .profile: return "About You"
             case .goal: return "Your Goal"
             case .budget: return "Your Budget"
             case .baseline: return "Where You're At"
             case .training: return "Your Training"
-            case .trainingPeaks: return "TrainingPeaks"
-            case .sweat: return "Sweat & Weather"
-            case .hydration: return "Hydration"
-            case .cycle: return "Cycle Tracking"
-            case .labs: return "Blood Work"
-            case .ai: return "AI Assist"
-            case .privacy: return "Privacy"
+            }
+        }
+
+        var icon: String {
+            switch self {
+            case .mode: "sparkles"
+            case .health: "heart.fill"
+            case .profile: "person.fill"
+            case .goal: "flag.fill"
+            case .budget: "gauge.with.dots.needle.50percent"
+            case .baseline: "scalemass.fill"
+            case .training: "figure.run"
+            }
+        }
+
+        var line: String {
+            switch self {
+            case .mode: "Pick what matters most"
+            case .health: "Fills in the next steps for you"
+            case .profile: "For your calorie estimate"
+            case .goal: "Where you're headed"
+            case .budget: "Worked out from your answers"
+            case .baseline: "Your starting point"
+            case .training: "How you eat around it"
             }
         }
     }
@@ -42,20 +59,6 @@ struct OnboardingView: View {
     // Mode
     @State private var mode: AppMode = .weightLoss
     @State private var generalHealth = false
-
-    // Streak style — relaxed (any logging) is the default
-    @State private var streakMode: StreakMode = .oneGoal
-
-    // AI assist (optional own Gemini key; a shared one is bundled)
-    @AppStorage(AIFoodEstimator.apiKeyKey) private var geminiKey = ""
-
-    // Blood work (optional, opt-in)
-    @AppStorage("labs.enabled") private var labsEnabled = false
-    @State private var ldlText = ""
-    @State private var hdlText = ""
-    @State private var trigText = ""
-    @State private var glucoseText = ""
-    @State private var a1cText = ""
 
     // Profile
     @State private var birthDate = Calendar.current.date(byAdding: .year, value: -30, to: Date())!
@@ -71,30 +74,15 @@ struct OnboardingView: View {
     /// Athlete mode: eat at maintenance rather than in a deficit.
     @State private var eatAtMaintenance = true
 
-    // TrainingPeaks
-    @State private var feedURL = ""
-    @State private var feedError: String?
-
-    // Sweat & weather
-    @AppStorage(SaltLoss.storageKey) private var saltRaw = SaltLoss.typical.rawValue
-    @AppStorage(WeatherService.useAutomaticKey) private var automaticWeather = true
-
-    // Cycle tracking
-    @State private var cycleTracking = false
-    @State private var cycleDecided = false
-
     // No workout schedule here: a new account starts with an empty week.
     // Workouts are built and scheduled on the Workouts tab, so everything
     // on the Day Plan is something the person actually set up there.
 
-    // Hydration
-    @State private var waterGoal = 96
-    @State private var waterStep = 8
-    @State private var sleepGoal = 8.0
-
-    // Photo privacy — optional backup PIN for the Face ID lock
-    @State private var pin = ""
-    @State private var pinConfirm = ""
+    // Apple Health
+    @AppStorage(HealthKitService.enabledKey) private var healthEnabled = false
+    @State private var askingHealth = false
+    /// What it filled in, said back.
+    @State private var healthFound: String?
 
     @FocusState private var weightFocused: Bool
 
@@ -104,24 +92,13 @@ struct OnboardingView: View {
     private var goalWeight: Double? { Double(goalWeightText.trimmingCharacters(in: .whitespaces)) }
     private var totalHeightInches: Double { Double(heightFeet * 12 + heightInches) }
 
-    /// Cycle tracking is offered when the profile makes it relevant. A female
-    /// profile gets it suggested on; "prefer not to say" gets asked without a
-    /// default, because we genuinely don't know.
-    private var cycleRelevant: Bool { sex == .female || sex == .unspecified }
-
     private var steps: [Step] {
-        var steps: [Step] = [.mode, .profile]
+        let start: [Step] = HealthKitService.isAvailable ? [.mode, .health, .profile] : [.mode, .profile]
         switch mode {
-        case .weightLoss:
-            steps += [.goal, .budget, .hydration]
-        case .athlete:
-            steps += [.training, .trainingPeaks, .sweat, .hydration]
-        case .generalHealth:
-            steps += [.baseline, .hydration]
+        case .weightLoss: return start + [.goal, .budget]
+        case .athlete: return start + [.training]
+        case .generalHealth: return start + [.baseline]
         }
-        if cycleRelevant { steps.append(.cycle) }
-        steps += [.labs, .ai, .privacy]
-        return steps
     }
 
     private var step: Step { steps[min(stepIndex, steps.count - 1)] }
@@ -152,26 +129,31 @@ struct OnboardingView: View {
             Group {
                 switch step {
                 case .mode: modeStep
+                case .health: healthStep
                 case .profile: profileStep
                 case .goal: goalsStep
                 case .budget: budgetStep
                 case .baseline: baselineStep
                 case .training: trainingStep
-                case .trainingPeaks: trainingPeaksStep
-                case .sweat: sweatStep
-                case .hydration: hydrationStep
-                case .cycle: cycleStep
-                case .labs: labsStep
-                case .ai: aiStep
-                case .privacy: privacyStep
                 }
             }
-            .themedForm()
-            .navigationTitle(step.title)
+            .environment(\.defaultMinListHeaderHeight, 0)
+            .themedForm(horizon: 206)
+            .safeAreaInset(edge: .top, spacing: 0) { header }
+            .safeAreaInset(edge: .bottom, spacing: 0) { footer }
+            .id(step)
+            .transition(.opacity)
+            .navigationTitle("")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                // On every step, so the bar and what's under it never jump.
+                ToolbarItem(placement: .principal) {
+                    Text("Steady").font(.headline).foregroundStyle(Theme.gradient)
+                }
                 if stepIndex > 0 {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button("Back") { stepIndex -= 1 }
+                        Button("Back", systemImage: "chevron.left") { move(-1) }
+                            .accessibilityIdentifier("setup.back")
                     }
                 }
                 ToolbarItemGroup(placement: .keyboard) {
@@ -184,14 +166,83 @@ struct OnboardingView: View {
         .themedRoot()
     }
 
-    private func advance() {
-        stepIndex = min(stepIndex + 1, steps.count - 1)
+    private func advance() { move(1) }
+
+    private func move(_ by: Int) {
+        weightFocused = false
+        Haptics.selection()
+        withAnimation(.easeInOut(duration: 0.22)) {
+            stepIndex = max(0, min(stepIndex + by, steps.count - 1))
+        }
+    }
+
+    // MARK: Around every step
+
+    /// Over the sky, like the dashboard's greeting.
+    private var header: some View {
+        HStack(spacing: 14) {
+            Image(systemName: step.icon)
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(Theme.accent)
+                .frame(width: 46, height: 46)
+                .panel(radius: 14)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(step.title).font(.title2.weight(.bold))
+                Text(step.line).font(.subheadline).foregroundStyle(Theme.textDim)
+            }
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+        .padding(.horizontal, 20)
+        .padding(.top, 4)
+        .padding(.bottom, 12)
+    }
+
+    /// How far along, and the one way forward, always in the same place.
+    private var footer: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 5) {
+                ForEach(steps.indices, id: \.self) { i in
+                    Capsule()
+                        .fill(i <= stepIndex ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(Theme.textDim.opacity(0.3)))
+                        .frame(width: 3, height: i == stepIndex ? 14 : 8)
+                }
+            }
+            .frame(height: 14)
+            .accessibilityElement()
+            .accessibilityLabel("Step \(stepIndex + 1) of \(steps.count)")
+            Button(nextTitle, action: next)
+                .buttonStyle(.primaryAction)
+                .disabled(!canContinue)
+                .accessibilityIdentifier("setup.next")
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 10)
+        .padding(.bottom, 8)
+        .background(Theme.background.opacity(0.94).ignoresSafeArea(edges: .bottom))
+    }
+
+    private var nextTitle: String {
+        if step == steps.last { return "Start Tracking" }
+        return step == .health && !healthEnabled ? "Not Now" : "Continue"
+    }
+
+    private var canContinue: Bool {
+        switch step {
+        case .goal, .baseline, .training: return goalsValid
+        default: return true
+        }
+    }
+
+    private func next() {
+        if step == steps.last { createPlan() } else { advance() }
     }
 
     // MARK: Mode
 
     private var modeStep: some View {
-        Form {
+        PanelForm {
             Section {
                 ForEach(AppMode.allCases) { option in
                     Button {
@@ -234,20 +285,63 @@ struct OnboardingView: View {
                     Text("Adds fiber, sodium, and added sugar to your day, and turns on blood-work tracking. Useful if you care about more than the number on the scale or the stopwatch.")
                 }
             }
+        }
+    }
 
+    // MARK: Apple Health
+
+    private var healthStep: some View {
+        PanelForm {
             Section {
-                Button("Continue") { advance() }
-                    .buttonStyle(.primaryAction)
-                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
-                    .listRowBackground(Color.clear)
+                Label("Workouts from your watch, Garmin or Strava", systemImage: "figure.run")
+                Label("Sleep, steps and weigh-ins", systemImage: "bed.double.fill")
+                Label("Your height, weight and birth date, so you don't type them", systemImage: "person.fill")
+            } footer: {
+                Text("What you log in Steady goes back to Health too. It all stays on this iPhone, and you can change it any time in Settings → Connections.")
             }
+            Section {
+                if healthEnabled, !askingHealth {
+                    Label(healthFound.map { "Connected. Filled in \($0)." } ?? "Connected", systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(Theme.accent)
+                } else {
+                    Button { connectHealth() } label: {
+                        Label("Connect Apple Health", systemImage: "heart.fill")
+                    }
+                    .disabled(askingHealth)
+                    .accessibilityIdentifier("setup.health")
+                }
+            }
+        }
+    }
+
+    private func connectHealth() {
+        askingHealth = true
+        Task { @MainActor in
+            defer { askingHealth = false }
+            guard await HealthKitService.shared.requestAuthorization(forSetup: true) else { return }
+            healthEnabled = true
+            let me = await HealthKitService.shared.aboutMe()
+            var found: [String] = []
+            if let height = me.heightInches, (36...95).contains(height) {
+                let inches = Int(height.rounded())
+                heightFeet = inches / 12
+                heightInches = inches % 12
+                found.append("height")
+            }
+            if let weight = me.weightLbs, (51..<800).contains(weight) {
+                currentWeightText = weight.formatted(.number.precision(.fractionLength(0...1)).grouping(.never).locale(Locale(identifier: "en_US")))
+                found.append("weight")
+            }
+            if let birth = me.birthDate { birthDate = birth; found.append("birth date") }
+            if let known = me.sex { sex = known; found.append("sex") }
+            healthFound = found.isEmpty ? nil : found.formatted(.list(type: .and))
         }
     }
 
     // MARK: Profile
 
     private var profileStep: some View {
-        Form {
+        PanelForm {
             Section(footer: Text("Used only to estimate your daily calorie burn. Everything stays on this device.")) {
                 DatePicker("Birth date", selection: $birthDate, in: ...Date(), displayedComponents: .date)
                 Picker("Sex", selection: $sex) {
@@ -282,16 +376,13 @@ struct OnboardingView: View {
                     Text("Describe life outside training — your job and your daily moving around. Your sessions are counted separately, one at a time, so don't count them twice here.")
                 }
             }
-            Section {
-                Button("Continue") { advance() }
-            }
         }
     }
 
     // MARK: Goal (weight loss)
 
     private var goalsStep: some View {
-        Form {
+        PanelForm {
             Section("Weight") {
                 TextField("Current weight (lb)", text: $currentWeightText)
                     .keyboardType(.decimalPad)
@@ -309,27 +400,13 @@ struct OnboardingView: View {
                 .pickerStyle(.inline)
                 .labelsHidden()
             }
-            Section {
-                Picker("Streak counts when", selection: $streakMode) {
-                    ForEach(StreakMode.allCases) { Text($0.shortLabel).tag($0) }
-                }
-                .pickerStyle(.segmented)
-            } header: {
-                Text("Streak Style")
-            } footer: {
-                Text("\(streakMode.detail) Changeable anytime in Settings.")
-            }
-            Section {
-                Button("Continue") { advance() }
-                    .disabled(!goalsValid)
-            }
         }
     }
 
     // MARK: Budget preview (weight loss)
 
     private var budgetStep: some View {
-        Form {
+        PanelForm {
             if let c = currentWeight, let g = goalWeight {
                 let age = Calendar.current.dateComponents([.year], from: birthDate, to: Date()).year ?? 30
                 let tdee = CalorieEngine.tdee(sex: sex, weightLbs: c, heightInches: totalHeightInches,
@@ -350,9 +427,6 @@ struct OnboardingView: View {
                     }
                     row("Total to lose", String(format: "%.1f lb", c - g))
                 }
-                Section {
-                    Button("Looks Good") { advance() }
-                }
             }
         }
     }
@@ -360,7 +434,7 @@ struct OnboardingView: View {
     // MARK: Baseline (general health)
 
     private var baselineStep: some View {
-        Form {
+        PanelForm {
             Section {
                 TextField("Current weight (lb)", text: $currentWeightText)
                     .keyboardType(.decimalPad)
@@ -382,28 +456,13 @@ struct OnboardingView: View {
                 }
             }
 
-            Section {
-                Picker("Streak counts when", selection: $streakMode) {
-                    ForEach(StreakMode.allCases) { Text($0.shortLabel).tag($0) }
-                }
-                .pickerStyle(.segmented)
-            } header: {
-                Text("Streak Style")
-            } footer: {
-                Text("\(streakMode.detail) Changeable anytime in Settings.")
-            }
-
-            Section {
-                Button("Continue") { advance() }
-                    .disabled(!goalsValid)
-            }
         }
     }
 
     // MARK: Training (athlete)
 
     private var trainingStep: some View {
-        Form {
+        PanelForm {
             Section("Weight") {
                 TextField("Current weight (lb)", text: $currentWeightText)
                     .keyboardType(.decimalPad)
@@ -430,283 +489,11 @@ struct OnboardingView: View {
                      : "A body-composition block. Steady caps the deficit at 1 lb/week no matter what — beyond that, performance and lean mass go before fat does.")
             }
 
-            Section {
-                Picker("Streak counts when", selection: $streakMode) {
-                    ForEach(StreakMode.allCases) { Text($0.shortLabel).tag($0) }
-                }
-                .pickerStyle(.segmented)
-            } header: {
-                Text("Streak Style")
-            }
-
-            Section {
-                Button("Continue") { advance() }
-                    .disabled(!goalsValid)
-            }
-        }
-    }
-
-    // MARK: TrainingPeaks (athlete)
-
-    private var trainingPeaksStep: some View {
-        Form {
-            Section {
-                Text("If you train from a plan in TrainingPeaks, Steady can read it. Today's session lands on your dashboard, and the fueling is built from its type, length, and intensity.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            } header: {
-                Text("Import your plan")
-            }
-
-            Section {
-                TextField("Paste your calendar URL", text: $feedURL)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                    .font(.system(.caption, design: .monospaced))
-                    .focused($weightFocused)
-                NavigationLink {
-                    TrainingPeaksGuideView()
-                } label: {
-                    Label("Where to find it", systemImage: "questionmark.circle")
-                }
-                if let feedError {
-                    Text(feedError).font(.caption).foregroundStyle(Theme.danger)
-                }
-            } footer: {
-                Text("In TrainingPeaks: Account Settings → Calendar Sync. It's a private link only you have — Steady reads it and stores nothing on any server. You can add or change it later in Settings.")
-            }
-
-            Section {
-                Button(feedURL.isEmpty ? "Skip for Now" : "Continue") {
-                    if !feedURL.isEmpty, TrainingPeaksSync.normalize(feedURL) == nil {
-                        feedError = "That doesn't look like a calendar link. It should start with https:// or webcal://."
-                        return
-                    }
-                    feedError = nil
-                    advance()
-                }
-            }
-        }
-    }
-
-    // MARK: Sweat & weather (athlete)
-
-    private var sweatStep: some View {
-        Form {
-            Section {
-                Picker("Sweat saltiness", selection: $saltRaw) {
-                    ForEach(SaltLoss.allCases) { Text($0.label).tag($0.rawValue) }
-                }
-                Text((SaltLoss(rawValue: saltRaw) ?? .typical).cue)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            } header: {
-                Text("How salty is your sweat?")
-            } footer: {
-                Text("The white-crust-on-your-kit question. Sweat sodium varies ten-fold between people, and it's the difference between cramping and not on a long hot day.")
-            }
-
-            Section {
-                Toggle("Use local weather", isOn: $automaticWeather)
-                    // Ask for location here, where the question has context,
-                    // rather than ambushing them on the first dashboard.
-                    .onChange(of: automaticWeather) { on in
-                        if on { Task { await WeatherService.shared.refresh() } }
-                    }
-            } footer: {
-                Text("Heat and humidity change how much you sweat more than anything except how hard you're going. With this on, Steady checks conditions through Apple's WeatherKit and scales your fluid and sodium targets to the day. Your location is used for the lookup and never stored or sent anywhere else. Off means you can enter conditions by hand instead.")
-            }
-
-            Section {
-                Label("You'll be prompted to run a sweat test later", systemImage: "drop.fill")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            } footer: {
-                Text("Twenty minutes, a scale, and a bottle gives Steady your actual sweat rate — which beats every population average, usually by a lot. It lives under Hydration on your dashboard whenever you're ready.")
-            }
-
-            Section {
-                Button("Continue") { advance() }
-            }
-        }
-    }
-
-    // MARK: Hydration
-
-    private var hydrationStep: some View {
-        Form {
-            Section(footer: Text(mode == .athlete
-                                 ? "This is your baseline for a rest day. Training fluid gets added on top, from your sweat rate and the weather."
-                                 : "Set the step to your bottle size so logging is one tap.")) {
-                Stepper("Daily goal: \(waterGoal) oz", value: $waterGoal, in: 32...256, step: 8)
-                Stepper("Log step: \(waterStep) oz", value: $waterStep, in: 1...128)
-            }
-            Section {
-                Stepper("\(SleepCard.hoursText(sleepGoal)) a night", value: $sleepGoal, in: 5...11, step: 0.5)
-            } header: {
-                Text("Sleep")
-            } footer: {
-                Text("If Apple Health has your sleep, the dashboard shows last night against this. Most adults do best with 7–9 hours.")
-            }
-            Section {
-                Button("Continue") { advance() }
-            }
-        }
-    }
-
-    // MARK: Cycle tracking
-
-    private var cycleStep: some View {
-        Form {
-            Section {
-                Toggle("Track my cycle", isOn: $cycleTracking.animation())
-            } header: {
-                Text(sex == .female ? "Cycle tracking" : "One more thing")
-            } footer: {
-                Text(sex == .female
-                     ? "Log your period and Steady shows which phase you're in, explains the scale jumps that come with it, and nudges your hydration in the luteal phase when your core temperature runs warmer."
-                     : "If you menstruate, Steady can track it — phases, predictions, and the context behind a scale that jumps for no obvious reason. We're asking because your profile says prefer-not-to-say, and we'd rather ask than assume either way.")
-            }
-
-            Section {
-                Label("Locked behind Face ID", systemImage: "faceid")
-                Label("Stored only on this device", systemImage: "iphone")
-                Label("Never sent anywhere, ever", systemImage: "wifi.slash")
-            } footer: {
-                Text("Cycle data sits behind the same lock as your progress photos, never goes to Apple Health, and is never included in anything sent for a nutrition estimate. You can switch this off and erase all of it any time in Settings.")
-            }
-
-            Section {
-                Button("Continue") {
-                    cycleDecided = true
-                    advance()
-                }
-            }
-        }
-    }
-
-    // MARK: Blood work
-
-    private var labsStep: some View {
-        Form {
-            Section {
-                Toggle("Lab-aware coaching", isOn: $labsEnabled)
-            } footer: {
-                Text("Optional. Log a few numbers from a recent blood panel and day summaries and nutrition targets lean toward improving them — framed as things to raise with your doctor, never medical advice. Values stay on this device; when this is on, only the bare numbers are used to steer summaries. You can change this anytime in Settings → Blood Work.")
-            }
-            if labsEnabled {
-                Section("From your lab report (leave blank to skip)") {
-                    labField("LDL cholesterol", $ldlText, unit: "mg/dL")
-                    labField("HDL cholesterol", $hdlText, unit: "mg/dL")
-                    labField("Triglycerides", $trigText, unit: "mg/dL")
-                    labField("Fasting glucose", $glucoseText, unit: "mg/dL")
-                    labField("A1C", $a1cText, unit: "%")
-                }
-            }
-            Section {
-                Button("Continue") { advance() }
-            }
-        }
-    }
-
-    // MARK: AI assist
-
-    private var geminiKeyEntered: Bool {
-        !geminiKey.trimmingCharacters(in: .whitespaces).isEmpty
-    }
-
-    private var aiStep: some View {
-        Form {
-            Section {
-                Text("Steady uses Google's Gemini to turn your meals into calories and macros — describe them, snap a photo, or paste a recipe link, and get every item broken out.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            } header: {
-                Text("Smart food logging")
-            }
-
-            Section {
-                TextField("Paste a Gemini key (optional)", text: $geminiKey)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                    .font(.system(.body, design: .monospaced))
-                    .focused($weightFocused)
-                NavigationLink {
-                    GeminiKeyGuideView()
-                } label: {
-                    Label("How to get a free key", systemImage: "key.horizontal.fill")
-                }
-            } footer: {
-                Text("A shared key is already built in, so this works right away — just continue. Prefer your own private quota? Paste a free key, or tap above to get one in a minute. You can add or change it anytime in Settings → AI & Estimates.")
-            }
-
-            Section {
-                Button(geminiKeyEntered ? "Save Key & Continue" : "Use Built-in Key & Continue") {
-                    advance()
-                }
-            }
-        }
-    }
-
-    private func labField(_ label: String, _ text: Binding<String>, unit: String) -> some View {
-        HStack {
-            Text(label)
-            Spacer()
-            TextField("–", text: text)
-                .keyboardType(.decimalPad)
-                .multilineTextAlignment(.trailing)
-                .frame(width: 70)
-                .focused($weightFocused)
-            Text(unit).foregroundStyle(.secondary).font(.caption)
-        }
-    }
-
-    // MARK: Privacy PIN + create
-
-    private var pinValid: Bool {
-        (pin.isEmpty && pinConfirm.isEmpty)
-            || (pin.count >= 4 && pin == pinConfirm && pin.allSatisfy(\.isNumber))
-    }
-
-    private var privacyStep: some View {
-        Form {
-            Section {
-                SecureField("PIN (4+ digits)", text: $pin)
-                    .keyboardType(.numberPad)
-                    .focused($weightFocused)
-                SecureField("Confirm PIN", text: $pinConfirm)
-                    .keyboardType(.numberPad)
-                    .focused($weightFocused)
-            } header: {
-                Text("Backup PIN (optional)")
-            } footer: {
-                Text(cycleTracking
-                     ? "Your progress photos and your cycle log stay on this device, locked behind Face ID. Set a backup PIN for when Face ID fails — or if you'd rather unlock with a PIN. Leave blank to skip; you can add one later in Settings → Security."
-                     : "Your progress photos stay on this device and are locked behind Face ID. Set a backup PIN for when Face ID fails — or if you'd rather unlock with a PIN. Leave blank to skip; you can add one later in Settings → Security.")
-            }
-            if !pinValid {
-                Section {
-                    Text(pin.count < 4 ? "PIN needs at least 4 digits."
-                                       : "PINs don't match.")
-                        .font(.footnote)
-                        .foregroundStyle(Theme.danger)
-                }
-            }
-            Section {
-                Button("Start Tracking") { createPlan() }
-                    .buttonStyle(.primaryAction)
-                    .disabled(!goalsValid || !pinValid)
-                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
-                    .listRowBackground(Color.clear)
-            }
         }
     }
 
     private func createPlan() {
         Haptics.success()
-        if pin.count >= 4, pin == pinConfirm {
-            PinStore.set(pin)
-        }
         guard let c = currentWeight else { return }
         // An athlete at maintenance — or anyone in general-health mode — has
         // no goal weight; the plan still needs a number, and their current
@@ -719,48 +506,20 @@ struct OnboardingView: View {
                                   activityLevel: activity,
                                   mode: mode,
                                   generalHealth: generalHealth)
-        profile.cycleTracking = cycleTracking
-        profile.cycleTrackingOffered = cycleDecided || cycleRelevant
 
         let plan = Plan(startDate: Date(),
                         startingWeight: c,
                         goalWeight: g,
                         paceLbsPerWeek: plannedPace,
-                        waterGoalOunces: waterGoal,
-                        waterStepOunces: waterStep,
                         proteinTargetGrams: CalorieEngine.proteinTargetGrams(goalWeightLbs: g))
-        plan.streakMode = streakMode
         plan.eatAtMaintenance = eatAtMaintenance
-        plan.weatherAwareFueling = automaticWeather
-        plan.sleepGoalHours = sleepGoal
-        let trimmedFeed = feedURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        if mode == .athlete, !trimmedFeed.isEmpty {
-            plan.trainingPeaksFeedURL = trimmedFeed
-        }
-        if profile.showsGeneralHealth { labsEnabled = true }
-
-        if labsEnabled {
-            let labs = LabResult(date: Date())
-            labs.ldl = Double(ldlText)
-            labs.hdl = Double(hdlText)
-            labs.triglycerides = Double(trigText)
-            labs.fastingGlucose = Double(glucoseText)
-            labs.a1c = Double(a1cText)
-            if !labs.isEmpty { plan.labs.append(labs) }
-        }
+        if profile.showsGeneralHealth { UserDefaults.standard.set(true, forKey: "labs.enabled") }
+        // Water, blood work, PIN and the rest wait on the dashboard.
+        FinishSetupCard.offer()
 
         context.insert(profile)
         context.insert(plan)
         try? context.save()
-
-        // Pull the training plan in right away, so the first dashboard the
-        // athlete sees already has today's session on it.
-        if plan.trainingPeaksConnected {
-            Task { @MainActor in
-                _ = try? await TrainingPeaksSync.sync(plan: plan)
-                try? context.save()
-            }
-        }
     }
 
     private func row(_ title: String, _ value: String) -> some View {
@@ -772,7 +531,7 @@ struct OnboardingView: View {
 
 struct TrainingPeaksGuideView: View {
     var body: some View {
-        Form {
+        PanelForm {
             Section {
                 step(1, "Open TrainingPeaks on the web", "The calendar link lives in the web app, not the phone app. app.trainingpeaks.com.")
                 step(2, "Go to Account Settings", "Click your name, top right, then Settings.")
@@ -802,7 +561,7 @@ struct TrainingPeaksGuideView: View {
         HStack(alignment: .top, spacing: 12) {
             Text("\(number)")
                 .font(.caption.bold())
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.onAccent)
                 .frame(width: 22, height: 22)
                 .background(Circle().fill(Theme.gradient))
             VStack(alignment: .leading, spacing: 3) {

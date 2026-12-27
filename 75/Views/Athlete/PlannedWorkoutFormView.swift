@@ -34,7 +34,7 @@ struct PlannedWorkoutFormView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PanelForm {
                 Section {
                     TextField("Name (e.g. Long Ride, Track Session)", text: $name)
                         .focused($focused)
@@ -94,7 +94,8 @@ struct PlannedWorkoutFormView: View {
                         }
                     } footer: {
                         if existing.isImported {
-                            Text("This came from TrainingPeaks. Deleting it here removes it until the next sync puts it back — remove it in TrainingPeaks to make it stick.")
+                            let source = TrainingSession(existing).sourceName ?? "your training calendar"
+                            Text("This came from \(source). Deleting it here removes it until the next sync puts it back. Remove it in \(source) to make it stick.")
                         }
                     }
                 }

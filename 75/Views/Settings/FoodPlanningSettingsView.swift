@@ -18,7 +18,7 @@ struct FoodPlanningSettingsView: View {
     @State private var finder: StoreFinder?
 
     var body: some View {
-        Form {
+        PanelForm {
             Section {
                 ForEach(FoodPlanningContextBuilder.scheduledMeals(plan: plan)) { meal in
                     Stepper(value: Binding(get: { prefs.timesToCook(meal) }, set: { prefs.setTimesToCook($0, for: meal) }),

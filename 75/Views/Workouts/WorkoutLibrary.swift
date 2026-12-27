@@ -48,7 +48,7 @@ struct PresetRow: View {
                     Text(" · \(preset.defaultMinutes) min")
                     if !preset.exercises.isEmpty { Text(" · \(preset.exercises.count) exercises") }
                     if preset.outdoor { Text(" · outdoor") }
-                    if preset.isImported { Text(" · TrainingPeaks") }
+                    if preset.isImported { Text(" · from your plan") }
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -79,7 +79,7 @@ struct WorkoutLibraryView: View {
     private var dupes: Set<String> { WorkoutLibrary.duplicateNames(plan.presets) }
 
     var body: some View {
-        List {
+        PanelList {
             ForEach(results) { p in
                 // A direct destination, not `NavigationLink(value:)`.
                 //
@@ -158,12 +158,10 @@ struct WorkoutLibraryView: View {
         let entries = presets.flatMap { plan.scheduleEntries(named: $0.name) }
         // Read the calendar identifiers now — the entries are gone by the
         // time the async cleanup gets a turn.
-        let eventIDs = entries.compactMap(\.calendarEventID)
         plan.removeScheduleEntries(entries)
         presets.forEach { context.delete($0) }
         try? context.save()
         NotificationManager.rescheduleAll(plan: plan)
-        Task { await CalendarSync.removeEvents(ids: eventIDs) }
     }
 }
 
@@ -185,7 +183,7 @@ struct PresetPickerSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            PanelList {
                 ForEach(results) { p in
                     Button {
                         onPick(p)

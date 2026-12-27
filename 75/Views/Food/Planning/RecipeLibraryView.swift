@@ -29,7 +29,7 @@ struct RecipeLibraryView: View {
     }
 
     var body: some View {
-        List {
+        PanelList {
             Picker("Show", selection: $tab) { ForEach(Tab.allCases) { Text($0.rawValue).tag($0) } }
                 .pickerStyle(.segmented)
                 .listRowBackground(Color.clear)
@@ -151,6 +151,9 @@ struct RecipeLibraryView: View {
                 FoodImage(url: idea.imageURL, cornerRadius: 12).frame(height: 150)
             }
             Text(idea.title).font(.headline)
+            if (idea.ingredients ?? []).isEmpty {
+                Text("The post doesn't list ingredients, so saving it estimates them.").font(.caption).foregroundStyle(Theme.warn)
+            }
             if !idea.why.isEmpty { Text(idea.why).font(.subheadline).foregroundStyle(.secondary) }
             HStack(spacing: 10) {
                 if let c = idea.calories { Text("~\(c) cal") }
@@ -220,7 +223,7 @@ struct ImportRecipeSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PanelForm {
                 Section {
                     TextField("Paste a link, or the whole recipe", text: $input, axis: .vertical)
                         .lineLimit(6...14)
@@ -282,7 +285,7 @@ struct RecipeDetailView: View {
     }
 
     var body: some View {
-        Form {
+        PanelForm {
             if recipe.imageURL != nil {
                 Section { FoodImage(url: recipe.imageURL, cornerRadius: 0).frame(height: 230).listRowInsets(EdgeInsets()) }
             }
@@ -427,7 +430,7 @@ struct RecipeDetailView: View {
         }
         .sheet(isPresented: $askingWhy) {
             NavigationStack {
-                Form {
+                PanelForm {
                     Section {
                         ForEach(RecipeRating.reasonOptions, id: \.self) { reason in
                             Toggle(reason, isOn: Binding(get: { reasons.contains(reason) },
@@ -493,7 +496,7 @@ struct AddRecipeToMealSheet: View {
     @State private var error: String?
 
     var body: some View {
-        Form {
+        PanelForm {
             DatePicker("Day", selection: $date, in: Calendar.current.startOfDay(for: Date())..., displayedComponents: .date)
             Picker("Meal", selection: $meal) {
                 ForEach(FoodPlanningContextBuilder.scheduledMeals(plan: plan)) { Text($0.label).tag($0) }
@@ -553,7 +556,7 @@ struct CookedThisSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PanelForm {
                 Stepper("Made \(QuantityFormatter.servings(portions)) portions", value: $portions, in: 0.5...48, step: 0.5)
                 Stepper("Froze \(QuantityFormatter.servings(frozen))", value: $frozen, in: 0...max(0, portions), step: 0.5)
                 DatePicker("Finished", selection: $cookedAt, in: ...Date())
@@ -590,7 +593,7 @@ struct RecipeIngredientsEditor: View {
     @State private var active: Int = 30
 
     var body: some View {
-        Form {
+        PanelForm {
             Section {
                 Stepper("Makes \(QuantityFormatter.servings(yield)) portions", value: $yield, in: 1...48, step: 1)
                 Stepper("Hands-on: \(active) min", value: $active, in: 0...240, step: 5)

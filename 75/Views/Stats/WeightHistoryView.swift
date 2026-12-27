@@ -136,13 +136,13 @@ struct WeightHistoryView: View {
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 4)) {
                 AxisValueLabel().foregroundStyle(Theme.textDim)
-                AxisGridLine().foregroundStyle(.white.opacity(0.06))
+                AxisGridLine().foregroundStyle(Theme.hairline)
             }
         }
         .chartYAxis {
             AxisMarks {
                 AxisValueLabel().foregroundStyle(Theme.textDim)
-                AxisGridLine().foregroundStyle(.white.opacity(0.06))
+                AxisGridLine().foregroundStyle(Theme.hairline)
             }
         }
         .frame(height: 230)
@@ -158,7 +158,7 @@ struct WeightHistoryView: View {
                 HStack(alignment: .firstTextBaseline) {
                     if let w = e.weight {
                         Text(Self.lb(w))
-                            .font(.system(size: 34, weight: .bold, design: .rounded))
+                            .font(Theme.readout(34))
                         Text("lb").foregroundStyle(Theme.textDim)
                     } else {
                         Text("Photo day").font(.title2.bold())
@@ -237,7 +237,7 @@ struct WeightHistoryView: View {
     private func tile(_ value: String, _ label: String, sub: String? = nil, tint: Color) -> some View {
         VStack(spacing: 3) {
             Text(value)
-                .font(.system(.title3, design: .rounded).weight(.bold).monospacedDigit())
+                .font(.system(.title3).weight(.bold).monospacedDigit())
                 .foregroundStyle(tint)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)

@@ -18,7 +18,7 @@ enum LiveActivityManager {
         }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
 
-        let targets = CalorieEngine.targets(profile: profile, plan: plan)
+        let targets = CalorieEngine.targets(profile: profile, plan: plan, on: Date())
         let day = ensureDay(plan: plan, date: Date())
         let state = FitnessActivityAttributes.ContentState(
             caloriesLeft: targets.calories - day.totalCalories,
@@ -26,7 +26,7 @@ enum LiveActivityManager {
             proteinTarget: targets.proteinGrams,
             waterOz: day.waterOunces,
             waterGoal: targets.waterOunces,
-            streak: CalorieEngine.streakStats(plan: plan, targets: targets).current)
+            streak: CalorieEngine.streakStats(plan: plan, targets: TargetBook(profile: profile, plan: plan)).current)
         // Stale after the day rolls over so yesterday's numbers don't linger.
         let content = ActivityContent(state: state,
                                       staleDate: Calendar.current.startOfDay(

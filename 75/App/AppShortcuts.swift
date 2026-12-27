@@ -19,7 +19,7 @@ struct QuickLogWaterIntent: AppIntent {
         let step = max(1, plan.waterStepOunces)
         day.waterOunces += step
         try? context.save()
-        WidgetCenter.shared.reloadAllTimelines()
+        WidgetSnapshot.refreshTotals(from: day)
         return .result(dialog: "Added \(step) ounces — \(day.waterOunces) total today.")
     }
 }
@@ -41,7 +41,7 @@ struct LogMealIntent: AppIntent {
         }
         let breakdown: AIFoodEstimator.MealBreakdown
         do {
-            breakdown = try await AIFoodEstimator.mealBreakdown(description: mealDescription)
+            breakdown = try await MealEstimates.meal(mealDescription, history: []).meal
         } catch {
             return .result(dialog: "Couldn't estimate that meal — check your connection and try again.")
         }
@@ -57,13 +57,40 @@ struct LogMealIntent: AppIntent {
                                 facts: item.facts),
                         meal: meal)
         }
-        WidgetCenter.shared.reloadAllTimelines()
+        try? context.save()
+        WidgetSnapshot.refreshTotals(from: day)
         let cal = breakdown.items.reduce(0) { $0 + $1.calories }
         let protein = breakdown.items.reduce(0) { $0 + $1.proteinGrams }
         return .result(dialog: """
         Logged \(breakdown.items.count) item\(breakdown.items.count == 1 ? "" : "s") \
         to \(meal.label.lowercased()) — \(cal) calories, \(protein) grams of protein.
         """)
+    }
+}
+
+/// The next meal or workout on the day plan, said out loud.
+struct WhatsNextIntent: AppIntent {
+    static var title: LocalizedStringResource = "What's Next"
+    static var description = IntentDescription("Says the next meal or workout on your day plan.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let context = ModelContext(PersistenceController.shared.container)
+        guard let plan = try? context.fetch(FetchDescriptor<Plan>()).first,
+              let profile = try? context.fetch(FetchDescriptor<UserProfile>()).first else {
+            return .result(dialog: "Set up your plan in the app first.")
+        }
+        return .result(dialog: "\(Self.sentence(plan: plan, profile: profile))")
+    }
+
+    @MainActor
+    static func sentence(plan: Plan, profile: UserProfile, now: Date = Date()) -> String {
+        if let next = plan.stops(on: now, profile: profile, now: now).first {
+            return "\(next.title) at \(next.time). \(next.detail.replacingOccurrences(of: " · ", with: ", "))."
+        }
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: now) ?? now
+        guard let first = plan.stops(on: tomorrow, profile: profile, now: tomorrow).first else { return "Nothing left on today's plan." }
+        return "Nothing left today. Tomorrow starts with \(first.title) at \(first.time)."
     }
 }
 
@@ -92,6 +119,11 @@ struct SeventyFiveShortcuts: AppShortcutsProvider {
                               "Log food in \(.applicationName)"],
                     shortTitle: "Log Meal",
                     systemImageName: "fork.knife")
+        AppShortcut(intent: WhatsNextIntent(),
+                    phrases: ["What's next in \(.applicationName)",
+                              "What do I eat next in \(.applicationName)"],
+                    shortTitle: "What's Next",
+                    systemImageName: "arrow.forward.circle")
         AppShortcut(intent: OpenTodayIntent(),
                     phrases: ["Open today in \(.applicationName)"],
                     shortTitle: "Today",

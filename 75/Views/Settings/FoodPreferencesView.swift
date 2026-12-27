@@ -32,7 +32,7 @@ struct FoodPreferencesView: View {
     }
 
     var body: some View {
-        Form {
+        PanelForm {
             Section {
                 NavigationLink {
                     FoodPlanningSettingsView(plan: plan)

@@ -29,7 +29,7 @@ struct DayBreakdownView: View {
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text("\(abs(summary.left))")
-                    .font(.system(.title, design: .rounded).weight(.bold).monospacedDigit())
+                    .font(.system(.title).weight(.bold).monospacedDigit())
                     .foregroundStyle(over ? Theme.danger : Theme.accent)
                 Text(over ? "calories over" : "calories left")
                     .foregroundStyle(.secondary)

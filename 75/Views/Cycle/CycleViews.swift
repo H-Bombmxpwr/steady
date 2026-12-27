@@ -57,7 +57,7 @@ struct CycleCard: View {
                         Image(systemName: status.phase.icon)
                             .foregroundStyle(Theme.photoTint)
                         Text(status.phase.label)
-                            .font(.system(.title3, design: .rounded).bold())
+                            .font(.system(.title3).bold())
                         Spacer()
                         VStack(alignment: .trailing, spacing: 1) {
                             Text("Day \(status.dayOfCycle)")
@@ -148,7 +148,7 @@ struct CycleLogView: View {
     }
 
     private var form: some View {
-        Form {
+        PanelForm {
             if let status {
                 Section {
                     HStack(spacing: 12) {
@@ -287,7 +287,7 @@ struct CycleEntrySheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PanelForm {
                 Section {
                     DatePicker("First day", selection: $startDate,
                                in: ...Date(), displayedComponents: .date)

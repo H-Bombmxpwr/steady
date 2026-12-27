@@ -13,7 +13,7 @@ Where everything you log lives, exactly what leaves your phone and when, how you
 - **Everything you log stays on your iPhone.** There is no Steady account and no Steady server — nothing to sign in to, nothing to breach.
 - **No analytics, no advertising, no tracking.** No analytics or ad SDKs, and no crash reporter phoning home.
 - **A few features talk to outside services, only when you use them** — every one is listed below, with exactly what it sends.
-- **Your weight, progress photos, Health data, and cycle log never leave your phone.**
+- **Your progress photos and cycle log never leave your phone.** Neither do your weight and Health data, unless you connect Intervals.icu and turn on sending them.
 
 ## Where it lives
 
@@ -28,20 +28,26 @@ It's included in your **normal iPhone backup** (iCloud or Finder) if you have th
 | AI food logging | The meal text, food photo, or recipe link you send; for reviews and coaching, food names and totals for the days reviewed; bare blood-work numbers if you've enabled them | Google (Gemini) | Only when you tap an AI feature |
 | Meal ideas near you | A neighbourhood name such as "Ballard, Seattle" — never coordinates | Google (Gemini) | Only when you ask for ideas nearby |
 | Barcode scan | The barcode number | Open Food Facts | When you scan |
-| Food search | The words you search for | Open Food Facts | When you search the food database |
+| Food search | The words you search for | Open Food Facts, USDA | When you search the food database |
+| Describe Your Meal, when Gemini is busy | The names of the foods in it | Open Food Facts, USDA | When you build an estimate |
 | Exercise photos | A request for that exercise's photo, like any web image | GitHub (free-exercise-db) | The first time you open an exercise; cached after |
-| TrainingPeaks | A request to your private calendar link — nothing you log is uploaded | TrainingPeaks | When you sync, at most hourly |
+| Recipe ideas | A request for the recipe's page or picture, like any web visit | The recipe's own site | When you browse, refresh, or pick an idea |
+| Training calendars | A request to your private calendar link — nothing you log is uploaded | The app that issued the link | When you sync, at most hourly |
+| Intervals.icu | Requests for your own plan, activities, and recovery; only if you turn them on, the next week of workouts you planned, and each day's calories, carbs, protein, fat, water, and weight | Intervals.icu | Only if you connect it: at most hourly, on refresh, and after you change your plan |
 | Weather | A coarse (kilometre-level) location | Apple WeatherKit | Athlete mode, if weather-aware fueling is on |
+| Workout maps | The map area being shown, like any map — not the route itself | Apple Maps | When you open a recorded workout that has a route |
 | Friends | Your Friends profile and messages — [details below](#friends-and-icloud) | Your iCloud (Apple CloudKit) | Only if you turn Friends on |
 | Exports | Whatever you export | Wherever you send it | Only when you export |
 
-**AI requests** go straight from your phone to Google. Steady's AI works out of the box with a built-in key; if you add your own free key in **Settings → AI & Estimates**, requests go under your own Google account instead. Either way nothing passes through a Steady server, and Google's handling is governed by the [Google APIs Terms](https://developers.google.com/terms) and [Privacy Policy](https://policies.google.com/privacy). More in [AI features](ai-features.md).
+**AI requests** go straight from your phone to Google. Steady's AI works out of the box with a built-in key; if you add your own free key in **Settings → Food → AI & Estimates**, requests go under your own Google account instead. Either way nothing passes through a Steady server, and Google's handling is governed by the [Google APIs Terms](https://developers.google.com/terms) and [Privacy Policy](https://policies.google.com/privacy). More in [AI features](ai-features.md).
 
-**Never sent anywhere, by any feature:** your weight or weight history, progress photos, Apple Health data (steps, sleep, workouts), your precise location, your cycle log, or any identifier tied to you.
+**Never sent anywhere, by any feature:** progress photos, your sleep, steps, and recorded workouts from Apple Health, your precise location, or your cycle log. **Your weight** goes only to Intervals.icu, and only if you turn on *Send food, water and weight*; that includes weigh-ins that came from Apple Health.
+
+**What Intervals.icu sends back** (fitness, activities, sleep, and recovery) is kept on your phone, isn't used in AI requests, and is removed when you disconnect, apart from workouts and weigh-ins already in your log.
 
 ## Apple Health
 
-With your permission, Steady **reads** steps, sleep, weigh-ins, and workouts with their calories, distance, and heart rate (including from Apple Watch and Garmin), and **writes** the weight, water, nutrition, and workouts you log. All of it happens on your phone. Health data is never sent to Steady, never used for advertising, and never shared — not even with friends. Revoke access any time in the Health app under **Sources**.
+With your permission, Steady **reads** steps, sleep, resting heart rate, heart rate variability, weigh-ins, and workouts with their calories, distance, heart rate, and route maps (including from Apple Watch and Garmin), and during setup your height, birth date, and sex, and **writes** the weight, water, nutrition, and workouts you log. All of it happens on your phone. Health data is never sent to Steady, never used for advertising, and never shared with friends. The one way any of it leaves is a weigh-in going to your own Intervals.icu account, if you turn that on. Revoke access any time in the Health app under **Sources**.
 
 ## Friends and iCloud
 
@@ -60,7 +66,7 @@ Friends is off until you turn it on. When it's on:
 
 **Never shared with friends:** calories, food, amounts, body weight, measurements, photos, Health data, or your cycle log.
 
-**To stop sharing:** *Remove friend* ends sharing both ways with one person. **Friends → settings → Turn off Friends** deletes your profile from iCloud and ends all sharing at once. Do this *before* deleting the app — deleting Steady doesn't reach into iCloud, so a profile you leave on stays there until you turn Friends off (or delete Steady's data under **Settings → [your name] → iCloud → Manage Account Storage**).
+**To stop sharing:** *Remove friend* ends sharing both ways with one person. **Settings → Friends → Turn off Friends** deletes your profile from iCloud and ends all sharing at once. Do this *before* deleting the app — deleting Steady doesn't reach into iCloud, so a profile you leave on stays there until you turn Friends off (or delete Steady's data under **Settings → [your name] → iCloud → Manage Account Storage**).
 
 ## Progress photos
 
@@ -78,13 +84,13 @@ Held to a stricter standard than everything else: stored **only on your phone**,
 
 ## Backup and export
 
-**Settings → Backup / Export** gives you a **single file with everything, photos included**. iOS hands you the share sheet and you choose where it goes. Once it leaves the app it's governed by wherever you sent it — treat it like what it is, a complete copy of your health log. AirDrop to your own Mac is a good habit; email is a worse one.
+**Settings → Privacy & Data** gives you a **single file with everything, photos included**. iOS hands you the share sheet and you choose where it goes. Once it leaves the app it's governed by wherever you sent it — treat it like what it is, a complete copy of your health log. AirDrop to your own Mac is a good habit; email is a worse one.
 
 Your data survives app updates, because it lives in the app's container rather than the app itself.
 
 ## Erasing everything
 
-- **Erase from Settings** wipes your log and leaves the app installed.
+- **Erase from Settings** wipes your log and leaves the app installed. If Intervals.icu is connected, it also takes back the workouts Steady sent and signs out.
 - **Delete the app** removes the container and everything in it.
 
 Either way it's gone from your phone, and there's no server copy for anyone to recover. If you use Friends, turn it off first so your iCloud profile goes too — see [above](#friends-and-icloud).

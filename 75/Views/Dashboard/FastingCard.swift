@@ -7,14 +7,18 @@ struct FastingCard: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
+            let status = Fasting.status(plan: plan, now: context.date)
+            let fasted = status?.fastedHours(at: context.date) ?? 0
+            Folding(done: fasted >= Double(max(1, Fasting.targetHours)), title: "Fasting", line: hm(fasted), tint: Theme.sleepTint) {
             Card(title: "Fasting", icon: "timer", tint: Theme.sleepTint) {
-                if let status = Fasting.status(plan: plan, now: context.date) {
+                if let status {
                     content(status: status, now: context.date)
                 } else {
                     Text("Log a meal and the fasting clock starts from your last food of the day.")
                         .font(.footnote)
                         .foregroundStyle(Theme.textDim)
                 }
+            }
             }
         }
     }
@@ -27,7 +31,7 @@ struct FastingCard: View {
 
         HStack(alignment: .firstTextBaseline) {
             Text(hm(fasted))
-                .font(.system(size: 30, weight: .bold, design: .rounded))
+                .font(Theme.readout(30))
             Text("fasted")
                 .foregroundStyle(Theme.textDim)
             Spacer()

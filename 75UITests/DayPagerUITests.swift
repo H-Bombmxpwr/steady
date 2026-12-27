@@ -25,7 +25,7 @@ final class DayPagerUITests: XCTestCase {
         return app
     }
 
-    /// Calendar → Open Day lands on today's page.
+    /// Calendar → Open Day → Log lands on today's page.
     private func openToday(_ app: XCUIApplication) {
         let tab = app.tabBars.buttons["Calendar"]
         XCTAssertTrue(tab.waitForExistence(timeout: 15))
@@ -33,6 +33,8 @@ final class DayPagerUITests: XCTestCase {
         let open = app.buttons["Open Day"]
         XCTAssertTrue(open.waitForExistence(timeout: 10))
         open.tap()
+        XCTAssertTrue(app.tabBars.buttons["Day Plan"].isSelected, "a day opens on the Day Plan")
+        app.buttons["dayplan.log"].tap()
         XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 10),
                       "the day screen should open on Today")
     }
@@ -62,7 +64,7 @@ final class DayPagerUITests: XCTestCase {
         XCTAssertTrue(go.waitForExistence(timeout: 5))
         // Pick the 1st of the month (or the 2nd when today is the 1st).
         let day = Calendar.current.component(.day, from: Date()) == 1 ? "2" : "1"
-        let cell = app.datePickers.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", " \(day),")).firstMatch
+        let cell = app.datePickers.buttons.matching(NSPredicate(format: "label ENDSWITH %@ OR label CONTAINS %@", " \(day)", " \(day),")).firstMatch
         if cell.waitForExistence(timeout: 3) { cell.tap() }
         go.tap()
 

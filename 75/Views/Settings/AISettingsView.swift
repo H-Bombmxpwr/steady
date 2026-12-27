@@ -16,7 +16,7 @@ struct AISettingsView: View {
     @State private var check: AIFoodEstimator.KeyCheck?
 
     var body: some View {
-        Form {
+        PanelForm {
             // --- What it powers / what leaves the device
             Section {
                 Text("""
@@ -31,7 +31,7 @@ struct AISettingsView: View {
                 • Feeling Restaurants? — healthy orders at real places near you
                 • Summarize My Day — the end-of-day review and swaps
 
-                Only food descriptions, food photos, and — if you tap Restaurants — the name of the neighbourhood you're in are sent to Google. Progress photos, weight, and everything else never leave the device. Estimates are good, not perfect — every number stays editable after logging, and a green “Looked up” badge marks numbers checked against real published data (vs an orange “Best guess”).
+                Only food descriptions, food photos, and — if you tap Restaurants — the name of the neighbourhood you're in are sent to Google. When Gemini is busy, a described meal is matched against your own foods, USDA and Open Food Facts instead; only the food names are sent. Progress photos, weight, and everything else never leave the device. Estimates are good, not perfect — every number stays editable after logging, and a green “Looked up” badge marks numbers checked against real published data (vs an orange “Best guess”).
                 """)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -162,7 +162,7 @@ struct GeminiKeyGuideView: View {
     private let studioURL = URL(string: "https://aistudio.google.com/apikey")!
 
     var body: some View {
-        Form {
+        PanelForm {
             Section {
                 Text("The app already includes a shared key, so nothing is required. Add your own free key to use your own private quota — it's free, and no credit card is needed.")
                     .font(.footnote)
@@ -231,7 +231,7 @@ struct GeminiKeyGuideView: View {
         HStack(alignment: .top, spacing: 12) {
             Text("\(n)")
                 .font(.subheadline.bold())
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.onAccent)
                 .frame(width: 26, height: 26)
                 .background(Circle().fill(Theme.gradient))
             VStack(alignment: .leading, spacing: 2) {
@@ -249,7 +249,7 @@ private struct PromptDetailView: View {
     let info: AIFoodEstimator.PromptInfo
 
     var body: some View {
-        Form {
+        PanelForm {
             Section {
                 labeled("When", info.whenUsed)
                 labeled("Sends", info.sends)

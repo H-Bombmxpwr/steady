@@ -33,10 +33,16 @@ Leftovers are best eaten within 3–4 days or frozen (USDA guidance). Steady's r
 
 **Log meal** confirms the portion, meal and time, then adds ordinary, editable food to your day — exactly once, even if you tap twice — and takes the portion out of your leftovers. **Undo log** puts both back. **Someone else ate this** removes it from your leftovers without adding anything to your nutrition.
 
+If you log different food at a planned meal, Day Plan asks once whether it was **Instead** of the plan, whether you **Had both**, or **Not yet**. Until you say, the planned dish and its leftovers stay as they are.
+
+## Everything leads here
+
+Day Plan is the one place a day is laid out. Days on the calendar, workouts, and the dashboard's Today and Up Next cards all open it, and reminders, widgets, and the iPhone calendar follow it. A line marks the current time, and the page opens there. What's behind you fades. To move a meal or workout, hold it and drag; the time changes for that day only, and **Back to the normal day** undoes it. The pencil at the top opens that day's log for water, weight, and photos.
+
 ## Groceries
 
 One list covers everything still to be made or bought, minus what you have (tap an item to enter a partial amount) and what you've already bought. Purchases are kept, so if your plan changes after shopping you'll see what you already have rather than losing track. Add your stores in **Settings → Food Preferences** to group the list by store, note aisles, and get optional price estimates — always labelled as estimates, and shown as incomplete when some items have no price. Add the **Grocery List** widget, or turn on **Show list on Lock Screen** while you shop.
 
 ## Recipes
 
-**Food → Saved meals & recipes** holds your quick-log meals and full recipes in one place. **Discover** has real recipes people are making, with links to their sources; **+** adds one from a link or pasted text. Rate what you cook and future plans lean toward what you liked.
+**Food → Saved meals & recipes** holds your quick-log meals and full recipes in one place. **Discover** has real recipes people are making, with links to their sources. Saving one reads the ingredients from its own page; when a post doesn't list any, Steady says so and estimates them. If you've set an allergy or diet, plans only draw on ideas whose full ingredients are known; **+** adds one from a link or pasted text. Rate what you cook and future plans lean toward what you liked.

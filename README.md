@@ -23,7 +23,7 @@ Setup begins by asking why you are here, and the answer shapes everything that f
 
 **Weight loss** leads with your weight trend and the day's adaptive calorie budget, built around a high-protein target and a pace you choose.
 
-**Athlete** leads with today's session and the fuel around it. It imports your plan from TrainingPeaks, periodizes carbohydrates to each day's training load, and sets hydration from your own measured sweat rate, adjusted for the local heat index.
+**Athlete** leads with today's session and the fuel around it. It imports your training plan, from any app with a calendar link, periodizes carbohydrates to each day's training load, and sets hydration from your own measured sweat rate, adjusted for the local heat index.
 
 **General health** drops the number to chase entirely. The day is scored on what you ate and how much you moved, with fiber, sodium, added sugar, and blood work alongside.
 

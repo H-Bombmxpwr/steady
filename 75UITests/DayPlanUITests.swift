@@ -1,12 +1,6 @@
 import XCTest
 
-/// The Day Plan has to be reachable both ways: as its own tab, and pushed
-/// from the Today screen.
-///
-/// The pushed route is the one worth a test. A screen that supplies its own
-/// `NavigationStack` cannot be pushed onto one — SwiftUI navigates to a blank
-/// screen rather than failing — so the bug is invisible to the compiler, to
-/// unit tests, and to anyone not looking at the actual device.
+/// The Day Plan is where every day, meal and workout link in the app lands.
 final class DayPlanUITests: XCTestCase {
 
     override func setUpWithError() throws {
@@ -129,11 +123,10 @@ final class DayPlanUITests: XCTestCase {
                        "Settings belongs on the dashboard, not on every tab")
     }
 
-    /// The regression this file exists for.
-    func testPlanTheWholeDayPushesSomewhereReal() {
+    func testPlanTheWholeDayGoesToTheDayPlan() {
         let app = launch()
 
-        let openToday = app.buttons["Open Today"].firstMatch
+        let openToday = app.buttons["dashboard.today"].firstMatch
         XCTAssertTrue(openToday.waitForExistence(timeout: 15))
         openToday.tap()
 
@@ -145,16 +138,11 @@ final class DayPlanUITests: XCTestCase {
                       "\"Plan the Whole Day\" should be in the Food section of Today")
         link.tap()
 
-        // The Day Plan's own control. If the push landed on a dead end —
-        // which is exactly what a nested NavigationStack produces — nothing
-        // below exists and the screen is blank.
-        XCTAssertTrue(app.buttons["dayplan.adjust"].waitForExistence(timeout: 10),
-                      "Plan the Whole Day went nowhere — the destination is empty")
-
-        // And it must still be a pushed screen, not a new root: the way back
-        // to Today has to be there.
-        XCTAssertTrue(app.navigationBars.buttons.element(boundBy: 0).exists,
-                      "no back button — the push replaced the stack instead of adding to it")
+        XCTAssertTrue(app.buttons["dayplan.adjust"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.tabBars.buttons["Day Plan"].isSelected)
+        // And back the other way.
+        app.buttons["dayplan.log"].tap()
+        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 10))
     }
 
     /// Tapping a session offers a menu: check it off, or open it as a workout
@@ -177,10 +165,10 @@ final class DayPlanUITests: XCTestCase {
             for _ in 0..<6 where !row.isHittable { scroll(app) }
             sleep(1)
             row.tap()
-            XCTAssertTrue(app.buttons["Open workout"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["Open workout"].firstMatch.waitForExistence(timeout: 5))
             // The seed already logged a ride, which answers the threshold one.
-            XCTAssertEqual(app.buttons["Check it off"].exists, name == "Core & Mobility")
-            app.buttons["Open workout"].tap()
+            XCTAssertEqual(app.buttons["Check it off"].firstMatch.exists, name == "Core & Mobility")
+            app.buttons["Open workout"].firstMatch.tap()
             XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 10))
             XCTAssertTrue(app.tabBars.buttons["Workouts"].isSelected)
         }
@@ -193,11 +181,11 @@ final class DayPlanUITests: XCTestCase {
             format: "identifier == 'session.menu' AND label CONTAINS 'Core'")).firstMatch
         for _ in 0..<6 where !row.isHittable { scroll(app) }
         row.tap()
-        app.buttons["Check it off"].tap()
+        app.buttons["Check it off"].firstMatch.tap()
         sleep(1)
         for _ in 0..<6 where !row.isHittable { scroll(app) }
         row.tap()
-        XCTAssertTrue(app.buttons["Undo check-off"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Undo check-off"].firstMatch.waitForExistence(timeout: 5))
     }
 
     /// Pulling down on the Day Plan and the dashboard refreshes everything

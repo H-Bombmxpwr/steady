@@ -140,13 +140,13 @@ struct MonthlyWrapView: View {
             HStack(spacing: 10) {
                 Image(systemName: "chart.line.downtrend.xyaxis")
                     .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.onAccent)
                     .frame(width: 38, height: 38)
                     .background(RoundedRectangle(cornerRadius: 11, style: .continuous)
                         .fill(.white.opacity(0.22)))
                 VStack(alignment: .leading, spacing: 0) {
                     Text(spanText)
-                        .font(.system(.title3, design: .rounded).bold())
+                        .font(.system(.title3).bold())
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                     Text(title)
@@ -163,7 +163,7 @@ struct MonthlyWrapView: View {
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(String(format: "%+.1f", s.trendDelta))
-                        .font(.system(size: 48, weight: .heavy, design: .rounded))
+                        .font(Theme.readout(48))
                     Text("lb \(phrase)")
                         .font(.headline)
                         .opacity(0.85)
@@ -192,20 +192,19 @@ struct MonthlyWrapView: View {
                 .font(.caption2.bold())
                 .opacity(0.7)
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(Theme.onAccent)
         .padding(22)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .fill(Theme.gradient)
         )
-        .shadow(color: Theme.accent.opacity(0.35), radius: 14, y: 5)
     }
 
     private func stat(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(value)
-                .font(.system(.title3, design: .rounded).bold())
+                .font(.system(.title3).bold())
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             Text(label)
@@ -264,7 +263,9 @@ private struct MonthSummary {
         let logged = days.filter { $0.totalCalories > 0 }
         avgCalories = logged.isEmpty ? 0
             : logged.reduce(0) { $0 + $1.totalCalories } / logged.count
-        budget = CalorieEngine.targets(profile: profile, plan: plan).calories
+        let book = TargetBook(profile: profile, plan: plan)
+        budget = logged.isEmpty ? book.targets(on: Date()).calories
+            : logged.reduce(0) { $0 + book.targets(on: $1.date).calories } / logged.count
 
         let counts = Dictionary(grouping: days.flatMap(\.foods), by: \.name)
             .mapValues(\.count)

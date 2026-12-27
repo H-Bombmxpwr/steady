@@ -4,6 +4,7 @@ import PhotosUI
 
 /// One day's page. `DayDetailView` pages through these.
 struct DayPage: View {
+    @Environment(\.openDay) private var openDay
     @Environment(\.modelContext) private var context
     @EnvironmentObject private var appLock: AppLockManager
     var plan: Plan
@@ -16,6 +17,7 @@ struct DayPage: View {
     @State private var selectedFoods: Set<PersistentIdentifier> = []
     @State private var confirmDelete = false
     @State private var transfer: FoodTransferKind?
+    @State private var recorded: WorkoutLog?
     @State private var toast: String?
     @State private var toastTask: Task<Void, Never>?
 
@@ -113,7 +115,7 @@ struct DayPage: View {
     }
 
     var body: some View {
-        Form {
+        PanelForm {
             // ===== Live status vs today's targets
             Section {
                 if plan.tracks(.calories) {
@@ -226,13 +228,19 @@ struct DayPage: View {
                         }
                         Spacer()
                     }
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.onAccent)
                     .padding(.vertical, 10)
                 }
                 .listRowBackground(
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .fill(Theme.gradient)
                 )
+            } header: {
+                SectionHeader(icon: "fork.knife", title: "Food", tint: Theme.foodTint)
+            }
+            .listSectionSpacing(10)
+
+            Section {
                 // One row per meal — tap in to see and manage what you ate,
                 // ⊕ to add to it, the calories to see its macros; Select
                 // (toolbar) to move, copy or delete foods. The aims are built once for
@@ -254,9 +262,7 @@ struct DayPage: View {
                 Button { showMealIdeas = true } label: {
                     Label("What Should I Eat?", systemImage: "wand.and.stars")
                 }
-                NavigationLink {
-                    DayPlanView(plan: plan, profile: profile, date: date, isRoot: false)
-                } label: {
+                Button { openDay(DayRequest(date: date)) } label: {
                     Label("Plan the Whole Day", systemImage: "list.bullet.clipboard")
                 }
                 if !day.foods.isEmpty {
@@ -267,27 +273,27 @@ struct DayPage: View {
                 HStack {
                     Text("Quick add")
                     Spacer()
-                    TextField("cal", value: Binding<Int?>(
+                    TextField("0", value: Binding<Int?>(
                         get: { day.caloriesEaten == 0 ? nil : day.caloriesEaten },
                         set: { day.caloriesEaten = $0 ?? 0 }
                     ), format: .number)
                         .keyboardType(.numberPad)
                         .multilineTextAlignment(.trailing)
-                        .frame(width: 70)
+                        .frame(width: 60)
+                        .accessibilityLabel("Quick add calories")
                         .focused($fieldFocused)
-                    Text("cal +").foregroundStyle(.secondary)
-                    TextField("g", value: Binding<Int?>(
+                    Text("cal").foregroundStyle(.secondary)
+                    TextField("0", value: Binding<Int?>(
                         get: { day.proteinGrams == 0 ? nil : day.proteinGrams },
                         set: { day.proteinGrams = $0 ?? 0 }
                     ), format: .number)
                         .keyboardType(.numberPad)
                         .multilineTextAlignment(.trailing)
-                        .frame(width: 50)
+                        .frame(width: 44)
+                        .accessibilityLabel("Quick add protein grams")
                         .focused($fieldFocused)
                     Text("g protein").foregroundStyle(.secondary)
                 }
-            } header: {
-                SectionHeader(icon: "fork.knife", title: "Food", tint: Theme.foodTint)
             }
 
             if !plannedFood.isEmpty {
@@ -310,60 +316,51 @@ struct DayPage: View {
                 }
             }
 
-            // ===== Hydration
+            // ===== Water, weight, drinks: the numbers that take a second
             Section {
-                let step = max(1, plan.waterStepOunces)
-                Stepper(value: $day.waterOunces, in: 0...10000, step: step) {
-                    HStack {
-                        Text("Water")
-                        Spacer()
-                        Text("\(day.waterOunces) oz (+\(step) oz)")
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                // The stepper writes straight through the binding, so there's
-                // no mutation function to hang the widget refresh off of.
-                .onChange(of: day.waterOunces) {
-                    try? context.save()
-                    WidgetSnapshot.refreshTotals(from: day)
-                }
-            } header: {
-                SectionHeader(icon: "drop.fill", title: "Hydration", tint: Theme.waterTint)
-            }
-
-            // ===== Weight
-            Section {
-                // Text-backed on purpose: the value+format TextField mangles
-                // live decimal typing ("224.9" became 2249). This keeps every
-                // keystroke sane: digits, one decimal point, max 999.9.
-                TextField("Weight (lb)", text: $weightText)
-                    .keyboardType(.decimalPad)
-                    .focused($fieldFocused)
-                    .onChange(of: weightText) { newValue in
-                        let cleaned = Self.sanitizeWeight(newValue)
-                        if cleaned != newValue {
-                            weightText = cleaned
-                            return
+                waterRow
+                HStack(spacing: 10) {
+                    SectionIcon(systemImage: "scalemass.fill", tint: Theme.weightTint)
+                    Text("Weight")
+                    Spacer()
+                    // Text-backed on purpose: the value+format TextField mangles
+                    // live decimal typing ("224.9" became 2249). This keeps every
+                    // keystroke sane: digits, one decimal point, max 999.9.
+                    TextField(lastWeight ?? "0", text: $weightText)
+                        .keyboardType(.decimalPad)
+                        .multilineTextAlignment(.trailing)
+                        .font(Theme.readout(20))
+                        .frame(width: 90)
+                        .accessibilityLabel("Weight in pounds")
+                        .focused($fieldFocused)
+                        .onChange(of: weightText) { _, newValue in
+                            let cleaned = Self.sanitizeWeight(newValue)
+                            if cleaned != newValue {
+                                weightText = cleaned
+                                return
+                            }
+                            day.weight = Double(cleaned)
                         }
-                        day.weight = Double(cleaned)
-                    }
-            } header: {
-                SectionHeader(icon: "scalemass.fill", title: "Weight", tint: Theme.weightTint)
-            }
-
-            // ===== Alcohol
-            Section {
-                Stepper(value: $day.standardDrinks, in: 0...30, step: 0.5) {
-                    HStack {
-                        Text("Standard drinks")
-                        Spacer()
-                        Text(day.standardDrinks.formatted()).foregroundStyle(.secondary)
+                    Text("lb").foregroundStyle(.secondary)
+                }
+                HStack(spacing: 10) {
+                    SectionIcon(systemImage: "wineglass.fill", tint: Theme.alcoholTint)
+                    Stepper(value: $day.standardDrinks, in: 0...30, step: 0.5) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            HStack {
+                                Text("Drinks")
+                                Spacer()
+                                Text(day.standardDrinks.formatted()).font(Theme.readout(20))
+                            }
+                            if day.standardDrinks > 0 {
+                                Text("One is 12 oz beer, 5 oz wine or 1.5 oz spirits, about 98 cal")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
                     }
                 }
             } header: {
-                SectionHeader(icon: "wineglass.fill", title: "Alcohol", tint: Theme.alcoholTint)
-            } footer: {
-                Text("1 standard drink = 12 oz beer, 5 oz wine, or 1.5 oz spirits (~98 cal, counted toward your budget).")
+                SectionHeader(icon: "gauge.with.dots.needle.33percent", title: "Quick Log", tint: Theme.waterTint)
             }
 
             // ===== Supplements (only those due today)
@@ -406,24 +403,29 @@ struct DayPage: View {
                     Text("Rest day — nothing scheduled.").foregroundStyle(.secondary)
                 }
                 ForEach(day.workouts) { w in
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text(w.name)
-                            Text(w.summary)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                    Button { if w.recorded != nil { recorded = w } } label: {
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(w.name).foregroundStyle(.primary)
+                                Text(w.summary)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if w.outdoor { Image(systemName: "sun.max.fill").foregroundStyle(.secondary) }
+                            if w.recorded != nil { RouteThumbnail(log: w, date: date) }
+                            if w.recorded != nil { Image(systemName: "chevron.right").font(.caption2).foregroundStyle(Theme.textDim) }
                         }
-                        Spacer()
-                        if w.outdoor { Image(systemName: "sun.max.fill").foregroundStyle(.secondary) }
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(w.recorded == nil ? "" : "Shows the map and heart rate")
                 }
                 .onDelete { idx in
                     // Off the day's own array too, or the row (and its
                     // calories) stays until the next relaunch.
                     let doomed = idx.map { day.workouts[$0] }
-                    let ids = Set(doomed.map(\.persistentModelID))
-                    day.workouts.removeAll { ids.contains($0.persistentModelID) }
-                    doomed.forEach { context.delete($0) }
+                    doomed.forEach { plan.removeWorkout($0, from: day) }
                     try? context.save()
                     WidgetSnapshot.refreshTotals(from: day)
                 }
@@ -436,7 +438,7 @@ struct DayPage: View {
 
             // ===== Fueling — nutrition guidance for this day's scheduled
             // sessions, any day on the calendar (not just today).
-            if !plan.sessions(on: date).isEmpty {
+            if plan.showsFueling(profile), !plan.sessions(on: date).isEmpty {
                 DayFuelSection(plan: plan, date: date)
             }
 
@@ -495,7 +497,9 @@ struct DayPage: View {
                 SectionHeader(icon: "camera.fill", title: "Progress Photos", tint: Theme.photoTint)
             }
         }
-        .themedForm()
+        // The pager behind draws the sky once for every day.
+        .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
             if isSelecting {
                 VStack(spacing: 6) {
@@ -522,6 +526,7 @@ struct DayPage: View {
                 .background(.bar)
             }
         }
+        .sheet(item: $recorded) { WorkoutRecordingView(log: $0, date: date).themedRoot() }
         .sheet(item: $transfer) { kind in
             FoodTransferSheet(kind: kind, count: selectedFoods.count,
                               from: date,
@@ -542,7 +547,7 @@ struct DayPage: View {
                 Label(toast, systemImage: "checkmark.circle.fill")
                     .font(.subheadline.bold())
                     .lineLimit(2)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.onAccent)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
                     .background(Capsule().fill(Theme.accent))
@@ -586,10 +591,57 @@ struct DayPage: View {
         .sheet(isPresented: $showCamera) { CameraCaptureView { saveImage($0) } }
         .onDisappear {
             try? context.save()
+            WidgetSnapshot.refreshTotals(from: day)   // weight and quick add
             let day = self.day
             Task { await HealthKitService.shared.syncDay(day) }
         }
         .scrollDismissesKeyboard(.interactively)
+    }
+
+    // MARK: Quick log
+
+    private var waterRow: some View {
+        let step = max(1, plan.waterStepOunces)
+        return VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                SectionIcon(systemImage: "drop.fill", tint: Theme.waterTint)
+                Text("Water")
+                Spacer()
+                Text("\(day.waterOunces)").font(Theme.readout(20)).contentTransition(.numericText())
+                Text("/ \(targets.waterOunces) oz").foregroundStyle(.secondary)
+            }
+            GradientBar(value: Double(day.waterOunces) / Double(max(1, targets.waterOunces)), tint: Theme.waterTint)
+            HStack(spacing: 8) {
+                waterButton(-step).disabled(day.waterOunces == 0)
+                ForEach(Array(Set([step, step * 2, 16])).sorted(), id: \.self) { waterButton($0) }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func waterButton(_ ounces: Int) -> some View {
+        Button {
+            withAnimation(.snappy) { day.waterOunces = max(0, day.waterOunces + ounces) }
+            Haptics.soft()
+            try? context.save()
+            WidgetSnapshot.refreshTotals(from: day)
+        } label: {
+            Text(ounces > 0 ? "+\(ounces)" : "−\(-ounces)")
+                .font(.subheadline.weight(.semibold).monospacedDigit())
+                .foregroundStyle(ounces > 0 ? Theme.waterTint : Theme.textDim)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 9)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(ounces > 0 ? Theme.waterTint.opacity(0.14) : Theme.surface2))
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(ounces > 0 ? "Add \(ounces) ounces of water" : "Take back \(-ounces) ounces")
+    }
+
+    /// The last weigh-in before this day, as a hint in the empty field.
+    private var lastWeight: String? {
+        plan.days.filter { $0.weight != nil && $0.date < date }.max { $0.date < $1.date }?.weight
+            .map { $0.formatted(.number.precision(.fractionLength(0...1)).grouping(.never)) }
     }
 
     // MARK: Select mode
@@ -729,7 +781,7 @@ struct DayPage: View {
                             .font(.caption2.bold())
                             .rotationEffect(.degrees(expanded ? 180 : 0))
                     }
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondary)
                     .padding(.vertical, 6)
                     .padding(.leading, 6)
                     .contentShape(Rectangle())
@@ -822,11 +874,10 @@ struct DayPage: View {
     }
 
     func saveImage(_ image: UIImage) {
-        let filename = "photo_\(Int(Date().timeIntervalSince1970)).jpg"
+        let filename = "photo_\(Int(Date().timeIntervalSince1970))_\(UUID().uuidString.prefix(8)).jpg"
         let url = photosDir().appendingPathComponent(filename)
-        if let data = image.jpegData(compressionQuality: 0.9) {
-            try? data.write(to: url)
-        }
+        // No file, no entry: a photo that didn't save must not count as taken.
+        guard let data = image.jpegData(compressionQuality: 0.9), (try? data.write(to: url)) != nil else { return }
         let entry = PhotoEntry(filename: filename)
         day.photos.append(entry)
     }

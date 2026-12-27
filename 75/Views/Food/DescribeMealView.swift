@@ -50,7 +50,7 @@ struct DescribeMealView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PanelForm {
                 if let photo {
                     Section {
                         HStack {
@@ -292,7 +292,7 @@ struct MealItemEditSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PanelForm {
                 Section {
                     TextField("Name", text: $item.name)
                     if let a = item.assumed, !a.isEmpty {

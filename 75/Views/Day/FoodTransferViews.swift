@@ -38,7 +38,7 @@ struct FoodTransferSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PanelForm {
                 Section("Meal") {
                     ForEach(Meal.allCases) { m in
                         Button { meal = m } label: {

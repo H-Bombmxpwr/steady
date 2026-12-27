@@ -16,28 +16,15 @@ final class TabBarUITests: XCTestCase {
     }
 
     /// The dashboard's last row must clear the tab bar: after scrolling to
-    /// the end, Open Today has to be hittable AND actually receive its tap.
+    /// the end, Arrange cards has to be hittable AND actually receive its tap.
     func testDashboardBottomClearsBar() throws {
         let app = launch()
-        app.swipeUp(velocity: .fast)
-        app.swipeUp(velocity: .fast)
-
-        let openToday = app.buttons["Open Today"]
-        XCTAssertTrue(openToday.waitForExistence(timeout: 5), "dashboard didn't load")
-
-        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        shot.name = "dashboard-bottom"
-        shot.lifetime = .keepAlways
-        add(shot)
-
-        XCTAssertTrue(openToday.isHittable, "Open Today sits under the tab bar")
-        openToday.tap()
-        // Tapping must push the day screen (its Add Food row carries a
-        // combined label, so match by prefix).
-        let addFood = app.buttons.matching(
-            NSPredicate(format: "label BEGINSWITH 'Add Food'")).firstMatch
-        XCTAssertTrue(addFood.waitForExistence(timeout: 4),
-                      "Open Today tap was swallowed — bar is covering it")
+        let arrange = app.buttons["dashboard.arrange"]
+        for _ in 0..<5 where !(arrange.exists && arrange.isHittable) { app.swipeUp(velocity: .fast) }
+        XCTAssertTrue(arrange.isHittable, "Arrange cards sits under the tab bar")
+        arrange.tap()
+        XCTAssertTrue(app.navigationBars["Arrange Cards"].waitForExistence(timeout: 4),
+                      "the tap was swallowed — bar is covering it")
     }
 
     /// Tapping the Stats tab lands on Stats and stays there.

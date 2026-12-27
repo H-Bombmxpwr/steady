@@ -11,6 +11,7 @@ final class SocialAppDelegate: NSObject, UIApplicationDelegate {
         // Silent pushes need no permission prompt; alerts use the one the
         // app already asks for.
         application.registerForRemoteNotifications()
+        DataRefresh.watchHealth()
         return true
     }
 

@@ -5,23 +5,6 @@ import WidgetKit
 
 // MARK: - User-selectable palette + appearance
 
-enum ThemePalette: String, CaseIterable, Identifiable {
-    case emerald, ocean, sunset, violet, rose
-
-    var id: String { rawValue }
-    var label: String { rawValue.capitalized }
-
-    var accents: (Color, Color) {
-        switch self {
-        case .emerald: return (Color(hex: 0x34D399), Color(hex: 0x22D3EE))
-        case .ocean:   return (Color(hex: 0x38BDF8), Color(hex: 0x6366F1))
-        case .sunset:  return (Color(hex: 0xFB923C), Color(hex: 0xF43F5E))
-        case .violet:  return (Color(hex: 0xA78BFA), Color(hex: 0xEC4899))
-        case .rose:    return (Color(hex: 0xFB7185), Color(hex: 0xFBBF24))
-        }
-    }
-}
-
 /// A selectable app icon: one of the five palettes in either the light
 /// (color background, white line) or dark (black background, colored line)
 /// style. Both styles of every palette ship as fixed, single-appearance
@@ -36,6 +19,20 @@ struct AppIconOption: Identifiable, Equatable {
     /// .appiconset names and ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES.
     var assetName: String { "Icon-\(palette.label)-\(dark ? "Dark" : "Light")" }
     var id: String { assetName }
+
+    static let storageKey = "ui.appIcon"
+
+    /// The icon on the home screen now; nil for the primary one.
+    static var current: AppIconOption? {
+        let name = UserDefaults.standard.string(forKey: storageKey) ?? ""
+        return all.first { $0.assetName == name }
+    }
+
+    /// A picture of an icon the app can draw. App icons themselves can't be
+    /// loaded by name.
+    static func preview(_ option: AppIconOption?, dark: Bool) -> String {
+        "IconPreview-\(option?.palette.label ?? "Default")-\((option?.dark ?? dark) ? "Dark" : "Light")"
+    }
 
     /// Every palette in both styles, grouped palette-by-palette.
     static let all: [AppIconOption] = ThemePalette.allCases.flatMap {
@@ -71,13 +68,22 @@ final class ThemeStore {
         }
     }
     var mode: ThemeMode {
-        didSet { UserDefaults.standard.set(mode.rawValue, forKey: Theme.modeKey) }
+        didSet {
+            UserDefaults.standard.set(mode.rawValue, forKey: Theme.modeKey)
+            Self.mirrorToWidgets(mode)
+        }
     }
 
     private init() {
         palette = ThemePalette(rawValue: UserDefaults.standard.string(forKey: Theme.paletteKey) ?? "") ?? .emerald
         mode = ThemeMode(rawValue: UserDefaults.standard.string(forKey: Theme.modeKey) ?? "") ?? .dark
         Self.mirrorToWidgets(palette)
+        Self.mirrorToWidgets(mode)
+    }
+
+    private static func mirrorToWidgets(_ mode: ThemeMode) {
+        UserDefaults(suiteName: appGroupID)?.set(mode.rawValue, forKey: Theme.modeKey)
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     /// Widgets run in their own process and can't see the app's defaults —
@@ -110,15 +116,25 @@ enum Theme {
                        startPoint: .bottom, endPoint: .top)
     }
 
-    // Adaptive surfaces: deep slate in dark mode, soft neutrals in light.
+    /// Text and glyphs on an accent fill. The accents are bright, so dark ink
+    /// reads where white washed out.
+    static let onAccent = Color(hex: 0x0A0D13)
+
+    /// Big numbers: condensed, and fixed-width so they don't jitter as they
+    /// change. An instrument's readout.
+    static func readout(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {
+        .system(size: size, weight: weight).width(.condensed).monospacedDigit()
+    }
+
+    // Adaptive surfaces: near-black in dark mode, cool neutrals in light.
     static let background = Color(UIColor { trait in
-        trait.userInterfaceStyle == .dark ? UIColor(hex: 0x0E1116) : UIColor(hex: 0xF2F4F7)
+        trait.userInterfaceStyle == .dark ? UIColor(hex: 0x0A0D13) : UIColor(hex: 0xEFF2F7)
     })
     static let surface = Color(UIColor { trait in
-        trait.userInterfaceStyle == .dark ? UIColor(hex: 0x171C24) : UIColor.white
+        trait.userInterfaceStyle == .dark ? UIColor(hex: 0x141922) : UIColor.white
     })
     static let surface2 = Color(UIColor { trait in
-        trait.userInterfaceStyle == .dark ? UIColor(hex: 0x1F2630) : UIColor(hex: 0xE4E8EE)
+        trait.userInterfaceStyle == .dark ? UIColor(hex: 0x212834) : UIColor(hex: 0xE4E8EE)
     })
 
     static let warn = Color(hex: 0xF59E0B)
@@ -127,24 +143,6 @@ enum Theme {
     static let hairline = Color.primary.opacity(0.08)
 }
 
-extension Color {
-    init(hex: UInt32) {
-        self.init(.sRGB,
-                  red: Double((hex >> 16) & 0xFF) / 255,
-                  green: Double((hex >> 8) & 0xFF) / 255,
-                  blue: Double(hex & 0xFF) / 255,
-                  opacity: 1)
-    }
-}
-
-extension UIColor {
-    convenience init(hex: UInt32) {
-        self.init(red: CGFloat((hex >> 16) & 0xFF) / 255,
-                  green: CGFloat((hex >> 8) & 0xFF) / 255,
-                  blue: CGFloat(hex & 0xFF) / 255,
-                  alpha: 1)
-    }
-}
 
 // MARK: - Section identity
 
@@ -175,27 +173,20 @@ extension Meal {
     }
 }
 
-/// Small icon chip — gives plain form rows and headers some character
-/// without touching layout or behavior. Tint it per domain; falls back
-/// to the theme gradient.
+/// Small icon chip: a tinted glyph on a wash of its own hue. Tint it per
+/// domain; falls back to the theme accent.
 struct SectionIcon: View {
     let systemImage: String
     var size: CGFloat = 26
     var tint: Color? = nil
 
     var body: some View {
+        let hue = tint ?? Theme.accent
         Image(systemName: systemImage)
-            .font(.system(size: size * 0.45, weight: .bold))
-            .foregroundStyle(.white)
+            .font(.system(size: size * 0.48, weight: .semibold))
+            .foregroundStyle(hue)
             .frame(width: size, height: size)
-            .background(
-                RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
-                    .fill(tint.map {
-                        AnyShapeStyle(LinearGradient(colors: [$0, $0.opacity(0.65)],
-                                                     startPoint: .topLeading,
-                                                     endPoint: .bottomTrailing))
-                    } ?? AnyShapeStyle(Theme.gradient))
-            )
+            .background(RoundedRectangle(cornerRadius: size * 0.26, style: .continuous).fill(hue.opacity(0.15)))
     }
 }
 
@@ -219,6 +210,8 @@ struct SectionHeader: View {
 
 // MARK: - Card
 
+/// An instrument panel: matte face, hairline edge, and a short index mark in
+/// the card's own hue on the top edge.
 struct Card<Content: View>: View {
     var title: String? = nil
     var icon: String? = nil
@@ -227,24 +220,48 @@ struct Card<Content: View>: View {
     /// something when tapped. Every tappable dashboard card sets it, so
     /// a card with no chevron is one you only read.
     var opens = false
+    /// What the card means, behind an info button instead of under every chart.
+    var info: String? = nil
     @ViewBuilder var content: Content
+    @State private var showInfo = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let title {
                 HStack(spacing: 7) {
                     if let icon {
-                        SectionIcon(systemImage: icon, size: 20, tint: tint)
+                        Image(systemName: icon)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(tint ?? Theme.accent)
+                            .accessibilityHidden(true)
                     }
                     Text(title.uppercased())
-                        .font(.caption.bold())
+                        .font(.caption.weight(.semibold))
                         .foregroundStyle(Theme.textDim)
-                        .kerning(1.2)
+                        .kerning(1.4)
                     if opens {
                         Spacer()
                         Image(systemName: "chevron.right")
-                            .font(.caption.bold())
+                            .font(.caption2.bold())
                             .foregroundStyle(Theme.textDim)
+                    }
+                    if let info {
+                        Spacer()
+                        Button { showInfo = true } label: {
+                            Image(systemName: "info.circle").font(.subheadline).foregroundStyle(Theme.textDim)
+                                .padding(8).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(-8)
+                        .accessibilityLabel("About \(title)")
+                        .popover(isPresented: $showInfo) {
+                            Text(info)
+                                .font(.footnote)
+                                .padding()
+                                .frame(width: 280)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .presentationCompactAdaptation(.popover)
+                        }
                     }
                 }
             }
@@ -252,71 +269,60 @@ struct Card<Content: View>: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(Theme.surface)
-                // A faint lit-from-above wash in the card's own hue — depth
-                // and color instead of a flat fill.
-                .overlay(
-                    LinearGradient(colors: [(tint ?? Theme.accent).opacity(0.07), .clear],
-                                   startPoint: .top, endPoint: .center)
-                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .strokeBorder(tint?.opacity(0.22) ?? Theme.hairline)
-                )
-                // Layered shadow: a soft ambient one to ground it, plus a
-                // colored glow in the tint for that premium floating feel.
-                .shadow(color: .black.opacity(0.10), radius: 8, y: 3)
-                .shadow(color: (tint ?? Theme.accent).opacity(0.16), radius: 18, y: 9)
-        )
+        .panel(tint: tint ?? Theme.accent)
     }
 }
 
-// MARK: - Ring
+extension View {
+    /// The panel behind a card, for things that lay out their own insides.
+    func panel(tint: Color? = nil, radius: CGFloat = 16) -> some View {
+        background {
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(Theme.surface)
+                .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Theme.hairline))
+                .overlay(alignment: .topLeading) {
+                    if let tint {
+                        Capsule().fill(tint).frame(width: 22, height: 2).padding(.leading, radius)
+                    }
+                }
+        }
+    }
+}
 
+// MARK: - Gauge
+
+/// A gauge with its reading in the middle and its name underneath.
 struct StatRing: View {
     let value: Double        // 0...1+
     let label: String
     let detail: String
     var overIsBad = false
-    var size: CGFloat = 84
-    var tint: Color? = nil   // per-metric hue; theme gradient when nil
+    var size: CGFloat = 92
+    var tint: Color? = nil   // per-metric hue; theme accent when nil
 
     private var over: Bool { overIsBad && value > 1.0 }
 
-    private var ringStyle: AnyShapeStyle {
-        if over { return AnyShapeStyle(Theme.danger) }
-        if let tint {
-            return AnyShapeStyle(LinearGradient(colors: [tint, tint.opacity(0.55)],
-                                                startPoint: .top, endPoint: .bottom))
-        }
-        return AnyShapeStyle(Theme.gradient)
-    }
-
     var body: some View {
-        VStack(spacing: 6) {
-            ZStack {
-                Circle()
-                    .stroke(Theme.surface2, lineWidth: 9)
-                Circle()
-                    .trim(from: 0, to: min(1, value))
-                    .stroke(ringStyle,
-                            style: StrokeStyle(lineWidth: 9, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                Text(detail)
-                    .font(.system(.caption, design: .rounded).bold())
-                    .foregroundStyle(over ? Theme.danger : .primary)
-                    .minimumScaleFactor(0.5)
-                    .padding(.horizontal, 10)
-            }
-            .frame(width: size, height: size)
-            .animation(.spring(response: 0.55, dampingFraction: 0.7), value: value)
+        VStack(spacing: 2) {
+            TickGauge(value: value, tint: over ? Theme.danger : (tint ?? Theme.accent))
+                .frame(width: size, height: size)
+                .animation(.spring(response: 0.6, dampingFraction: 0.8), value: value)
+                .overlay {
+                    Text(detail)
+                        .font(Theme.readout(17))
+                        .foregroundStyle(over ? Theme.danger : .primary)
+                        .contentTransition(.numericText())
+                        .minimumScaleFactor(0.5)
+                        .lineLimit(1)
+                        .padding(.horizontal, 17)
+                }
             Text(label)
                 .font(.caption2)
                 .foregroundStyle(Theme.textDim)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(label), \(detail)")
+        .accessibilityValue("\(Int(min(value, 9.99) * 100)) percent")
     }
 }
 
@@ -325,47 +331,38 @@ struct StatRing: View {
 struct GradientBar: View {
     let value: Double        // 0...1+
     var overIsBad = false
+    var tint: Color? = nil
 
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
                 Capsule().fill(Theme.surface2)
                 Capsule()
-                    .fill(overIsBad && value > 1 ? AnyShapeStyle(Theme.danger) : AnyShapeStyle(Theme.gradient))
-                    .frame(width: max(8, geo.size.width * min(1, value)))
+                    .fill(overIsBad && value > 1 ? AnyShapeStyle(Theme.danger)
+                          : tint.map { AnyShapeStyle($0) } ?? AnyShapeStyle(Theme.gradient))
+                    .frame(width: value <= 0 ? 0 : max(6, geo.size.width * min(1, value)))
             }
         }
-        .frame(height: 8)
-        .animation(.spring(response: 0.5, dampingFraction: 0.75), value: value)
+        .frame(height: 6)
+        .animation(.spring(response: 0.5, dampingFraction: 0.8), value: value)
     }
 }
 
 // MARK: - Form styling helper
 
 extension View {
-    /// Shared styling for Form-based screens: base surface plus a breath of
-    /// brand accent at the top — the app's signature backdrop.
-    func themedForm() -> some View {
+    /// Shared styling for Form-based screens: the sky behind, and keyboard
+    /// that gets out of the way when you scroll.
+    func themedForm(horizon: CGFloat = 176) -> some View {
         self
             .scrollContentBackground(.hidden)
-            .background(brandWash())
+            .scrollDismissesKeyboard(.interactively)
+            .background(SkyBackdrop(horizon: horizon))
     }
 
     /// Scroll-screen version of the same backdrop.
-    func brandBackground() -> some View {
-        background(brandWash())
-    }
-
-    private func brandWash() -> some View {
-        ZStack {
-            Theme.background
-            LinearGradient(colors: [Theme.accent.opacity(0.13),
-                                    Theme.accent2.opacity(0.04),
-                                    .clear],
-                           startPoint: .top,
-                           endPoint: UnitPoint(x: 0.5, y: 0.45))
-        }
-        .ignoresSafeArea()
+    func brandBackground(horizon: CGFloat = 176) -> some View {
+        background(SkyBackdrop(horizon: horizon))
     }
 
     func themedRoot() -> some View {
@@ -373,7 +370,24 @@ extension View {
     }
 }
 
-/// Applies tint, appearance mode, and rounded type; re-renders when the
+/// A `Form` whose rows are the same panels as every card, instead of the
+/// system's grey. A row that sets its own background keeps it.
+struct PanelForm<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View {
+        Form { Group { content }.listRowBackground(Theme.surface) }
+    }
+}
+
+/// `List`, likewise.
+struct PanelList<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View {
+        List { Group { content }.listRowBackground(Theme.surface) }
+    }
+}
+
+/// Applies tint and appearance mode; re-renders when the
 /// user changes theme settings. Sheets don't inherit `preferredColorScheme`
 /// from the presenting view, so apply this to every sheet root too.
 private struct ThemedRoot: ViewModifier {
@@ -383,7 +397,6 @@ private struct ThemedRoot: ViewModifier {
         content
             .tint(store.palette.accents.0)
             .preferredColorScheme(store.mode.colorScheme)
-            .fontDesign(.rounded)
     }
 }
 
@@ -437,32 +450,27 @@ extension ButtonStyle where Self == PressableButtonStyle {
     static var pressable: PressableButtonStyle { PressableButtonStyle() }
 }
 
-/// A prominent call-to-action: accent (or tinted) gradient fill, white bold
-/// label, and a soft colored shadow that tightens as the button presses in.
+/// A prominent call-to-action: accent (or tinted) fill, dark ink, no glow.
 /// `.buttonStyle(.primaryAction)` or `.buttonStyle(.primaryAction(tint:))`.
 struct PrimaryActionButtonStyle: ButtonStyle {
     var tint: Color? = nil
-
-    private var fill: LinearGradient {
-        if let tint {
-            return LinearGradient(colors: [tint, tint.opacity(0.72)],
-                                  startPoint: .topLeading, endPoint: .bottomTrailing)
-        }
-        return Theme.gradient
-    }
+    @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        let glow = tint ?? Theme.accent
-        return configuration.label
+        configuration.label
             .font(.headline)
-            .foregroundStyle(.white)
+            .foregroundStyle(isEnabled ? Theme.onAccent : Theme.textDim)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 15)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(fill))
-            .shadow(color: glow.opacity(configuration.isPressed ? 0.18 : 0.40),
-                    radius: configuration.isPressed ? 5 : 14,
-                    y: configuration.isPressed ? 2 : 7)
+            .padding(.vertical, 14)
+            .background {
+                let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+                if !isEnabled { shape.fill(Theme.surface2) }
+                else if let tint { shape.fill(tint) }
+                else { shape.fill(Theme.gradient) }
+            }
+            .contentShape(Rectangle())
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .opacity(configuration.isPressed ? 0.88 : 1)
             .animation(.spring(response: 0.3, dampingFraction: 0.65), value: configuration.isPressed)
             .onChange(of: configuration.isPressed) { _, pressed in
                 if pressed { Haptics.tap() }

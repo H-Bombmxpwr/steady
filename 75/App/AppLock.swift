@@ -184,7 +184,7 @@ struct LockGate: View {
                         .foregroundStyle(Theme.danger)
                 }
             } else if !appLock.biometricsAvailable && !compact {
-                Text("Face ID isn't available and no backup PIN is set. Add one in Settings → Security.")
+                Text("Face ID isn't available and no backup PIN is set. Add one in Settings → Privacy & Data.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -252,7 +252,7 @@ struct HiddenWeightSection<Content: View>: View {
                         }
                     }
                     if !appLock.biometricsAvailable && !PinStore.isSet {
-                        Text("Weight is hidden. Set a backup PIN in Settings → Security to view it here.")
+                        Text("Weight is hidden. Set a backup PIN in Settings → Privacy & Data to view it here.")
                             .multilineTextAlignment(.center)
                     }
                 }

@@ -6,6 +6,7 @@ import SwiftData
 /// then put them on the weekly schedule — in that order.
 struct WorkoutsView: View {
     @Environment(\.modelContext) private var context
+    @Query private var profiles: [UserProfile]
     var plan: Plan
     /// A workout opened from another screen, pushed as the tab appears.
     @State private var opened: OpenedWorkout?
@@ -15,90 +16,76 @@ struct WorkoutsView: View {
         _opened = State(initialValue: open)
     }
 
-    // New workout
-    @State private var presetName = ""
-    @State private var presetMinutes = 45
-    @State private var presetOutdoor = false
-    @State private var presetCategory: WorkoutCategory = .strength
-
-    // New schedule entry
-    @State private var scheduleSource: String = ""   // preset name, or "" = custom
-    @State private var newWeekday = 2 // Monday
-    @State private var newName = ""
-    @State private var newMinutes = 45
-    @State private var newTime = Calendar.current.date(from: DateComponents(hour: 7, minute: 0))!
-    @State private var newCategory: WorkoutCategory = .cardio
-    @State private var newIntensity: WorkoutIntensity = .moderate
+    private enum Sheet: String, Identifiable { case workout, schedule; var id: String { rawValue } }
+    @State private var sheet: Sheet?
+    @State private var today = Calendar.current.startOfDay(for: Date())
 
     // Calendar sync feedback
-    @State private var syncMessage: String?
 
-    // Searchable picker for the schedule's workout
-    @State private var showSchedulePicker = false
+    /// The week ahead, and the on-demand calculator.
+    private var fueling: some View {
+        Section {
+            NavigationLink {
+                WeekFuelView(plan: plan)
+            } label: {
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Week's Fuel")
+                        Text("Day-by-day nutrition for the next 7 days of training")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                } icon: {
+                    Image(systemName: "calendar.badge.clock").foregroundStyle(Theme.foodTint)
+                }
+            }
+            .disabled(plan.schedule.isEmpty && !plan.usesDatedPlan)
+            NavigationLink {
+                FuelCalculatorView(plan: plan)
+            } label: {
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Fuel Calculator")
+                        Text("Carbs/hr, fluids, and recovery for any session")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                } icon: {
+                    Image(systemName: "bolt.fill").foregroundStyle(Theme.foodTint)
+                }
+            }
+        } footer: {
+            if plan.schedule.isEmpty, !plan.usesDatedPlan {
+                Text("Schedule a workout above and Week's Fuel maps the next seven days of eating around your training.")
+            }
+        }
+    }
 
     var body: some View {
         NavigationStack {
-            Form {
-                // --- 1. Build workouts
+            PanelForm {
+                todaySection
+
                 Section {
-                    if plan.presets.isEmpty {
-                        Text("Start here: build a workout, then add it to your week below.")
-                            .foregroundStyle(.secondary)
-                    } else {
-                        // The full list lives one tap in — alphabetized and
-                        // searchable, so a growing collection never clogs
-                        // this page. Duplicated names show when they were
-                        // built.
-                        NavigationLink {
-                            WorkoutLibraryView(plan: plan)
-                        } label: {
-                            HStack {
-                                Image(systemName: "list.bullet.rectangle.fill")
-                                    .foregroundStyle(Theme.accent)
-                                    .frame(width: 26)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("All Workouts").font(.headline)
-                                    Text("\(plan.presets.count) built · search, edit, delete")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                        }
+                    // The full list lives one tap in, alphabetized and
+                    // searchable, so a growing collection never clogs this page.
+                    NavigationLink {
+                        WorkoutLibraryView(plan: plan)
+                    } label: {
+                        libraryRow("All Workouts", "\(plan.presets.count) built · search, edit, delete",
+                                   "list.bullet.rectangle.fill", Theme.accent)
                     }
                     NavigationLink {
                         TemplatesView(plan: plan)
                     } label: {
-                        Label("Start from a Template", systemImage: "sparkles")
+                        libraryRow("Start from a Template", "Ready-made programs to add", "square.stack.3d.up.fill", Theme.weightTint)
                     }
                 } header: {
-                    Text("1 · Your Workouts")
-                } footer: {
-                    Text("Tap a workout to add exercises with sets, reps, and weight from the 870-exercise database.")
-                }
-
-                Section("New Workout") {
-                    TextField("Name (e.g., Chest Day)", text: $presetName)
-                    Picker("Type", selection: $presetCategory) {
-                        ForEach(WorkoutCategory.allCases) { c in
-                            Label(c.label, systemImage: c.icon).tag(c)
-                        }
-                    }
-                    Stepper("Default minutes: \(presetMinutes)", value: $presetMinutes, in: 5...180, step: 5)
-                    Toggle("Outdoors", isOn: $presetOutdoor)
-                    Button("Create Workout") {
-                        let p = WorkoutPreset(name: presetName.trimmingCharacters(in: .whitespacesAndNewlines),
-                                              defaultMinutes: presetMinutes,
-                                              outdoor: presetOutdoor, category: presetCategory)
-                        plan.presets.append(p)
-                        try? context.save()
-                        presetName = ""; presetMinutes = 45; presetOutdoor = false; presetCategory = .strength
-                    }.disabled(presetName.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Text("Library")
                 }
 
                 // --- 2. Weekly schedule
                 Section {
-                    if plan.schedule.isEmpty {
-                        Text("Nothing scheduled yet — pick a workout and a day below.")
+                    if plan.schedule.isEmpty, !plan.usesDatedPlan {
+                        Text("Nothing scheduled yet. Put a workout on a day and it repeats every week.")
                             .foregroundStyle(.secondary)
                     }
                     ForEach(plan.schedule.sorted(by: { ($0.weekday, $0.hour) < ($1.weekday, $1.hour) })) { entry in
@@ -110,124 +97,17 @@ struct WorkoutsView: View {
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
-                            Spacer()
-                            if entry.calendarEventID != nil {
-                                Image(systemName: "calendar.badge.checkmark")
-                                    .foregroundStyle(Theme.accent)
-                            }
                         }
                     }
                     .onDelete(perform: deleteScheduleEntries)
+                    Button { sheet = .schedule } label: { Label("Add to Schedule", systemImage: "calendar.badge.plus") }
                 } header: {
-                    Text("2 · Weekly Schedule")
+                    Text("Every Week")
                 } footer: {
-                    Text("Workouts only count against your daily goals on scheduled days — everything else is a rest day. Swipe a row left to take a day off the week; this list is the whole of what's recurring, so anything still turning up on a weekday is here.")
+                    Text("Workouts count toward your daily goals only on scheduled days. Swipe a row left to take it off the week.")
                 }
 
-                Section {
-                    Button {
-                        showSchedulePicker = true
-                    } label: {
-                        HStack {
-                            Text("Workout").foregroundStyle(.primary)
-                            Spacer()
-                            Text(scheduleSource.isEmpty ? "Custom…" : scheduleSource)
-                                .foregroundStyle(.secondary)
-                            Image(systemName: "chevron.up.chevron.down")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    if !scheduleSource.isEmpty {
-                        Button("Use a custom name instead") { scheduleSource = "" }
-                            .font(.footnote)
-                    }
-                    if scheduleSource.isEmpty {
-                        TextField("Workout (e.g., Upper body, Run)", text: $newName)
-                        Stepper("Minutes: \(newMinutes)", value: $newMinutes, in: 5...300, step: 5)
-                        Picker("Type", selection: $newCategory) {
-                            ForEach(WorkoutCategory.allCases) { c in
-                                Label(c.label, systemImage: c.icon).tag(c)
-                            }
-                        }
-                    }
-                    Picker("Intensity", selection: $newIntensity) {
-                        ForEach(WorkoutIntensity.allCases) { Text($0.label).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    Picker("Day", selection: $newWeekday) {
-                        ForEach(1...7, id: \.self) { d in
-                            Text(Calendar.current.weekdaySymbols[d - 1]).tag(d)
-                        }
-                    }
-                    DatePicker("Time", selection: $newTime, displayedComponents: .hourAndMinute)
-                    Button("Add to Schedule") { addToSchedule() }
-                        .disabled(scheduleSource.isEmpty
-                                  && newName.trimmingCharacters(in: .whitespaces).isEmpty)
-                } header: {
-                    Text("Add to Schedule")
-                } footer: {
-                    Text("Type and intensity size the fueling plan — carbs per hour during, plus what to eat before and after. Cardio and sports longer than an hour are where mid-workout carbs start to matter.")
-                }
-
-                // --- Fueling: the week ahead, and the on-demand calculator
-                Section {
-                    NavigationLink {
-                        WeekFuelView(plan: plan)
-                    } label: {
-                        Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Week's Fuel")
-                                Text("Day-by-day nutrition for the next 7 days of training")
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                        } icon: {
-                            Image(systemName: "calendar.badge.clock").foregroundStyle(Theme.foodTint)
-                        }
-                    }
-                    .disabled(plan.schedule.isEmpty)
-                    NavigationLink {
-                        FuelCalculatorView(plan: plan)
-                    } label: {
-                        Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Fuel Calculator")
-                                Text("Carbs/hr, fluids, and recovery for any session")
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                        } icon: {
-                            Image(systemName: "bolt.fill").foregroundStyle(Theme.foodTint)
-                        }
-                    }
-                } footer: {
-                    if plan.schedule.isEmpty {
-                        Text("Schedule a workout above and Week's Fuel maps the next seven days of eating around your training.")
-                    }
-                }
-
-                // --- Calendar sync (local via EventKit — no server involved)
-                Section {
-                    Button {
-                        Task { await syncCalendar() }
-                    } label: {
-                        Label("Sync Schedule to Calendar", systemImage: "calendar.badge.plus")
-                    }
-                    .disabled(plan.schedule.isEmpty)
-                    if plan.schedule.contains(where: { $0.calendarEventID != nil }) {
-                        Button(role: .destructive) {
-                            Task { await removeCalendar() }
-                        } label: {
-                            Label("Remove from Calendar", systemImage: "calendar.badge.minus")
-                        }
-                    }
-                    if let msg = syncMessage {
-                        Text(msg).font(.footnote).foregroundStyle(.secondary)
-                    }
-                } header: {
-                    Text("Calendar")
-                } footer: {
-                    Text("Adds each scheduled workout to your iPhone calendar as a weekly repeating event. Stored locally in your calendar; re-run after changing the schedule.")
-                }
+                if let profile = profiles.first, plan.showsFueling(profile) { fueling }
             }
             .themedForm()
             .keyboardDoneButton()
@@ -241,16 +121,216 @@ struct WorkoutsView: View {
                     try? context.save()
                 }
             }
-            .onAppear {
-                if scheduleSource.isEmpty, let first = plan.presets.first {
-                    scheduleSource = first.name
+            .onAppear { today = Calendar.current.startOfDay(for: Date()) }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button { sheet = .workout } label: { Label("New Workout", systemImage: "dumbbell") }
+                        Button { sheet = .schedule } label: { Label("Add to Schedule", systemImage: "calendar.badge.plus") }
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                    .accessibilityLabel("Add")
+                    .accessibilityIdentifier("workouts.add")
                 }
             }
-            .sheet(isPresented: $showSchedulePicker) {
-                PresetPickerSheet(plan: plan, includeRestDay: true) { p in
-                    scheduleSource = p.name
+            .sheet(item: $sheet) { which in
+                NavigationStack {
+                    switch which {
+                    case .workout:
+                        NewWorkoutSheet(plan: plan) { opened = OpenedWorkout(preset: $0, date: today) }
+                    case .schedule: ScheduleWorkoutSheet(plan: plan)
+                    }
                 }
+                .themedRoot()
             }
+        }
+    }
+
+    /// What to do now, before anything about managing workouts.
+    @ViewBuilder
+    private var todaySection: some View {
+        let sessions = plan.sessions(on: today)
+        Section {
+            ForEach(sessions) { session in
+                Button {
+                    guard let preset = plan.presetToOpen(for: session) else { return }
+                    try? context.save()
+                    opened = OpenedWorkout(preset: preset, date: today)
+                } label: {
+                    HStack(spacing: 12) {
+                        SectionIcon(systemImage: session.category.icon, size: 38, tint: Theme.workoutTint)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(session.name).font(.headline).foregroundStyle(Color.primary)
+                            Text("\(session.minutes) min · \(session.intensity.label) · \(session.timeString)")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if session.completed {
+                            Image(systemName: "checkmark.circle.fill").font(.title3).foregroundStyle(Theme.accent)
+                                .accessibilityLabel("Done")
+                        } else {
+                            Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.tertiary)
+                        }
+                    }
+                    .padding(.vertical, 3)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(session.origin == .logged && plan.preset(named: session.name) == nil)
+            }
+            if sessions.isEmpty {
+                Label("Nothing scheduled today", systemImage: "moon.zzz.fill").foregroundStyle(.secondary)
+            }
+            NavigationLink {
+                WorkoutFormView(day: ensureDay(plan: plan, date: today), plan: plan)
+            } label: {
+                Label(sessions.isEmpty ? "Log a Workout" : "Log Something Else", systemImage: "plus.circle.fill")
+                    .foregroundStyle(Theme.accent)
+            }
+        } header: {
+            Text("Today")
+        }
+    }
+
+    private func libraryRow(_ title: String, _ detail: String, _ icon: String, _ tint: Color) -> some View {
+        HStack(spacing: 12) {
+            SectionIcon(systemImage: icon, size: 32, tint: tint)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                Text(detail).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func deleteScheduleEntries(_ idx: IndexSet) {
+        let sorted = plan.schedule.sorted(by: { ($0.weekday, $0.hour) < ($1.weekday, $1.hour) })
+        let entries = idx.map { sorted[$0] }
+        plan.removeScheduleEntries(entries)
+        try? context.save()
+        NotificationManager.rescheduleAll(plan: plan)
+    }
+}
+
+// MARK: - Adding
+
+/// Name it, then straight into it to add exercises.
+private struct NewWorkoutSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    let plan: Plan
+    let onCreate: (WorkoutPreset) -> Void
+    @State private var name = ""
+    @State private var minutes = 45
+    @State private var outdoor = false
+    @State private var category: WorkoutCategory = .strength
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        PanelForm {
+            TextField("Name (e.g., Chest Day)", text: $name).focused($focused)
+            Picker("Type", selection: $category) {
+                ForEach(WorkoutCategory.allCases) { c in Label(c.label, systemImage: c.icon).tag(c) }
+            }
+            Stepper("Minutes: \(minutes)", value: $minutes, in: 5...180, step: 5)
+            Toggle("Outdoors", isOn: $outdoor)
+        }
+        .themedForm()
+        .navigationTitle("New Workout")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Create") {
+                    let preset = WorkoutPreset(name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+                                               defaultMinutes: minutes, outdoor: outdoor, category: category)
+                    plan.presets.append(preset)
+                    try? context.save()
+                    dismiss()
+                    onCreate(preset)
+                }
+                .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+        .onAppear { focused = true }
+    }
+}
+
+/// Put a workout on a weekday, every week.
+private struct ScheduleWorkoutSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    let plan: Plan
+    @State private var scheduleSource = ""   // preset name, or "" = custom
+    @State private var newWeekday = Calendar.current.component(.weekday, from: Date())
+    @State private var newName = ""
+    @State private var newMinutes = 45
+    @State private var newTime = Calendar.current.date(from: DateComponents(hour: 7, minute: 0))!
+    @State private var newCategory: WorkoutCategory = .cardio
+    @State private var newIntensity: WorkoutIntensity = .moderate
+    @State private var showSchedulePicker = false
+
+    var body: some View {
+        PanelForm {
+            Section {
+                Button {
+                    showSchedulePicker = true
+                } label: {
+                    HStack {
+                        Text("Workout").foregroundStyle(.primary)
+                        Spacer()
+                        Text(scheduleSource.isEmpty ? "Custom…" : scheduleSource)
+                            .foregroundStyle(.secondary)
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                if !scheduleSource.isEmpty {
+                    Button("Use a custom name instead") { scheduleSource = "" }
+                        .font(.footnote)
+                }
+                if scheduleSource.isEmpty {
+                    TextField("Workout (e.g., Upper body, Run)", text: $newName)
+                    Stepper("Minutes: \(newMinutes)", value: $newMinutes, in: 5...300, step: 5)
+                    Picker("Type", selection: $newCategory) {
+                        ForEach(WorkoutCategory.allCases) { c in
+                            Label(c.label, systemImage: c.icon).tag(c)
+                        }
+                    }
+                }
+                Picker("Intensity", selection: $newIntensity) {
+                    ForEach(WorkoutIntensity.allCases) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                Picker("Day", selection: $newWeekday) {
+                    ForEach(1...7, id: \.self) { d in
+                        Text(Calendar.current.weekdaySymbols[d - 1]).tag(d)
+                    }
+                }
+                DatePicker("Time", selection: $newTime, displayedComponents: .hourAndMinute)
+            } footer: {
+                Text("Type and intensity size the fueling plan — carbs per hour during, plus what to eat before and after. Cardio and sports longer than an hour are where mid-workout carbs start to matter.")
+            }
+        }
+        .themedForm()
+        .keyboardDoneButton()
+        .navigationTitle("Add to Schedule")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Add") { addToSchedule() }
+                    .disabled(scheduleSource.isEmpty && newName.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+        .onAppear {
+            if scheduleSource.isEmpty, let first = plan.presets.first(where: { !$0.isRestDay }) {
+                scheduleSource = first.name
+            }
+        }
+        .sheet(isPresented: $showSchedulePicker) {
+            PresetPickerSheet(plan: plan, includeRestDay: true) { p in scheduleSource = p.name }
         }
     }
 
@@ -268,38 +348,8 @@ struct WorkoutsView: View {
             intensity: newIntensity))
         try? context.save()
         NotificationManager.rescheduleAll(plan: plan)
-        newName = ""
-    }
-
-    private func deleteScheduleEntries(_ idx: IndexSet) {
-        let sorted = plan.schedule.sorted(by: { ($0.weekday, $0.hour) < ($1.weekday, $1.hour) })
-        let entries = idx.map { sorted[$0] }
-        // Identifiers first: the objects don't outlive the delete below.
-        let eventIDs = entries.compactMap(\.calendarEventID)
-        plan.removeScheduleEntries(entries)
-        try? context.save()
-        NotificationManager.rescheduleAll(plan: plan)
-        Task { await CalendarSync.removeEvents(ids: eventIDs) }
-    }
-
-    private func syncCalendar() async {
-        do {
-            let count = try await CalendarSync.sync(plan: plan)
-            try? context.save()
-            syncMessage = "Added \(count) weekly event\(count == 1 ? "" : "s") to your calendar."
-        } catch {
-            syncMessage = error.localizedDescription
-        }
-    }
-
-    private func removeCalendar() async {
-        do {
-            try await CalendarSync.removeFromCalendar(plan: plan)
-            try? context.save()
-            syncMessage = "Removed synced events."
-        } catch {
-            syncMessage = error.localizedDescription
-        }
+        Haptics.success()
+        dismiss()
     }
 }
 
@@ -311,7 +361,7 @@ struct TemplatesView: View {
     @State private var added: Set<String> = []
 
     var body: some View {
-        Form {
+        PanelForm {
             ForEach(WorkoutTemplates.programs) { program in
                 Section {
                     ForEach(program.workouts) { t in
@@ -379,7 +429,7 @@ struct WorkoutDetailView: View {
     @State private var nameOnEntry: String?
 
     var body: some View {
-        Form {
+        PanelForm {
             if preset.isRestDay {
                 Section {
                     Label("A built-in workout for planned days off. Put it on your weekly schedule and that day is a rest day: no workout goal, no training burn.",
@@ -529,7 +579,7 @@ struct ExercisePickerView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            PanelList {
                 // Not in the database? Build it — always one tap away, and
                 // the obvious next step when a search comes up empty.
                 Section {
@@ -616,7 +666,7 @@ struct PresetExerciseEditor: View {
     private var custom: CustomExercise? { plan.customExercise(named: exercise.name) }
 
     var body: some View {
-        Form {
+        PanelForm {
             Section {
                 Stepper("Sets: \(exercise.sets)", value: $exercise.sets, in: 1...12)
                 Toggle("Rep range", isOn: Binding(

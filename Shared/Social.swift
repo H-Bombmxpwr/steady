@@ -63,7 +63,7 @@ struct FriendStatus: Codable, Equatable {
         }
 
         var history: [String: Double] = [:]
-        let base = CalorieEngine.targets(profile: profile, plan: plan)
+        let book = TargetBook(profile: profile, plan: plan)
         for offset in 0..<historyDays {
             guard let date = cal.date(byAdding: .day, value: -offset, to: today),
                   date >= plan.historyStart else { break }
@@ -72,11 +72,10 @@ struct FriendStatus: Codable, Equatable {
                 history[DayKey.string(date)] = 0
                 continue
             }
-            let targets = date == today ? CalorieEngine.targets(profile: profile, plan: plan, on: today) : base
-            history[DayKey.string(date)] = CalorieEngine.completionFraction(day: day, plan: plan, targets: targets)
+            history[DayKey.string(date)] = CalorieEngine.completionFraction(day: day, plan: plan, targets: book.targets(on: date))
         }
 
-        let streak = shareStreak ? CalorieEngine.streakStats(plan: plan, targets: base).current : nil
+        let streak = shareStreak ? CalorieEngine.streakStats(plan: plan, targets: book).current : nil
         var status = FriendStatus(name: name, day: DayKey.string(today), goals: goals,
                                   streak: streak, history: history, updatedAt: now)
 

@@ -8,7 +8,7 @@ struct Milestone: Identifiable {
     let tint: Color
     let earned: Bool
 
-    static func all(plan: Plan, targets: DailyTargets) -> [Milestone] {
+    static func all(plan: Plan, targets: TargetBook) -> [Milestone] {
         let streak = CalorieEngine.streakStats(plan: plan, targets: targets).current
         let lost = max(0, plan.startingWeight - CalorieEngine.trendWeight(plan: plan))
         let tracked = plan.days.filter(\.hasActivity).count

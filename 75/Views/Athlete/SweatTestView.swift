@@ -16,7 +16,7 @@ struct SweatTestView: View {
     private var profile: SweatProfile? { plan.sweatProfile() }
 
     var body: some View {
-        Form {
+        PanelForm {
             if let profile {
                 Section {
                     HStack {
@@ -138,7 +138,7 @@ struct SweatTestView: View {
 
 struct SweatProtocolView: View {
     var body: some View {
-        Form {
+        PanelForm {
             Section {
                 step(1, "Weigh yourself right before", "Nude or in minimal dry kit, after using the bathroom. Write it down to the tenth of a pound.")
                 step(2, "Train as normal", "Twenty minutes minimum, an hour is better. Any session works, but pick one you do often.")
@@ -170,7 +170,7 @@ struct SweatProtocolView: View {
         HStack(alignment: .top, spacing: 12) {
             Text("\(number)")
                 .font(.caption.bold())
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.onAccent)
                 .frame(width: 22, height: 22)
                 .background(Circle().fill(Theme.gradient))
             VStack(alignment: .leading, spacing: 3) {
@@ -219,7 +219,7 @@ struct SweatTestSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PanelForm {
                 Section {
                     DatePicker("Date", selection: $date, in: ...Date(), displayedComponents: .date)
                     field("Weight before", $preText, unit: "lb")

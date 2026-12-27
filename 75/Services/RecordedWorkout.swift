@@ -36,10 +36,18 @@ extension Plan {
         let day = ensureDay(plan: self, date: w.start)
 
         if let twin = day.workouts.first(where: {
-            $0.healthKitID != nil && $0.category == w.category && w.overlaps($0)
+            guard $0.healthKitID != nil, w.overlaps($0) else { return false }
+            // Apps don't agree on types ("Strength" in one, "Workout" in the
+            // other), so near-identical times are the same workout anyway.
+            return $0.category == w.category
+                || (abs($0.minutesOfDay - w.startMinutes) <= 10 && abs($0.minutes - w.minutes) * 4 <= max($0.minutes, w.minutes))
         }) {
+            if twin.category == .other { twin.category = w.category }
             // Whichever copy arrived second may know what the first didn't.
             twin.fill(from: w.stats)
+            // Settled for good, or deleting the one that counted would bring
+            // this copy in on the next sync.
+            if twin.healthKitID != w.id, !ignoredHealthIDs.contains(w.id) { ignoredHealthIDs.append(w.id) }
             return false
         }
 
@@ -88,5 +96,16 @@ extension Plan {
         }
         day.workouts.append(log)
         return true
+    }
+}
+
+extension Plan {
+    /// Delete a logged workout here, and Steady's own copy of it in Health.
+    @MainActor
+    func removeWorkout(_ log: WorkoutLog, from day: DayLog) {
+        let start = Calendar.current.startOfDay(for: day.date).addingTimeInterval(TimeInterval(log.minutesOfDay * 60))
+        let minutes = log.minutes, isMine = log.healthKitID == nil
+        deleteWorkout(log, from: day)
+        if isMine { Task { await HealthKitService.shared.removeOwnWorkouts(from: start, minutes: minutes) } }
     }
 }

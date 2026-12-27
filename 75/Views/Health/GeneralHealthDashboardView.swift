@@ -13,134 +13,50 @@ struct GeneralHealthDashboardView: View {
     var plan: Plan
     var profile: UserProfile
 
-    @State private var today = Calendar.current.startOfDay(for: Date())
-    @State private var showSettings = false
-
     @AppStorage(Fasting.enabledKey) private var fastingEnabled = false
     @AppStorage(WeightPrivacy.hideKey) private var hideWeight = false
 
-    private var dayNumber: Int { max(0, plan.startDate.days(to: today)) + 1 }
-    private var todayLog: DayLog { ensureDay(plan: plan, date: today) }
-    private var targets: DailyTargets { CalorieEngine.targets(profile: profile, plan: plan) }
-    private var todayTargets: DailyTargets {
-        CalorieEngine.targets(profile: profile, plan: plan, on: today)
+    private var targets: TargetBook { TargetBook(profile: profile, plan: plan) }
+
+    private var cards: [DashCard] {
+        var c: [DashCard] = [.today, .health, .friends, .sleep, .movement]
+        if !Intervals.shared.load.isEmpty { c.append(.form) }
+        if profile.cycleTracking { c.append(.cycle) }
+        if fastingEnabled { c.append(.fasting) }
+        return c + [.weight, .week]
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    header
-
-                    TodayCard(day: todayLog, targets: todayTargets, plan: plan)
-                    FriendsCard(plan: plan, profile: profile)
-
-                    GeneralHealthCard(plan: plan, day: todayLog)
-
-                    SleepCard(plan: plan)
-
-                    MovementCard(plan: plan, day: todayLog)
-
-                    if profile.cycleTracking {
-                        CycleCard(plan: plan)
-                    }
-
-                    if fastingEnabled {
-                        FastingCard(plan: plan)
-                    }
-
-                    if !hideWeight {
-                        WeightTrendCard(plan: plan)
-                    }
-
-                    InsightCard(insight: CalorieEngine.weeklyInsight(plan: plan, targets: targets),
-                                showsWeight: !hideWeight)
-
-                    NavigationLink(value: today) {
-                        Label("Open Today", systemImage: "square.and.pencil")
-                            .font(.headline)
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
-                            .background(Capsule().fill(Theme.gradient))
-                            .shadow(color: Theme.accent.opacity(0.35), radius: 10, y: 3)
-                    }
-
-                    if hideWeight {
-                        HiddenWeightSection {
-                            WeightTrendCard(plan: plan)
-                        }
-                    }
+        DashboardShell(plan: plan, profile: profile, cards: cards, line: { _ in encouragement }) {
+            EmptyView()
+        } card: { card, today in
+            switch card {
+            case .today:
+                TodayCard(day: ensureDay(plan: plan, date: today),
+                          targets: CalorieEngine.targets(profile: profile, plan: plan, on: today), plan: plan)
+            case .health: GeneralHealthCard(plan: plan, day: ensureDay(plan: plan, date: today))
+            case .friends: FriendsCard(plan: plan, profile: profile)
+            case .sleep: SleepCard(plan: plan, profile: profile)
+            case .movement: MovementCard(plan: plan, day: ensureDay(plan: plan, date: today))
+            case .form: FormCard(plan: plan, profile: profile)
+            case .cycle: CycleCard(plan: plan)
+            case .fasting: FastingCard(plan: plan)
+            case .weight:
+                if hideWeight {
+                    HiddenWeightSection { WeightTrendCard(plan: plan) }
+                } else {
+                    WeightTrendCard(plan: plan)
                 }
-                .padding()
-            }
-            .refreshesAllData(plan: plan, profile: profile)
-            .brandBackground()
-            .navigationDestination(for: Date.self) { d in
-                DayDetailView(plan: plan, profile: profile, date: d)
-            }
-            .navigationTitle("")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    NavigationLink(value: today) {
-                        HStack(spacing: 4) {
-                            Image(systemName: "square.and.pencil")
-                            Text("Today")
-                        }
-                        .font(.headline)
-                    }
-                }
-                ToolbarItem(placement: .principal) {
-                    StreakPill(stats: CalorieEngine.streakStats(plan: plan, targets: CalorieEngine.targets(profile: profile, plan: plan)))
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showSettings = true } label: { Image(systemName: "gearshape") }
-                }
-            }
-            .sheet(isPresented: $showSettings) {
-                SettingsView(plan: plan, profile: profile)
-            }
-            .task {
-                if await HealthKitService.shared.importExternalWorkouts(into: plan) > 0 {
-                    try? context.save()
-                }
+            case .week:
+                InsightCard(insight: CalorieEngine.weeklyInsight(plan: plan, targets: targets),
+                            showsWeight: !hideWeight)
+            default: EmptyView()
             }
         }
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
-                Image(systemName: "heart.text.square.fill")
-                    .font(.system(size: 21, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 46, height: 46)
-                    .background(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(Theme.gradient))
-                    .shadow(color: Theme.accent.opacity(0.4), radius: 8, y: 3)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(greeting)
-                        .font(.system(.title2, design: .rounded).bold())
-                    Text("Day \(dayNumber) · \(today.formatted(.dateTime.weekday(.wide).month().day()))")
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.textDim)
-                }
-                Spacer()
+        .task {
+            if await HealthKitService.shared.importExternalWorkouts(into: plan) > 0 {
+                try? context.save()
             }
-            Text(encouragement)
-                .font(.footnote)
-                .foregroundStyle(Theme.textDim)
-        }
-    }
-
-    private var greeting: String {
-        switch Calendar.current.component(.hour, from: Date()) {
-        case 5..<12: return "Good morning"
-        case 12..<17: return "Good afternoon"
-        case 17..<22: return "Good evening"
-        default: return "Up late"
         }
     }
 
@@ -203,7 +119,7 @@ struct MovementCard: View {
 
     private func stat(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(value).font(.system(.title3, design: .rounded).bold())
+            Text(value).font(.system(.title3).bold())
             Text(label).font(.caption2).foregroundStyle(Theme.textDim)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -241,7 +157,7 @@ struct GeneralHealthCard: View {
     private func metric(_ label: String, _ value: String, target: String, good: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value)
-                .font(.system(.subheadline, design: .rounded).bold())
+                .font(.system(.subheadline).bold())
                 .foregroundStyle(good ? Theme.accent : Theme.warn)
             Text(label).font(.caption2).foregroundStyle(Theme.textDim)
             Text(target).font(.caption2).foregroundStyle(Theme.textDim.opacity(0.7))

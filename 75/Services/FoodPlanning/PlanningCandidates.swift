@@ -220,41 +220,86 @@ struct FoodRestrictions {
         self.diets = diets
     }
 
+    private static let dairy = ["milk", "cheese", "butter", "buttermilk", "cream", "yogurt", "whey", "feta", "parmesan", "mozzarella",
+                                "cheddar", "ricotta", "ghee", "mascarpone", "brie", "gouda", "paneer", "pesto", "half-and-half", "custard"]
+    private static let gluten = ["wheat", "flour", "bread", "breadcrumb", "pasta", "barley", "rye", "couscous", "tortilla", "soy sauce", "noodle",
+                                 "panko", "spaghetti", "macaroni", "penne", "linguine", "fettuccine", "lasagna", "orzo", "ramen", "udon",
+                                 "bulgur", "farro", "seitan", "teriyaki", "cracker", "bun", "pita", "naan", "bagel", "semolina"]
+    private static let shellfish = ["shrimp", "prawn", "crab", "lobster", "scallop", "clam", "mussel", "oyster", "crawfish"]
+    private static let fish = ["fish", "salmon", "tuna", "cod", "tilapia", "anchovy", "anchovies", "sardine", "halibut", "trout", "mahi", "worcestershire"]
+    private static let pork = ["bacon", "ham", "sausage", "prosciutto", "chorizo", "pork", "pancetta", "lard", "pepperoni"]
+    private static let egg = ["egg", "mayonnaise", "mayo", "aioli", "meringue"]
+    private static let meat = pork + ["beef", "steak", "lamb", "veal", "chicken", "turkey", "duck", "meat", "gelatin",
+                                      "chicken broth", "beef broth", "bone broth", "chicken stock", "beef stock"]
+
     private static let aliases: [String: [String]] = [
-        "dairy": ["milk", "cheese", "butter", "cream", "yogurt", "whey", "feta", "parmesan", "mozzarella", "cheddar"],
-        "gluten": ["wheat", "flour", "bread", "pasta", "barley", "rye", "couscous", "tortilla", "soy sauce", "noodle"],
-        "shellfish": ["shrimp", "prawn", "crab", "lobster", "scallop", "clam", "mussel", "oyster"],
-        "fish": ["salmon", "tuna", "cod", "tilapia", "anchovy", "sardine", "fish sauce"],
-        "nuts": ["almond", "walnut", "pecan", "cashew", "pistachio", "hazelnut", "peanut"],
+        "dairy": dairy, "milk": dairy, "lactose": dairy,
+        "gluten": gluten, "wheat": gluten,
+        "shellfish": shellfish, "fish": fish,
+        "nuts": ["nut", "almond", "walnut", "pecan", "cashew", "pistachio", "hazelnut", "peanut", "macadamia", "praline", "pesto"],
+        "tree nuts": ["almond", "walnut", "pecan", "cashew", "pistachio", "hazelnut", "macadamia", "praline", "pesto"],
         "peanuts": ["peanut"],
-        "eggs": ["egg", "mayonnaise", "mayo"],
-        "egg": ["egg", "mayonnaise", "mayo"],
-        "soy": ["soy", "tofu", "edamame", "tempeh", "miso"],
-        "pork": ["bacon", "ham", "sausage", "prosciutto", "chorizo", "pork"],
+        "eggs": egg, "egg": egg,
+        "soy": ["soy", "tofu", "edamame", "tempeh", "miso", "tamari", "teriyaki", "hoisin"],
+        "pork": pork,
         "red meat": ["beef", "steak", "lamb", "pork", "veal"],
-        "sesame": ["sesame", "tahini"]
+        "sesame": ["sesame", "tahini", "hummus"]
+    ]
+
+    /// What each diet rules out by ingredient, whatever the main protein is.
+    private static let dietBans: [String: [String]] = [
+        "vegan": meat + fish + shellfish + dairy + egg + ["honey"],
+        "vegetarian": meat + fish + shellfish,
+        "pescatarian": meat,
+        "gluten-free": gluten,
+        "dairy-free": dairy,
+        "halal": pork, "kosher": pork + shellfish
+    ]
+
+    /// Names that contain an ingredient they aren't made of.
+    private static let falseFriends: [(pattern: String, for: [String])] = [
+        (#"\b(coconut|almond|oat|soy|cashew|rice|plant|vegan|dairy-free|non-dairy)[- ](based )?(milk|cream|yogurt|butter|cheese)"#, dairy),
+        (#"\b(peanut|almond|cashew|nut|sunflower|apple|cocoa|cacao|seed) butter|\bbutter (beans?|lettuce)|\bbutternut|\bcream of tartar"#, dairy),
+        (#"\bgluten[- ]free [a-z]+( [a-z]+)?|\b(rice|glass|zucchini|shirataki|kelp) noodles?|\bcorn tortillas?|\b(almond|coconut|rice|oat|chickpea|corn|tapioca) flour|\bbuckwheat"#, gluten),
+        (#"\b(vegan|egg-free) mayo(nnaise)?"#, egg)
     ]
 
     private static func terms(for item: String) -> [String] {
         let key = item.lowercased().trimmingCharacters(in: .whitespaces)
-        return [key] + (aliases[key] ?? [])
+        return Array(Set([key, key.hasSuffix("s") ? String(key.dropLast()) : key] + (aliases[key] ?? []))).filter { !$0.isEmpty }.sorted()
+    }
+
+    /// Whole words only, singular or plural: "egg" isn't in eggplant, and
+    /// "ham" isn't in hamburger.
+    private static func firstHit(_ terms: [String], in text: String) -> String? {
+        var text = text
+        for friend in falseFriends where terms.contains(where: friend.for.contains) {
+            // Only the misleading word goes, and only for the group it misleads.
+            text = text.replacingOccurrences(of: friend.pattern, with: " ", options: .regularExpression)
+        }
+        return terms.first {
+            text.range(of: "\\b\(NSRegularExpression.escapedPattern(for: $0))(s|es)?\\b", options: .regularExpression) != nil
+        }
     }
 
     /// The first hard conflict found, as a phrase, or nil.
     func conflict(in texts: [String]) -> String? {
         let haystack = texts.joined(separator: " | ").lowercased()
         for item in allergies {
-            if let hit = Self.terms(for: item).first(where: { haystack.contains($0) }) {
-                return "contains \(hit) (allergy: \(item))"
-            }
+            if let hit = Self.firstHit(Self.terms(for: item), in: haystack) { return "contains \(hit) (allergy: \(item))" }
         }
         for item in avoid {
-            if let hit = Self.terms(for: item).first(where: { haystack.contains($0) }) {
-                return "contains \(hit)"
-            }
+            if let hit = Self.firstHit(Self.terms(for: item), in: haystack) { return "contains \(hit)" }
         }
         let kind = ProteinKind.of(title: texts.first ?? "", ingredients: Array(texts.dropFirst()))
         if !kind.isAllowed(by: diets) { return "isn't \(diets.sorted().joined(separator: ", ").lowercased())" }
+        for diet in diets.sorted() {
+            // "Vegan sausage" says so itself.
+            let text = haystack.replacingOccurrences(of: #"\b(vegan|vegetarian|plant-based|meatless) [a-z]+"#, with: " ", options: .regularExpression)
+            if let bans = Self.dietBans[diet.lowercased()], let hit = Self.firstHit(bans, in: text) {
+                return "contains \(hit) (not \(diet.lowercased()))"
+            }
+        }
         return nil
     }
 

@@ -41,7 +41,7 @@ struct GroceryListView: View {
         let boughtRecently = lines.filter { line in
             line.hasPurchases && store.activePurchases().contains { $0.key == line.key && !$0.isUse && $0.date >= Calendar.current.date(byAdding: .day, value: -7, to: today)! }
         }
-        List {
+        PanelList {
             summary(lines: lines, trip: trip)
             Picker("Show", selection: $tab) {
                 ForEach(Tab.allCases) { Text($0.rawValue).tag($0) }
@@ -142,7 +142,7 @@ struct GroceryListView: View {
             }
         } footer: {
             if plan.preferredStores.isEmpty {
-                Text("Add stores in Settings → Food Preferences to group this by store and get optional price estimates.")
+                Text("Add stores in Settings → Food → Food Preferences to group this by store and get optional price estimates.")
             }
         }
     }
@@ -369,7 +369,7 @@ struct GroceryLineSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PanelForm {
                 Section {
                     LabeledContent("Needed", value: line.text(line.needed, system).isEmpty ? "—" : line.text(line.needed, system))
                     LabeledContent("Still to buy", value: line.isCovered ? "Nothing" : line.toBuyText(system))
@@ -494,7 +494,7 @@ struct AddGroceryExtraSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PanelForm {
                 TextField("Coffee, paper towels…", text: $name)
                 Stepper("How many: \(count)", value: $count, in: 1...24)
                 Picker("Aisle type", selection: $category) {

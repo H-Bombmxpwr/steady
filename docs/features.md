@@ -32,7 +32,7 @@ See [Food logging](food-logging.md) and [AI features](ai-features.md).
 - **Six ways to log** — describe a meal in a sentence, photograph the plate, paste a recipe link, scan a barcode, search a 3-million-product database, or re-log a saved meal.
 - **A full nutrition panel** on every food, with calorie-density colours and a daily nutrition report.
 - **Meal ideas** — suggestions that fit what's left of your day, including places to eat near you.
-- **A day plan** — meals and training laid out on the clock, adjusting when the day starts late, a meal gets skipped, or one meal is the big one.
+- **A day plan** — meals and training laid out on the clock, adjusting when the day starts late, a meal gets skipped, or one meal is the big one. A line marks the current time, and you can hold and drag a meal or workout to another time for that day.
 - **A coach's review** — a week, month, 90 days or the year so far, with the swaps that would matter most.
 
 ## Workouts
@@ -48,7 +48,9 @@ See [Workouts & fueling](workouts-and-fueling.md).
 
 ## Athlete tools
 
-- **TrainingPeaks import** — your planned sessions, with type and intensity read from the plan.
+- **Fitness & Form** — how fit and how tired you are, from the workouts you log, and whether today is a day to push or back off.
+- **Intervals.icu** *(optional)* — a free site that can add planned workouts and more exact fitness numbers, and pass your workouts on to a Garmin.
+- **Training calendars** — planned sessions from any app that gives you a calendar link, with type and intensity read from the plan.
 - **Sweat testing** and **weather-aware hydration** from your own measured sweat rate and the local heat index.
 - **Carb periodization** to each day's training load.
 
@@ -67,8 +69,8 @@ See [Friends](friends.md). Opt-in, over your own iCloud, only with people you in
 See [Tracking & stats](tracking-and-stats.md).
 
 - **Weight, water, fasting, supplements, measurements, blood work**, and **cycle tracking** (on-device only, locked behind Face ID).
-- **Sleep** from Apple Health on the dashboard, against a nightly goal you set.
-- **Charts for everything** over today, 7 days, 30 days, 90 days, the year so far, all time, or a custom range.
+- **Sleep** on the dashboard and the Day Plan, against a nightly goal you set, with a bedtime worked out from what tomorrow starts with. Athlete mode adds resting heart rate and heart rate variability.
+- **Charts that lead with the answer** in large type, for everything, over today, 7 days, 30 days, 90 days, the year so far, all time, or a custom range.
 - **A shareable review** of whichever range you pick — pounds, streaks, workouts, wins.
 - **Face ID-protected progress photos**, side-by-side compare, and an on-device timelapse.
 
@@ -76,11 +78,18 @@ See [Tracking & stats](tracking-and-stats.md).
 
 See [Integrations](integrations.md).
 
-- **Apple Health** both ways — including workouts and weigh-ins from Apple Watch, Garmin, and Strava, and your sleep.
-- **Home-screen widgets** in three sizes — choose what each one shows and which buttons it has (log food, add water, log a workout, open today, the day plan, or the calendar).
+- **Apple Health** both ways — including workouts and weigh-ins from Apple Watch, Garmin, and Strava, and your sleep. The same workout from two apps counts once.
+- **Workout maps** — the route, heart rate, elevation, and mile splits for workouts whose app shares them with Apple Health or Intervals.icu.
+- **Undo** — a few seconds to take back food, water, or a workout you just logged.
+- **Swipe between screens**, from the dashboard to the Day Plan, Stats, Calendar, and Workouts.
+- **Your plan in the iPhone calendar**, kept up to date as you move and skip things.
+- **Quick log** at the top of the dashboard: a glass of water in one tap (hold for other sizes), plus food, weight, and workouts.
+- **Arrange cards** at the bottom of the dashboard to reorder cards or hide ones you don't use.
+- **A sky that follows your day** — it shifts from dawn to night, and the planet's edge lights up as you close your goals. It holds still under Reduce Motion or Low Power Mode.
+- **Home-screen widgets** in three sizes — choose what each one shows and which buttons it has (log food, add water, log a workout, today's log, the day plan, or the calendar), with a live preview.
 - **Lock Screen widgets, a Live Activity, and Siri shortcuts** for logging without opening the app.
 - **Calendar sync** for your workout schedule, and reminders for weigh-ins, water, workouts, and supplements.
-- **Five themes** — emerald, ocean, sunset, violet, rose — in light and dark, with matching app icons.
+- **Five themes** — emerald, ocean, sunset, violet, rose — in light and dark, with matching app icons in light and dark.
 
 ## Private by design
 

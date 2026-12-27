@@ -856,7 +856,7 @@ enum AIFoodEstimator {
         var errorDescription: String? {
             switch self {
             case .noKey:
-                return "Add your free Gemini API key in Settings → AI & Estimates first."
+                return "Add your free Gemini API key in Settings → Food → AI & Estimates first."
             case .badResponse:
                 return "Gemini answered, but not with numbers this could read. Try again, or describe the food a little more specifically."
             case .badLink:
@@ -866,19 +866,19 @@ enum AIFoodEstimator {
                 if let why, !why.isEmpty { return "\(base) — \(why). Try a recipe website or a YouTube link." }
                 return "\(base). Short-form video (TikTok, Instagram) often can't be read — try a recipe website or YouTube, or paste the ingredients into Describe Your Meal."
             case .invalidKey(let detail):
-                let base = "Google rejected the API key. Keys don't expire on their own, but they can be deleted or restricted in AI Studio — check Settings → AI & Estimates, or paste a fresh one."
+                let base = "Google rejected the API key. Keys don't expire on their own, but they can be deleted or restricted in AI Studio — check Settings → Food → AI & Estimates, or paste a fresh one."
                 if let detail, !detail.isEmpty { return "\(base)\n\n(\(detail))" }
                 return base
             case .quotaExhausted(let grounded):
                 return grounded
-                    ? "The free tier's quota for web-checked lookups is used up for now. Plain estimates still work — this only affects reading links and checking numbers against published data. It resets on Google's clock (usually within the day), or paste your own key in Settings → AI & Estimates."
-                    : "The free tier's request quota is used up for now. It resets on Google's clock — usually within a day — or paste your own key in Settings → AI & Estimates to use your own."
+                    ? "The free tier's quota for web-checked lookups is used up for now. Plain estimates still work — this only affects reading links and checking numbers against published data. It resets on Google's clock (usually within the day), or paste your own key in Settings → Food → AI & Estimates."
+                    : "The free tier's request quota is used up for now. It resets on Google's clock — usually within a day — or paste your own key in Settings → Food → AI & Estimates to use your own."
             case .overloaded:
                 return "Gemini is over capacity right now — that's on Google's end, not your key. Try again in a minute."
             case .offline:
                 return "No connection. Custom Food still works offline — type the numbers in and fix them later."
             case .timedOut:
-                return "Gemini took too long to answer. Try again — or turn off “Higher accuracy” in Settings → AI & Estimates, which trades some precision for a much faster reply."
+                return "Gemini took too long to answer. Try again — or turn off “Higher accuracy” in Settings → Food → AI & Estimates, which trades some precision for a much faster reply."
             case .server(let code, let message):
                 if let message, !message.isEmpty { return "Gemini returned an error (\(code)): \(message)" }
                 return "Gemini returned an error (\(code)). Try again in a moment."

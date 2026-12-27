@@ -79,8 +79,9 @@ struct ShoppingProvider: TimelineProvider {
 struct ShoppingListWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "ShoppingList", provider: ShoppingProvider()) { entry in
-            ShoppingWidgetEntryView(entry: entry)
-                .containerBackground(for: .widget) { widgetBackground }
+            WidgetStage(date: entry.date, progress: entry.snapshot.isDone ? 1 : 0, horizon: 0.22) { _ in
+                ShoppingWidgetEntryView(entry: entry)
+            }
                 .widgetURL(URL(string: "seventyfive://groceries"))
         }
         .configurationDisplayName("Grocery List")
@@ -112,7 +113,6 @@ private struct ShoppingWidgetEntryView: View {
                 Spacer(minLength: 0)
             }
         }
-        .foregroundStyle(.white)
     }
 }
 

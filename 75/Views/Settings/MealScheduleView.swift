@@ -26,7 +26,7 @@ struct MealScheduleView: View {
     }
 
     var body: some View {
-        Form {
+        PanelForm {
             // One section per meal. The controls for a meal used to be stacked
             // inside a single row, which left the toggle sharing its hit area
             // with a date picker and a segmented control — tapping it was a

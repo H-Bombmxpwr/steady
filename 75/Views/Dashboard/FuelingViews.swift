@@ -40,7 +40,7 @@ struct FuelCard: View {
                         VStack(alignment: .trailing, spacing: 2) {
                             if fp.needsInWorkoutFuel {
                                 Text("\(fp.carbsPerHour) g/hr")
-                                    .font(.system(.body, design: .rounded).weight(.bold))
+                                    .font(.system(.body).weight(.bold))
                                     .foregroundStyle(.primary)
                                 Text("carbs during").font(.caption2).foregroundStyle(Theme.textDim)
                             } else {
@@ -107,7 +107,7 @@ struct DayFuelSection: View {
                            bodyweightLbs: plan.currentWeight,
                            sweat: plan.sweatProfile(matching: entry.category,
                                                     intensity: entry.intensity),
-                           weather: plan.weatherAwareFueling
+                           weather: plan.weatherAwareFueling && Calendar.current.isDateInToday(date)
                                ? WeatherService.shared.effective : nil)
     }
 
@@ -162,6 +162,7 @@ struct DayFuelSection: View {
 /// carbs during long sessions, the calorie add-back, and extra fluids.
 struct WeekFuelView: View {
     let plan: Plan
+    @Environment(\.openDay) private var openDay
     @State private var detail: FuelingPlan?
 
     private var days: [Date] {
@@ -170,7 +171,7 @@ struct WeekFuelView: View {
     }
 
     var body: some View {
-        Form {
+        PanelForm {
             ForEach(days, id: \.self) { day in
                 daySection(day)
             }
@@ -209,7 +210,7 @@ struct WeekFuelView: View {
                         bodyweightLbs: plan.currentWeight,
                         sweat: plan.sweatProfile(matching: entry.category,
                                                  intensity: entry.intensity),
-                        weather: plan.weatherAwareFueling
+                        weather: plan.weatherAwareFueling && isToday
                             ? WeatherService.shared.effective : nil)
                     Button { detail = fp } label: {
                         HStack(alignment: .firstTextBaseline) {
@@ -250,7 +251,11 @@ struct WeekFuelView: View {
                 }
             }
         } header: {
-            Text(title)
+            HStack {
+                Text(title)
+                Spacer()
+                Button("Open day") { openDay(DayRequest(date: day)) }.font(.caption)
+            }
         }
     }
 }
@@ -334,7 +339,7 @@ struct FuelCalculatorView: View {
     }
 
     var body: some View {
-        Form {
+        PanelForm {
             Section {
                 Picker("Type", selection: $category) {
                     ForEach(WorkoutCategory.allCases) { c in

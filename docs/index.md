@@ -18,7 +18,7 @@ Most tracking apps ask you to weigh every gram and trust a textbook formula for 
 
 **Food logging doesn't feel like data entry.** Type or dictate "chicken burrito bowl with guac," photograph the plate, or paste a recipe link, and every component comes back as its own line with a full nutrition panel. See [Food logging](food-logging.md).
 
-**Training changes what you should eat.** A scheduled workout adds its burn back to that day's calories and its fluid needs to your water goal, and tells you carbs-per-hour for long sessions, what to eat before, and what to eat after. Athlete mode goes further: it imports your plan from TrainingPeaks, periodizes carbs to each day's load, and sets hydration from **your own measured sweat rate** and the local heat index. See [Workouts & fueling](workouts-and-fueling.md).
+**Training changes what you should eat.** A scheduled workout adds its burn back to that day's calories and its fluid needs to your water goal, and tells you carbs-per-hour for long sessions, what to eat before, and what to eat after. Athlete mode goes further: it imports your training plan, from any app with a calendar link, periodizes carbs to each day's load, and sets hydration from **your own measured sweat rate** and the local heat index. See [Workouts & fueling](workouts-and-fueling.md).
 
 **It's genuinely private.** No account, no analytics, no server. Your log lives in a container on your device, progress photos and your cycle log sit behind Face ID, and the only things that ever leave are the ones a feature you use needs — like the meal you send for an AI estimate. See [Your data & privacy](your-data.md).
 

@@ -1,5 +1,6 @@
 import Foundation
 import HealthKit
+import UIKit
 
 /// Two-way Apple Health sync — this is also the Garmin/Watch bridge, since
 /// those devices write to Health and we read from it.
@@ -9,7 +10,8 @@ import HealthKit
 /// Reads: weight from other sources (scale/Garmin), daily steps, sleep.
 final class HealthKitService {
     static let shared = HealthKitService()
-    private let store = HKHealthStore()
+    let store = HKHealthStore()
+    private var watching = false
     @MainActor private var askedThisLaunch = false
 
     static let enabledKey = "health.sync"
@@ -22,18 +24,28 @@ final class HealthKitService {
     private var stepsType: HKQuantityType { HKQuantityType(.stepCount) }
     private var sleepType: HKCategoryType { HKCategoryType(.sleepAnalysis) }
 
-    func requestAuthorization() async -> Bool {
+    static var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
+
+    /// Setup also asks for what it would otherwise have you type in. Nobody
+    /// else is asked: the answers are only used there.
+    func requestAuthorization(forSetup: Bool = false) async -> Bool {
         guard HKHealthStore.isHealthDataAvailable() else { return false }
         let toWrite: Set<HKSampleType> = [weightType, waterType, energyType, proteinType,
                                           HKObjectType.workoutType()]
-        let toRead: Set<HKObjectType> = [weightType, stepsType, sleepType,
+        var toRead: Set<HKObjectType> = [weightType, stepsType, sleepType,
                                          HKObjectType.workoutType(),
+                                         HKSeriesType.workoutRoute(),
                                          // What a recorded workout measured.
                                          HKQuantityType(.activeEnergyBurned),
                                          HKQuantityType(.heartRate),
+                                         HKQuantityType(.restingHeartRate),
+                                         HKQuantityType(.heartRateVariabilitySDNN),
                                          HKQuantityType(.distanceWalkingRunning),
                                          HKQuantityType(.distanceCycling),
                                          HKQuantityType(.distanceSwimming)]
+        if forSetup {
+            toRead.formUnion([HKQuantityType(.height), HKCharacteristicType(.dateOfBirth), HKCharacteristicType(.biologicalSex)])
+        }
         do {
             try await store.requestAuthorization(toShare: toWrite, read: toRead)
             return true
@@ -41,6 +53,60 @@ final class HealthKitService {
             return false
         }
     }
+
+    struct AboutMe {
+        var heightInches: Double?
+        var weightLbs: Double?
+        var birthDate: Date?
+        var sex: BiologicalSex?
+    }
+
+    /// What Health knows about you, for filling in setup.
+    func aboutMe() async -> AboutMe {
+        var me = AboutMe()
+        me.heightInches = await latest(HKQuantityType(.height), in: .inch())
+        me.weightLbs = await latest(weightType, in: .pound())
+        me.birthDate = (try? store.dateOfBirthComponents()).flatMap { Calendar.current.date(from: $0) }
+        switch try? store.biologicalSex().biologicalSex {
+        case .female: me.sex = .female
+        case .male: me.sex = .male
+        case .other: me.sex = .unspecified
+        default: break
+        }
+        return me
+    }
+
+    private func latest(_ type: HKQuantityType, in unit: HKUnit) async -> Double? {
+        let query = HKSampleQueryDescriptor(predicates: [.quantitySample(type: type)],
+                                            sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)], limit: 1)
+        return (try? await query.result(for: store))?.first?.quantity.doubleValue(for: unit)
+    }
+
+    // MARK: - Arrivals
+
+    /// Bring in new workouts and weigh-ins the moment they reach Health, app
+    /// open or not. Steady can't make Garmin or a watch send sooner, so being
+    /// there when they do is as fresh as it gets.
+    @MainActor
+    func watchForArrivals(_ arrived: @escaping @MainActor () async -> Void) {
+        guard isEnabled, !watching, HKHealthStore.isHealthDataAvailable() else { return }
+        watching = true
+        for type in [HKObjectType.workoutType(), weightType] as [HKSampleType] {
+            store.execute(HKObserverQuery(sampleType: type, predicate: nil) { _, done, error in
+                guard error == nil else { done(); return }
+                Task { @MainActor in
+                    await arrived()
+                    // Health stops waking the app if it isn't told.
+                    done()
+                }
+            })
+            store.enableBackgroundDelivery(for: type, frequency: .immediate) { _, _ in }
+        }
+    }
+
+    /// When a Garmin device's data last showed up; nil if it never has.
+    static let garminSeenKey = "health.garminSeen"
+    static var usesGarmin: Bool { UserDefaults.standard.object(forKey: garminSeenKey) != nil }
 
     // MARK: - Write (day totals, replace-then-save)
 
@@ -87,20 +153,19 @@ final class HealthKitService {
         }
     }
 
-    /// Log a workout to Health at the moment it's recorded in the app.
+    /// Log a workout to Health when it's recorded in the app: as the sport it
+    /// was, at the time it happened. Skipped when a watch already put the same
+    /// one there, which would count it twice in Health.
+    @MainActor
     func saveWorkout(_ log: WorkoutLog, on date: Date) async {
-        guard isEnabled, HKHealthStore.isHealthDataAvailable() else { return }
-        let activity: HKWorkoutActivityType
-        switch log.category {
-        case .cardio: activity = .running
-        case .strength: activity = .traditionalStrengthTraining
-        case .mobility: activity = .flexibility
-        case .sports: activity = .crossTraining
-        case .other: activity = .other
-        }
-        let start = min(Date(), Calendar.current.date(
-            byAdding: .hour, value: 12, to: Calendar.current.startOfDay(for: date))!)
-        let end = start.addingTimeInterval(TimeInterval(log.minutes * 60))
+        guard isEnabled, HKHealthStore.isHealthDataAvailable(), log.healthKitID == nil, log.minutes > 0 else { return }
+        let activity = Self.activity(named: log.name, category: log.category)
+        let length = TimeInterval(log.minutes * 60)
+        let planned = Calendar.current.startOfDay(for: date).addingTimeInterval(TimeInterval(log.minutesOfDay * 60))
+        // Logged as it finished: Health won't take a workout that ends later.
+        let start = min(planned, Date().addingTimeInterval(-length))
+        let end = start.addingTimeInterval(length)
+        guard await workouts(overlapping: start, end, mine: false).isEmpty else { return }
 
         let config = HKWorkoutConfiguration()
         config.activityType = activity
@@ -110,6 +175,53 @@ final class HealthKitService {
             try await builder.endCollection(at: end)
             try await builder.finishWorkout()
         } catch { /* Health write is best-effort */ }
+    }
+
+    /// Take back Steady's own copy of a workout: it was deleted here, or the
+    /// watch's recording of the same one has arrived.
+    func removeOwnWorkouts(from start: Date, minutes: Int) async {
+        guard isEnabled, HKHealthStore.isHealthDataAvailable() else { return }
+        let mine = await workouts(overlapping: start, start.addingTimeInterval(TimeInterval(max(1, minutes) * 60)), mine: true)
+        if !mine.isEmpty { try? await store.delete(mine) }
+    }
+
+    /// Workouts sharing more than half of the shorter one's time.
+    func workouts(overlapping start: Date, _ end: Date, mine: Bool) async -> [HKWorkout] {
+        let own = HKQuery.predicateForObjects(from: HKSource.default())
+        let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            HKQuery.predicateForSamples(withStart: start, end: end),
+            mine ? own : NSCompoundPredicate(notPredicateWithSubpredicate: own)
+        ])
+        let found: [HKWorkout] = await withCheckedContinuation { cont in
+            store.execute(HKSampleQuery(sampleType: HKObjectType.workoutType(), predicate: predicate,
+                                        limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, results, _ in
+                cont.resume(returning: (results as? [HKWorkout]) ?? [])
+            })
+        }
+        return found.filter {
+            let shared = min($0.endDate, end).timeIntervalSince(max($0.startDate, start))
+            return shared * 2 > min($0.endDate.timeIntervalSince($0.startDate), end.timeIntervalSince(start))
+        }
+    }
+
+    private static func activity(named name: String, category: WorkoutCategory) -> HKWorkoutActivityType {
+        let sports = Sport.named(in: name)
+        if sports.count == 1, let sport = sports.first {
+            switch sport {
+            case .bike: return .cycling
+            case .run: return .running
+            case .swim: return .swimming
+            case .row: return .rowing
+            case .walk: return name.lowercased().contains("hik") ? .hiking : .walking
+            }
+        }
+        switch category {
+        case .cardio: return .mixedCardio
+        case .strength: return .traditionalStrengthTraining
+        case .mobility: return .flexibility
+        case .sports: return .crossTraining
+        case .other: return .other
+        }
     }
 
     private func deleteOwnSamples(of type: HKSampleType, from: Date, to: Date) async {
@@ -156,8 +268,25 @@ final class HealthKitService {
         }
     }
 
-    /// Hours asleep per night (asleep stages only), keyed by the wake-up day.
+    /// Hours asleep per night, keyed by the wake-up day. Nights Health missed
+    /// come from Intervals.icu when it's connected.
     func nightlySleepHours(days: Int) async -> [Date: Double] {
+        let nights = await healthSleepHours(days: days)
+        let out = await Intervals.shared.sleep(days: days).merging(nights) { $1 }
+        if let last = out[Calendar.current.startOfDay(for: Date())] { SleepNote.save(last) }
+        return out
+    }
+
+    /// Asleep stages only.
+    private func healthSleepHours(days: Int) async -> [Date: Double] {
+        #if DEBUG
+        if Self.demo {
+            let today = Calendar.current.startOfDay(for: Date())
+            return Dictionary(uniqueKeysWithValues: [7.2, 8.1, 6.4, 7.8, 8.3, 7.0, 7.6].enumerated().prefix(days + 1).map {
+                (Calendar.current.date(byAdding: .day, value: -$0.offset, to: today)!, $0.element)
+            })
+        }
+        #endif
         guard isEnabled, HKHealthStore.isHealthDataAvailable() else { return [:] }
         let cal = Calendar.current
         let end = Date()
@@ -195,6 +324,58 @@ final class HealthKitService {
             out[day] = total / 3600
         }
         return out
+    }
+
+    #if DEBUG
+    /// `-seedSleep`: a simulator has no nights of its own.
+    private static let demo = ProcessInfo.processInfo.arguments.contains("-seedSleep")
+    #endif
+
+    /// Resting heart rate and heart rate variability by day.
+    func recovery(days: Int) async -> Recovery {
+        var out = await healthRecovery(days: days)
+        out.resting = await Intervals.shared.resting(days: days).merging(out.resting) { $1 }
+        // Measured differently there, so it's one or the other.
+        if out.hrv.isEmpty { out.hrv = await Intervals.shared.hrv(days: days) }
+        return out
+    }
+
+    /// From whatever watch writes them to Health.
+    private func healthRecovery(days: Int) async -> Recovery {
+        #if DEBUG
+        if Self.demo {
+            let today = Calendar.current.startOfDay(for: Date())
+            func days(_ last: Double, _ usual: Double) -> [Date: Double] {
+                Dictionary(uniqueKeysWithValues: (0..<14).map { (Calendar.current.date(byAdding: .day, value: -$0, to: today)!, $0 == 0 ? last : usual) })
+            }
+            return Recovery(resting: days(55, 48), hrv: days(61, 72))
+        }
+        #endif
+        guard isEnabled, HKHealthStore.isHealthDataAvailable() else { return Recovery() }
+        async let resting = dailyAverage(.restingHeartRate, unit: .count().unitDivided(by: .minute()), days: days)
+        async let hrv = dailyAverage(.heartRateVariabilitySDNN, unit: .secondUnit(with: .milli), days: days)
+        return await Recovery(resting: resting, hrv: hrv)
+    }
+
+    private func dailyAverage(_ id: HKQuantityTypeIdentifier, unit: HKUnit, days: Int) async -> [Date: Double] {
+        let cal = Calendar.current
+        let end = Date()
+        let start = cal.date(byAdding: .day, value: -days, to: cal.startOfDay(for: end))!
+        return await withCheckedContinuation { cont in
+            let q = HKStatisticsCollectionQuery(
+                quantityType: HKQuantityType(id),
+                quantitySamplePredicate: HKQuery.predicateForSamples(withStart: start, end: end),
+                options: .discreteAverage, anchorDate: cal.startOfDay(for: end),
+                intervalComponents: DateComponents(day: 1))
+            q.initialResultsHandler = { _, collection, _ in
+                var out: [Date: Double] = [:]
+                collection?.enumerateStatistics(from: start, to: end) { stat, _ in
+                    if let value = stat.averageQuantity()?.doubleValue(for: unit) { out[stat.startDate] = value }
+                }
+                cont.resume(returning: out)
+            }
+            store.execute(q)
+        }
     }
 
     /// Weight samples written by other apps/devices (scale, Garmin, Watch),
@@ -273,14 +454,18 @@ final class HealthKitService {
     func importExternalWorkouts(into plan: Plan) async -> Int {
         // Someone who connected before calories, distance, and heart rate
         // were read gets asked for those once; iOS ignores the repeat.
-        if isEnabled, !askedThisLaunch {
+        if isEnabled, !askedThisLaunch, UIApplication.shared.applicationState == .active {
             askedThisLaunch = true
             _ = await requestAuthorization()
         }
         let workouts = await externalWorkouts(days: 90)
         guard !workouts.isEmpty else { return 0 }
+        if let last = workouts.last(where: { $0.sourceRevision.source.bundleIdentifier.lowercased().hasPrefix("com.garmin") }) {
+            UserDefaults.standard.set(last.endDate, forKey: Self.garminSeenKey)
+        }
         let logs = plan.days.flatMap(\.workouts)
-        var known = Set(logs.compactMap(\.healthKitID))
+        var known = Set(logs.compactMap(\.healthKitID)).union(plan.ignoredHealthIDs)
+        var arrived: [RecordedWorkout] = []
         var imported = 0
         var filledIn = false
         for w in workouts {
@@ -299,11 +484,44 @@ final class HealthKitService {
                 outdoor: (w.metadata?[HKMetadataKeyIndoorWorkout] as? Bool) == false,
                 category: Self.category(for: w.workoutActivityType),
                 stats: Self.stats(w))
-            if plan.record(recorded) { imported += 1 }
+            if plan.record(recorded) { imported += 1; arrived.append(recorded) }
             known.insert(id)
         }
         if imported > 0 || filledIn { try? plan.modelContext?.save() }
+        for w in arrived { await removeOwnWorkouts(from: w.start, minutes: w.minutes) }
         return imported
+    }
+
+    /// A workout another app put in Health, and what became of it here.
+    struct Seen: Identifiable {
+        enum State {
+            case counted, duplicate, deleted
+            var label: String {
+                switch self {
+                case .counted: "counted"
+                case .duplicate: "same workout as another, counted once"
+                case .deleted: "you deleted it here"
+                }
+            }
+        }
+        let id: String, name: String, source: String, start: Date, minutes: Int, state: State
+    }
+
+    @MainActor
+    func recentWorkouts(days: Int, plan: Plan) async -> [Seen] {
+        guard isEnabled else { return [] }
+        let known = Set(plan.days.flatMap(\.workouts).compactMap(\.healthKitID))
+        return await externalWorkouts(days: days).filter { $0.startDate >= plan.startDate && $0.duration >= 60 }
+            .sorted { $0.startDate > $1.startDate }
+            .map { w in
+                let id = w.uuid.uuidString
+                let recorded = RecordedWorkout(id: id, name: "", start: w.startDate, minutes: Int(w.duration / 60),
+                                               category: Self.category(for: w.workoutActivityType))
+                let twin = plan.dayLog(on: w.startDate)?.workouts.contains(where: recorded.overlaps) ?? false
+                return Seen(id: id, name: Self.activityLabel(w.workoutActivityType), source: w.sourceRevision.source.name,
+                            start: w.startDate, minutes: recorded.minutes,
+                            state: known.contains(id) ? .counted : twin ? .duplicate : .deleted)
+            }
     }
 
     private static func stats(_ w: HKWorkout) -> RecordedStats {
@@ -379,6 +597,37 @@ final class HealthKitService {
         case .snowboarding: return "Snowboarding"
         case .downhillSkiing: return "Skiing"
         default: return "Workout"
+        }
+    }
+}
+
+/// How the body is coping, read against its own normal.
+struct Recovery {
+    var resting: [Date: Double] = [:]
+    var hrv: [Date: Double] = [:]
+
+    var isEmpty: Bool { resting.isEmpty && hrv.isEmpty }
+
+    /// The latest reading in the last two days, and the average of the month
+    /// before it. No baseline until there's a week to compare with.
+    static func latest(_ days: [Date: Double], today: Date = Calendar.current.startOfDay(for: Date())) -> (now: Double, usual: Double?)? {
+        let sorted = days.sorted { $0.key < $1.key }
+        guard let last = sorted.last, last.key.days(to: today) <= 1 else { return nil }
+        let before = sorted.dropLast().map(\.value)
+        return (last.value, before.count >= 7 ? before.reduce(0, +) / Double(before.count) : nil)
+    }
+
+    /// Only said when a number is clearly off its own baseline. One reading is
+    /// a hint, not a verdict, so nothing in the plan changes because of it.
+    var note: String? {
+        let rhr = Self.latest(resting), v = Self.latest(hrv)
+        let high = rhr.flatMap { r in r.usual.map { r.now >= $0 + 5 } } ?? false
+        let low = v.flatMap { r in r.usual.map { r.now <= $0 * 0.8 } } ?? false
+        switch (high, low) {
+        case (true, true): return "Resting heart rate is up and variability is down against your usual. A good day to keep it easy."
+        case (true, false): return "Resting heart rate is higher than your usual. Poor sleep, heat, or a hard block can all do that."
+        case (false, true): return "Variability is lower than your usual. See how you feel before going hard."
+        case (false, false): return nil
         }
     }
 }

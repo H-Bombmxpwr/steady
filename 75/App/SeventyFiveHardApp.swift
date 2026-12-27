@@ -43,10 +43,40 @@ struct SeventyFiveHardApp: App {
         if CommandLine.arguments.contains("-seedHealth") {
             Self.seedGeneralHealthData()
         }
+        if CommandLine.arguments.contains("-seedPlanned") {
+            Self.seedPlannedLunch()
+        }
+        if CommandLine.arguments.contains("-seedRoute") {
+            Self.seedRecordedRun()
+        }
         #endif
     }
 
     #if DEBUG
+    /// A dish planned for today's lunch, where the seeds logged something else.
+    private static func seedPlannedLunch() {
+        let context = ModelContext(PersistenceController.shared.container)
+        let a = MealAssignment(date: Calendar.current.startOfDay(for: Date()), meal: .lunch,
+                               occurrenceKey: FoodOccurrence.key(for: .lunch), label: "Lunch",
+                               source: .cook, title: "Turkey Chili",
+                               nutrition: ServingNutrition(calories: 520, protein: 38,
+                                                           facts: .macros(carbs: 48, fat: 16, fiber: 11), partial: true))
+        context.insert(a)
+        try? context.save()
+    }
+
+    /// A run a watch recorded this morning; its map comes from
+    /// `WorkoutRecording.sample`.
+    private static func seedRecordedRun() {
+        let context = ModelContext(PersistenceController.shared.container)
+        guard let plan = try? context.fetch(FetchDescriptor<Plan>()).first else { return }
+        let run = WorkoutLog(name: "Morning Run", minutes: 42, outdoor: true, category: .cardio, startHour: 0, startMinute: 5)
+        run.healthKitID = "sample-run"
+        run.fill(from: RecordedStats(calories: 455, miles: 4.62, heartRate: 148))
+        ensureDay(plan: plan, date: Date()).workouts.append(run)
+        try? context.save()
+    }
+
     /// Wipe every plan and profile. The cascade rules take the days, foods,
     /// workouts, sweat tests, and cycles with them.
     private static func resetStore() {
@@ -56,6 +86,9 @@ struct SeventyFiveHardApp: App {
         }
         for profile in (try? context.fetch(FetchDescriptor<UserProfile>())) ?? [] {
             context.delete(profile)
+        }
+        for assignment in (try? context.fetch(FetchDescriptor<MealAssignment>())) ?? [] {
+            context.delete(assignment)
         }
         try? context.save()
     }
@@ -317,8 +350,7 @@ struct SeventyFiveHardApp: App {
                     case .background:
                         if hasBecomeActive { showPrivacyShield = true }
                         appLock.lockAll()
-                        refreshStreakGuard()   // also caches the widget snapshot…
-                        WidgetCenter.shared.reloadAllTimelines()   // …which this reload reads
+                        refreshStreakGuard()   // and the widgets, reminders and calendar
                     @unknown default:
                         if hasBecomeActive { showPrivacyShield = true }
                         appLock.lockAll()
@@ -333,11 +365,11 @@ struct SeventyFiveHardApp: App {
         guard let plan = try? context.fetch(FetchDescriptor<Plan>()).first,
               let profile = try? context.fetch(FetchDescriptor<UserProfile>()).first else { return }
         LiveActivityManager.sync(plan: plan, profile: profile)
-        let targets = CalorieEngine.targets(profile: profile, plan: plan)
+        let targets = TargetBook(profile: profile, plan: plan)
         let today = Calendar.current.startOfDay(for: Date())
         let day = plan.days.first { Calendar.current.isDate($0.date, inSameDayAs: today) }
         let met = day.map {
-            CalorieEngine.dayCounts(day: $0, plan: plan, targets: targets)
+            CalorieEngine.dayCounts(day: $0, plan: plan, targets: targets.targets(on: today))
         } ?? false
         let streak = CalorieEngine.streakStats(plan: plan, targets: targets).current
         NotificationManager.updateStreakGuard(todayMet: met, streak: streak)
@@ -346,7 +378,7 @@ struct SeventyFiveHardApp: App {
         // widget's memory cap can't afford opening the store, let alone
         // walking the full plan graph. Includes today's live totals so the
         // widget renders entirely from this cache.
-        WidgetSnapshot.build(plan: plan, profile: profile, today: day).save()
+        PlanCopies.update(plan: plan, profile: profile)
 
         // Friends see today's rings as of the moment you put the phone down.
         SocialService.shared.publishInBackground(plan: plan, profile: profile)
@@ -364,7 +396,8 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
             let day = ensureDay(plan: plan, date: Date())
             day.waterOunces += max(1, plan.waterStepOunces)
             try? context.save()
-            WidgetCenter.shared.reloadAllTimelines()
+            // The widget draws from its cache; a bare reload redrew the old number.
+            WidgetSnapshot.refreshTotals(from: day)
         }
     }
 
@@ -399,6 +432,7 @@ struct RootRouterView: View {
                     }
                 }
                 .task {
+                    CalorieEngine.todaysWeather = { WeatherService.shared.effective }
                     if plan.removeSetupPlaceholderWorkouts() > 0 { try? context.save() }
                     plan.removeBlankDays()
                     // Sessions imported before workouts were built from them.
@@ -411,7 +445,8 @@ struct RootRouterView: View {
                         try? context.save()
                     }
                     _ = await NotificationManager.requestAuthorization()
-                    NotificationManager.rescheduleAll(plan: plan)
+                    // Before anything asks for today's targets.
+                    PlanCopies.update(plan: plan, profile: profile)
                     // Meal planning: pick up grocery checks made from the
                     // widget, then refresh prep reminders and the list.
                     let food = FoodPlanningStore(context: context, plan: plan)

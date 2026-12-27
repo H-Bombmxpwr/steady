@@ -52,6 +52,11 @@ struct WidgetSnapshot: Codable {
     /// Later days already have their skips applied. Nil in older caches.
     var sessionsByDay: [String: [WidgetSession]]? = nil
     var skippedToday: [String]? = nil
+    /// What's still ahead on the day plan, per day, today and tomorrow.
+    var stopsByDay: [String: [PlanStop]]? = nil
+    /// The week's budgets: a training day's isn't a rest day's.
+    var budgetByDay: [String: [Int]]? = nil   // calories, protein, water
+    var sleepGoal: Double? = nil
 
     static let key = "widget.snapshot"
 
@@ -116,14 +121,15 @@ extension WidgetSnapshot {
     /// live totals. This walks history for the streak, so it must run in the
     /// APP process only; the widget just calls `load()`.
     static func build(plan: Plan, profile: UserProfile, today: DayLog?) -> WidgetSnapshot {
-        let targets = CalorieEngine.targets(profile: profile, plan: plan)
+        let book = TargetBook(profile: profile, plan: plan)
+        let targets = book.targets(on: Calendar.current.startOfDay(for: Date()))
         var s = WidgetSnapshot()
         s.hasPlan = true
         s.calorieBudget = targets.calories
         s.proteinTarget = targets.proteinGrams
         s.waterGoal = targets.waterOunces
         s.waterStep = max(1, plan.waterStepOunces)
-        s.streak = CalorieEngine.streakStats(plan: plan, targets: targets).current
+        s.streak = CalorieEngine.streakStats(plan: plan, targets: book).current
         s.goalDate = plan.projectedGoalDate
         s.caloriesEaten = today?.totalCalories ?? 0
         s.protein = today?.totalProtein ?? 0
@@ -146,7 +152,13 @@ extension WidgetSnapshot {
             // later days as they stand.
             let sessions = offset == 0 ? plan.allSessions(on: date) : plan.sessions(on: date)
             byDay[DayKey.string(date)] = sessions.map { WidgetSession(name: $0.name, key: $0.skipKey) }
+            let t = book.targets(on: date)
+            s.budgetByDay = (s.budgetByDay ?? [:]).merging([DayKey.string(date): [t.calories, t.proteinGrams, t.waterOunces]]) { $1 }
+            if offset < 2 {
+                s.stopsByDay = (s.stopsByDay ?? [:]).merging([DayKey.string(date): plan.stops(on: date, profile: profile)]) { $1 }
+            }
         }
+        s.sleepGoal = plan.sleepGoalHours
         s.sessionsByDay = byDay
         return s
     }

@@ -143,8 +143,12 @@ enum CalorieEngine {
 
         let total = window.reduce(0.0) { sum, day in
             sum + day.workouts.reduce(0.0) { inner, workout in
-                inner + Double(FuelingEngine.plan(category: workout.category,
-                                                  intensity: .moderate,
+                // What the watch measured, when it did. The day adds the measured
+                // number back, so subtracting an estimate here left the gap in
+                // the budget.
+                if let measured = workout.recordedCalories, measured > 0 { return inner + Double(measured) }
+                return inner + Double(FuelingEngine.plan(category: workout.category,
+                                                  intensity: workout.intensity,
                                                   minutes: workout.minutes,
                                                   bodyweightLbs: plan.currentWeight).burnCalories)
             }
@@ -326,13 +330,26 @@ enum CalorieEngine {
     // MARK: - Streaks
 
     static func streakStats(plan: Plan, targets: DailyTargets) -> StreakStats {
+        streakStats(plan: plan) { _ in targets }
+    }
+
+    /// Each day against its own targets: a ride day's budget isn't a rest day's.
+    static func streakStats(plan: Plan, targets: TargetBook) -> StreakStats {
+        streakStats(plan: plan, on: targets.targets(on:))
+    }
+
+    private static func streakStats(plan: Plan, on targets: (Date) -> DailyTargets) -> StreakStats {
         let cal = Calendar.current
         let today = cal.startOfDay(for: Date())
-        let byDate = Dictionary(uniqueKeysWithValues: plan.days.map { (cal.startOfDay(for: $0.date), $0) })
+        let byDate = Dictionary(plan.days.map { (cal.startOfDay(for: $0.date), $0) },
+                                uniquingKeysWith: { a, _ in a })
 
+        var known: [Date: Bool] = [:]
         func met(_ date: Date) -> Bool {
-            guard let day = byDate[date] else { return false }
-            return dayCounts(day: day, plan: plan, targets: targets)
+            if let answer = known[date] { return answer }
+            let answer = byDate[date].map { dayCounts(day: $0, plan: plan, targets: targets(date)) } ?? false
+            known[date] = answer
+            return answer
         }
 
         // Current streak: walk back from today; today only breaks the streak
@@ -362,7 +379,7 @@ enum CalorieEngine {
 
     // MARK: - Weekly insight
 
-    static func weeklyInsight(plan: Plan, targets: DailyTargets) -> WeeklyInsight {
+    static func weeklyInsight(plan: Plan, targets: TargetBook) -> WeeklyInsight {
         let cal = Calendar.current
         let today = cal.startOfDay(for: Date())
         let weekAgo = cal.date(byAdding: .day, value: -6, to: today)!
@@ -371,8 +388,11 @@ enum CalorieEngine {
         let loggedDays = window.filter { $0.totalCalories > 0 }
         let avgCal = loggedDays.isEmpty ? 0 : loggedDays.reduce(0) { $0 + $1.totalCalories } / loggedDays.count
         let daysMet = window.filter {
-            dayMet(day: $0, plan: plan, targets: targets)
+            dayMet(day: $0, plan: plan, targets: targets.targets(on: $0.date))
         }.count
+        // The week's own budget: training days ask for more than rest days.
+        let budgets = loggedDays.map { targets.targets(on: $0.date).calories }
+        let budget = budgets.isEmpty ? targets.targets(on: today).calories : budgets.reduce(0, +) / budgets.count
 
         let trend = weightTrend(plan: plan)
         var delta: Double? = nil
@@ -383,16 +403,20 @@ enum CalorieEngine {
         let suggestion: String
         if loggedDays.count < 4 {
             suggestion = "Log food more consistently — the budget only works when it sees what you eat."
-        } else if avgCal > targets.calories {
-            suggestion = "You averaged \(avgCal - targets.calories) cal over budget. Try front-loading protein to stay full."
+        } else if avgCal > budget {
+            suggestion = "You averaged \(avgCal - budget) cal over budget. Try front-loading protein to stay full."
         } else if let d = delta, d > 0 {
             suggestion = "Trend ticked up despite logging — water weight is normal; hold the plan for another week."
+        } else if daysMet * 2 < window.count {
+            // Calories fine, days still not closing: say so, rather than
+            // "on track" beside a 0/7.
+            suggestion = "Calories are in hand. The other goals are what's keeping days from closing."
         } else {
             suggestion = "On track. Keep the streak alive this week."
         }
 
         return WeeklyInsight(avgCalories: avgCal,
-                             calorieBudget: targets.calories,
+                             calorieBudget: budget,
                              daysMet: daysMet,
                              daysApplicable: min(7, plan.historyStart.days(to: today) + 1),
                              trendDelta7d: delta,
@@ -411,11 +435,11 @@ enum CalorieEngine {
                              on date: Date,
                              weather: WeatherContext? = nil,
                              cyclePhase: CyclePhase? = nil) -> [FuelingPlan] {
-        let sweat = plan.sweatProfile()
+        let weight = plan.currentWeight
         return plan.sessions(on: date).map {
             FuelingEngine.plan(for: $0,
-                               bodyweightLbs: plan.currentWeight,
-                               sweat: sweat,
+                               bodyweightLbs: weight,
+                               sweat: plan.sweatProfile(matching: $0.category, intensity: $0.intensity),
                                weather: plan.weatherAwareFueling ? weather : nil,
                                cyclePhase: cyclePhase)
         }
@@ -445,13 +469,48 @@ enum CalorieEngine {
                         on date: Date,
                         weather: WeatherContext? = nil,
                         cyclePhase: CyclePhase? = nil) -> DailyTargets {
+        TargetBook(profile: profile, plan: plan).targets(on: date, weather: weather, cyclePhase: cyclePhase)
+    }
+
+    /// Athlete-mode day targets with the full picture attached.
+    static func athleteTargets(profile: UserProfile,
+                               plan: Plan,
+                               on date: Date,
+                               weather: WeatherContext? = nil,
+                               cyclePhase: CyclePhase? = nil) -> AthleteTargets {
+        TargetBook(profile: profile, plan: plan).athlete(on: date, weather: weather, cyclePhase: cyclePhase)
+    }
+
+    /// Today's conditions, supplied by the app. Every screen, the widgets and
+    /// the Live Activity ask for targets; when only some of them remembered to
+    /// pass the weather, a hot day had two different water goals.
+    static var todaysWeather: () -> WeatherContext? = { nil }
+}
+
+/// One person's targets, for any day. Working out maintenance walks weeks of
+/// history, so it's done once here and shared by however many days are asked for.
+final class TargetBook {
+    private let profile: UserProfile
+    private let plan: Plan
+    private lazy var base = CalorieEngine.targets(profile: profile, plan: plan)
+    private lazy var maintenance = CalorieEngine.maintenanceTDEE(profile: profile, plan: plan)
+    private var known: [Date: DailyTargets] = [:]
+
+    init(profile: UserProfile, plan: Plan) {
+        self.profile = profile
+        self.plan = plan
+    }
+
+    func targets(on date: Date) -> DailyTargets {
+        if let answer = known[date] { return answer }
+        let answer = targets(on: date, weather: nil, cyclePhase: nil)
+        known[date] = answer
+        return answer
+    }
+
+    func targets(on date: Date, weather: WeatherContext?, cyclePhase: CyclePhase?) -> DailyTargets {
         if profile.mode == .athlete {
-            let a = AthleteEngine.targets(profile: profile,
-                                          plan: plan,
-                                          maintenanceTDEE: maintenanceTDEE(profile: profile, plan: plan),
-                                          sessions: plan.sessions(on: date),
-                                          weather: weather,
-                                          cyclePhase: cyclePhase)
+            let a = athlete(on: date, weather: weather, cyclePhase: cyclePhase)
             // A manual override still wins — but only over the calorie total;
             // the macro split stays keyed to the day's training load.
             return DailyTargets(calories: plan.calorieBudgetOverride ?? a.calories,
@@ -462,28 +521,28 @@ enum CalorieEngine {
                                 trainingLoad: a.load)
         }
 
-        let base = targets(profile: profile, plan: plan)
         guard plan.fuelTrainingDays else { return base }
-        let plans = fuelingPlans(plan: plan, on: date, weather: weather, cyclePhase: cyclePhase)
+        let c = conditions(date, weather, cyclePhase)
+        let plans = CalorieEngine.fuelingPlans(plan: plan, on: date, weather: c.weather, cyclePhase: c.phase)
         let bump = plans.reduce(0) { $0 + $1.burnCalories }
         guard bump > 0 else { return base }
         return DailyTargets(calories: base.calories + bump,
                             proteinGrams: base.proteinGrams,
-                            waterOunces: base.waterOunces
-                                + plans.reduce(0) { $0 + $1.totalFluidOz })
+                            waterOunces: base.waterOunces + plans.reduce(0) { $0 + $1.totalFluidOz })
     }
 
-    /// Athlete-mode day targets with the full picture attached.
-    static func athleteTargets(profile: UserProfile,
-                               plan: Plan,
-                               on date: Date,
-                               weather: WeatherContext? = nil,
-                               cyclePhase: CyclePhase? = nil) -> AthleteTargets {
-        AthleteEngine.targets(profile: profile,
-                              plan: plan,
-                              maintenanceTDEE: maintenanceTDEE(profile: profile, plan: plan),
-                              sessions: plan.sessions(on: date),
-                              weather: weather,
-                              cyclePhase: cyclePhase)
+    func athlete(on date: Date, weather: WeatherContext? = nil, cyclePhase: CyclePhase? = nil) -> AthleteTargets {
+        let c = conditions(date, weather, cyclePhase)
+        return AthleteEngine.targets(profile: profile, plan: plan, maintenanceTDEE: maintenance,
+                                     // An unplanned ride burns the same as a planned one.
+                                     sessions: plan.sessions(on: date)
+                                         + plan.bonusWorkouts(on: date).filter { $0.minutes > 0 }.map(TrainingSession.init),
+                                     weather: c.weather, cyclePhase: c.phase)
+    }
+
+    private func conditions(_ date: Date, _ weather: WeatherContext?, _ phase: CyclePhase?) -> (weather: WeatherContext?, phase: CyclePhase?) {
+        let isToday = Calendar.current.isDateInToday(date)
+        return (weather ?? (isToday ? CalorieEngine.todaysWeather() : nil),
+                phase ?? (profile.cycleTracking ? CycleEngine.status(entries: plan.cycles, on: date)?.phase : nil))
     }
 }

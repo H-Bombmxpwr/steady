@@ -76,7 +76,7 @@ struct MealPlanningSheet: View {
     // MARK: Setup
 
     private var setup: some View {
-        Form {
+        PanelForm {
             Section {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
@@ -260,7 +260,7 @@ struct MealPlanningSheet: View {
         let r = FoodRestrictions(plan: plan)
         if !r.isEmpty { parts.append(r.promptText) }
         if !plan.preferredStores.isEmpty { parts.append("Shopping at \(plan.preferredStores.joined(separator: ", ")).") }
-        parts.append("Change these in Settings → Food Preferences.")
+        parts.append("Change these in Settings → Food → Food Preferences.")
         return parts.joined(separator: " ")
     }
 
@@ -313,7 +313,7 @@ struct MealPlanningSheet: View {
                                     .font(.caption).foregroundStyle(.secondary)
                                 Spacer()
                                 Text("\(Int(fraction * 100))%")
-                                    .font(.system(.caption, design: .rounded).bold())
+                                    .font(.system(.caption).bold())
                                     .monospacedDigit()
                                     .foregroundStyle(Theme.accent)
                             }
@@ -487,7 +487,7 @@ struct MealPlanReviewView: View {
     }
 
     var body: some View {
-        Form {
+        PanelForm {
             summarySection
             issuesSection
             ForEach(Dictionary(grouping: slots, by: \.date).keys.sorted(), id: \.self) { date in
@@ -661,7 +661,7 @@ struct ReviewSwapSheet: View {
     private var alternatives: [RecipeIdea] { currentKey.flatMap { draft.alternatives[$0] } ?? [] }
 
     var body: some View {
-        Form {
+        PanelForm {
             if uses > 1 {
                 Section {
                     Picker("Change", selection: $allUses) {
@@ -796,7 +796,7 @@ struct ManualPlanView: View {
     @Query private var assignments: [MealAssignment]
 
     var body: some View {
-        Form {
+        PanelForm {
             if slots.isEmpty {
                 Text("No meals to plan on those days.").foregroundStyle(.secondary)
             }
@@ -848,7 +848,7 @@ struct RecipePickerView: View {
 
     var body: some View {
         let library = saved.filter { $0.inLibrary && (search.isEmpty || $0.name.localizedCaseInsensitiveContains(search)) }
-        List {
+        PanelList {
             if let error { Text(error).foregroundStyle(Theme.danger) }
             if library.isEmpty {
                 Text("Nothing saved yet. Save recipes from meal ideas, or add one from a link in Saved meals & recipes.")

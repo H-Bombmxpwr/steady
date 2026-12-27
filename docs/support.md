@@ -29,10 +29,10 @@ Not currently. Steady is iPhone-only, requiring iOS 18 or later.
 ## Food and AI
 
 **The AI food logging isn't doing anything.**
-Check **Settings → AI & Estimates**. If you've pasted your own key, make sure it copied cleanly — a trailing space or a partial paste is the usual culprit. If you'd rather not use your own key, clear the field and the built-in one takes over.
+Check **Settings → Food → AI & Estimates**. If you've pasted your own key, make sure it copied cleanly — a trailing space or a partial paste is the usual culprit. If you'd rather not use your own key, clear the field and the built-in one takes over.
 
 **Estimates feel slow.**
-Turn off *Higher accuracy* in **Settings → AI & Estimates**. The default lighter model answers in about a second. Adding your own free Gemini key also helps, since you get your own rate limits instead of a shared pool.
+Turn off *Higher accuracy* in **Settings → Food → AI & Estimates**. The default lighter model answers in about a second. Adding your own free Gemini key also helps, since you get your own rate limits instead of a shared pool.
 
 **The calories look wrong.**
 Usually portion size. Tap the item and check its assumption — it'll say something like "assumed 2 cups, ~250 g." Edit the portion and every number rescales. Also check the grounding badge: *Best guess* deserves more scrutiny than *Looked up*.
@@ -48,10 +48,19 @@ Steady only reads inside the crosshair frame, so line the barcode up within it. 
 ## Health and devices
 
 **My steps or weigh-ins aren't showing up.**
-Check **iOS Settings → Privacy & Security → Health → Steady** and confirm the categories you want are switched on. It's easy to tap through that permission screen too quickly on first launch.
+Look at **Settings → Connections** first: it lists what arrived and from which app. Then check **iOS Settings → Privacy & Security → Health → Steady** and confirm the categories you want are switched on. It's easy to tap through that permission screen too quickly on first launch.
 
 **My Garmin/Fitbit/Withings data isn't appearing.**
-Steady reads from Apple Health rather than connecting to each service directly. Confirm your device's own app is syncing into Apple Health first — once it's in Health, Steady picks it up.
+Steady reads from Apple Health rather than connecting to each service directly. Confirm your device's own app is syncing into Apple Health first — once it's in Health, Steady picks it up. Garmin sends new data when Garmin Connect runs, so open that app if something is late.
+
+**My training calendar says I need TrainingPeaks Premium.**
+TrainingPeaks only sends planned workouts through its calendar link for Premium accounts. Steady keeps that notice off your plan. [Intervals.icu](integrations.md#intervals-icu) is a free way to bring one in. If you have a link from a Premium account, use **Settings → Connections → TrainingPeaks → Replace the link**.
+
+**A workout has no map.**
+The app that recorded it didn't share the route with Apple Health. Connecting [Intervals.icu](integrations.md#intervals-icu) can fill it in, except for workouts that reached it from Strava.
+
+**A workout I planned in Steady isn't on my Garmin.**
+It goes by way of [Intervals.icu](integrations.md#sending-workouts-to-a-garmin). Check that **Send my workouts** is on in Steady, that **Upload planned workouts** is on in Intervals.icu's settings, and that it's within the next seven days. Then sync the watch.
 
 **My workouts import twice.**
 They shouldn't; each import is remembered by its identifier. If you're seeing genuine duplicates, that's a bug worth reporting.
@@ -59,7 +68,7 @@ They shouldn't; each import is remembered by its identifier. If you're seeing ge
 ## Widgets and notifications
 
 **The widget is blank or out of date.**
-Widgets refresh on a schedule iOS controls. Opening the app forces an update. If it stays blank, remove the widget and add it back.
+Widgets refresh on a schedule iOS controls. Opening the app forces an update. If it stays blank, remove the widget and add it back. To change what a widget shows, go to **Settings → Appearance → Widgets**.
 
 **I'm not getting notifications.**
 Check **iOS Settings → Notifications → Steady** is allowed, then **Settings → Notifications** inside Steady for the individual toggles.
@@ -81,7 +90,7 @@ Check the trend line rather than individual readings, and check your measurement
 ## Privacy
 
 **What leaves my phone?**
-Only what a feature you use needs, and only when you use it — meal text, photos, or links for an AI estimate; barcodes and food searches to Open Food Facts; exercise photos when you open an exercise; and, if you turn on Friends, your Friends profile in your own iCloud. Never your weight, progress photos, Health data, or precise location. The full list, feature by feature, is on [Your data & privacy](your-data.md); the legal version is the [privacy policy](privacy-policy.md).
+Only what a feature you use needs, and only when you use it — meal text, photos, or links for an AI estimate; barcodes and food searches to Open Food Facts; exercise photos when you open an exercise; and, if you turn on Friends, your Friends profile in your own iCloud. Never your progress photos, cycle log, or precise location. Your weight goes only to your own Intervals.icu account, and only if you turn that on. The full list, feature by feature, is on [Your data & privacy](your-data.md); the legal version is the [privacy policy](privacy-policy.md).
 
 **Can anyone see my progress photos?**
 They're stored inside the app's private container, gated behind Face ID, and never written to your Photos library unless you export one yourself.

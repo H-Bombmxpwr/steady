@@ -27,7 +27,7 @@ struct PrepAgendaView: View {
 
     var body: some View {
         let agenda = store.agenda()
-        Form {
+        PanelForm {
             if !agenda.isEmpty {
                 Section {
                     ForEach(agenda) { item in
@@ -196,7 +196,7 @@ struct FinishCookingSheet: View {
     var body: some View {
         let recipe = store.recipe(session.recipeUID)
         NavigationStack {
-            Form {
+            PanelForm {
                 Section {
                     Text(session.title).font(.headline)
                     Stepper(value: $portions, in: 0.5...48, step: 0.5) {
@@ -311,7 +311,7 @@ struct BatchAdjustSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PanelForm {
                 Section {
                     LabeledContent("In the fridge", value: QuantityFormatter.servings(batch.fridgePortions))
                     LabeledContent("In the freezer", value: QuantityFormatter.servings(batch.freezerPortions))
@@ -374,7 +374,7 @@ struct AddLeftoversSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PanelForm {
                 Picker("What", selection: $recipe) {
                     Text("Choose…").tag(SavedMeal?.none)
                     ForEach(saved.filter(\.inLibrary)) { Text($0.name).tag(Optional($0)) }
@@ -419,7 +419,7 @@ struct PlannedMealDetailView: View {
 
     var body: some View {
         let recipe = store.recipe(assignment.recipeUID)
-        Form {
+        PanelForm {
             Section {
                 if assignment.imageURL != nil {
                     FoodImage(url: assignment.imageURL, cornerRadius: 12).frame(height: 170)

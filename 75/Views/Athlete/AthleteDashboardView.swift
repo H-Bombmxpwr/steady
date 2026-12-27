@@ -14,177 +14,80 @@ struct AthleteDashboardView: View {
     var plan: Plan
     var profile: UserProfile
 
-    @State private var today = Calendar.current.startOfDay(for: Date())
-    @State private var showSettings = false
     @State private var syncMessage: String?
     @State private var isSyncing = false
 
     @AppStorage(Fasting.enabledKey) private var fastingEnabled = false
     @AppStorage(WeightPrivacy.hideKey) private var hideWeight = false
 
-    private var todayLog: DayLog { ensureDay(plan: plan, date: today) }
-    private var sessions: [TrainingSession] { plan.sessions(on: today) }
-
     private var cyclePhase: CyclePhase? {
         guard profile.cycleTracking else { return nil }
         return CycleEngine.status(entries: plan.cycles)?.phase
     }
 
-    private var athleteTargets: AthleteTargets {
-        CalorieEngine.athleteTargets(profile: profile, plan: plan, on: today,
+    private func athleteTargets(_ date: Date) -> AthleteTargets {
+        CalorieEngine.athleteTargets(profile: profile, plan: plan, on: date,
                                      weather: weather.effective, cyclePhase: cyclePhase)
     }
 
+    private var cards: [DashCard] {
+        var c: [DashCard] = [.training, .form, .fuel, .hydration, .friends, .sleep]
+        if profile.cycleTracking { c.append(.cycle) }
+        if fastingEnabled { c.append(.fasting) }
+        c += [.weekLoad, .weight]
+        if profile.showsGeneralHealth { c.append(.health) }
+        return c
+    }
+
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    header
-
-                    TodaysSessionCard(plan: plan,
-                                      sessions: sessions,
-                                      weather: weather.effective,
-                                      cyclePhase: cyclePhase,
-                                      isSyncing: isSyncing,
-                                      syncMessage: syncMessage,
-                                      onSync: sync)
-
-                    FuelTodayCard(targets: athleteTargets, day: todayLog)
-                    FriendsCard(plan: plan, profile: profile)
-                    SleepCard(plan: plan)
-
-                    HydrationCard(plan: plan,
-                                  day: todayLog,
-                                  sessions: sessions,
-                                  weather: weather.effective,
-                                  cyclePhase: cyclePhase)
-
-                    if profile.cycleTracking {
-                        CycleCard(plan: plan)
-                    }
-
-                    if fastingEnabled {
-                        FastingCard(plan: plan)
-                    }
-
-                    WeekLoadCard(plan: plan, profile: profile)
-
-                    if !hideWeight {
-                        WeightTrendCard(plan: plan)
-                    }
-
-                    if profile.showsGeneralHealth {
-                        GeneralHealthCard(plan: plan, day: todayLog)
-                    }
-
-                    NavigationLink(value: today) {
-                        Label("Open Today", systemImage: "square.and.pencil")
-                            .font(.headline)
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
-                            .background(Capsule().fill(Theme.gradient))
-                            .shadow(color: Theme.accent.opacity(0.35), radius: 10, y: 3)
-                    }
-
-                    if hideWeight {
-                        HiddenWeightSection {
-                            WeightTrendCard(plan: plan)
-                        }
-                    }
+        DashboardShell(plan: plan, profile: profile, cards: cards,
+                       line: { AthleteEngine.summary(athleteTargets($0)) }) {
+            if let context = weather.effective { WeatherChip(context: context) }
+        } card: { card, today in
+            switch card {
+            case .training:
+                TodaysSessionCard(plan: plan,
+                                  // Unplanned work is still today's training.
+                                  sessions: plan.sessions(on: today)
+                                      + plan.bonusWorkouts(on: today).filter { $0.minutes > 0 }.map(TrainingSession.init),
+                                  weather: weather.effective, cyclePhase: cyclePhase,
+                                  isSyncing: isSyncing, syncMessage: syncMessage, onSync: sync)
+            case .fuel: FuelTodayCard(targets: athleteTargets(today), day: ensureDay(plan: plan, date: today))
+            case .hydration:
+                HydrationCard(plan: plan, day: ensureDay(plan: plan, date: today),
+                              target: athleteTargets(today).waterOunces)
+            case .friends: FriendsCard(plan: plan, profile: profile)
+            case .sleep: SleepCard(plan: plan, profile: profile)
+            case .cycle: CycleCard(plan: plan)
+            case .fasting: FastingCard(plan: plan)
+            case .form: FormCard(plan: plan, profile: profile)
+            case .weekLoad: WeekLoadCard(plan: plan, profile: profile)
+            case .weight:
+                if hideWeight {
+                    HiddenWeightSection { WeightTrendCard(plan: plan) }
+                } else {
+                    WeightTrendCard(plan: plan)
                 }
-                .padding()
-            }
-            .refreshesAllData(plan: plan, profile: profile)
-            .brandBackground()
-            .navigationDestination(for: Date.self) { d in
-                DayDetailView(plan: plan, profile: profile, date: d)
-            }
-            .navigationTitle("")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    NavigationLink(value: today) {
-                        HStack(spacing: 4) {
-                            Image(systemName: "square.and.pencil")
-                            Text("Today")
-                        }
-                        .font(.headline)
-                    }
-                }
-                ToolbarItem(placement: .principal) {
-                    StreakPill(stats: CalorieEngine.streakStats(plan: plan, targets: CalorieEngine.targets(profile: profile, plan: plan)))
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showSettings = true } label: { Image(systemName: "gearshape") }
-                }
-            }
-            .sheet(isPresented: $showSettings) {
-                SettingsView(plan: plan, profile: profile)
-            }
-            .task {
-                await weather.refreshIfNeeded()
-                if await HealthKitService.shared.importExternalWorkouts(into: plan) > 0 {
-                    try? context.save()
-                }
-                await syncIfStale()
+            case .health: GeneralHealthCard(plan: plan, day: ensureDay(plan: plan, date: today))
+            default: EmptyView()
             }
         }
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
-                Image(systemName: "figure.run")
-                    .font(.system(size: 21, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 46, height: 46)
-                    .background(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(Theme.gradient))
-                    .shadow(color: Theme.accent.opacity(0.4), radius: 8, y: 3)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(greeting)
-                        .font(.system(.title2, design: .rounded).bold())
-                    Text(today.formatted(.dateTime.weekday(.wide).month().day()))
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.textDim)
-                }
-                Spacer()
-                if let context = weather.effective {
-                    WeatherChip(context: context)
-                }
+        .task {
+            await weather.refreshIfNeeded()
+            if await HealthKitService.shared.importExternalWorkouts(into: plan) > 0 {
+                try? context.save()
             }
-            Text(AthleteEngine.summary(athleteTargets))
-                .font(.footnote)
-                .foregroundStyle(Theme.textDim)
         }
-    }
-
-    private var greeting: String {
-        switch Calendar.current.component(.hour, from: Date()) {
-        case 5..<12: return "Good morning"
-        case 12..<17: return "Good afternoon"
-        case 17..<22: return "Good evening"
-        default: return "Up late"
-        }
-    }
-
-    /// Refresh the plan at most once an hour — a coach editing the week is not
-    /// a per-second event, and the feed is somebody else's server.
-    private func syncIfStale() async {
-        guard plan.trainingPeaksConnected else { return }
-        if let last = plan.trainingPeaksLastSync,
-           Date().timeIntervalSince(last) < 3600 { return }
-        await sync()
     }
 
     private func sync() async {
-        guard plan.trainingPeaksConnected, !isSyncing else { return }
+        guard plan.hasTrainingFeed, !isSyncing else { return }
         isSyncing = true
         defer { isSyncing = false }
         do {
             let result = try await TrainingPeaksSync.sync(plan: plan)
+            plan.buildImportedWorkouts()
+            PlanCopies.updateSoon(plan: plan, profile: profile)
             try? context.save()
             syncMessage = result.isEmpty ? nil : result.summary
         } catch {
@@ -235,6 +138,7 @@ struct TodaysSessionCard: View {
 
     @State private var detail: FuelingPlan?
     @State private var showAdd = false
+    @Environment(\.openDay) private var openDay
 
     private func fuel(for session: TrainingSession) -> FuelingPlan {
         FuelingEngine.plan(for: session,
@@ -246,6 +150,24 @@ struct TodaysSessionCard: View {
     }
 
     var body: some View {
+        Folding(done: !sessions.isEmpty && sessions.allSatisfy(\.completed), title: "Today's Training",
+                line: "\(sessions.reduce(0) { $0 + $1.minutes }) min", tint: Theme.workoutTint) { card }
+        .sheet(item: $detail) { fp in
+            NavigationStack {
+                Form { FuelPlanBreakdown(plan: fp) }
+                    .themedForm()
+                    .navigationTitle("Fueling")
+                    .navigationBarTitleDisplayMode(.inline)
+            }
+            .themedRoot()
+            .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: $showAdd) {
+            PlannedWorkoutFormView(plan: plan, date: Calendar.current.startOfDay(for: Date()))
+        }
+    }
+
+    private var card: some View {
         Card(title: "Today's Training", icon: "figure.run", tint: Theme.workoutTint) {
             if sessions.isEmpty {
                 restDay
@@ -253,7 +175,7 @@ struct TodaysSessionCard: View {
                 ForEach(sessions) { session in
                     sessionRow(session)
                     if session.id != sessions.last?.id {
-                        Divider().overlay(.white.opacity(0.08))
+                        Divider().overlay(Theme.hairline)
                     }
                 }
             }
@@ -272,28 +194,15 @@ struct TodaysSessionCard: View {
 
             footerRow
         }
-        .sheet(item: $detail) { fp in
-            NavigationStack {
-                Form { FuelPlanBreakdown(plan: fp) }
-                    .themedForm()
-                    .navigationTitle("Fueling")
-                    .navigationBarTitleDisplayMode(.inline)
-            }
-            .themedRoot()
-            .presentationDetents([.medium, .large])
-        }
-        .sheet(isPresented: $showAdd) {
-            PlannedWorkoutFormView(plan: plan, date: Calendar.current.startOfDay(for: Date()))
-        }
     }
 
     private var restDay: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Rest day")
-                .font(.system(.title3, design: .rounded).bold())
-            Text(plan.trainingPeaksConnected
+                .font(.system(.title3).bold())
+            Text(plan.hasTrainingFeed
                  ? "Nothing on the plan. Recovery is training too — eat enough protein and sleep."
-                 : "Nothing planned. Add a session, or connect TrainingPeaks in Settings to pull your week in automatically.")
+                 : "Nothing planned. Add a session, or connect your training calendar in Settings → Connections to pull your week in automatically.")
                 .font(.footnote)
                 .foregroundStyle(Theme.textDim)
         }
@@ -301,12 +210,15 @@ struct TodaysSessionCard: View {
 
     private func sessionRow(_ session: TrainingSession) -> some View {
         let fp = fuel(for: session)
-        return Button { detail = fp } label: {
+        return Button {
+            openDay(DayRequest(date: Date(), focus: .session(session.skipKey)))
+        } label: {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Image(systemName: session.category.icon)
+                    Image(systemName: session.completed ? "checkmark.circle.fill" : session.category.icon)
                         .font(.caption)
-                        .foregroundStyle(Theme.workoutTint)
+                        .foregroundStyle(session.completed ? Theme.accent : Theme.workoutTint)
+                        .accessibilityLabel(session.completed ? "Done" : "Planned")
                     VStack(alignment: .leading, spacing: 2) {
                         Text(session.name)
                             .font(.headline)
@@ -319,12 +231,12 @@ struct TodaysSessionCard: View {
                     VStack(alignment: .trailing, spacing: 2) {
                         if fp.needsInWorkoutFuel {
                             Text("\(fp.carbsPerHour) g/hr")
-                                .font(.system(.body, design: .rounded).weight(.bold))
+                                .font(.system(.body).weight(.bold))
                             Text("carbs during")
                                 .font(.caption2).foregroundStyle(Theme.textDim)
                         } else {
                             Text("\(fp.recoveryProtein) g")
-                                .font(.system(.body, design: .rounded).weight(.bold))
+                                .font(.system(.body).weight(.bold))
                             Text("protein after")
                                 .font(.caption2).foregroundStyle(Theme.textDim)
                         }
@@ -341,8 +253,8 @@ struct TodaysSessionCard: View {
                     pill("flame.fill", "\(fp.burnIsMeasured ? "" : "~")\(fp.burnCalories) cal", Theme.foodTint)
                 }
 
-                if session.origin == .trainingPeaks {
-                    Label("From TrainingPeaks", systemImage: "arrow.triangle.2.circlepath")
+                if let source = session.sourceName {
+                    Label("From \(source)", systemImage: "arrow.triangle.2.circlepath")
                         .font(.caption2)
                         .foregroundStyle(Theme.textDim)
                 }
@@ -350,6 +262,10 @@ struct TodaysSessionCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityHint("Opens it on the day plan")
+        .contextMenu {
+            Button { detail = fp } label: { Label("See the fueling", systemImage: "drop.fill") }
+        }
     }
 
     private func pill(_ icon: String, _ text: String, _ tint: Color) -> some View {
@@ -371,7 +287,7 @@ struct TodaysSessionCard: View {
             .buttonStyle(.plain)
             .foregroundStyle(Theme.accent)
 
-            if plan.trainingPeaksConnected {
+            if plan.hasTrainingFeed {
                 Button { Task { await onSync() } } label: {
                     HStack(spacing: 4) {
                         if isSyncing {
@@ -410,21 +326,21 @@ struct FuelTodayCard: View {
     private var facts: NutritionFacts { day.totalFacts }
 
     var body: some View {
-        Card(title: "Fuel Today", icon: "fork.knife", tint: Theme.foodTint) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(targets.load.label)
-                    .font(.system(.title3, design: .rounded).bold())
-                Spacer()
-                Text("\(day.totalCalories) / \(targets.calories) cal")
-                    .font(.subheadline.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(day.totalCalories > targets.calories
-                                     ? Theme.warn : Theme.textDim)
-            }
+        // Opens where the food is logged, like the Today card.
+        NavigationLink(value: day.date) { card }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens today's log")
+    }
 
-            macroBar("Carbs", Int(facts.carbsGrams.rounded()), targets.carbGrams, Theme.foodTint)
-            macroBar("Protein", day.totalProtein, targets.proteinGrams, Theme.workoutTint)
-            macroBar("Fat", Int(facts.fatGrams.rounded()), targets.fatGrams, Theme.warn)
+    private var card: some View {
+        Card(title: "Fuel Today", icon: "fork.knife", tint: Theme.foodTint, opens: true) {
+            HeroDial(eaten: day.totalCalories, budget: targets.calories, arcs: [
+                .init(label: "Carbs", have: Int(facts.carbsGrams.rounded()), goal: targets.carbGrams, unit: "g", tint: Theme.weightTint),
+                .init(label: "Protein", have: day.totalProtein, goal: targets.proteinGrams, unit: "g", tint: Theme.workoutTint),
+                .init(label: "Fat", have: Int(facts.fatGrams.rounded()), goal: targets.fatGrams, unit: "g", tint: Theme.warn)
+            ])
 
+            Text(targets.load.label).font(.headline)
             Text(targets.load.detail)
                 .font(.caption)
                 .foregroundStyle(Theme.textDim)
@@ -436,29 +352,6 @@ struct FuelTodayCard: View {
             }
         }
     }
-
-    private func macroBar(_ label: String, _ eaten: Int, _ target: Int, _ tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(label).font(.caption).foregroundStyle(Theme.textDim)
-                Spacer()
-                Text("\(eaten) / \(target) g")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(Theme.textDim)
-            }
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Theme.surface2)
-                    Capsule()
-                        .fill(LinearGradient(colors: [tint, tint.opacity(0.6)],
-                                             startPoint: .leading, endPoint: .trailing))
-                        .frame(width: geo.size.width
-                               * min(1, Double(eaten) / Double(max(1, target))))
-                }
-            }
-            .frame(height: 7)
-        }
-    }
 }
 
 // MARK: - Hydration
@@ -468,30 +361,21 @@ struct FuelTodayCard: View {
 struct HydrationCard: View {
     let plan: Plan
     let day: DayLog
-    let sessions: [TrainingSession]
-    let weather: WeatherContext?
-    let cyclePhase: CyclePhase?
+    /// The same number the day plan and the widgets use.
+    let target: Int
 
     private var profile: SweatProfile? { plan.sweatProfile() }
-
-    private var sessionFluid: Int {
-        sessions.reduce(0) {
-            $0 + FuelingEngine.plan(for: $1,
-                                    bodyweightLbs: plan.currentWeight,
-                                    sweat: plan.sweatProfile(matching: $1.category,
-                                                             intensity: $1.intensity),
-                                    weather: plan.weatherAwareFueling ? weather : nil,
-                                    cyclePhase: cyclePhase).totalFluidOz
-        }
-    }
-
-    private var target: Int { plan.waterGoalOunces + sessionFluid }
+    private var sessionFluid: Int { max(0, target - plan.waterGoalOunces) }
 
     var body: some View {
+        Folding(done: day.waterOunces >= target, title: "Hydration", line: "\(day.waterOunces) oz", tint: Theme.waterTint) { card }
+    }
+
+    private var card: some View {
         Card(title: "Hydration", icon: "drop.fill", tint: Theme.waterTint) {
             HStack(alignment: .firstTextBaseline) {
                 Text("\(day.waterOunces)")
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
+                    .font(Theme.readout(34))
                 Text("of \(target) oz").foregroundStyle(Theme.textDim)
                 Spacer()
                 if sessionFluid > 0 {
@@ -545,6 +429,7 @@ struct HydrationCard: View {
 struct WeekLoadCard: View {
     let plan: Plan
     let profile: UserProfile
+    @Environment(\.openDay) private var openDay
 
     private var days: [Date] {
         let start = Calendar.current.startOfDay(for: Date())
@@ -560,7 +445,7 @@ struct WeekLoadCard: View {
                 ForEach(Array(loads.enumerated()), id: \.offset) { _, entry in
                     let minutes = entry.sessions.reduce(0) { $0 + $1.minutes }
                     let load = AthleteEngine.load(for: entry.sessions)
-                    VStack(spacing: 5) {
+                    Button { openDay(DayRequest(date: entry.date)) } label: { VStack(spacing: 5) {
                         Text(minutes > 0 ? "\(minutes)" : "–")
                             .font(.caption2.monospacedDigit())
                             .foregroundStyle(Theme.textDim)
@@ -573,6 +458,8 @@ struct WeekLoadCard: View {
                             .font(.caption2)
                             .foregroundStyle(Theme.textDim)
                     }
+                    .contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
                     .accessibilityLabel("\(entry.date.formatted(.dateTime.weekday(.wide))): \(load.label), \(minutes) minutes")
                 }
             }
@@ -610,7 +497,7 @@ struct WeightTrendCard: View {
 
             HStack(alignment: .firstTextBaseline) {
                 Text(String(format: "%.1f", headline))
-                    .font(.system(size: 32, weight: .bold, design: .rounded))
+                    .font(Theme.readout(32))
                 Text("lb trend").foregroundStyle(Theme.textDim)
                 Spacer()
                 if let delta = sevenDayDelta(trend) {
@@ -635,7 +522,7 @@ struct WeightTrendCard: View {
                 .chartYAxis {
                     AxisMarks(values: .automatic(desiredCount: 3)) {
                         AxisValueLabel().foregroundStyle(Theme.textDim)
-                        AxisGridLine().foregroundStyle(.white.opacity(0.06))
+                        AxisGridLine().foregroundStyle(Theme.hairline)
                     }
                 }
                 .frame(height: 90)

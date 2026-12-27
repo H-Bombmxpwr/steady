@@ -51,7 +51,7 @@ enum AppMode: String, Codable, CaseIterable, Identifiable {
         case .weightLoss:
             return "Best if the goal is losing weight and keeping it off. Sets a daily deficit from your pace and adapts it as the scale moves."
         case .athlete:
-            return "Best if you're training for something. Imports planned workouts from TrainingPeaks, eats at maintenance plus training, and fuels each session by type, length, and intensity."
+            return "Best if you're training for something. Imports your training plan, eats at maintenance plus training, and fuels each session by type, length, and intensity."
         case .generalHealth:
             return "Best if you're not chasing a number in either direction. Targets sit at maintenance, and the day is scored on what you actually did — food quality, water, movement, and whatever else you've switched on."
         }

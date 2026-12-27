@@ -5,7 +5,7 @@ summary: Steady collects nothing. Here is exactly what that means, in detail.
 
 # Privacy Policy — Steady
 
-**Effective 28 November 2026**
+**Effective 26 December 2026**
 
 Steady ("the app") is a personal health and fitness tracker for iPhone. It is built to be local-first: your data lives on your device, and there is no Steady account, server, or backend to sign in to.
 
@@ -17,7 +17,7 @@ Steady ("the app") is a personal health and fitness tracker for iPhone. It is bu
 - **No accounts, no analytics, no advertising, no tracking**, and no third-party analytics or ad SDKs are embedded in the app.
 - A handful of features talk to outside services, and **only when you use them** — see [Optional network features](#optional-network-features).
 - Friends is opt-in and runs on **your own iCloud account**; nothing about it reaches us.
-- Your Health data is never used for advertising and is never sold or shared.
+- Your Health data is never used for advertising and is never sold. It leaves your phone only if you choose to send your weight to your own Intervals.icu account.
 - **Cycle tracking never leaves your device at all** — not to us, not to Apple Health, not to any AI feature. See [Cycle tracking](#cycle-tracking).
 
 ---
@@ -27,6 +27,8 @@ Steady ("the app") is a personal health and fitness tracker for iPhone. It is bu
 Everything you log — weight, food, water, workouts, fasting windows, supplements, notes, progress photos, and settings — is written to a private container on your device (an iOS App Group shared between the app and its widgets). It is included in your device's normal iCloud or Finder backup if you have that turned on, under Apple's control and Apple's privacy terms, not ours.
 
 **Progress photos** are stored inside that private container and are protected by Face ID. They are not written to your Photos library unless you explicitly export one.
+
+**Your Intervals.icu sign-in**, if you connect it, is stored in the iOS Keychain on this device and sent only to Intervals.icu.
 
 **Your Gemini API key**, if you choose to add one, is stored in the app's own preferences on the device and is sent only to Google, only as the authentication header for your own requests.
 
@@ -40,10 +42,12 @@ To delete everything, delete the app. That removes the container and all of its 
 
 With your permission, Steady:
 
-- **Reads** steps, sleep, body-weight entries, and workouts (with their calories, distance, and heart rate) so your stats, trends, and planned sessions reflect data from your devices — including third-party devices such as Garmin that sync into Apple Health.
+- **Reads** steps, sleep, resting heart rate, heart rate variability, body-weight entries, and workouts (with their calories, distance, heart rate, and route maps) so your stats, trends, and planned sessions reflect data from your devices — including third-party devices such as Garmin that sync into Apple Health.
+- **During setup**, reads your height, birth date, and sex, so you don't have to type them.
+- **Workout routes** are read only when a recorded workout is on screen, and Steady keeps no copy. Drawing the map asks Apple Maps for the area on screen, as any map does; the route itself stays on your phone.
 - **Writes** the weight, water, nutrition, and workouts you log, so the rest of your Health ecosystem stays in sync.
 
-Health data is read and written only on your device, for the purpose of showing you your own statistics. **It is never used for advertising or marketing, never sold, and never disclosed to any third party.** You can revoke access at any time in the Health app under Sources, or in iOS Settings under Privacy & Security → Health.
+Health data is read and written only on your device, for the purpose of showing you your own statistics. **It is never used for advertising or marketing, never sold, and never disclosed to any third party**, with one exception you control: if you connect Intervals.icu and turn on *Send food, water and weight*, weigh-ins, including ones read from Apple Health, go to your own account there. You can revoke access at any time in the Health app under Sources, or in iOS Settings under Privacy & Security → Health.
 
 ---
 
@@ -60,25 +64,43 @@ When you use an AI feature — describing a meal, photographing a plate, pasting
 - The app includes a built-in key so AI features work without setup. If you add your own Google Gemini API key in Settings, your key is used instead, and requests are made under your own Google account.
 - Requests go directly from your device to Google. They do not pass through any server of ours, and we never see the contents.
 - Google's handling of that data is governed by the [Google APIs Terms of Service](https://developers.google.com/terms) and the [Google Privacy Policy](https://policies.google.com/privacy).
-- Nothing is sent unless you use an AI feature. Your weight, progress photos, Apple Health data, and cycle data are never included.
+- Nothing is sent unless you use an AI feature. Your weight, progress photos, Apple Health data, Intervals.icu fitness and recovery data, and cycle data are never included.
 
 ### Barcode lookup and food search (Open Food Facts)
 
 Scanning a barcode sends the numeric barcode, and searching the food database sends the words you search for, to the [Open Food Facts](https://world.openfoodfacts.org/) public database to retrieve nutrition information. No personal information, device identifier, or account is attached to the request.
 
+Food searches also go to the US Department of Agriculture's [FoodData Central](https://fdc.nal.usda.gov/). When you describe a meal and Gemini is unavailable, the names of the foods in it are looked up in these same two databases instead.
+
 ### Exercise photos (GitHub)
 
 Opening an exercise's instructions loads its demonstration photos from the public-domain [free-exercise-db](https://github.com/yuhonas/free-exercise-db) project, hosted on GitHub. As with any image on the web, GitHub receives the request for that exercise's picture. The photos are then kept on your device, and nothing you log is sent.
 
-### Training plan import (TrainingPeaks)
+### Recipe pages
 
-If you connect a TrainingPeaks calendar in athlete mode, Steady fetches that URL over HTTPS to read your planned sessions.
+Choosing or refreshing recipe ideas opens the source recipe's own web page or feed, and shows its picture, so the ingredients are the real ones. The site receives that request like any visit from a browser. Nothing about you or what you log is included.
 
-- The link is the private iCalendar feed **you** generate in TrainingPeaks (Account Settings → Calendar Sync). It is stored on your device and sent only to TrainingPeaks, as the address of the request.
-- The request is a plain read. **Nothing you log in Steady is ever uploaded to TrainingPeaks**, and there is no account linking, no OAuth, and no token held by us.
-- Steady refreshes at most once an hour while you're using it, plus whenever you tap Sync.
-- Revoking access is entirely in your hands: disconnect it in Steady, or regenerate the link in TrainingPeaks so the old one stops working.
+### Training calendars
+
+If you connect a calendar link from a training app, Steady fetches that URL over HTTPS to read your planned sessions.
+
+- The link is a private calendar feed **you** get from that app. It is stored on your device and sent only to the service that issued it, as the address of the request.
+- The request is a plain read. **Nothing you log in Steady is ever uploaded through it**, and there is no account linking and no token held by us.
+- Steady refreshes at most once an hour while you're using it, plus whenever you tap Sync or pull to refresh.
+- Disconnect it in Steady at any time, or regenerate the link in the other app so the old one stops working.
 - You can skip the network path entirely by importing a downloaded `.ics` file instead.
+
+### Intervals.icu
+
+If you connect an Intervals.icu account, Steady talks to it directly from your device. Nothing passes through a server of ours.
+
+- **Read from your account:** planned workouts, finished activities (with heart rate and route when Apple Health has none), fitness and fatigue, sleep, resting heart rate, heart rate variability, and weight.
+- **Sent only if you turn on *Send my workouts*:** the workouts you've planned in Steady for the next seven days, with their notes. If you turn on *Include my other training calendars*, sessions from those are included.
+- **Sent only if you turn on *Send food, water and weight*:** each day's calories, carbohydrates, protein, fat, water, and weight.
+- What it returns is kept on your device to draw your charts and advice. It is not used in AI requests, shared with friends, or sent anywhere else. Workouts imported from it count in your totals and in Friends percentages, like any other workout.
+- Steady refreshes at most once an hour while you're using it, when you pull to refresh, and shortly after your plan changes.
+- Disconnecting removes the sign-in and the saved readings from your device, and the upcoming workouts Steady sent from your Intervals.icu calendar. Food, water, and weight already sent stay in your account there, where you can delete them.
+- Intervals.icu handles your account under its own [terms and privacy policy](https://intervals.icu/privacy-policy/).
 
 ### Weather (Apple WeatherKit)
 
@@ -109,12 +131,12 @@ Steady only offers cycle tracking when your profile makes it relevant, and asks 
 
 | Permission | Why |
 | --- | --- |
-| Apple Health | Read steps, sleep, weigh-ins, and workouts with their calories, distance, and heart rate; write your logged weight, water, nutrition, and workouts |
+| Apple Health | Read steps, sleep, resting heart rate, heart rate variability, weigh-ins, and workouts with their calories, distance, heart rate, and route maps; read your height, birth date, and sex to fill in setup; write your logged weight, water, nutrition, and workouts |
 | Camera | Progress photos, food photos for AI estimates, and barcode scanning |
 | Microphone & Speech Recognition | Dictating a meal description so it can be turned into text for an AI estimate |
 | Face ID | Unlocking your private progress photos and, if you use it, your cycle log |
 | Photos (add only) | Saving a progress photo to your library when you choose to export one |
-| Calendar (write only) | Adding your planned workouts to your calendar as repeating events |
+| Calendar (full access) | Keeping a calendar named "Steady" in step with your plan, if you turn that on. iOS requires full access for an app to update its own events; Steady reads and changes only the calendar it created |
 | Location (while using the app) | Looking up local temperature and humidity for athlete-mode hydration targets; finding restaurants or grocery stores near you when you ask. Never in the background, never stored (a store you choose keeps its name and address) |
 | Notifications | Local reminders you schedule yourself; no push notifications are sent from any server |
 

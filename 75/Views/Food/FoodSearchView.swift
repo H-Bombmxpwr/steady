@@ -56,7 +56,9 @@ struct FoodSearchView: View {
     @State private var customRequest: CustomFoodRequest?
     @State private var scanned: FoodItem?
     @State private var scanError: String?
+    @State private var problem: String?
     @State private var looking = false
+    @State private var loggingPlanned: MealAssignment?
 
     // Photo-of-food (Gemini vision)
     @State private var showFoodCamera = false
@@ -101,8 +103,15 @@ struct FoodSearchView: View {
 
     private var isToday: Bool { Calendar.current.isDateInToday(day.date) }
 
+    private var plannedDish: MealAssignment? {
+        assignments.first {
+            $0.status == .planned && $0.meal == meal && Calendar.current.isDate($0.date, inSameDayAs: day.date)
+                && !$0.occurrenceKey.hasPrefix("now-")
+        }
+    }
+
     var body: some View {
-        List {
+        PanelList {
             // ===== Running total while building a meal one food at a time
             if !addedThisVisit.isEmpty {
                 let soFar = day.foods(for: meal)
@@ -116,7 +125,7 @@ struct FoodSearchView: View {
                                 .font(.subheadline.bold())
                             Text("\(soFar.count) item\(soFar.count == 1 ? "" : "s") · \(soFar.reduce(0) { $0 + $1.calories }) cal · \(soFar.reduce(0) { $0 + $1.proteinGrams }) g protein")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.secondary)
                         }
                     }
                 }
@@ -127,27 +136,43 @@ struct FoodSearchView: View {
                 Section {
                     HStack(spacing: 8) {
                         Button { showDescribe = true } label: {
-                            quickTile(icon: "sparkles", title: "Describe")
-                                .background(Theme.gradient,
-                                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            quickTile(icon: "sparkles", title: "Describe", tint: Theme.accent)
                         }
                         Button { showFoodCamera = true } label: {
-                            quickTile(icon: "camera.viewfinder", title: "Photo")
-                                .background(LinearGradient(colors: [Theme.foodTint, Theme.photoTint],
-                                                           startPoint: .topLeading, endPoint: .bottomTrailing),
-                                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            quickTile(icon: "camera.viewfinder", title: "Photo", tint: Theme.photoTint)
                         }
                         Button { showScanner = true } label: {
-                            quickTile(icon: "barcode.viewfinder", title: "Barcode")
-                                .background(LinearGradient(colors: [Theme.photoTint, Theme.accent],
-                                                           startPoint: .topLeading, endPoint: .bottomTrailing),
-                                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            quickTile(icon: "barcode.viewfinder", title: "Barcode", tint: Theme.foodTint)
                         }
                     }
                     .buttonStyle(.pressable)
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                 }
+            }
+
+            // ===== What the day plan says this meal is
+            if query.isEmpty, let planned = plannedDish, let plan = plans.first {
+                Section {
+                    Button { loggingPlanned = planned } label: {
+                        HStack(spacing: 10) {
+                            FoodImage(url: planned.imageURL, cornerRadius: 8, tint: Theme.foodTint)
+                                .frame(width: 38, height: 38)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(planned.title).foregroundStyle(Color.primary).lineLimit(2)
+                                Text(planned.portionLine).font(.caption).foregroundStyle(Color.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("food.planned")
+                } header: {
+                    SectionHeader(icon: "list.bullet.clipboard.fill", title: "Planned", tint: Theme.accent)
+                }
+                .sheet(item: $loggingPlanned) { LogPlannedMealSheet(assignment: $0, plan: plan).themedRoot() }
             }
 
             // ===== Which meal, and when. Once a search is under way the
@@ -182,9 +207,9 @@ struct FoodSearchView: View {
                                 } label: {
                                     HStack(spacing: 8) {
                                         VStack(alignment: .leading, spacing: 2) {
-                                            Text(batch.title).lineLimit(1).foregroundStyle(.primary)
+                                            Text(batch.title).lineLimit(1).foregroundStyle(Color.primary)
                                             Text("1 portion · \(batch.perServing.calories) cal · \(QuantityFormatter.servings(free)) left\(batch.fridgePortions < 1 ? " (frozen)" : "")")
-                                                .font(.caption).foregroundStyle(.secondary)
+                                                .font(.caption).foregroundStyle(Color.secondary)
                                         }
                                         Spacer()
                                         Image(systemName: "plus.circle.fill").foregroundStyle(Theme.accent)
@@ -214,7 +239,7 @@ struct FoodSearchView: View {
                                     HStack(spacing: 8) {
                                         VStack(alignment: .leading, spacing: 2) {
                                             HStack(spacing: 5) {
-                                                Text(saved.name).lineLimit(1).foregroundStyle(.primary)
+                                                Text(saved.name).lineLimit(1).foregroundStyle(Color.primary)
                                                 if saved.isRecipe {
                                                     Image(systemName: "book.closed.fill")
                                                         .font(.caption2)
@@ -223,7 +248,7 @@ struct FoodSearchView: View {
                                             }
                                             Text("\(saved.items.count) item\(saved.items.count == 1 ? "" : "s") · \(saved.servingSummary)")
                                                 .font(.caption)
-                                                .foregroundStyle(.secondary)
+                                                .foregroundStyle(Color.secondary)
                                         }
                                         Spacer()
                                     }
@@ -341,20 +366,20 @@ struct FoodSearchView: View {
                     }
                     if searching && results.isEmpty {
                         HStack {
-                            Text("Searching…").foregroundStyle(.secondary)
+                            Text("Searching…").foregroundStyle(Color.secondary)
                             Spacer()
                             ProgressView()
                         }
                     } else if searchFailed {
                         Text(searchErrorText)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.secondary)
                         Button {
                             runSearch(immediately: true)
                         } label: {
                             Label("Try Again", systemImage: "arrow.clockwise")
                         }
                     } else if results.isEmpty && !searching && query.count >= 3 {
-                        Text("No matches.").foregroundStyle(.secondary)
+                        Text("No matches.").foregroundStyle(Color.secondary)
                     }
                     ForEach(results) { item in
                         Button { portionItem = item } label: {
@@ -363,10 +388,10 @@ struct FoodSearchView: View {
                                     .fill(item.densityBucket?.color ?? Color.secondary)
                                     .frame(width: 9, height: 9)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(item.name).lineLimit(2).foregroundStyle(.primary)
+                                    Text(item.name).lineLimit(2).foregroundStyle(Color.primary)
                                     Text(subtitle(for: item))
                                         .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Color.secondary)
                                 }
                             }
                         }
@@ -414,7 +439,7 @@ struct FoodSearchView: View {
                 Label(addedBanner, systemImage: "checkmark.circle.fill")
                     .font(.subheadline.bold())
                     .lineLimit(1)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.onAccent)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
                     .background(Capsule().fill(Theme.foodTint))
@@ -491,8 +516,7 @@ struct FoodSearchView: View {
         }
         .sheet(isPresented: $showDescribe) {
             DescribeMealView(mealLabel: meal.label) { logs in
-                logs.forEach { add($0) }
-                dismiss()
+                addAndStay(logs)
             }
             .themedRoot()
         }
@@ -515,8 +539,7 @@ struct FoodSearchView: View {
         }
         .sheet(isPresented: $showRecipeLink) {
             RecipeImportView(mealLabel: meal.label) { logs in
-                logs.forEach { add($0) }
-                dismiss()
+                addAndStay(logs)
             }
             .themedRoot()
         }
@@ -524,20 +547,28 @@ struct FoodSearchView: View {
             // Photo goes through the same itemized review as Describe —
             // per-component items, portion steppers, editable numbers.
             DescribeMealView(mealLabel: meal.label, photo: plate.image) { logs in
-                logs.forEach { add($0) }
-                dismiss()
+                addAndStay(logs)
             }
             .themedRoot()
         }
-        .alert("Product not found", isPresented: Binding(get: { scanError != nil },
-                                                         set: { if !$0 { scanError = nil } })) {
-            Button("OK") {}
+        // A miss offers the ways on, rather than an OK that leads nowhere.
+        .confirmationDialog("No nutrition for that barcode", isPresented: Binding(
+            get: { scanError != nil }, set: { if !$0 { scanError = nil } }), titleVisibility: .visible) {
+            Button("Enter it from the label") { customRequest = CustomFoodRequest(name: "", autoEstimate: false) }
+            Button("Search by name") { searchActive = true }
+            Button("Scan again") { showScanner = true }
         } message: {
             Text(scanError ?? "")
+        }
+        .alert("That didn't work", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text(problem ?? "")
         }
     }
 
     /// Meal chips on one scrolling line, and the time on one row beneath.
+    @ViewBuilder
     private var loggingToSection: some View {
         Section {
             ScrollViewReader { scroll in
@@ -568,14 +599,17 @@ struct FoodSearchView: View {
             .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
+        }
+        .listSectionSpacing(8)
 
+        Section {
             HStack(spacing: 10) {
                 Button {
                     withAnimation(.easeInOut(duration: 0.2)) { showTimePicker.toggle() }
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "clock").foregroundStyle(Theme.foodTint)
-                        Text(timeLabel).foregroundStyle(.primary)
+                        Text(timeLabel).foregroundStyle(Color.primary)
                         Image(systemName: showTimePicker ? "chevron.up" : "chevron.down")
                             .font(.caption2)
                             .foregroundStyle(Theme.textDim)
@@ -616,7 +650,7 @@ struct FoodSearchView: View {
                     .datePickerStyle(.wheel)
                     .labelsHidden()
                     .frame(maxWidth: .infinity)
-                Text(timeFooter).font(.caption).foregroundStyle(.secondary)
+                Text(timeFooter).font(.caption).foregroundStyle(Color.secondary)
             }
         }
     }
@@ -626,16 +660,26 @@ struct FoodSearchView: View {
     }
 
     /// Logs one food and stays put, cleared for the next search.
-    private func addAndStay(_ log: FoodLog) {
-        add(log)
+    private func addAndStay(_ log: FoodLog) { addAndStay([log]) }
+
+    /// However it got here, logging leaves you on the same screen: the total
+    /// at the top moves, and Done is there when the meal is.
+    private func addAndStay(_ logs: [FoodLog], as title: String? = nil) {
+        guard let first = logs.first else { return }
+        logs.forEach { add($0) }
+        didAdd(title ?? (logs.count == 1 ? first.name : "\(logs.count) items"), names: logs.map(\.name))
+    }
+
+    private func didAdd(_ title: String, names: [String]) {
         try? context.save()
-        addedThisVisit.append(log.name)
+        WidgetSnapshot.refreshTotals(from: day)
+        addedThisVisit += names
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         query = ""
         results = []
         loadQuickFoods()
         withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
-            addedBanner = "Added \(log.name)"
+            addedBanner = "Added \(title)"
         }
         bannerTask?.cancel()
         bannerTask = Task {
@@ -659,19 +703,21 @@ struct FoodSearchView: View {
         return "Everything you add here lands at \(eatenAt.formatted(date: .omitted, time: .shortened)) — the plan reads that time, so logging late doesn't drag the rest of the day with it."
     }
 
-    /// Shared look for the two headline buttons so describing and shooting
-    /// a meal carry equal weight.
-    private func quickTile(icon: String, title: String) -> some View {
+    /// Shared look for the three headline buttons.
+    private func quickTile(icon: String, title: String, tint: Color) -> some View {
         VStack(spacing: 4) {
             Image(systemName: icon)
-                .font(.title3.bold())
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(tint)
             Text(title)
-                .font(.caption.bold())
+                .font(.caption.weight(.medium))
+                .foregroundStyle(Color.primary)
                 .lineLimit(1)
         }
-        .foregroundStyle(.white)
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
+        .panel(radius: 14)
+        .contentShape(Rectangle())
     }
 
     // MARK: Quick log (favorites + recents)
@@ -735,10 +781,10 @@ struct FoodSearchView: View {
             } label: {
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(f.name).lineLimit(1).foregroundStyle(.primary)
+                        Text(f.name).lineLimit(1).foregroundStyle(Color.primary)
                         Text(recentSubtitle(f))
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.secondary)
                     }
                     Spacer()
                 }
@@ -785,9 +831,7 @@ struct FoodSearchView: View {
     /// Logs a saved meal into the selected meal. `servings` is the number of
     /// servings being eaten, which for a recipe is usually not the batch.
     private func logSavedMeal(_ saved: SavedMeal, servings: Double = 1) {
-        saved.makeLogs(servings: servings, meal: nil).forEach { add($0) }
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
-        dismiss()
+        addAndStay(saved.makeLogs(servings: servings, meal: nil), as: saved.name)
     }
 
     /// One portion of leftovers, through the planning bridge so the batch
@@ -797,10 +841,10 @@ struct FoodSearchView: View {
             let a = try store.assign(store.choice(for: batch), date: day.date, meal: meal,
                                      occurrenceKey: "now-\(UUID().uuidString.prefix(8))", label: meal.label, resync: false)
             try store.log(a, meal: meal, at: eatenAt)
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
-            dismiss()
+            didAdd(batch.title, names: [batch.title])
         } catch {
-            searchErrorText = error.localizedDescription
+            // The search error line isn't on screen here, so this went unseen.
+            problem = error.localizedDescription
         }
     }
 
@@ -886,7 +930,7 @@ struct FoodSearchView: View {
                      ? "Add a Gemini key to look up restaurant and brand nutrition"
                      : "Uses the restaurant's or brand's published nutrition")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondary)
             }
         }
     }
@@ -916,10 +960,10 @@ struct FoodSearchView: View {
             if let item = try await OpenFoodFacts.lookup(barcode: code) {
                 scanned = item
             } else {
-                scanError = "That barcode isn't in Open Food Facts. Try Custom Food instead."
+                scanError = "That product isn't in Open Food Facts yet."
             }
         } catch {
-            scanError = "Couldn't reach Open Food Facts — check your connection, or use Custom Food."
+            scanError = "Couldn't reach Open Food Facts. Check your connection, or type the numbers from the label."
         }
     }
 }
@@ -1072,7 +1116,7 @@ struct PortionSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PanelForm {
                 Section {
                     Text(item.name).font(.headline)
                     if let d = item.densityBucket, !item.servingOnly {
@@ -1080,7 +1124,7 @@ struct PortionSheet: View {
                             Circle().fill(d.color).frame(width: 10, height: 10)
                             Text(d.label)
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.secondary)
                         }
                     }
                 }
@@ -1099,7 +1143,7 @@ struct PortionSheet: View {
                             .font(.title3.monospacedDigit().weight(.semibold))
                             .frame(width: 80)
                             .accessibilityIdentifier("portion.amount")
-                        Text(unitName).foregroundStyle(.secondary)
+                        Text(unitName).foregroundStyle(Color.secondary)
                         Spacer()
                         Stepper("Amount", value: $amount, in: unit.range, step: unit.step)
                             .labelsHidden()
@@ -1152,7 +1196,7 @@ struct PortionSheet: View {
                     if !aiAssumed.isEmpty {
                         Text("Assumed: \(aiAssumed)")
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.secondary)
                     }
                 }
                 Button("Add to \(mealLabel)") {
@@ -1259,7 +1303,7 @@ private struct CustomFoodSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PanelForm {
                 TextField("Name", text: $name)
                 Section {
                     Button {
@@ -1278,14 +1322,14 @@ private struct CustomFoodSheet: View {
                         HStack(alignment: .top) {
                             Text("Assumed: \(assumedText)")
                                 .font(.footnote)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.secondary)
                             Spacer()
                             if let origin { GroundingBadge(origin: origin) }
                         }
                     }
                 } footer: {
                     Text(AIFoodEstimator.apiKey.isEmpty
-                         ? "Add an API key in Settings → About Estimates to auto-fill the full nutrition panel from the name."
+                         ? "Add an API key in Settings → Food → AI & Estimates to auto-fill the full nutrition panel from the name."
                          : estimated
                             ? "Estimated for one typical serving — if that's not what you meant, refine the name and estimate again."
                             : "Estimates one typical serving: calories, protein, fats, sodium, and more.")
@@ -1296,7 +1340,7 @@ private struct CustomFoodSheet: View {
                             Text("Portion")
                             Spacer()
                             Text("\(servings.formatted())×\(grams.map { " · \(Int($0)) g" } ?? "")")
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.secondary)
                         }
                     }
                     .onChange(of: servings) { old, new in
@@ -1435,7 +1479,7 @@ struct SavedMealServingsSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PanelForm {
                 // --- What this batch is
                 Section {
                     TextField("Name", text: Binding(get: { saved.name }, set: { saved.name = $0 }))
@@ -1446,16 +1490,16 @@ struct SavedMealServingsSheet: View {
                         Text(saved.servings > 1 ? "The batch" : "The whole meal")
                         Spacer()
                         Text("\(saved.totalCalories) cal · \(saved.totalProtein) g protein")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.secondary)
                     }
                     Button {
                         withAnimation(.easeInOut(duration: 0.2)) { editingYield.toggle() }
                     } label: {
                         HStack {
-                            Text("Makes").foregroundStyle(.primary)
+                            Text("Makes").foregroundStyle(Color.primary)
                             Spacer()
                             Text("\(saved.servings.formatted()) serving\(saved.servings == 1 ? "" : "s") · \(saved.caloriesPerServing) cal each")
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.secondary)
                             Image(systemName: editingYield ? "chevron.up" : "chevron.down")
                                 .font(.caption2)
                                 .foregroundStyle(Theme.textDim)
@@ -1470,12 +1514,12 @@ struct SavedMealServingsSheet: View {
                             HStack {
                                 Text("Servings in the batch")
                                 Spacer()
-                                Text(saved.servings.formatted()).foregroundStyle(.secondary)
+                                Text(saved.servings.formatted()).foregroundStyle(Color.secondary)
                             }
                         }
                         Text("Fixing the yield doesn't change the batch — it changes what one serving is, here and everywhere else this meal is logged.")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.secondary)
                     }
                 }
 
@@ -1493,7 +1537,7 @@ struct SavedMealServingsSheet: View {
                                 Text("Eating")
                                 Spacer()
                                 Text("\(servings.formatted()) serving\(servings == 1 ? "" : "s")")
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.secondary)
                             }
                         }
                         // The fractions people actually eat, without hunting
@@ -1511,7 +1555,7 @@ struct SavedMealServingsSheet: View {
                                 Text("Eating")
                                 Spacer()
                                 Text("\(Int(percent))% of the batch")
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.secondary)
                             }
                         }
                         HStack(spacing: 8) {
@@ -1536,7 +1580,7 @@ struct SavedMealServingsSheet: View {
                         Text(mode == .servings
                              ? "\(Int(saved.percent(forServings: servings).rounded()))% of the batch"
                              : "\(loggedServings.formatted(.number.precision(.fractionLength(0...2)))) serving\(loggedServings == 1 ? "" : "s")")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.secondary)
                     }
                 } header: {
                     Text("How Much")
@@ -1555,12 +1599,12 @@ struct SavedMealServingsSheet: View {
                                 if let g = item.grams, g > 0 {
                                     Text("\(Int((g * factor).rounded())) g")
                                         .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Color.secondary)
                                 }
                             }
                             Spacer()
                             Text("\(Int((Double(item.calories) * factor).rounded())) cal")
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.secondary)
                         }
                     }
                 } header: {

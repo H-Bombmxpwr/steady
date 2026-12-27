@@ -2,10 +2,51 @@ import SwiftUI
 import WidgetKit
 import SwiftData
 import UserNotifications
-import UniformTypeIdentifiers
+
+/// The rows of the Settings menu.
+enum SettingsPage: String {
+    case goals, food, connections, training, appearance, notifications, data
+
+    var title: String {
+        switch self {
+        case .goals: "Goals & Targets"
+        case .food: "Food"
+        case .connections: "Connections"
+        case .training: "Training & Health"
+        case .appearance: "Appearance"
+        case .notifications: "Notifications"
+        case .data: "Privacy & Data"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .goals: "target"
+        case .food: "fork.knife"
+        case .connections: "link"
+        case .training: "heart.fill"
+        case .appearance: "paintpalette.fill"
+        case .notifications: "bell.fill"
+        case .data: "lock.fill"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .goals: Theme.accent
+        case .food: Theme.foodTint
+        case .connections: Theme.supplementTint
+        case .training: Theme.workoutTint
+        case .appearance: Theme.weightTint
+        case .notifications: Theme.warn
+        case .data: Theme.waterTint
+        }
+    }
+}
 
 struct SettingsView: View {
     @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
     @Bindable var plan: Plan
     @Bindable var profile: UserProfile
 
@@ -30,14 +71,14 @@ struct SettingsView: View {
 
     // Apple Health
     @AppStorage(HealthKitService.enabledKey) private var healthEnabled = false
-    @State private var healthMessage: String?
 
     // Live Activity (Lock Screen / Dynamic Island)
     @AppStorage(LiveActivityManager.enabledKey) private var liveActivity = false
 
     // Alternate app icon — stores the alternate icon's asset name, or "" for
     // the primary icon (which follows the system light/dark appearance).
-    @AppStorage("ui.appIcon") private var appIconChoice = ""
+    @Environment(\.colorScheme) private var colorScheme
+    @AppStorage(AppIconOption.storageKey) private var appIconChoice = ""
     @State private var iconMessage: String?
 
     // Lab-aware coaching
@@ -47,12 +88,6 @@ struct SettingsView: View {
     // Fasting window
     @AppStorage(Fasting.enabledKey) private var fastingEnabled = false
     @AppStorage(Fasting.targetHoursKey) private var fastingTarget = 16
-
-    // TrainingPeaks (athlete mode)
-    @State private var tpFeedURL = ""
-    @State private var tpMessage: String?
-    @State private var isSyncingTP = false
-    @State private var showICSImporter = false
 
     // Weather (athlete mode)
     @AppStorage(WeatherService.useAutomaticKey) private var automaticWeather = true
@@ -82,608 +117,682 @@ struct SettingsView: View {
 
     private let paces: [Double] = [0.5, 1.0, 1.5, 2.0]
 
+    /// nil is the menu; a page is one row of it. Same view, same state, so a
+    /// setting works the same wherever it's shown.
+    var page: SettingsPage?
+
     var body: some View {
-        NavigationStack {
-            Form {
-                // --- Mode
-                Section {
-                    Picker("Mode", selection: Binding(get: { profile.mode },
-                                                      set: { setMode($0) })) {
-                        ForEach(AppMode.allCases) { m in
-                            Label(m.label, systemImage: m.icon).tag(m)
+        if page == .connections {
+            ConnectionsView(plan: plan, profile: profile)
+        } else if let page {
+            form.navigationTitle(page.title).navigationBarTitleDisplayMode(.inline)
+        } else {
+            NavigationStack { form.navigationTitle("Settings") }
+                .themedRoot()
+        }
+    }
+
+    private var form: some View {
+        PanelForm {
+            switch page {
+            case nil: menu
+            case .goals: goalsPage
+            case .food: foodPage
+            case .connections: EmptyView()   // its own view, above
+            case .training: trainingPage
+            case .appearance: appearancePage
+            case .notifications: notificationsPage
+            case .data: dataPage
+            }
+        }
+        .themedForm()
+        .toolbar {
+            if page == nil {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { fieldFocused = false }
+            }
+        }
+        .onAppear(perform: loadAthleteFields)
+        .onDisappear {
+            try? context.save()
+            // Targets, goals and the water step all show on widgets.
+            guard page == .goals || page == .food else { return }
+            let day = plan.dayLog(on: Date())
+            WidgetSnapshot.build(plan: plan, profile: profile, today: day).save()
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+    }
+
+    @ViewBuilder
+    private var menu: some View {
+        // --- Mode
+        Section {
+            Picker("Mode", selection: Binding(get: { profile.mode },
+                                              set: { setMode($0) })) {
+                ForEach(AppMode.allCases) { m in
+                    Label(m.label, systemImage: m.icon).tag(m)
+                }
+            }
+            Text(profile.mode.pitch)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            // Nothing to toggle in general-health mode — the metrics
+            // are the mode.
+            if profile.mode.includesGeneralHealth {
+                HStack {
+                    Text("Track general health")
+                    Spacer()
+                    Text("Always on").foregroundStyle(.secondary)
+                }
+            } else {
+                Toggle("Track general health", isOn: $profile.generalHealth)
+            }
+        } header: {
+            Text("Mode")
+        } footer: {
+            Text("Switching modes changes your dashboard and how your targets are worked out. Nothing you've logged is lost either way. General health adds fiber, sodium, and added sugar to your day, alongside blood work.")
+        }
+
+        Section {
+            row(.goals)
+            row(.food)
+            row(.connections)
+            row(.training)
+            NavigationLink {
+                if SocialService.shared.enabled {
+                    SocialSettingsView(plan: plan, profile: profile, showsDone: false)
+                } else {
+                    FriendsSetupView(plan: plan, profile: profile)
+                        .navigationTitle("Friends")
+                        .navigationBarTitleDisplayMode(.inline)
+                }
+            } label: {
+                menuLabel("Friends", SocialService.shared.enabled ? "Profile, sharing, and notifications" : "Off",
+                          "person.2.fill", Theme.accent)
+            }
+        }
+        Section {
+            row(.appearance)
+            row(.notifications)
+            row(.data)
+        }
+    }
+
+    private func row(_ page: SettingsPage) -> some View {
+        NavigationLink {
+            SettingsView(plan: plan, profile: profile, page: page)
+        } label: {
+            menuLabel(page.title, summary(page), page.icon, page.tint)
+        }
+        .accessibilityIdentifier("settings.\(page.rawValue)")
+    }
+
+    private func menuLabel(_ title: String, _ detail: String, _ icon: String, _ tint: Color) -> some View {
+        HStack(spacing: 12) {
+            SectionIcon(systemImage: icon, size: 32, tint: tint)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    /// What's set now, so you can often check without opening the page.
+    private func summary(_ page: SettingsPage) -> String {
+        switch page {
+        case .goals:
+            let n = plan.enabledGoals.count
+            return "\(CalorieEngine.targets(profile: profile, plan: plan, on: Date()).calories) cal · \(plan.proteinTargetGrams) g protein · \(n) goal\(n == 1 ? "" : "s")"
+        case .food: return "Meals, preferences, supplements, estimates"
+        case .connections:
+            let on = [healthEnabled ? "Apple Health" : nil, Intervals.isConnected ? Intervals.name : nil,
+                      plan.trainingPeaksConnected || !plan.trainingFeeds.isEmpty ? "training calendar" : nil,
+                      CalendarSync.isEnabled ? "iPhone calendar" : nil].compactMap { $0 }
+            return on.isEmpty ? Intervals.canConnect ? "Health, Intervals.icu, Strava, Garmin" : "Health, Strava, Garmin, training calendars" : on.joined(separator: ", ")
+        case .training: return profile.mode == .athlete ? "Sweat rate, weather, blood work" : "Blood work"
+        case .appearance: return "\(theme.palette.label) · \(theme.mode.label)"
+        case .notifications:
+            let on = [weighInEnabled, hydrationEnabled, workoutEnabled, streakEnabled].filter { $0 }.count
+            return on == 0 ? "All reminders off" : "\(on) of 4 reminders on"
+        case .data: return "Face ID, backup PIN, export, erase"
+        }
+    }
+
+    @ViewBuilder
+    private var goalsPage: some View {
+        // --- Goal
+        Section(profile.mode.includesGeneralHealth ? "Baseline" : "Goal") {
+            HStack { Text("Started"); Spacer(); Text(plan.startDate, style: .date).foregroundStyle(.secondary) }
+            if !profile.mode.includesGeneralHealth {
+                HStack {
+                    Text("Goal weight")
+                    Spacer()
+                    TextField("lb", value: $plan.goalWeight, format: .number)
+                        .keyboardType(.decimalPad)
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 90)
+                        .focused($fieldFocused)
+                    Text("lb").foregroundStyle(.secondary)
+                }
+            }
+            if profile.mode.includesGeneralHealth {
+                Text("No deficit in this mode — your calorie target sits at maintenance, with training-day fuel added on top.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else if profile.mode == .athlete {
+                Toggle("Eat at maintenance", isOn: $plan.eatAtMaintenance)
+                if !plan.eatAtMaintenance {
+                    Picker("Pace", selection: $plan.paceLbsPerWeek) {
+                        ForEach([0.5, 1.0], id: \.self) { p in
+                            Text(String(format: "%.1f lb / week", p)).tag(p)
                         }
                     }
-                    Text(profile.mode.pitch)
+                    Text("Capped at 1 lb/week in athlete mode — steeper than that and performance goes before fat does.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    // Nothing to toggle in general-health mode — the metrics
-                    // are the mode.
-                    if profile.mode.includesGeneralHealth {
-                        HStack {
-                            Text("Track general health")
-                            Spacer()
-                            Text("Always on").foregroundStyle(.secondary)
-                        }
-                    } else {
-                        Toggle("Track general health", isOn: $profile.generalHealth)
-                    }
-                } header: {
-                    Text("Mode")
-                } footer: {
-                    Text("Switching modes changes your dashboard and how your targets are worked out. Nothing you've logged is lost either way. General health adds fiber, sodium, and added sugar to your day, alongside blood work.")
                 }
-
-                if profile.mode == .athlete {
-                    athleteSections
-                }
-
-                // --- Goal
-                Section(profile.mode.includesGeneralHealth ? "Baseline" : "Goal") {
-                    HStack { Text("Started"); Spacer(); Text(plan.startDate, style: .date).foregroundStyle(.secondary) }
-                    if !profile.mode.includesGeneralHealth {
-                        HStack {
-                            Text("Goal weight")
-                            Spacer()
-                            TextField("lb", value: $plan.goalWeight, format: .number)
-                                .keyboardType(.decimalPad)
-                                .multilineTextAlignment(.trailing)
-                                .frame(width: 90)
-                                .focused($fieldFocused)
-                            Text("lb").foregroundStyle(.secondary)
-                        }
+            } else {
+                Picker("Pace", selection: $plan.paceLbsPerWeek) {
+                    ForEach(paces, id: \.self) { p in
+                        Text(String(format: "%.1f lb / week", p)).tag(p)
                     }
-                    if profile.mode.includesGeneralHealth {
-                        Text("No deficit in this mode — your calorie target sits at maintenance, with training-day fuel added on top.")
+                }
+            }
+            Picker("Streak counts when", selection: Binding(
+                get: { plan.streakMode },
+                set: { plan.streakMode = $0 }
+            )) {
+                ForEach(StreakMode.allCases) { Text($0.label).tag($0) }
+            }
+        }
+
+        // --- Which goals a day is scored on
+        Section {
+            ForEach(DailyGoal.allCases) { goal in
+                Toggle(isOn: Binding(
+                    get: { plan.tracks(goal) },
+                    set: {
+                        plan.setTracking(goal, $0)
+                        // Widgets that follow the goals follow this too.
+                        let day = plan.days.first { Calendar.current.isDateInToday($0.date) }
+                        WidgetSnapshot.build(plan: plan, profile: profile, today: day).save()
+                        WidgetCenter.shared.reloadAllTimelines()
+                    }
+                )) {
+                    Label {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(goal.label)
+                            Text(goal.detail).font(.caption).foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: goal.icon)
+                    }
+                }
+                // The last goal standing stays on.
+                .disabled(plan.tracks(goal) && plan.enabledGoals.count == 1)
+            }
+        } header: {
+            Text("Daily Goals")
+        } footer: {
+            Text("Pick the goals that matter to you. Your daily score, streak, and what friends see only count the ones that are on.")
+        }
+
+        // --- Daily targets
+        Section {
+            let targets = CalorieEngine.targets(profile: profile, plan: plan)
+            HStack {
+                Text("Calorie budget")
+                Spacer()
+                Text("\(targets.calories) cal").foregroundStyle(.secondary)
+            }
+            Toggle("Adaptive budget", isOn: $plan.adaptiveBudget)
+            if plan.adaptiveBudget {
+                if let adaptive = CalorieEngine.adaptiveTDEE(profile: profile, plan: plan) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Learned burn rate: \(Int(adaptive.blended.rounded())) cal/day")
+                        Text("From \(adaptive.loggedDays) logged days and \(adaptive.spanDays) days of weigh-ins (formula says \(Int(adaptive.formula.rounded())))")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                    } else if profile.mode == .athlete {
-                        Toggle("Eat at maintenance", isOn: $plan.eatAtMaintenance)
-                        if !plan.eatAtMaintenance {
-                            Picker("Pace", selection: $plan.paceLbsPerWeek) {
-                                ForEach([0.5, 1.0], id: \.self) { p in
-                                    Text(String(format: "%.1f lb / week", p)).tag(p)
-                                }
-                            }
-                            Text("Capped at 1 lb/week in athlete mode — steeper than that and performance goes before fat does.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    } else {
-                        Picker("Pace", selection: $plan.paceLbsPerWeek) {
-                            ForEach(paces, id: \.self) { p in
-                                Text(String(format: "%.1f lb / week", p)).tag(p)
-                            }
-                        }
                     }
-                    Picker("Streak counts when", selection: Binding(
-                        get: { plan.streakMode },
-                        set: { plan.streakMode = $0 }
-                    )) {
-                        ForEach(StreakMode.allCases) { Text($0.label).tag($0) }
-                    }
-                }
-
-                // --- Which goals a day is scored on
-                Section {
-                    ForEach(DailyGoal.allCases) { goal in
-                        Toggle(isOn: Binding(
-                            get: { plan.tracks(goal) },
-                            set: {
-                                plan.setTracking(goal, $0)
-                                // Widgets that follow the goals follow this too.
-                                let day = plan.days.first { Calendar.current.isDateInToday($0.date) }
-                                WidgetSnapshot.build(plan: plan, profile: profile, today: day).save()
-                                WidgetCenter.shared.reloadAllTimelines()
-                            }
-                        )) {
-                            Label {
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(goal.label)
-                                    Text(goal.detail).font(.caption).foregroundStyle(.secondary)
-                                }
-                            } icon: {
-                                Image(systemName: goal.icon)
-                            }
-                        }
-                        // The last goal standing stays on.
-                        .disabled(plan.tracks(goal) && plan.enabledGoals.count == 1)
-                    }
-                } header: {
-                    Text("Daily Goals")
-                } footer: {
-                    Text("Pick the goals that matter to you. Your daily score, streak, and what friends see only count the ones that are on.")
-                }
-
-                // --- What the home-screen widgets show
-                Section {
-                    NavigationLink {
-                        WidgetLayoutSettingsView(plan: plan)
-                    } label: {
-                        Label("Widgets", systemImage: "square.grid.2x2")
-                    }
-                } footer: {
-                    Text("Choose what the small, medium, and large widgets show.")
-                }
-
-                // --- Daily targets
-                Section {
-                    let targets = CalorieEngine.targets(profile: profile, plan: plan)
-                    HStack {
-                        Text("Calorie budget")
-                        Spacer()
-                        Text("\(targets.calories) cal").foregroundStyle(.secondary)
-                    }
-                    Toggle("Adaptive budget", isOn: $plan.adaptiveBudget)
-                    if plan.adaptiveBudget {
-                        if let adaptive = CalorieEngine.adaptiveTDEE(profile: profile, plan: plan) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Learned burn rate: \(Int(adaptive.blended.rounded())) cal/day")
-                                Text("From \(adaptive.loggedDays) logged days and \(adaptive.spanDays) days of weigh-ins (formula says \(Int(adaptive.formula.rounded())))")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .padding(.vertical, 2)
-                        } else {
-                            Text("Learning… needs about two weeks of food logs and weigh-ins, then the budget tunes itself to your real burn rate.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    Toggle("Override budget", isOn: Binding(
-                        get: { plan.calorieBudgetOverride != nil },
-                        set: { on in
-                            plan.calorieBudgetOverride = on ? targets.calories : nil
-                        }
-                    ))
-                    if plan.calorieBudgetOverride != nil {
-                        HStack {
-                            Text("Custom budget")
-                            Spacer()
-                            TextField("cal", value: Binding(
-                                get: { plan.calorieBudgetOverride ?? 0 },
-                                set: { plan.calorieBudgetOverride = max(800, $0) }
-                            ), format: .number)
-                            .keyboardType(.numberPad)
-                            .multilineTextAlignment(.trailing)
-                            .frame(width: 90)
-                            .focused($fieldFocused)
-                        }
-                    }
-                    Stepper("Protein target: \(plan.proteinTargetGrams) g",
-                            value: $plan.proteinTargetGrams, in: 40...400, step: 5)
-                    Stepper("Water goal: \(plan.waterGoalOunces) oz",
-                            value: $plan.waterGoalOunces, in: 32...256, step: 8)
-                    Stepper("Sleep goal: \(SleepCard.hoursText(plan.sleepGoalHours)) a night",
-                            value: $plan.sleepGoalHours, in: 5...11, step: 0.5)
-                    Stepper(value: Binding(
-                        get: { max(1, plan.waterStepOunces) },
-                        set: { plan.waterStepOunces = max(1, min($0, 256)) }
-                    ), in: 1...256) {
-                        HStack {
-                            Text("Water log step")
-                            Spacer()
-                            Text("\(plan.waterStepOunces) oz").foregroundStyle(.secondary)
-                        }
-                    }
-                    Toggle("Fuel training days", isOn: $plan.fuelTrainingDays)
-                } header: {
-                    Text("Daily Targets")
-                } footer: {
-                    Text("Adaptive budget compares what you logged eating against how your weight trend actually moved, and quietly corrects the textbook formula — the longer you log, the more it trusts your own data. Fuel training days adds a scheduled workout's estimated burn back to that day's calorie budget and shows a fueling card — carbs per hour, plus before and after — on the dashboard.")
-                }
-
-                // --- Supplements
-                Section {
-                    ForEach(plan.supplements) { s in
-                        HStack {
-                            Text(s.name)
-                            Spacer()
-                            Text(s.timeString).foregroundStyle(.secondary)
-                            Toggle("", isOn: Binding(get: { s.remind }, set: { s.remind = $0; reschedule() }))
-                                .labelsHidden()
-                        }
-                    }
-                    .onDelete { idx in
-                        idx.map { plan.supplements[$0] }.forEach { context.delete($0) }
-                        try? context.save()
-                        reschedule()
-                    }
-                    TextField("Add (e.g., Creatine)", text: $supplementName)
-                    Picker("Frequency", selection: $supplementFrequency) {
-                        ForEach(Supplement.Frequency.allCases) { Text($0.label).tag($0) }
-                    }
-                    if supplementFrequency == .weekly {
-                        Picker("Day", selection: $supplementWeekday) {
-                            ForEach(1...7, id: \.self) { d in
-                                Text(Calendar.current.weekdaySymbols[d - 1]).tag(d)
-                            }
-                        }
-                    }
-                    DatePicker("Reminder time", selection: $supplementTime, displayedComponents: .hourAndMinute)
-                    Button {
-                        let comps = Calendar.current.dateComponents([.hour, .minute], from: supplementTime)
-                        plan.supplements.append(Supplement(
-                            name: supplementName.trimmingCharacters(in: .whitespacesAndNewlines),
-                            hour: comps.hour ?? 8,
-                            minute: comps.minute ?? 0,
-                            frequency: supplementFrequency,
-                            weekday: supplementWeekday))
-                        try? context.save()
-                        supplementName = ""
-                        reschedule()
-                    } label: {
-                        Label("Add Supplement", systemImage: "plus.circle.fill")
-                    }
-                    .disabled(supplementName.trimmingCharacters(in: .whitespaces).isEmpty)
-                } header: {
-                    Text("Supplements")
-                } footer: {
-                    Text("Daily or weekly — each gets a reminder and a check-off in the day view on its due days.")
-                }
-
-                // --- Apple Health
-                Section {
-                    Toggle("Sync with Apple Health", isOn: $healthEnabled)
-                        .onChange(of: healthEnabled) { on in
-                            if on {
-                                Task {
-                                    let ok = await HealthKitService.shared.requestAuthorization()
-                                    healthMessage = ok
-                                        ? "Connected. Logged days sync to Health; steps, sleep, and weigh-ins flow into Stats."
-                                        : "Health access unavailable — check iOS Settings → Health → Data Access."
-                                    if !ok { healthEnabled = false }
-                                }
-                            }
-                        }
-                    if healthEnabled {
-                        Button {
-                            Task {
-                                let n = await HealthKitService.shared.importExternalWeights(into: plan)
-                                try? context.save()
-                                healthMessage = "Imported \(n) weigh-in\(n == 1 ? "" : "s") from Health."
-                            }
-                        } label: {
-                            Label("Import Weigh-ins Now", systemImage: "arrow.down.heart")
-                        }
-                        Button {
-                            Task {
-                                let n = await HealthKitService.shared.importExternalWorkouts(into: plan)
-                                try? context.save()
-                                healthMessage = "Imported \(n) workout\(n == 1 ? "" : "s") from Health."
-                            }
-                        } label: {
-                            Label("Import Workouts Now", systemImage: "figure.run.circle")
-                        }
-                    }
-                    if let msg = healthMessage {
-                        Text(msg).font(.footnote).foregroundStyle(.secondary)
-                    }
-                } header: {
-                    Text("Apple Health")
-                } footer: {
-                    Text("Garmin, Apple Watch, and smart scales that write to Apple Health flow in automatically — this is the Garmin link. Workouts recorded on a watch or in Garmin Connect import into the day log (each one only once) and count toward minutes and the streak.")
-                }
-
-                // --- Cycle tracking (opt-in, locked, device-only)
-                if profile.cycleTrackingRelevant || profile.cycleTracking {
-                    cycleSection
-                }
-
-                // --- Fasting (opt-in eating-window tracking)
-                Section {
-                    Toggle("Fasting timer", isOn: $fastingEnabled)
-                    if fastingEnabled {
-                        Stepper("Target fast: \(fastingTarget) h",
-                                value: $fastingTarget, in: 12...23)
-                    }
-                } header: {
-                    Text("Fasting")
-                } footer: {
-                    Text("No extra logging — your last logged food starts the clock, the first food of the day ends it. A fasting card appears on the dashboard and eating windows chart under Stats → Food. 16 h ≈ the classic 16:8.")
-                }
-
-                // --- Blood work (opt-in lab-aware coaching)
-                Section {
-                    Toggle("Lab-aware coaching", isOn: $labsEnabled)
-                    if labsEnabled {
-                        if let labs = plan.latestLabs {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("Latest panel — \(labs.date.formatted(.dateTime.month(.abbreviated).day().year()))")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                Text(labSummaryText(labs))
-                                    .font(.subheadline)
-                            }
-                            .padding(.vertical, 2)
-                        }
-                        Button { showLabEntry = true } label: {
-                            Label(plan.latestLabs == nil ? "Log Lab Results" : "Log a New Panel",
-                                  systemImage: "testtube.2")
-                        }
-                        .sheet(isPresented: $showLabEntry) {
-                            LabEntrySheet(plan: plan)
-                                .themedRoot()
-                        }
-                    }
-                } header: {
-                    Text("Blood Work")
-                } footer: {
-                    Text("Not medical advice — think of it as prep for your next doctor visit. Log a few numbers from a recent panel and day summaries and nutrition targets lean toward improving them. Values stay on this device; while this is on, only the bare numbers (never your name, age, or anything identifying) are included when a day summary is generated.")
-                }
-
-                // --- Meals: the shape of the day, and what to suggest in it
-                Section {
-                    NavigationLink {
-                        MealScheduleView(plan: plan)
-                    } label: {
-                        Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Meal Schedule")
-                                Text(mealScheduleSummary)
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                        } icon: {
-                            Image(systemName: "clock")
-                        }
-                    }
-                    NavigationLink {
-                        FoodPreferencesView(plan: plan)
-                    } label: {
-                        Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Food Preferences")
-                                Text(FoodPreferences(plan: plan).summary)
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                        } icon: {
-                            Image(systemName: "cart.fill")
-                        }
-                    }
-                    Picker("Finish eating before training", selection: Binding(
-                        get: { plan.preSessionLeadMinutes },
-                        set: { plan.preSessionLeadMinutes = $0; try? context.save() }
-                    )) {
-                        Text("45 min").tag(45)
-                        Text("1 hour").tag(60)
-                        Text("1½ hours").tag(90)
-                        Text("2 hours").tag(120)
-                        Text("3 hours").tag(180)
-                    }
-                    if profile.mode == .athlete {
-                        Toggle("Protein at 1 g per pound", isOn: Binding(
-                            get: { plan.proteinPerPoundTarget },
-                            set: { plan.proteinPerPoundTarget = $0; try? context.save() }
-                        ))
-                    }
-                } header: {
-                    Text("Meals & Food")
-                } footer: {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("The meal schedule decides how each day's targets are split across sittings — it's what the Day Plan tab is built from. Food preferences bound every meal suggestion to what you can actually buy and will actually eat.")
-                        Text("How long before training you want to be done eating is personal — two hours is the usual advice, but plenty of people train fine on one. Meals that would land inside that window get moved. Snacks need less than a full meal, so they scale from this.")
-                        Text("Eating *after* a session isn't adjustable: following a hard effort the window that matters is the first 30–60 minutes, so the plan always puts something there.")
-                        if profile.mode == .athlete {
-                            Text("Protein at 1 g per pound is the convention most athletes train on; switching it off falls back to the load-based 1.6–2.0 g/kg bands, which leaves more room for carbs on the biggest days.")
-                        }
-                    }
-                }
-
-                // --- AI & estimates (details live on their own screen)
-                Section {
-                    NavigationLink {
-                        AISettingsView()
-                    } label: {
-                        Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("AI & Estimates")
-                                Text("How it's used, your key, accuracy, and the exact prompts")
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                        } icon: {
-                            Image(systemName: "sparkles")
-                        }
-                    }
-                } header: {
-                    Text("About Estimates")
-                } footer: {
-                    Text("Nutrition estimates are powered by Google's Gemini. Only food descriptions and photos are sent — everything else stays on this device.")
-                }
-
-                // --- Appearance
-                Section {
-                    Picker("Accent", selection: $theme.palette) {
-                        ForEach(ThemePalette.allCases) { p in
-                            HStack {
-                                Circle().fill(p.accents.0).frame(width: 14, height: 14)
-                                Text(p.label)
-                            }.tag(p)
-                        }
-                    }
-                    Picker("Mode", selection: $theme.mode) {
-                        ForEach(ThemeMode.allCases) { m in Text(m.label).tag(m) }
-                    }
-                    .pickerStyle(.segmented)
-                    appIconPicker
-                    if let iconMessage {
-                        Text(iconMessage).font(.footnote).foregroundStyle(.secondary)
-                    }
-                    Toggle("Live Activity", isOn: $liveActivity)
-                        .onChange(of: liveActivity) { on in
-                            if on {
-                                LiveActivityManager.sync(plan: plan, profile: profile)
-                            } else {
-                                LiveActivityManager.endAll()
-                            }
-                        }
-                } header: {
-                    Text("Appearance")
-                } footer: {
-                    Text("App icon: pick any palette in light (color background, white line) or dark (black background, color line), or “Match appearance” to follow the system. Live Activity keeps today's remaining calories, protein, and water on the Lock Screen and Dynamic Island — it refreshes whenever the app runs.")
-                }
-
-                // --- Notifications
-                Section("Notifications") {
-                    Toggle("Morning weigh-in", isOn: $weighInEnabled)
-                    if weighInEnabled {
-                        Picker("Weigh-in time", selection: $weighInHour) {
-                            ForEach(5...12, id: \.self) { h in
-                                Text("\(h):00").tag(h)
-                            }
-                        }
-                    }
-                    Toggle("Hydration nudges", isOn: $hydrationEnabled)
-                    if hydrationEnabled {
-                        ForEach(0..<3, id: \.self) { i in
-                            DatePicker("Nudge \(i + 1)",
-                                       selection: hydrationTimeBinding(i),
-                                       displayedComponents: .hourAndMinute)
-                        }
-                    }
-                    Toggle("Workout reminders", isOn: $workoutEnabled)
-                    if workoutEnabled {
-                        Picker("Remind me", selection: $workoutLead) {
-                            Text("15 min before").tag(15)
-                            Text("30 min before").tag(30)
-                            Text("1 hour before").tag(60)
-                        }
-                    }
-                    Toggle("Streak guard", isOn: $streakEnabled)
-                    if streakEnabled {
-                        DatePicker("Check-in time",
-                                   selection: streakTimeBinding,
-                                   displayedComponents: .hourAndMinute)
-                    }
-                }
-                .onChange(of: weighInEnabled) { _ in reschedule() }
-                .onChange(of: weighInHour) { _ in reschedule() }
-                .onChange(of: hydrationEnabled) { _ in reschedule() }
-                .onChange(of: hydrationTimes) { _ in reschedule() }
-                .onChange(of: workoutEnabled) { _ in reschedule() }
-                .onChange(of: workoutLead) { _ in reschedule() }
-                .onChange(of: streakEnabled) { _ in reschedule() }
-
-                // --- Profile
-                Section("Profile") {
-                    DatePicker("Birth date", selection: $profile.birthDate, in: ...Date(), displayedComponents: .date)
-                    Picker("Sex", selection: Binding(get: { profile.sex }, set: { profile.sex = $0 })) {
-                        ForEach(BiologicalSex.allCases) { Text($0.label).tag($0) }
-                    }
-                    HStack {
-                        Text("Height")
-                        Spacer()
-                        Picker("Feet", selection: Binding(
-                            get: { Int(profile.heightInches) / 12 },
-                            set: { profile.heightInches = Double($0 * 12 + Int(profile.heightInches) % 12) }
-                        )) {
-                            ForEach(3...7, id: \.self) { Text("\($0) ft") }
-                        }
-                        .pickerStyle(.menu)
-                        Picker("Inches", selection: Binding(
-                            get: { Int(profile.heightInches) % 12 },
-                            set: { profile.heightInches = Double((Int(profile.heightInches) / 12) * 12 + $0) }
-                        )) {
-                            ForEach(0...11, id: \.self) { Text("\($0) in") }
-                        }
-                        .pickerStyle(.menu)
-                    }
-                    Picker("Activity", selection: Binding(get: { profile.activityLevel }, set: { profile.activityLevel = $0 })) {
-                        ForEach(ActivityLevel.allCases) { Text($0.label).tag($0) }
-                    }
-                }
-
-                // --- Security
-                Section {
-                    Label(profile.cycleTracking
-                          ? "Face ID protects your progress photos and cycle log"
-                          : "Face ID protects your progress photos",
-                          systemImage: "faceid")
+                    .padding(.vertical, 2)
+                } else {
+                    Text("Learning… needs about two weeks of food logs and weigh-ins, then the budget tunes itself to your real burn rate.")
+                        .font(.caption)
                         .foregroundStyle(.secondary)
-                    Toggle(isOn: $hideWeight) {
-                        Label("Hide weight behind Face ID", systemImage: "scalemass")
-                    }
-                    if pinIsSet {
-                        SecureField("Current PIN", text: $pinCurrent)
-                            .keyboardType(.numberPad)
-                            .focused($fieldFocused)
-                        SecureField("New PIN — leave blank to remove", text: $pinNew)
-                            .keyboardType(.numberPad)
-                            .focused($fieldFocused)
-                        if !pinNew.isEmpty {
-                            SecureField("Confirm new PIN", text: $pinNewConfirm)
-                                .keyboardType(.numberPad)
-                                .focused($fieldFocused)
-                        }
-                        Button(pinNew.isEmpty ? "Remove Backup PIN" : "Change Backup PIN") {
-                            updatePin()
-                        }
-                        .disabled(pinCurrent.count < 4)
-                    } else {
-                        SecureField("New PIN (4+ digits)", text: $pinNew)
-                            .keyboardType(.numberPad)
-                            .focused($fieldFocused)
-                        SecureField("Confirm PIN", text: $pinNewConfirm)
-                            .keyboardType(.numberPad)
-                            .focused($fieldFocused)
-                        Button("Set Backup PIN") { setPin() }
-                            .disabled(pinNew.count < 4 || pinNew != pinNewConfirm)
-                    }
-                    if let msg = pinMessage {
-                        Text(msg).font(.footnote).foregroundStyle(.secondary)
-                    }
-                } header: {
-                    Text("Security")
-                } footer: {
-                    Text("Hiding your weight takes it off the dashboard in every mode — tap “Show weight” at the bottom of the dashboard and unlock with Face ID to see it. The backup PIN unlocks photos and weight when Face ID fails, or if you'd rather not use Face ID.")
-                }
-
-                // --- Backup / Export (JSON)
-                Section("Backup / Export") {
-                    Button("Export Backup (JSON)…") {
-                        do {
-                            exportURL = try BackupService.exportJSON(profile: profile, plan: plan)
-                            presentShare = (exportURL != nil)
-                        } catch {
-                            exportURL = nil
-                        }
-                    }
-                    .sheet(isPresented: $presentShare) {
-                        if let url = exportURL {
-                            ActivityView(activityItems: [url])
-                        }
-                    }
-                }
-
-                // --- Reset
-                Section("Reset") {
-                    Button(role: .destructive) { showEraseConfirm = true } label: {
-                        Text("Erase All Data")
-                    }
-                    .confirmationDialog("Erase all local data? This cannot be undone.",
-                                        isPresented: $showEraseConfirm,
-                                        titleVisibility: .visible) {
-                        Button("Erase All", role: .destructive) { eraseAll() }
-                        Button("Cancel", role: .cancel) {}
-                    }
                 }
             }
-            .themedForm()
-            .navigationTitle("Settings")
-            .scrollDismissesKeyboard(.interactively)
-            .toolbar {
-                ToolbarItemGroup(placement: .keyboard) {
+            Toggle("Override budget", isOn: Binding(
+                get: { plan.calorieBudgetOverride != nil },
+                set: { on in
+                    plan.calorieBudgetOverride = on ? targets.calories : nil
+                }
+            ))
+            if plan.calorieBudgetOverride != nil {
+                HStack {
+                    Text("Custom budget")
                     Spacer()
-                    Button("Done") { fieldFocused = false }
+                    TextField("cal", value: Binding(
+                        get: { plan.calorieBudgetOverride ?? 0 },
+                        set: { plan.calorieBudgetOverride = max(800, $0) }
+                    ), format: .number)
+                    .keyboardType(.numberPad)
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: 90)
+                    .focused($fieldFocused)
                 }
             }
-            .onAppear(perform: loadAthleteFields)
+            Stepper("Protein target: \(plan.proteinTargetGrams) g",
+                    value: $plan.proteinTargetGrams, in: 40...400, step: 5)
+            Stepper("Water goal: \(plan.waterGoalOunces) oz",
+                    value: $plan.waterGoalOunces, in: 32...256, step: 8)
+            Stepper("Sleep goal: \(SleepCard.hoursText(plan.sleepGoalHours)) a night",
+                    value: $plan.sleepGoalHours, in: 5...11, step: 0.5)
+            Stepper(value: Binding(
+                get: { max(1, plan.waterStepOunces) },
+                set: { plan.waterStepOunces = max(1, min($0, 256)) }
+            ), in: 1...256) {
+                HStack {
+                    Text("Water log step")
+                    Spacer()
+                    Text("\(plan.waterStepOunces) oz").foregroundStyle(.secondary)
+                }
+            }
+            Toggle("Fuel training days", isOn: $plan.fuelTrainingDays)
+        } header: {
+            Text("Daily Targets")
+        } footer: {
+            Text("Adaptive budget compares what you logged eating against how your weight trend actually moved, and quietly corrects the textbook formula — the longer you log, the more it trusts your own data. Fuel training days adds a scheduled workout's estimated burn back to that day's calorie budget.")
         }
-        .themedRoot()
+
+        // --- Profile
+        Section("Profile") {
+            DatePicker("Birth date", selection: $profile.birthDate, in: ...Date(), displayedComponents: .date)
+            Picker("Sex", selection: Binding(get: { profile.sex }, set: { profile.sex = $0 })) {
+                ForEach(BiologicalSex.allCases) { Text($0.label).tag($0) }
+            }
+            HStack {
+                Text("Height")
+                Spacer()
+                Picker("Feet", selection: Binding(
+                    get: { Int(profile.heightInches) / 12 },
+                    set: { profile.heightInches = Double($0 * 12 + Int(profile.heightInches) % 12) }
+                )) {
+                    ForEach(3...7, id: \.self) { Text("\($0) ft") }
+                }
+                .pickerStyle(.menu)
+                Picker("Inches", selection: Binding(
+                    get: { Int(profile.heightInches) % 12 },
+                    set: { profile.heightInches = Double((Int(profile.heightInches) / 12) * 12 + $0) }
+                )) {
+                    ForEach(0...11, id: \.self) { Text("\($0) in") }
+                }
+                .pickerStyle(.menu)
+            }
+            Picker("Activity", selection: Binding(get: { profile.activityLevel }, set: { profile.activityLevel = $0 })) {
+                ForEach(ActivityLevel.allCases) { Text($0.label).tag($0) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var foodPage: some View {
+        // --- Meals: the shape of the day, and what to suggest in it
+        Section {
+            NavigationLink {
+                MealScheduleView(plan: plan)
+            } label: {
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Meal Schedule")
+                        Text(mealScheduleSummary)
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                } icon: {
+                    Image(systemName: "clock")
+                }
+            }
+            NavigationLink {
+                FoodPreferencesView(plan: plan)
+            } label: {
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Food Preferences")
+                        Text(FoodPreferences(plan: plan).summary)
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                } icon: {
+                    Image(systemName: "cart.fill")
+                }
+            }
+            Picker("Finish eating before training", selection: Binding(
+                get: { plan.preSessionLeadMinutes },
+                set: { plan.preSessionLeadMinutes = $0; try? context.save() }
+            )) {
+                Text("45 min").tag(45)
+                Text("1 hour").tag(60)
+                Text("1½ hours").tag(90)
+                Text("2 hours").tag(120)
+                Text("3 hours").tag(180)
+            }
+            if profile.mode == .athlete {
+                Toggle("Protein at 1 g per pound", isOn: Binding(
+                    get: { plan.proteinPerPoundTarget },
+                    set: { plan.proteinPerPoundTarget = $0; try? context.save() }
+                ))
+            }
+        } header: {
+            Text("Meals & Food")
+        } footer: {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("The meal schedule decides how each day's targets are split across sittings — it's what the Day Plan tab is built from. Food preferences bound every meal suggestion to what you can actually buy and will actually eat.")
+                Text("How long before training you want to be done eating is personal — two hours is the usual advice, but plenty of people train fine on one. Meals that would land inside that window get moved. Snacks need less than a full meal, so they scale from this.")
+                Text("Eating *after* a session isn't adjustable: following a hard effort the window that matters is the first 30–60 minutes, so the plan always puts something there.")
+                if profile.mode == .athlete {
+                    Text("Protein at 1 g per pound is the convention most athletes train on; switching it off falls back to the load-based 1.6–2.0 g/kg bands, which leaves more room for carbs on the biggest days.")
+                }
+            }
+        }
+
+        // --- Supplements
+        Section {
+            ForEach(plan.supplements) { s in
+                HStack {
+                    Text(s.name)
+                    Spacer()
+                    Text(s.timeString).foregroundStyle(.secondary)
+                    Toggle("", isOn: Binding(get: { s.remind }, set: { s.remind = $0; reschedule() }))
+                        .labelsHidden()
+                }
+            }
+            .onDelete { idx in
+                idx.map { plan.supplements[$0] }.forEach { context.delete($0) }
+                try? context.save()
+                reschedule()
+            }
+            TextField("Add (e.g., Creatine)", text: $supplementName)
+            Picker("Frequency", selection: $supplementFrequency) {
+                ForEach(Supplement.Frequency.allCases) { Text($0.label).tag($0) }
+            }
+            if supplementFrequency == .weekly {
+                Picker("Day", selection: $supplementWeekday) {
+                    ForEach(1...7, id: \.self) { d in
+                        Text(Calendar.current.weekdaySymbols[d - 1]).tag(d)
+                    }
+                }
+            }
+            DatePicker("Reminder time", selection: $supplementTime, displayedComponents: .hourAndMinute)
+            Button {
+                let comps = Calendar.current.dateComponents([.hour, .minute], from: supplementTime)
+                plan.supplements.append(Supplement(
+                    name: supplementName.trimmingCharacters(in: .whitespacesAndNewlines),
+                    hour: comps.hour ?? 8,
+                    minute: comps.minute ?? 0,
+                    frequency: supplementFrequency,
+                    weekday: supplementWeekday))
+                try? context.save()
+                supplementName = ""
+                reschedule()
+            } label: {
+                Label("Add Supplement", systemImage: "plus.circle.fill")
+            }
+            .disabled(supplementName.trimmingCharacters(in: .whitespaces).isEmpty)
+        } header: {
+            Text("Supplements")
+        } footer: {
+            Text("Daily or weekly — each gets a reminder and a check-off in the day view on its due days.")
+        }
+
+        // --- Fasting (opt-in eating-window tracking)
+        Section {
+            Toggle("Fasting timer", isOn: $fastingEnabled)
+            if fastingEnabled {
+                Stepper("Target fast: \(fastingTarget) h",
+                        value: $fastingTarget, in: 12...23)
+            }
+        } header: {
+            Text("Fasting")
+        } footer: {
+            Text("No extra logging — your last logged food starts the clock, the first food of the day ends it. A fasting card appears on the dashboard and eating windows chart under Stats → Food. 16 h ≈ the classic 16:8.")
+        }
+
+        // --- AI & estimates (details live on their own screen)
+        Section {
+            NavigationLink {
+                AISettingsView()
+            } label: {
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("AI & Estimates")
+                        Text("How it's used, your key, accuracy, and the exact prompts")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                } icon: {
+                    Image(systemName: "sparkles")
+                }
+            }
+        } header: {
+            Text("About Estimates")
+        } footer: {
+            Text("Nutrition estimates are powered by Google's Gemini. Only food descriptions and photos are sent — everything else stays on this device.")
+        }
+    }
+
+    @ViewBuilder
+    private var trainingPage: some View {
+        if profile.mode == .athlete {
+            athleteSections
+        }
+
+        // --- Cycle tracking (opt-in, locked, device-only)
+        if profile.cycleTrackingRelevant || profile.cycleTracking {
+            cycleSection
+        }
+
+        // --- Blood work (opt-in lab-aware coaching)
+        Section {
+            Toggle("Lab-aware coaching", isOn: $labsEnabled)
+            if labsEnabled {
+                if let labs = plan.latestLabs {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Latest panel — \(labs.date.formatted(.dateTime.month(.abbreviated).day().year()))")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Text(labSummaryText(labs))
+                            .font(.subheadline)
+                    }
+                    .padding(.vertical, 2)
+                }
+                Button { showLabEntry = true } label: {
+                    Label(plan.latestLabs == nil ? "Log Lab Results" : "Log a New Panel",
+                          systemImage: "testtube.2")
+                }
+                .sheet(isPresented: $showLabEntry) {
+                    LabEntrySheet(plan: plan)
+                        .themedRoot()
+                }
+            }
+        } header: {
+            Text("Blood Work")
+        } footer: {
+            Text("Not medical advice — think of it as prep for your next doctor visit. Log a few numbers from a recent panel and day summaries and nutrition targets lean toward improving them. Values stay on this device; while this is on, only the bare numbers (never your name, age, or anything identifying) are included when a day summary is generated.")
+        }
+    }
+
+    @ViewBuilder
+    private var appearancePage: some View {
+        // --- Appearance
+        Section {
+            Picker("Accent", selection: $theme.palette) {
+                ForEach(ThemePalette.allCases) { p in
+                    HStack {
+                        Circle().fill(p.accents.0).frame(width: 14, height: 14)
+                        Text(p.label)
+                    }.tag(p)
+                }
+            }
+            Picker("Mode", selection: $theme.mode) {
+                ForEach(ThemeMode.allCases) { m in Text(m.label).tag(m) }
+            }
+            .pickerStyle(.segmented)
+            appIconPicker
+            if let iconMessage {
+                Text(iconMessage).font(.footnote).foregroundStyle(.secondary)
+            }
+            Toggle("Live Activity", isOn: $liveActivity)
+                .onChange(of: liveActivity) { on in
+                    if on {
+                        LiveActivityManager.sync(plan: plan, profile: profile)
+                    } else {
+                        LiveActivityManager.endAll()
+                    }
+                }
+        } header: {
+            Text("Appearance")
+        } footer: {
+            Text("App icon: pick any palette in light (color background, white line) or dark (black background, color line), or “Match appearance” to follow the system. Live Activity keeps today's remaining calories, protein, and water on the Lock Screen and Dynamic Island — it refreshes whenever the app runs.")
+        }
+
+        // --- What the home-screen widgets show
+        Section {
+            NavigationLink {
+                WidgetLayoutSettingsView(plan: plan, profile: profile)
+            } label: {
+                Label("Widgets", systemImage: "square.grid.2x2")
+            }
+        } footer: {
+            Text("Choose what the small, medium, and large widgets show.")
+        }
+    }
+
+    @ViewBuilder
+    private var notificationsPage: some View {
+        // --- Notifications
+        Section("Notifications") {
+            Toggle("Morning weigh-in", isOn: $weighInEnabled)
+            if weighInEnabled {
+                Picker("Weigh-in time", selection: $weighInHour) {
+                    ForEach(5...12, id: \.self) { h in
+                        Text("\(h):00").tag(h)
+                    }
+                }
+            }
+            Toggle("Hydration nudges", isOn: $hydrationEnabled)
+            if hydrationEnabled {
+                ForEach(0..<3, id: \.self) { i in
+                    DatePicker("Nudge \(i + 1)",
+                               selection: hydrationTimeBinding(i),
+                               displayedComponents: .hourAndMinute)
+                }
+            }
+            Toggle("Workout reminders", isOn: $workoutEnabled)
+            if workoutEnabled {
+                Picker("Remind me", selection: $workoutLead) {
+                    Text("15 min before").tag(15)
+                    Text("30 min before").tag(30)
+                    Text("1 hour before").tag(60)
+                }
+            }
+            Toggle("Streak guard", isOn: $streakEnabled)
+            if streakEnabled {
+                DatePicker("Check-in time",
+                           selection: streakTimeBinding,
+                           displayedComponents: .hourAndMinute)
+            }
+        }
+        .onChange(of: weighInEnabled) { _ in reschedule() }
+        .onChange(of: weighInHour) { _ in reschedule() }
+        .onChange(of: hydrationEnabled) { _ in reschedule() }
+        .onChange(of: hydrationTimes) { _ in reschedule() }
+        .onChange(of: workoutEnabled) { _ in reschedule() }
+        .onChange(of: workoutLead) { _ in reschedule() }
+        .onChange(of: streakEnabled) { _ in reschedule() }
+    }
+
+    @ViewBuilder
+    private var dataPage: some View {
+        // --- Security
+        Section {
+            Label(profile.cycleTracking
+                  ? "Face ID protects your progress photos and cycle log"
+                  : "Face ID protects your progress photos",
+                  systemImage: "faceid")
+                .foregroundStyle(.secondary)
+            Toggle(isOn: $hideWeight) {
+                Label("Hide weight behind Face ID", systemImage: "scalemass")
+            }
+            if pinIsSet {
+                SecureField("Current PIN", text: $pinCurrent)
+                    .keyboardType(.numberPad)
+                    .focused($fieldFocused)
+                SecureField("New PIN — leave blank to remove", text: $pinNew)
+                    .keyboardType(.numberPad)
+                    .focused($fieldFocused)
+                if !pinNew.isEmpty {
+                    SecureField("Confirm new PIN", text: $pinNewConfirm)
+                        .keyboardType(.numberPad)
+                        .focused($fieldFocused)
+                }
+                Button(pinNew.isEmpty ? "Remove Backup PIN" : "Change Backup PIN") {
+                    updatePin()
+                }
+                .disabled(pinCurrent.count < 4)
+            } else {
+                SecureField("New PIN (4+ digits)", text: $pinNew)
+                    .keyboardType(.numberPad)
+                    .focused($fieldFocused)
+                SecureField("Confirm PIN", text: $pinNewConfirm)
+                    .keyboardType(.numberPad)
+                    .focused($fieldFocused)
+                Button("Set Backup PIN") { setPin() }
+                    .disabled(pinNew.count < 4 || pinNew != pinNewConfirm)
+            }
+            if let msg = pinMessage {
+                Text(msg).font(.footnote).foregroundStyle(.secondary)
+            }
+        } header: {
+            Text("Security")
+        } footer: {
+            Text("Hiding your weight takes it off the dashboard in every mode — tap “Show weight” at the bottom of the dashboard and unlock with Face ID to see it. The backup PIN unlocks photos and weight when Face ID fails, or if you'd rather not use Face ID.")
+        }
+
+        // --- Backup / Export (JSON)
+        Section("Backup / Export") {
+            Button("Export Backup (JSON)…") {
+                do {
+                    exportURL = try BackupService.exportJSON(profile: profile, plan: plan)
+                    presentShare = (exportURL != nil)
+                } catch {
+                    exportURL = nil
+                }
+            }
+            .sheet(isPresented: $presentShare) {
+                if let url = exportURL {
+                    ActivityView(activityItems: [url])
+                }
+            }
+        }
+
+        // --- Reset
+        Section("Reset") {
+            Button(role: .destructive) { showEraseConfirm = true } label: {
+                Text("Erase All Data")
+            }
+            .confirmationDialog("Erase all local data? This cannot be undone.",
+                                isPresented: $showEraseConfirm,
+                                titleVisibility: .visible) {
+                Button("Erase All", role: .destructive) { eraseAll() }
+                Button("Cancel", role: .cancel) {}
+            }
+        }
     }
 
     /// Seed the editable athlete fields from what's stored, so the form opens
     /// showing the current state rather than empty boxes.
     private func loadAthleteFields() {
-        if tpFeedURL.isEmpty { tpFeedURL = plan.trainingPeaksFeedURL ?? "" }
         if let manual = WeatherService.manual {
             if manualTemp.isEmpty { manualTemp = String(Int(manual.tempF.rounded())) }
             if manualHumidity.isEmpty {
@@ -706,79 +815,10 @@ struct SettingsView: View {
 
     // MARK: Athlete sections
 
-    /// TrainingPeaks, sweat rate, and weather — only meaningful in athlete
+    /// Sweat rate and weather — only meaningful in athlete
     /// mode, so they don't clutter the weight-loss settings at all.
     @ViewBuilder
     private var athleteSections: some View {
-        Section {
-            if plan.trainingPeaksConnected {
-                HStack {
-                    Label("Connected", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(Theme.accent)
-                    Spacer()
-                    if let last = plan.trainingPeaksLastSync {
-                        Text(last.formatted(.relative(presentation: .named)))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                Button {
-                    Task { await syncTrainingPeaks() }
-                } label: {
-                    HStack {
-                        Label("Sync Now", systemImage: "arrow.clockwise")
-                        if isSyncingTP {
-                            Spacer()
-                            ProgressView().controlSize(.small)
-                        }
-                    }
-                }
-                .disabled(isSyncingTP)
-                Button(role: .destructive) {
-                    disconnectTrainingPeaks()
-                } label: {
-                    Label("Disconnect", systemImage: "xmark.circle")
-                }
-            } else {
-                TextField("Calendar URL from TrainingPeaks", text: $tpFeedURL)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                    .font(.system(.caption, design: .monospaced))
-                    .focused($fieldFocused)
-                Button {
-                    connectTrainingPeaks()
-                } label: {
-                    Label("Connect", systemImage: "link")
-                }
-                .disabled(tpFeedURL.trimmingCharacters(in: .whitespaces).isEmpty)
-            }
-
-            NavigationLink {
-                TrainingPeaksGuideView()
-            } label: {
-                Label("Where to find your link", systemImage: "questionmark.circle")
-            }
-
-            Button {
-                showICSImporter = true
-            } label: {
-                Label("Import a .ics File", systemImage: "square.and.arrow.down")
-            }
-
-            if let tpMessage {
-                Text(tpMessage).font(.footnote).foregroundStyle(.secondary)
-            }
-        } header: {
-            Text("TrainingPeaks")
-        } footer: {
-            Text("Steady reads your planned sessions over HTTPS from the private calendar link TrainingPeaks gives you, and works out each one's type and intensity for the fueling math. Nothing is ever sent the other way. An imported plan overrides your weekly workout days for any day it covers.")
-        }
-        .fileImporter(isPresented: $showICSImporter,
-                      allowedContentTypes: [UTType(filenameExtension: "ics") ?? .data, .data],
-                      allowsMultipleSelection: false) { result in
-            importICS(result)
-        }
-
         Section {
             NavigationLink {
                 SweatTestView(plan: plan)
@@ -915,59 +955,6 @@ struct SettingsView: View {
         Haptics.success()
     }
 
-    private func connectTrainingPeaks() {
-        let trimmed = tpFeedURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard TrainingPeaksSync.normalize(trimmed) != nil else {
-            tpMessage = "That doesn't look like a calendar link — it should start with https:// or webcal:// and end in .ics."
-            return
-        }
-        plan.trainingPeaksFeedURL = trimmed
-        try? context.save()
-        Task { await syncTrainingPeaks() }
-    }
-
-    private func syncTrainingPeaks() async {
-        guard !isSyncingTP else { return }
-        isSyncingTP = true
-        defer { isSyncingTP = false }
-        do {
-            let result = try await TrainingPeaksSync.sync(plan: plan)
-            try? context.save()
-            tpMessage = result.summary
-            Haptics.success()
-        } catch {
-            tpMessage = error.localizedDescription
-        }
-    }
-
-    private func disconnectTrainingPeaks() {
-        // Leave the imported sessions in place — they're the athlete's plan,
-        // and silently deleting a training block because a link was removed
-        // would be a nasty surprise.
-        plan.trainingPeaksFeedURL = nil
-        plan.trainingPeaksLastSync = nil
-        tpFeedURL = ""
-        tpMessage = "Disconnected. Sessions already imported are still here — delete them individually if you don't want them."
-        try? context.save()
-    }
-
-    private func importICS(_ result: Result<[URL], Error>) {
-        switch result {
-        case .success(let urls):
-            guard let url = urls.first else { return }
-            do {
-                let outcome = try TrainingPeaksSync.importFile(at: url, into: plan)
-                try? context.save()
-                tpMessage = outcome.summary
-                Haptics.success()
-            } catch {
-                tpMessage = error.localizedDescription
-            }
-        case .failure(let error):
-            tpMessage = error.localizedDescription
-        }
-    }
-
     private func eraseCycleData() {
         plan.cycles.forEach { context.delete($0) }
         plan.cycles.removeAll()
@@ -983,10 +970,10 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 12) {
             Button { selectIcon(nil) } label: {
                 HStack(spacing: 10) {
-                    Image(systemName: "circle.lefthalf.filled")
-                        .font(.title3)
+                    Image(AppIconOption.preview(nil, dark: colorScheme == .dark))
+                        .resizable()
                         .frame(width: 44, height: 44)
-                        .background(RoundedRectangle(cornerRadius: 10).fill(Theme.surface2))
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Match appearance").foregroundStyle(.primary)
                         Text("Emerald — follows Light / Dark")
@@ -1096,6 +1083,7 @@ struct SettingsView: View {
     }
 
     private func eraseAll() {
+        if Intervals.isConnected { Task { await Intervals.shared.leave() } }
         if let days = try? context.fetch(FetchDescriptor<DayLog>()) {
             days.forEach { context.delete($0) }
         }
@@ -1126,25 +1114,9 @@ private struct IconSwatch: View {
     let dark: Bool
     let selected: Bool
 
-    private var gradient: LinearGradient {
-        LinearGradient(colors: [palette.accents.0, palette.accents.1],
-                       startPoint: .topLeading, endPoint: .bottomTrailing)
-    }
-
     var body: some View {
-        ZStack {
-            // Background
-            if dark {
-                Color(hex: 0x12161F)
-            } else {
-                gradient
-            }
-            // The descending line
-            Capsule()
-                .fill(dark ? AnyShapeStyle(gradient) : AnyShapeStyle(Color.white))
-                .frame(width: 30, height: 8)
-                .rotationEffect(.degrees(26))
-        }
+        Image(AppIconOption.preview(AppIconOption(palette: palette, dark: dark), dark: dark))
+            .resizable()
         .frame(width: 44, height: 44)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(
@@ -1204,7 +1176,7 @@ struct LabEntrySheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PanelForm {
                 DatePicker("Test date", selection: $date, in: ...Date(), displayedComponents: .date)
                 Section {
                     field("LDL cholesterol", $ldl, unit: "mg/dL")

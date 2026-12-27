@@ -24,17 +24,13 @@ The first launch walks through a short setup. Nothing here is permanent — ever
 
 **1 · How you'll use it.** Weight loss, athlete, or general health. This is the first question because it decides your dashboard, how your targets are worked out, and which of the questions below you're even asked. See [Modes](modes.md).
 
-**2 · About you.** Age, height, current weight, and biological sex. These feed the Mifflin-St Jeor equation that estimates your starting metabolic rate. Choosing *Prefer not to say* uses the midpoint between the male and female formulas.
+**2 · Apple Health** *(optional)*. Allow it and Steady fills in your height, age, sex, and latest weight on the next step, then keeps importing workouts, weigh-ins, and sleep. Tap **Not Now** to type them instead.
 
-**3 · Activity level.** Roughly how much you move outside of workouts. This multiplies your BMR into a starting daily burn estimate. Don't agonize over it — the app corrects this number itself once you've logged for a couple of weeks.
+**3 · About you.** Age, height, biological sex, and how much you move outside of workouts. These feed the Mifflin-St Jeor equation that estimates your starting daily burn. Choosing *Prefer not to say* uses the midpoint between the male and female formulas. Don't agonize over activity; the app corrects itself once you've logged for a couple of weeks.
 
-**4 · Your goal.** Target weight and how fast you want to get there, in pounds per week. Steady shows the resulting daily calorie budget immediately, so you can see the trade-off between pace and how much you get to eat before committing. *Athlete mode* asks about your training and your sweat rate instead, and *general health* asks only for your current weight — neither has a goal weight.
+**4 and 5 · Your goal.** *Weight loss* asks for your target weight and pace, then shows the daily calorie budget that follows, so you can see the trade-off before committing. *Athlete mode* asks how you eat around training. *General health* asks only for your current weight.
 
-**5 · Hydration.** Your daily water goal and the size of the bottle or glass you usually drink from, so logging water is one tap rather than typing an amount.
-
-**6 · AI key** *(optional)*. Steady's AI food logging works out of the box. If you'd rather use your own free Google Gemini key, you can add it here or later. See [AI features](ai-features.md).
-
-**7 · Photo privacy.** Whether progress photos require Face ID to view. Recommended on — see [Your data & privacy](your-data.md).
+That's all that's needed to start. A **Finish setting up** card on the dashboard holds the rest: your training plan (athlete mode), water, sleep, and streak goals, blood work, your own AI key, a backup PIN, and, where they apply, sweat rate and cycle tracking. Do them in any order, or close the card.
 
 Your week starts empty. When you're ready, build your workouts in the [Workouts tab](workouts-and-fueling.md) and add them to your weekly schedule — the Day Plan only ever shows workouts you've put there, with the same name and time.
 
@@ -44,12 +40,12 @@ Steady asks for these as you first use the feature that needs them, not all at o
 
 | Permission | What it's for |
 |---|---|
-| **Apple Health** | Reads steps, sleep, and weigh-ins from your devices; writes back the weight, water, nutrition, and workouts you log |
+| **Apple Health** | Reads workouts, steps, sleep, resting heart rate, heart rate variability, and weigh-ins from your devices, and your height, birth date, and sex during setup; writes back the weight, water, nutrition, and workouts you log |
 | **Camera** | Progress photos, photographing food for AI estimates, and barcode scanning |
 | **Microphone & Speech** | Dictating a meal description instead of typing it |
 | **Face ID** | Unlocking your private progress photos |
 | **Photos (add only)** | Saving a progress photo to your library when you explicitly export one |
-| **Calendar (write only)** | Adding your planned workouts as repeating calendar events |
+| **Calendar** | Keeping a calendar named Steady in step with your plan, if you turn that on |
 | **Notifications** | Reminders you schedule yourself — weigh-in, hydration, workouts, supplements |
 
 Steady never asks for permission to *read* your photo library, and it can't see photos you haven't handed it.

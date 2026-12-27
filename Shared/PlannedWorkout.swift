@@ -21,7 +21,7 @@ final class PlannedWorkout {
     var intensityRaw: String = WorkoutIntensity.moderate.rawValue
     /// The coach's notes / workout description, kept verbatim.
     var details: String?
-    /// "trainingpeaks" | "manual"
+    /// "trainingpeaks" | "intervals" | "calendar:<name>" | "manual"
     var source: String = "manual"
     /// The iCalendar UID for imported sessions — the dedupe key, so re-syncing
     /// updates a session in place instead of stacking duplicates.
@@ -73,7 +73,8 @@ final class PlannedWorkout {
         set { intensityRaw = newValue.rawValue }
     }
 
-    var isImported: Bool { source == "trainingpeaks" }
+    /// From a connected calendar: TrainingPeaks, or "calendar:<name>".
+    var isImported: Bool { source != "manual" }
 
     var timeString: String {
         let comps = DateComponents(hour: hour, minute: minute)
@@ -119,8 +120,12 @@ struct TrainingSession: Identifiable, Hashable {
     /// yet, so the day plan assumes it's still to come. Nil when it's where
     /// the plan put it.
     var rescheduledFrom: Int? = nil
+    /// It was dragged there, rather than running late.
+    var movedByHand = false
     /// What a watch measured, once one has recorded this session.
     var recorded: RecordedStats? = nil
+    /// The calendar an imported session came from.
+    var sourceName: String? = nil
 
     var timeString: String {
         let comps = DateComponents(hour: hour, minute: minute)
@@ -225,6 +230,9 @@ struct TrainingSession: Identifiable, Hashable {
         self.distanceMiles = planned.distanceMiles
         self.origin = planned.isImported ? .trainingPeaks : .planned
         self.completed = planned.completedAt != nil
+        self.sourceName = !planned.isImported ? nil
+            : planned.source.hasPrefix("calendar:") ? String(planned.source.dropFirst("calendar:".count))
+            : planned.source == "intervals" ? "Intervals.icu" : "TrainingPeaks"
         // An imported session already has a stable identifier of its own.
         self.skipKey = planned.externalID
             ?? TrainingSession.skipKey(name: planned.name, hour: planned.hour,
@@ -246,6 +254,8 @@ struct TrainingSession: Identifiable, Hashable {
                                    distanceMiles: distanceMiles, origin: origin, completed: true,
                                    skipKey: skipKey)
         copy.rescheduledFrom = rescheduledFrom
+        copy.sourceName = sourceName
+        copy.movedByHand = movedByHand
         copy.recorded = recorded
         return copy
     }
@@ -262,6 +272,7 @@ struct TrainingSession: Identifiable, Hashable {
                                    origin: origin, completed: done ?? completed, skipKey: skipKey)
         let from = rescheduledFrom ?? original
         copy.rescheduledFrom = from == start ? nil : from
+        copy.sourceName = sourceName
         copy.recorded = recorded
         return copy
     }

@@ -87,14 +87,8 @@ enum NotificationManager {
         // Scheduled workouts (per weekday, configurable lead time)
         if d.object(forKey: Keys.workoutEnabled) as? Bool ?? true {
             let lead = d.object(forKey: Keys.workoutLeadMinutes) as? Int ?? 30
-            for entry in plan.schedule where !entry.isRest {
-                var total = entry.hour * 60 + entry.minute - lead
-                if total < 0 { total += 24 * 60 }
-                schedule(id: "workout-\(entry.weekday)-\(entry.hour)-\(entry.minute)",
-                         title: "\(entry.name) in \(lead) minutes",
-                         body: "\(entry.minutes) min planned. Get changed now and it's already half done.",
-                         hour: total / 60, minute: total % 60,
-                         weekday: entry.weekday)
+            for r in workoutReminders(plan: plan, lead: lead) {
+                oneOff(id: r.id, title: r.title, body: r.body, at: r.at)
             }
         }
 
@@ -106,6 +100,28 @@ enum NotificationManager {
                      hour: s.hour, minute: s.minute,
                      weekday: s.frequency == .weekly ? s.weekday : nil)
         }
+    }
+
+    /// One reminder per session actually on the plan for the next two weeks:
+    /// imported ones included, skipped and finished ones left out. These used
+    /// to repeat off the weekly schedule, so TrainingPeaks sessions never got
+    /// one and a skipped Tuesday still did. iOS keeps 64 at most, for
+    /// everything, hence the cap.
+    static func workoutReminders(plan: Plan, lead: Int, now: Date = Date()) -> [(id: String, title: String, body: String, at: Date)] {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: now)
+        let all = (0..<14).flatMap { offset -> [(id: String, title: String, body: String, at: Date)] in
+            guard let date = cal.date(byAdding: .day, value: offset, to: today) else { return [] }
+            return plan.sessions(on: date).filter { !$0.completed }.compactMap { s in
+                guard let start = cal.date(bySettingHour: s.hour, minute: s.minute, second: 0, of: date) else { return nil }
+                let at = start.addingTimeInterval(TimeInterval(-lead * 60))
+                guard at > now else { return nil }
+                return (id: "workout-\(DayKey.string(date))-\(s.skipKey)",
+                        title: lead == 0 ? "\(s.name) now" : "\(s.name) in \(lead) minutes",
+                        body: "\(s.minutes) min planned. Get changed now and it's already half done.", at: at)
+            }
+        }
+        return Array(all.sorted { $0.at < $1.at }.prefix(20))
     }
 
     /// Smart streak guard: called when the app goes to background. If today's

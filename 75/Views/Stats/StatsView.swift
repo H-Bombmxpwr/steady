@@ -138,6 +138,7 @@ struct StatsView: View {
                         workoutChart
                         if !steps.isEmpty { stepsChart }
                         if !sleep.isEmpty { sleepChart }
+                        if TrainingCoach.shows(profile) { formChart }
                         measurementsCard
                     } else {
                         weekReportButton
@@ -238,6 +239,7 @@ struct StatsView: View {
             HStack(spacing: 12) {
                 Image(systemName: "party.popper.fill")
                     .font(.title3.bold())
+                    .foregroundStyle(Theme.accent)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(range.reviewTitle).font(.headline)
                     Text("\(range.recapNoun) as one shareable card — pounds, streaks, workouts, wins")
@@ -247,10 +249,9 @@ struct StatsView: View {
                 Spacer()
                 Image(systemName: "chevron.right").font(.footnote.bold()).opacity(0.7)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(Color.primary)
             .padding(14)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.gradient))
-            .shadow(color: Theme.accent.opacity(0.3), radius: 8, y: 3)
+            .panel(tint: Theme.accent)
         }
         .buttonStyle(.plain)
     }
@@ -260,6 +261,7 @@ struct StatsView: View {
             HStack(spacing: 12) {
                 Image(systemName: "sparkles")
                     .font(.title3.bold())
+                    .foregroundStyle(Theme.accent)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(range.reviewTitle).font(.headline)
                     Text("Eating patterns from \(range.periodPhrase), and the swaps that matter most")
@@ -269,10 +271,9 @@ struct StatsView: View {
                 Spacer()
                 Image(systemName: "chevron.right").font(.footnote.bold()).opacity(0.7)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(Color.primary)
             .padding(14)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.gradient))
-            .shadow(color: Theme.accent.opacity(0.3), radius: 8, y: 3)
+            .panel(tint: Theme.accent)
         }
         .buttonStyle(.plain)
     }
@@ -299,17 +300,16 @@ struct StatsView: View {
 
     private func tile(_ value: String, _ label: String, tint: Color = Theme.accent) -> some View {
         VStack(spacing: 2) {
-            Text(value).font(.system(.headline, design: .rounded))
-                .foregroundStyle(tint)
-            Text(label).font(.caption2).foregroundStyle(Theme.textDim)
+            Text(value).font(Theme.readout(22))
+            HStack(spacing: 4) {
+                Circle().fill(tint).frame(width: 5, height: 5)
+                Text(label).font(.caption2).foregroundStyle(Theme.textDim)
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10)
-        .background(
-            RoundedRectangle(cornerRadius: 14)
-                .fill(Theme.surface)
-                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(tint.opacity(0.25)))
-        )
+        .panel(radius: 14)
+        .accessibilityElement(children: .combine)
     }
 
     private func hm(_ minutes: Int) -> String {
@@ -346,6 +346,32 @@ struct StatsView: View {
 
     // MARK: - Charts
 
+    private func count(_ hits: Int, of all: Int, _ unit: String = "day") -> String {
+        "\(hits) of \(all) \(unit)\(all == 1 ? "" : "s")"
+    }
+
+    private func average(_ values: [Double]) -> Int {
+        values.isEmpty ? 0 : Int((values.reduce(0, +) / Double(values.count)).rounded())
+    }
+
+    private var workoutNote: String {
+        let n = daysInRange.reduce(0) { $0 + $1.workouts.count }
+        return "\(n) workout\(n == 1 ? "" : "s") \(range.periodPhrase)"
+    }
+
+    private func greenShare(_ slices: [(String, Int)]) -> Int {
+        let rated = slices.filter { $0.0 != "Unrated" }.reduce(0) { $0 + $1.1 }
+        return rated == 0 ? 0 : slices.filter { $0.0 == "Green" }.reduce(0) { $0 + $1.1 } * 100 / rated
+    }
+
+    private func weightHeadline(_ trend: [TrendPoint]) -> Headline? {
+        guard let first = trend.first, let last = trend.last, trend.count > 1 else { return nil }
+        let delta = last.trend - first.trend
+        let size = abs(delta).formatted(.number.precision(.fractionLength(1)))
+        return Headline(value: size == "0.0" ? "Holding steady" : "\(delta < 0 ? "Down" : "Up") \(size) lb",
+                        note: "\(range.periodPhrase), by the smoothed trend")
+    }
+
     /// Tapping anywhere on it (or its History label) opens Weight History.
     private var weightChart: some View {
         NavigationLink {
@@ -363,7 +389,7 @@ struct StatsView: View {
     private var weightChartCard: some View {
         let trend = CalorieEngine.weightTrend(plan: plan)
             .filter { $0.date >= interval.start && $0.date <= interval.end }
-        return ChartCard(title: "Weight", empty: trend.count < 2,
+        return ChartCard(title: "Weight", icon: "scalemass.fill", tint: Theme.weightTint, headline: weightHeadline(trend), empty: trend.count < 2,
                          emptyText: "Log weigh-ins to see your trend.") {
             Chart {
                 ForEach(trend) { p in
@@ -378,7 +404,7 @@ struct StatsView: View {
                     }
                     LineMark(x: .value("Date", p.date), y: .value("Trend", p.trend),
                              series: .value("Series", "trend"))
-                        .foregroundStyle(Theme.gradient)
+                        .foregroundStyle(Theme.weightTint)
                         .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
                         .interpolationMethod(.catmullRom)
                 }
@@ -394,16 +420,21 @@ struct StatsView: View {
 
     private var caloriesChart: some View {
         let data = daysInRange.filter { $0.totalCalories > 0 }
-        return ChartCard(title: "Calories vs Budget", empty: data.isEmpty,
+        let book = TargetBook(profile: profile, plan: plan)
+        return ChartCard(title: "Calories", icon: "flame.fill", tint: Theme.foodTint,
+                         info: "Each bar is a day. Red days went over that day's budget, the dashed line.", headline: Headline(value: "\(average(data.map { Double($0.totalCalories) }).formatted()) cal a day", note: "On budget \(count(data.filter { $0.totalCalories <= book.targets(on: $0.date).calories }.count, of: data.count))"), empty: data.isEmpty,
                          emptyText: "Log food to see calories here.") {
             Chart {
                 ForEach(data) { d in
                     BarMark(x: .value("Date", d.date, unit: .day), y: .value("cal", d.totalCalories))
-                        .foregroundStyle(d.totalCalories <= targets.calories
-                                         ? AnyShapeStyle(Theme.gradient) : AnyShapeStyle(Theme.danger))
+                        .foregroundStyle(d.totalCalories <= book.targets(on: d.date).calories
+                                         ? AnyShapeStyle(Theme.foodTint) : AnyShapeStyle(Theme.danger))
                         .cornerRadius(3)
                 }
-                RuleMark(y: .value("Budget", targets.calories))
+                ForEach(data) { d in
+                    LineMark(x: .value("Date", d.date, unit: .day), y: .value("Budget", book.targets(on: d.date).calories))
+                        .interpolationMethod(.stepCenter)
+                }
                     .foregroundStyle(Theme.warn.opacity(0.7))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
             }
@@ -412,16 +443,21 @@ struct StatsView: View {
 
     private var proteinChart: some View {
         let data = daysInRange.filter { $0.totalProtein > 0 }
-        return ChartCard(title: "Protein", empty: data.isEmpty,
+        let book = TargetBook(profile: profile, plan: plan)
+        return ChartCard(title: "Protein", icon: "fish.fill", tint: Theme.workoutTint,
+                         info: "Full-strength bars reached that day's protein target, the dashed line.", headline: Headline(value: "\(average(data.map { Double($0.totalProtein) })) g a day", note: "Target reached \(count(data.filter { $0.totalProtein >= book.targets(on: $0.date).proteinGrams }.count, of: data.count))"), empty: data.isEmpty,
                          emptyText: "Protein shows up once you log food.") {
             Chart {
                 ForEach(data) { d in
                     BarMark(x: .value("Date", d.date, unit: .day), y: .value("g", d.totalProtein))
-                        .foregroundStyle(d.totalProtein >= targets.proteinGrams
-                                         ? AnyShapeStyle(Theme.gradient) : AnyShapeStyle(Theme.surface2))
+                        .foregroundStyle(d.totalProtein >= book.targets(on: d.date).proteinGrams
+                                         ? Theme.workoutTint : Theme.workoutTint.opacity(0.3))
                         .cornerRadius(3)
                 }
-                RuleMark(y: .value("Target", targets.proteinGrams))
+                ForEach(data) { d in
+                    LineMark(x: .value("Date", d.date, unit: .day), y: .value("Target", book.targets(on: d.date).proteinGrams))
+                        .interpolationMethod(.stepCenter)
+                }
                     .foregroundStyle(Theme.warn.opacity(0.7))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
             }
@@ -430,16 +466,21 @@ struct StatsView: View {
 
     private var waterChart: some View {
         let data = daysInRange.filter { $0.waterOunces > 0 }
-        return ChartCard(title: "Water", empty: data.isEmpty,
+        let book = TargetBook(profile: profile, plan: plan)
+        return ChartCard(title: "Water", icon: "drop.fill", tint: Theme.waterTint,
+                         info: "Full-strength bars reached that day's water goal, the dashed line.", headline: Headline(value: "\(average(data.map { Double($0.waterOunces) })) oz a day", note: "Goal reached \(count(data.filter { $0.waterOunces >= book.targets(on: $0.date).waterOunces }.count, of: data.count))"), empty: data.isEmpty,
                          emptyText: "Water logs appear here.") {
             Chart {
                 ForEach(data) { d in
                     BarMark(x: .value("Date", d.date, unit: .day), y: .value("oz", d.waterOunces))
-                        .foregroundStyle(d.waterOunces >= targets.waterOunces
-                                         ? AnyShapeStyle(Theme.gradient) : AnyShapeStyle(Theme.surface2))
+                        .foregroundStyle(d.waterOunces >= book.targets(on: d.date).waterOunces
+                                         ? Theme.waterTint : Theme.waterTint.opacity(0.3))
                         .cornerRadius(3)
                 }
-                RuleMark(y: .value("Goal", targets.waterOunces))
+                ForEach(data) { d in
+                    LineMark(x: .value("Date", d.date, unit: .day), y: .value("Goal", book.targets(on: d.date).waterOunces))
+                        .interpolationMethod(.stepCenter)
+                }
                     .foregroundStyle(Theme.warn.opacity(0.7))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
             }
@@ -455,13 +496,16 @@ struct StatsView: View {
             Dictionary(grouping: d.workouts, by: { $0.category.label })
                 .map { Slice(date: d.date, category: $0.key, minutes: $0.value.reduce(0) { $0 + $1.minutes }) }
         }
-        return ChartCard(title: "Workouts by Type", empty: slices.isEmpty,
+        return ChartCard(title: "Workouts", icon: "figure.run", tint: Theme.workoutTint,
+                         info: "Minutes per day, split by the type of workout.", headline: Headline(value: hm(slices.reduce(0) { $0 + $1.minutes }), note: workoutNote), empty: slices.isEmpty,
                          emptyText: "Logged workouts stack up here by type.") {
             Chart(slices) { s in
                 BarMark(x: .value("Date", s.date, unit: .day), y: .value("min", s.minutes))
                     .foregroundStyle(by: .value("Type", s.category))
                     .cornerRadius(3)
             }
+            .chartForegroundStyleScale(range: [Theme.workoutTint, Theme.waterTint, Theme.foodTint,
+                                               Theme.weightTint, Theme.supplementTint, Theme.photoTint])
             .chartLegend(position: .bottom, spacing: 8)
         }
     }
@@ -478,7 +522,8 @@ struct StatsView: View {
                 .map { Slice(date: d.date, bucket: $0.key.capitalized,
                              calories: $0.value.reduce(0) { $0 + $1.calories }) }
         }.filter { $0.calories > 0 }
-        return ChartCard(title: "Calorie Density Mix", empty: slices.isEmpty,
+        return ChartCard(title: "Calorie Density", icon: "circle.hexagongrid.fill", tint: .green,
+                         info: "Green foods are under 1 calorie per gram, orange 1 to 2.4, red over 2.4. Unrated foods, such as quick adds, are grey.", headline: Headline(value: "\(greenShare(slices.map { ($0.bucket, $0.calories) }))% green", note: "Share of rated calories \(range.periodPhrase)"), empty: slices.isEmpty,
                          emptyText: "Log foods to see how much of your intake is green vs red.") {
             Chart(slices) { s in
                 BarMark(x: .value("Date", s.date, unit: .day), y: .value("cal", s.calories))
@@ -496,28 +541,29 @@ struct StatsView: View {
     private var fiberChart: some View {
         let data = daysInRange.map { (date: $0.date, grams: $0.totalFacts.fiberGrams) }
             .filter { $0.grams > 0 }
-        return ChartCard(title: "Fiber (goal 28 g)", empty: data.isEmpty,
+        return ChartCard(title: "Fiber", icon: "leaf.fill", tint: .green,
+                         info: "Grams per day. Full-strength bars reached 28 g.", headline: Headline(value: "\(average(data.map(\.grams))) g a day", note: "28 g or more \(count(data.filter { $0.grams >= 28 }.count, of: data.count))"), empty: data.isEmpty,
                          emptyText: "Fiber shows up once foods carry detailed nutrition.") {
             Chart(data, id: \.date) { d in
                 BarMark(x: .value("Date", d.date, unit: .day), y: .value("g", d.grams))
                     .foregroundStyle(d.grams >= 28
-                                     ? AnyShapeStyle(Color.green) : AnyShapeStyle(Theme.surface2))
+                                     ? Color.green : Color.green.opacity(0.3))
                     .cornerRadius(3)
             }
-            .chartYAxisLabel("g")
         }
     }
 
     private var sodiumChart: some View {
         let data = daysInRange.map { (date: $0.date, mg: $0.totalFacts.sodiumMg) }
             .filter { $0.mg > 0 }
-        return ChartCard(title: "Sodium (limit 2,300 mg)", empty: data.isEmpty,
+        return ChartCard(title: "Sodium", icon: "aqi.medium", tint: Theme.sleepTint,
+                         info: "Milligrams per day. Red bars went over 2,300 mg, the dashed line.", headline: Headline(value: "\(average(data.map(\.mg)).formatted()) mg a day", note: "Over 2,300 mg \(count(data.filter { $0.mg > 2300 }.count, of: data.count))"), empty: data.isEmpty,
                          emptyText: "Sodium shows up once foods carry detailed nutrition.") {
             Chart {
                 ForEach(data, id: \.date) { d in
                     BarMark(x: .value("Date", d.date, unit: .day), y: .value("mg", d.mg))
                         .foregroundStyle(d.mg > 2300
-                                         ? AnyShapeStyle(Theme.danger) : AnyShapeStyle(Theme.gradient))
+                                         ? AnyShapeStyle(Theme.danger) : AnyShapeStyle(Theme.sleepTint))
                         .cornerRadius(3)
                 }
                 RuleMark(y: .value("Limit", 2300))
@@ -543,8 +589,9 @@ struct StatsView: View {
             if let v = l.fastingGlucose { out.append(Point(date: l.date, marker: "Glucose", value: v)) }
             return out
         }
-        return ChartCard(title: "Lab Panels (mg/dL)", empty: points.isEmpty,
-                         emptyText: "Log lab results in Settings → Blood Work to track them here.") {
+        return ChartCard(title: "Lab Panels", icon: "testtube.2", tint: Theme.supplementTint,
+                         info: "Your logged panels in mg/dL. Worth taking to your doctor; not medical advice.", empty: points.isEmpty,
+                         emptyText: "Log lab results in Settings → Training & Health to track them here.") {
             Chart(points) { pt in
                 LineMark(x: .value("Date", pt.date, unit: .day), y: .value("mg/dL", pt.value))
                     .foregroundStyle(by: .value("Marker", pt.marker))
@@ -579,6 +626,10 @@ struct StatsView: View {
                     .font(.footnote)
                     .foregroundStyle(Theme.textDim)
             } else {
+                if let lateShare {
+                    HeadlineText(headline: Headline(value: "\(Int((lateShare * 100).rounded()))% after 8 PM",
+                                                    note: "Share of the day's calories"))
+                }
                 Chart {
                     ForEach(buckets) { b in
                         macroBar(b, b.carbCalories, "Carbs")
@@ -601,22 +652,16 @@ struct StatsView: View {
                             Text(Self.hourLabel(value.as(Int.self) ?? 0))
                                 .foregroundStyle(Theme.textDim)
                         }
-                        AxisGridLine().foregroundStyle(.white.opacity(0.06))
+                        AxisGridLine().foregroundStyle(Theme.hairline)
                     }
                 }
                 .chartYAxis {
                     AxisMarks {
                         AxisValueLabel().foregroundStyle(Theme.textDim)
-                        AxisGridLine().foregroundStyle(.white.opacity(0.06))
+                        AxisGridLine().foregroundStyle(Theme.hairline)
                     }
                 }
                 .frame(height: 170)
-
-                if let lateShare {
-                    Text("\(Int((lateShare * 100).rounded()))% of the day's calories land after 8 PM.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
             }
         }
     }
@@ -693,7 +738,8 @@ struct StatsView: View {
     private var eatingWindowChart: some View {
         let data = Fasting.eatingWindows(days: daysInRange)
         let targetWindow = max(1, 24 - Fasting.targetHours)
-        return ChartCard(title: "Eating Window (target \(targetWindow) h)", empty: data.isEmpty,
+        return ChartCard(title: "Eating Window", icon: "timer", tint: Theme.foodTint,
+                         info: "Hours from the first food of the day to the last. Shorter bars are longer fasts. The dashed line is your \(targetWindow)-hour target.", headline: Headline(value: "\((data.map(\.hours).reduce(0, +) / Double(max(1, data.count))).formatted(.number.precision(.fractionLength(0...1)))) hours", note: "Within target \(count(data.filter { $0.hours <= Double(targetWindow) }.count, of: data.count))"), empty: data.isEmpty,
                          emptyText: "Log meals and each day's first-to-last-food window shows up here.") {
             Chart {
                 ForEach(data, id: \.date) { d in
@@ -706,17 +752,16 @@ struct StatsView: View {
                     .foregroundStyle(Theme.warn.opacity(0.7))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
             }
-            .chartYAxisLabel("hours")
         }
     }
 
     private var alcoholChart: some View {
         let data = daysInRange.filter { $0.standardDrinks > 0 }
-        return ChartCard(title: "Alcohol (standard drinks)", empty: data.isEmpty,
+        return ChartCard(title: "Alcohol", icon: "wineglass.fill", tint: Theme.alcoholTint, info: "Standard drinks per day.", headline: Headline(value: "\(data.reduce(0) { $0 + $1.standardDrinks }.formatted()) drinks", note: "On \(count(data.count, of: daysInRange.count))"), empty: data.isEmpty,
                          emptyText: "No drinks logged in this range. 🎉") {
             Chart(data) { d in
                 BarMark(x: .value("Date", d.date, unit: .day), y: .value("drinks", d.standardDrinks))
-                    .foregroundStyle(Theme.warn)
+                    .foregroundStyle(Theme.alcoholTint)
                     .cornerRadius(3)
             }
         }
@@ -726,10 +771,10 @@ struct StatsView: View {
         let data = steps
             .filter { $0.key >= interval.start && $0.key <= interval.end }
             .sorted { $0.key < $1.key }
-        return ChartCard(title: "Steps (Apple Health)", empty: data.isEmpty, emptyText: "") {
+        return ChartCard(title: "Steps", icon: "shoeprints.fill", tint: Theme.weightTint, info: "From Apple Health.", headline: Headline(value: "\(average(data.map { Double($0.value) }).formatted()) a day", note: "Best day \((data.map(\.value).max() ?? 0).formatted())"), empty: data.isEmpty, emptyText: "") {
             Chart(data, id: \.key) { day, count in
                 BarMark(x: .value("Date", day, unit: .day), y: .value("steps", count))
-                    .foregroundStyle(Theme.gradient)
+                    .foregroundStyle(Theme.weightTint)
                     .cornerRadius(3)
             }
         }
@@ -739,13 +784,24 @@ struct StatsView: View {
         let data = sleep
             .filter { $0.key >= interval.start && $0.key <= interval.end }
             .sorted { $0.key < $1.key }
-        return ChartCard(title: "Sleep (Apple Health)", empty: data.isEmpty, emptyText: "") {
+        return ChartCard(title: "Sleep", icon: "bed.double.fill", tint: Theme.sleepTint, info: Intervals.isConnected ? "Hours a night, from Apple Health. Nights it missed come from Intervals.icu." : "Hours a night, from Apple Health.", headline: Headline(value: "\(SleepNote.text(data.map(\.value).reduce(0, +) / Double(max(1, data.count)))) a night", note: "Goal met \(count(data.filter { $0.value >= plan.sleepGoalHours - 0.05 }.count, of: data.count, "night"))"), empty: data.isEmpty, emptyText: "") {
             Chart(data, id: \.key) { day, hours in
                 BarMark(x: .value("Date", day, unit: .day), y: .value("h", hours))
-                    .foregroundStyle(Color(hex: 0x818CF8))
+                    .foregroundStyle(Theme.sleepTint)
                     .cornerRadius(3)
             }
-            .chartYAxisLabel("hours")
+        }
+    }
+
+    private var formChart: some View {
+        let source = TrainingCoach.days(plan: plan)
+        let data = source.days.filter { $0.date >= interval.start && $0.date <= interval.end }
+        let gain = Int(((data.last?.fitness ?? 0) - (data.first?.fitness ?? 0)).rounded())
+        return ChartCard(title: DashCard.form.label, icon: DashCard.form.icon, tint: Theme.accent, info: source.fromIntervals ? FormCard.intervalsInfo : FormCard.info,
+                         headline: Headline(value: gain == 0 ? "Fitness is level" : "Fitness \(gain > 0 ? "up" : "down") \(abs(gain))",
+                                            note: "Now \(Int((data.last?.fitness ?? 0).rounded())), with form at \(Int((data.last?.form ?? 0).rounded()))"),
+                         empty: data.count < 2 || source.days.count < TrainingCoach.enoughDays, emptyText: "Three weeks of workouts and this fills in.") {
+            LoadChart(days: data)
         }
     }
 
@@ -793,28 +849,52 @@ struct StatsView: View {
 
 // MARK: - Chart card wrapper
 
+private struct Headline {
+    let value: String
+    let note: String
+}
+
+private struct HeadlineText: View {
+    let headline: Headline
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(headline.value).font(Theme.readout(26)).lineLimit(1).minimumScaleFactor(0.7)
+            Text(headline.note).font(.caption).foregroundStyle(Theme.textDim)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Every chart on this screen: its own hue, full strength where the goal was
+/// met and faint where it wasn't, with a dashed line at the goal.
 private struct ChartCard<Content: View>: View {
     let title: String
+    var icon: String? = nil
+    var tint: Color? = nil
+    var info: String? = nil
+    /// The answer, in large type, before the chart that backs it up.
+    var headline: Headline? = nil
     let empty: Bool
     let emptyText: String
     @ViewBuilder var content: Content
 
     var body: some View {
-        Card(title: title) {
+        Card(title: title, icon: icon, tint: tint, info: info) {
             if empty {
                 Text(emptyText).font(.footnote).foregroundStyle(Theme.textDim)
             } else {
+                if let headline { HeadlineText(headline: headline) }
                 content
                     .chartXAxis {
                         AxisMarks(values: .automatic(desiredCount: 4)) {
                             AxisValueLabel().foregroundStyle(Theme.textDim)
-                            AxisGridLine().foregroundStyle(.white.opacity(0.06))
+                            AxisGridLine().foregroundStyle(Theme.hairline)
                         }
                     }
                     .chartYAxis {
                         AxisMarks {
                             AxisValueLabel().foregroundStyle(Theme.textDim)
-                            AxisGridLine().foregroundStyle(.white.opacity(0.06))
+                            AxisGridLine().foregroundStyle(Theme.hairline)
                         }
                     }
                     .frame(height: 170)
@@ -839,7 +919,7 @@ private struct MeasurementSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PanelForm {
                 DatePicker("Date", selection: $date, in: ...Date(), displayedComponents: .date)
                 Section("Inches (leave blank to skip)") {
                     field("Waist", $waist)

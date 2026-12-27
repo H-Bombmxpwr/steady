@@ -83,7 +83,7 @@ struct WorkoutFormView: View {
     }
 
     var body: some View {
-        Form {
+        PanelForm {
             if plan.presets.contains(where: { !$0.isRestDay }) {
                 Section("Presets") {
                     // A button into the searchable alphabetized picker — the
@@ -500,6 +500,11 @@ struct WorkoutFormView: View {
         WidgetSnapshot.refreshTotals(from: day)
         let date = day.date
         Task { await HealthKitService.shared.saveWorkout(log, on: date) }
+        UndoCenter.shared.add(.workout, name: trimmed) { [plan, day] in
+            withAnimation { plan.removeWorkout(log, from: day) }
+            try? plan.modelContext?.save()
+            WidgetSnapshot.refreshTotals(from: day)
+        }
         dismiss()
     }
 }

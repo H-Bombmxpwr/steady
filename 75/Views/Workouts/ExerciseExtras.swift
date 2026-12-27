@@ -115,7 +115,7 @@ struct CustomExerciseFormView: View {
     }
 
     var body: some View {
-        Form {
+        PanelForm {
             Section {
                 TextField("Name (e.g., Landmine Press)", text: $name)
                 if nameTaken {

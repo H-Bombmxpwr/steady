@@ -27,7 +27,7 @@ struct NumberBox<Field: Hashable>: View {
             .keyboardType(decimal ? .decimalPad : .numberPad)
             .focused(focus, equals: field)
             .multilineTextAlignment(.center)
-            .font(.system(.title3, design: .rounded).weight(.semibold).monospacedDigit())
+            .font(.system(.title3).weight(.semibold).monospacedDigit())
             .frame(maxWidth: .infinity, minHeight: 46)
             .background(RoundedRectangle(cornerRadius: 10).fill(Theme.surface2))
             .overlay(RoundedRectangle(cornerRadius: 10)

@@ -85,7 +85,8 @@ final class AthleteModeUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Menstrual"].exists)
         XCTAssertFalse(app.staticTexts["Luteal"].exists)
         XCTAssertFalse(app.staticTexts.containing(
-            NSPredicate(format: "label BEGINSWITH 'Day '")).firstMatch.exists,
+            // The header's "Day 30 · Saturday" is the plan's day, not the cycle's.
+            NSPredicate(format: "label BEGINSWITH 'Day ' AND NOT label CONTAINS '·'")).firstMatch.exists,
             "the day of the cycle must not be readable through the lock")
         attach("athlete-cycle-locked")
 
@@ -150,9 +151,10 @@ final class AthleteModeUITests: XCTestCase {
                        "the add-on toggle belongs to the other two modes")
 
         app.buttons["Continue"].tap()      // past the mode step
+        app.buttons["Not Now"].tap()       // past Apple Health
         app.buttons["Continue"].tap()      // past the profile step
 
-        XCTAssertTrue(app.navigationBars["Where You're At"].waitForExistence(timeout: 4),
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH \"Where You're At\"")).firstMatch.waitForExistence(timeout: 4),
                       "general health should go straight to the baseline step")
         XCTAssertTrue(app.textFields["Current weight (lb)"].exists)
         XCTAssertFalse(app.textFields["Goal weight (lb)"].exists,

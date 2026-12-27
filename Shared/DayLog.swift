@@ -141,6 +141,9 @@ final class DayLog {
     /// that isn't happening shouldn't be paying for carbs, and the day's
     /// budget has to come down with it.
     var skippedWorkoutsRaw: [String] = []
+    /// Meals and sessions dragged to another time today: "meal:lunch=780",
+    /// "session:<skipKey>=1020". Read through `movedTime`.
+    var movedTimesRaw: [String] = []
 
     @Relationship(deleteRule: .cascade) var workouts: [WorkoutLog]
     @Relationship(deleteRule: .cascade) var foods: [FoodLog]
@@ -219,6 +222,21 @@ final class DayLog {
         set { bigMealRaw = newValue?.rawValue }
     }
 
+    static func moveKey(_ meal: Meal) -> String { "meal:\(meal.rawValue)" }
+    static func moveKey(session skipKey: String) -> String { "session:\(skipKey)" }
+
+    /// Where a meal or session was dragged to, in minutes of the day.
+    func movedTime(_ key: String) -> Int? {
+        movedTimesRaw.last { $0.hasPrefix(key + "=") }.flatMap { Int($0.dropFirst(key.count + 1)) }
+    }
+
+    /// Move it for this day only; nil puts it back.
+    func setMovedTime(_ key: String, to minutes: Int?) {
+        movedTimesRaw.removeAll { $0.hasPrefix(key + "=") }
+        if let minutes { movedTimesRaw.append("\(key)=\(min(max(minutes, 0), 23 * 60 + 45))") }
+        try? modelContext?.save()
+    }
+
     func isSkipped(_ meal: Meal) -> Bool { skippedMealsRaw.contains(meal.rawValue) }
 
     func isWorkoutSkipped(_ key: String) -> Bool { skippedWorkoutsRaw.contains(key) }
@@ -269,12 +287,13 @@ final class DayLog {
         skippedMealsRaw = []
         bigMealRaw = nil
         skippedWorkoutsRaw = []
+        movedTimesRaw = []
         try? modelContext?.save()
     }
 
     var hasDayShapeChanges: Bool {
         wakeHour != nil || !skippedMealsRaw.isEmpty || bigMealRaw != nil
-            || !skippedWorkoutsRaw.isEmpty
+            || !skippedWorkoutsRaw.isEmpty || !movedTimesRaw.isEmpty
     }
 
     // MARK: Food mutations — the only way food should be added or removed.
@@ -290,6 +309,9 @@ final class DayLog {
     /// created today but hanging off last Tuesday has a `createdAt` from the
     /// wrong day entirely, and nothing downstream can read a sensible clock
     /// time out of that, so it lands at the meal's usual hour on its own day.
+    /// Told about each food logged, so the app can offer to take it back.
+    static var onFoodAdded: ((DayLog, FoodLog) -> Void)?
+
     func addFood(_ log: FoodLog, meal: Meal?, at time: Date? = nil) {
         if let meal { log.meal = meal }
         if let time {
@@ -304,6 +326,7 @@ final class DayLog {
         foods.append(log)
         try? modelContext?.save()
         WidgetSnapshot.refreshTotals(from: self)
+        Self.onFoodAdded?(self, log)
     }
 
     /// Several foods at once, committed by the caller in one save — the path

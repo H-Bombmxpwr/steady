@@ -53,7 +53,7 @@ struct RecipeImportView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PanelForm {
                 // --- The link
                 Section {
                     TextField("https://…", text: $url)

@@ -43,7 +43,9 @@ Only the bare numbers ever inform a request; nothing identifying goes with them.
 
 Every tracked series charts across **Today · 7 days · 30 days · 90 days · Year to date · All time · custom range**.
 
-**Body** — weight with trend and goal, water, workout minutes broken out by type, steps and sleep from Health, and body measurements.
+Each chart opens with its answer in large type, such as your nightly average or how often you hit the goal.
+
+**Body** — weight with trend and goal, water, workout minutes broken out by type, steps and sleep from Health, fitness and form in athlete mode, and body measurements.
 
 **Food** — calories against budget, protein, calorie-density mix, fiber against 28 g, sodium against 2,300 mg, alcohol, and your eating window.
 

@@ -25,6 +25,8 @@ struct MainTabView: View {
     @State private var foodLink: FoodDestination?
     /// A workout opened from the day plan, shown in the Workouts tab.
     @State private var openedWorkout: OpenedWorkout?
+    /// A day opened from anywhere else, shown on the Day Plan.
+    @State private var dayRequest: DayRequest?
 
     enum DeepLink: String, Identifiable {
         case food, workout, today
@@ -67,7 +69,7 @@ struct MainTabView: View {
             }
         // The day plan is the same screen in every mode. What changes is the
         // targets feeding it, and those already come from the mode.
-        case 1: DayPlanView(plan: plan, profile: profile)
+        case 1: DayPlanView(plan: plan, profile: profile, request: dayRequest)
         case 2: StatsView(plan: plan, profile: profile)
         case 3: CalendarScreen(plan: plan, profile: profile)
         // A fresh identity per request: the tab starts over on the workout
@@ -84,6 +86,8 @@ struct MainTabView: View {
                     .tag(i)
             }
         }
+        .background(SkyGoalWatcher(plan: plan, profile: profile))
+        .background(TabSwipe(tab: $tab, count: Self.tabs.count))
         .environment(\.openWorkout) { request in
             openedWorkout = request
             tab = 4
@@ -91,7 +95,7 @@ struct MainTabView: View {
         .onOpenURL { url in
             // Widget buttons that go to a tab rather than a sheet.
             switch url.host {
-            case "day-plan": tab = 1; return
+            case "day-plan": openDay(DayRequest(date: Date())); return
             case "calendar": tab = 3; return
             // Grocery widget and food-planning links open over Day Plan.
             case "groceries": tab = 1; foodLink = .groceries; return
@@ -116,15 +120,18 @@ struct MainTabView: View {
             // already running when the widget was tapped) presents it now.
             if phase == .active {
                 presentPendingLinkIfReady()
+                DataRefresh.watchHealth()
                 let food = FoodPlanningStore(context: context, plan: plan)
                 ShoppingPublisher.applyWidgetCommands(store: food)
                 Task { await SocialService.shared.refresh() }
                 // Back from a ride: whatever the watch has put in Health
                 // since checks itself off.
                 Task {
-                    if await HealthKitService.shared.importExternalWorkouts(into: plan) > 0 {
-                        try? context.save()
-                    }
+                    let synced = await DataRefresh.syncCalendarsIfStale(plan: plan)
+                    let arrived = await HealthKitService.shared.importExternalWorkouts(into: plan)
+                    _ = await HealthKitService.shared.nightlySleepHours(days: 2)   // for the widgets
+                    if synced || arrived > 0 { try? context.save() }
+                    PlanCopies.updateSoon(plan: plan, profile: profile)
                 }
             }
         }
@@ -180,6 +187,24 @@ struct MainTabView: View {
             }
             .themedRoot()
         }
+        .overlay(alignment: .bottom) { UndoBar().padding(.bottom, 62) }
+        .onAppear {
+            DayLog.onFoodAdded = { day, food in
+                UndoCenter.shared.add(.food, name: food.name) {
+                    // Deleted by hand in the meantime: nothing to take back.
+                    guard day.foods.contains(where: { $0 === food }) else { return }
+                    withAnimation { day.removeFood(food) }
+                }
+            }
+        }
+        // Last, so the sheets above can use it too.
+        .environment(\.openDay, openDay)
+    }
+
+    private func openDay(_ request: DayRequest) {
+        link = nil
+        dayRequest = request
+        tab = 1
     }
 }
 
@@ -199,8 +224,6 @@ struct DashboardView: View {
     @Environment(\.modelContext) private var context
     var plan: Plan
     var profile: UserProfile
-    @State private var today = Calendar.current.startOfDay(for: Date())
-    @State private var showSettings = false
 
     // One-shot celebration when a new milestone lands
     @State private var showConfetti = false
@@ -212,148 +235,58 @@ struct DashboardView: View {
     // Weight behind Face ID (opt-in, Settings → Security)
     @AppStorage(WeightPrivacy.hideKey) private var hideWeight = false
 
-    private var dayNumber: Int { max(0, plan.startDate.days(to: today)) + 1 }
-    private var todayLog: DayLog { ensureDay(plan: plan, date: today) }
-    private var targets: DailyTargets { CalorieEngine.targets(profile: profile, plan: plan) }
-    /// Today's budget with training-day fueling folded in (the base budget on
-    /// rest days). Only today's card uses this — history cards stay on base.
-    private var todayTargets: DailyTargets {
-        CalorieEngine.targets(profile: profile, plan: plan, on: today)
+    private var targets: TargetBook { TargetBook(profile: profile, plan: plan) }
+
+    private var cards: [DashCard] {
+        var c: [DashCard] = [.today, .weight, .friends]
+        if plan.showsFueling(profile), !plan.sessions(on: Date()).isEmpty { c.append(.sessionFuel) }
+        c.append(.sleep)
+        if !Intervals.shared.load.isEmpty { c.append(.form) }
+        if profile.cycleTracking { c.append(.cycle) }
+        if profile.showsGeneralHealth { c.append(.health) }
+        if fastingEnabled { c.append(.fasting) }
+        return c + [.week, .milestones]
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    // Brand header — the Steady trendline mark and a greeting
-                    // that actually knows what time it is and how it's going.
-                    HStack(spacing: 12) {
-                        Image(systemName: "chart.line.downtrend.xyaxis")
-                            .font(.system(size: 21, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 46, height: 46)
-                            .background(
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .fill(Theme.gradient)
-                            )
-                            .shadow(color: Theme.accent.opacity(0.4), radius: 8, y: 3)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(greeting)
-                                .font(.system(.title2, design: .rounded).bold())
-                            Text("Day \(dayNumber) · \(today.formatted(.dateTime.weekday(.wide).month().day()))")
-                                .font(.subheadline)
-                                .foregroundStyle(Theme.textDim)
-                        }
-                        Spacer()
-                    }
-
-                    Text(encouragement)
-                        .font(.footnote)
-                        .foregroundStyle(Theme.textDim)
-                        .padding(.bottom, 2)
-
-                    if !hideWeight {
-                        WeightCard(plan: plan)
-                    }
-
-                    TodayCard(day: todayLog, targets: todayTargets, plan: plan)
-                    FriendsCard(plan: plan, profile: profile)
-                    SleepCard(plan: plan)
-
-                    if !plan.sessions(on: today).isEmpty {
-                        FuelCard(plan: plan)
-                    }
-
-                    if profile.cycleTracking {
-                        CycleCard(plan: plan)
-                    }
-
-                    if profile.showsGeneralHealth {
-                        GeneralHealthCard(plan: plan, day: todayLog)
-                    }
-
-                    if fastingEnabled {
-                        FastingCard(plan: plan)
-                    }
-
-                    if !hideWeight {
-                        ProjectionCard(plan: plan, dayNumber: dayNumber)
-                    }
-
-                    MilestonesCard(milestones: Milestone.all(plan: plan, targets: targets))
-
-                    InsightCard(insight: CalorieEngine.weeklyInsight(plan: plan, targets: targets),
-                                showsWeight: !hideWeight)
-
-                    NavigationLink(value: today) {
-                        Label("Open Today", systemImage: "square.and.pencil")
-                            .font(.headline)
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
-                            .background(Capsule().fill(Theme.gradient))
-                            .shadow(color: Theme.accent.opacity(0.35), radius: 10, y: 3)
-                    }
-
-                    if hideWeight {
-                        HiddenWeightSection {
-                            WeightCard(plan: plan)
-                            ProjectionCard(plan: plan, dayNumber: dayNumber)
-                        }
-                    }
+        DashboardShell(plan: plan, profile: profile, cards: cards, line: { _ in encouragement }) {
+            EmptyView()
+        } card: { card, today in
+            switch card {
+            case .today:
+                // Training-day fuel is folded into today's budget only;
+                // history cards stay on the base budget.
+                TodayCard(day: ensureDay(plan: plan, date: today),
+                          targets: CalorieEngine.targets(profile: profile, plan: plan, on: today), plan: plan)
+            case .weight:
+                if hideWeight {
+                    HiddenWeightSection { WeightCard(plan: plan) }
+                } else {
+                    WeightCard(plan: plan)
                 }
-                .padding()
-            }
-            .refreshesAllData(plan: plan, profile: profile)
-            .brandBackground()
-            .navigationDestination(for: Date.self) { d in
-                DayDetailView(plan: plan, profile: profile, date: d)
-            }
-            .navigationTitle("")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    NavigationLink(value: today) {
-                        HStack(spacing: 4) {
-                            Image(systemName: "square.and.pencil")
-                            Text("Today")
-                        }
-                        .font(.headline)
-                    }
-                }
-                ToolbarItem(placement: .principal) {
-                    StreakPill(stats: CalorieEngine.streakStats(plan: plan, targets: CalorieEngine.targets(profile: profile, plan: plan)))
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showSettings = true } label: {
-                        Image(systemName: "gearshape")
-                    }
-                }
-            }
-            .sheet(isPresented: $showSettings) {
-                SettingsView(plan: plan, profile: profile)   // applies .themedRoot() itself
-            }
-            .overlay {
-                if showConfetti { ConfettiView() }
-            }
-            .onAppear { celebrateNewMilestones() }
-            // Watch/Garmin sessions land in Health on their own schedule —
-            // pull them in whenever the dashboard comes up so today's
-            // workout credit (and the streak) is never waiting on Stats.
-            .task {
-                if await HealthKitService.shared.importExternalWorkouts(into: plan) > 0 {
-                    try? context.save()
-                }
+            case .friends: FriendsCard(plan: plan, profile: profile)
+            case .sessionFuel: FuelCard(plan: plan)
+            case .sleep: SleepCard(plan: plan, profile: profile)
+            case .form: FormCard(plan: plan, profile: profile)
+            case .cycle: CycleCard(plan: plan)
+            case .health: GeneralHealthCard(plan: plan, day: ensureDay(plan: plan, date: today))
+            case .fasting: FastingCard(plan: plan)
+            case .week:
+                InsightCard(insight: CalorieEngine.weeklyInsight(plan: plan, targets: targets),
+                            showsWeight: !hideWeight)
+            case .milestones: MilestonesCard(milestones: Milestone.all(plan: plan, targets: targets))
+            default: EmptyView()
             }
         }
-    }
-
-    private var greeting: String {
-        switch Calendar.current.component(.hour, from: Date()) {
-        case 5..<12: return "Good morning"
-        case 12..<17: return "Good afternoon"
-        case 17..<22: return "Good evening"
-        default: return "Up late"
+        .overlay { if showConfetti { ConfettiView() } }
+        .onAppear { celebrateNewMilestones() }
+        // Watch/Garmin sessions land in Health on their own schedule —
+        // pull them in whenever the dashboard comes up so today's
+        // workout credit (and the streak) is never waiting on Stats.
+        .task {
+            if await HealthKitService.shared.importExternalWorkouts(into: plan) > 0 {
+                try? context.save()
+            }
         }
     }
 
@@ -403,127 +336,79 @@ struct DashboardView: View {
     }
 }
 
-// MARK: - Weight + trend chart
+// MARK: - Weight
 
+/// The trend, the change, and where it's headed. The full chart, with its
+/// goal line and explanation, is a tap away in Weight History.
 private struct WeightCard: View {
     let plan: Plan
 
-    /// Goal line on the weight charts — hiding it re-fits the y-axis to
-    /// just your data, which matters when the goal is still far away.
-    @AppStorage("chart.showGoal") private var showGoal = true
-    @State private var showHistory = false
-
     var body: some View {
-        Card(title: "Weight", icon: "scalemass.fill", tint: Theme.weightTint, opens: true) {
-            let trend = CalorieEngine.weightTrend(plan: plan)
-            let headline = trend.last?.trend ?? plan.startingWeight
-
-            HStack(alignment: .firstTextBaseline) {
-                Text(String(format: "%.1f", headline))
-                    .font(.system(size: 40, weight: .bold, design: .rounded))
-                Text("lb trend").foregroundStyle(Theme.textDim)
-                Spacer()
-                let delta = headline - plan.startingWeight
-                Text(String(format: "%@%.1f lb", delta > 0 ? "+" : "", delta))
-                    .font(.headline)
-                    .foregroundStyle(delta <= 0 ? Theme.accent : Theme.danger)
-            }
-
-            if trend.count >= 2 {
-                chart(trend)
-
-                Text("Dots are each day's weigh-in; the bold line is your trend, which smooths out daily water and food swings to show where your weight is really heading.")
-                    .font(.caption)
-                    .foregroundStyle(Theme.textDim)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                HStack {
-                    Spacer()
-                    // A real Button wins the tap over the card's own
-                    // tap-to-open, so this toggles without navigating.
-                    Button {
-                        withAnimation(.easeOut(duration: 0.25)) { showGoal.toggle() }
-                    } label: {
-                        Label(showGoal ? "Hide goal line" : "Show goal line",
-                              systemImage: "target")
-                            .font(.caption)
-                            .foregroundStyle(Theme.textDim)
-                    }
-                    .buttonStyle(.plain)
-                }
-            } else {
-                Text("Log your weight a few days in a row and the trend line appears here.")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.textDim)
-            }
-        }
-        // The whole card opens history, not just the chart — a tap gesture
-        // rather than a NavigationLink so the goal toggle inside still works.
-        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .onTapGesture { showHistory = true }
-        .accessibilityAction(named: "Open weight history") { showHistory = true }
-        .navigationDestination(isPresented: $showHistory) {
+        NavigationLink {
             WeightHistoryView(plan: plan)
-        }
-    }
-
-    private func chart(_ trend: [TrendPoint]) -> some View {
-                Chart {
-                    ForEach(trend) { point in
-                        // Each day's actual weigh-in: a visible dot, thin
-                        // line threading them so the raw path reads too.
-                        if let raw = point.raw {
-                            LineMark(x: .value("Date", point.date), y: .value("Weight", raw),
-                                     series: .value("Series", "daily"))
-                                .foregroundStyle(Theme.weightTint.opacity(0.35))
-                                .lineStyle(StrokeStyle(lineWidth: 1.5))
-                                .interpolationMethod(.monotone)
-                            PointMark(x: .value("Date", point.date), y: .value("Weight", raw))
-                                .foregroundStyle(Theme.weightTint)
-                                .symbolSize(28)
+        } label: {
+            Card(title: "Weight", icon: "scalemass.fill", tint: Theme.weightTint, opens: true) {
+                let trend = CalorieEngine.weightTrend(plan: plan)
+                let now = trend.last?.trend ?? plan.startingWeight
+                let delta = now - plan.startingWeight
+                HStack(alignment: .center, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text(String(format: "%.1f", now)).font(Theme.readout(36))
+                            Text("lb").font(.subheadline).foregroundStyle(Theme.textDim)
                         }
-                        LineMark(x: .value("Date", point.date), y: .value("Trend", point.trend),
-                                 series: .value("Series", "trend"))
-                            .foregroundStyle(Theme.gradient)
-                            .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
-                            .interpolationMethod(.catmullRom)
+                        Text(String(format: "%@%.1f lb since day one", delta > 0 ? "+" : "", delta))
+                            .font(.caption)
+                            .foregroundStyle(delta <= 0 ? Theme.accent : Theme.danger)
                     }
-                    if showGoal {
-                        RuleMark(y: .value("Goal", plan.goalWeight))
-                            .foregroundStyle(Theme.warn.opacity(0.6))
-                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                            // Above the line so it never collides with the
-                            // x-axis labels below the plot.
-                            .annotation(position: .top, alignment: .leading) {
-                                Text("goal \(plan.goalWeight.formatted(.number.precision(.fractionLength(0...1))))")
-                                    .font(.caption2)
-                                    .foregroundStyle(Theme.warn)
+                    if trend.count >= 2 { sparkline(trend.suffix(30)) }
+                }
+                if trend.count < 2 {
+                    Text("Weigh in a few days in a row and the trend appears here.")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.textDim)
+                }
+                if plan.goalWeight < plan.startingWeight {
+                    let gone = (plan.startingWeight - now) / (plan.startingWeight - plan.goalWeight)
+                    VStack(spacing: 6) {
+                        GradientBar(value: max(0, gone))
+                        HStack {
+                            Text("Goal \(plan.goalWeight.formatted(.number.precision(.fractionLength(0...1)))) lb")
+                            Spacer()
+                            if let date = plan.projectedGoalDate {
+                                Text("Est. \(date.formatted(.dateTime.month(.abbreviated).day()))")
+                            } else {
+                                Text("Reached").foregroundStyle(Theme.accent)
                             }
+                        }
+                        .font(.caption)
+                        .foregroundStyle(Theme.textDim)
                     }
                 }
-                .chartYScale(domain: yDomain(trend: trend))
-                .chartXAxis {
-                    AxisMarks(values: .automatic(desiredCount: 4)) {
-                        AxisValueLabel().foregroundStyle(Theme.textDim)
-                        AxisGridLine().foregroundStyle(.white.opacity(0.06))
-                    }
-                }
-                .chartYAxis {
-                    AxisMarks {
-                        AxisValueLabel().foregroundStyle(Theme.textDim)
-                        AxisGridLine().foregroundStyle(.white.opacity(0.06))
-                    }
-                }
-                .frame(height: 160)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens weight history")
     }
 
-    private func yDomain(trend: [TrendPoint]) -> ClosedRange<Double> {
-        var values = trend.flatMap { [$0.raw, $0.trend].compactMap { $0 } }
-        // The goal only stretches the axis while its line is shown.
-        if showGoal { values.append(plan.goalWeight) }
-        let lo = (values.min() ?? 0) - 2
-        let hi = (values.max() ?? 300) + 2
-        return lo...hi
+    private func sparkline(_ trend: ArraySlice<TrendPoint>) -> some View {
+        let values = trend.flatMap { [$0.raw, $0.trend].compactMap { $0 } }
+        return Chart(trend) { point in
+            if let raw = point.raw {
+                PointMark(x: .value("Date", point.date), y: .value("Weight", raw))
+                    .foregroundStyle(Theme.weightTint.opacity(0.45))
+                    .symbolSize(10)
+            }
+            LineMark(x: .value("Date", point.date), y: .value("Trend", point.trend))
+                .foregroundStyle(Theme.weightTint)
+                .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
+                .interpolationMethod(.catmullRom)
+        }
+        .chartYScale(domain: ((values.min() ?? 0) - 0.5)...((values.max() ?? 1) + 0.5))
+        .chartXAxis(.hidden)
+        .chartYAxis(.hidden)
+        .frame(height: 54)
+        .accessibilityHidden(true)
     }
 }
 
@@ -535,46 +420,27 @@ struct TodayCard: View {
     let plan: Plan
 
     var body: some View {
-        // Opens the day itself — both dashboards route Date values to
-        // DayDetailView.
-        NavigationLink(value: Calendar.current.startOfDay(for: day.date)) {
-            card
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("Opens today's log")
+        // What you've had and done today, so it opens where that's logged.
+        NavigationLink(value: day.date) { card }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens today's log")
+            .accessibilityIdentifier("dashboard.todayCard")
     }
 
     private var card: some View {
         Card(title: "Today", icon: "sun.max.fill", tint: Theme.foodTint, opens: true) {
             // Only the goals this person tracks (Settings → Daily Goals).
-            if plan.tracks(.calories) || plan.tracks(.protein) || plan.tracks(.water) {
+            if plan.tracks(.calories) {
+                HeroDial(eaten: day.totalCalories, budget: targets.calories, arcs: arcs)
+                Divider().overlay(Theme.hairline)
+            } else if !arcs.isEmpty {
                 HStack {
-                    Spacer()
-                    if plan.tracks(.calories) {
-                        StatRing(value: Double(day.totalCalories) / Double(max(1, targets.calories)),
-                                 label: "Calories",
-                                 detail: caloriesDetail,
-                                 overIsBad: true,
-                                 tint: Theme.foodTint)
-                        Spacer()
-                    }
-                    if plan.tracks(.protein) {
-                        StatRing(value: Double(day.totalProtein) / Double(max(1, targets.proteinGrams)),
-                                 label: "Protein",
-                                 detail: "\(day.totalProtein)/\(targets.proteinGrams)g",
-                                 tint: Theme.workoutTint)
-                        Spacer()
-                    }
-                    if plan.tracks(.water) {
-                        StatRing(value: Double(day.waterOunces) / Double(max(1, targets.waterOunces)),
-                                 label: "Water",
-                                 detail: "\(day.waterOunces)/\(targets.waterOunces)oz",
-                                 tint: Theme.waterTint)
-                        Spacer()
+                    ForEach(arcs) { arc in
+                        StatRing(value: arc.share, label: arc.label, detail: "\(arc.have)/\(arc.goal)\(arc.unit)", tint: arc.tint)
+                            .frame(maxWidth: .infinity)
                     }
                 }
-
-                Divider().overlay(.white.opacity(0.08))
+                Divider().overlay(Theme.hairline)
             }
 
             if plan.tracks(.workout) { workoutRow }
@@ -597,9 +463,15 @@ struct TodayCard: View {
         }
     }
 
-    private var caloriesDetail: String {
-        let remaining = targets.calories - day.totalCalories
-        return remaining >= 0 ? "\(remaining) left" : "\(-remaining) over"
+    private var arcs: [HeroDial.Arc] {
+        var out: [HeroDial.Arc] = []
+        if plan.tracks(.protein) {
+            out.append(.init(label: "Protein", have: day.totalProtein, goal: targets.proteinGrams, unit: "g", tint: Theme.workoutTint))
+        }
+        if plan.tracks(.water) {
+            out.append(.init(label: "Water", have: day.waterOunces, goal: targets.waterOunces, unit: "oz", tint: Theme.waterTint))
+        }
+        return out
     }
 
     private var workoutRow: some View {
@@ -637,7 +509,7 @@ struct TodayCard: View {
                 .foregroundStyle(done ? Theme.accent : Theme.textDim)
             Text(text)
                 .font(.subheadline)
-                .foregroundStyle(done ? .white : Theme.textDim)
+                .foregroundStyle(done ? Color.primary : Theme.textDim)
             Spacer()
         }
     }
@@ -657,7 +529,7 @@ struct StreakPill: View {
                 Image(systemName: "flame.fill")
                     .foregroundStyle(stats.current > 0 ? AnyShapeStyle(Theme.flame) : AnyShapeStyle(Theme.textDim))
                 Text("\(stats.current)")
-                    .font(.system(.headline, design: .rounded).monospacedDigit())
+                    .font(.system(.headline).monospacedDigit())
                     .foregroundStyle(.primary)
             }
             .padding(.horizontal, 12)
@@ -676,68 +548,6 @@ struct StreakPill: View {
             }
             .padding()
             .presentationCompactAdaptation(.popover)
-        }
-    }
-}
-
-struct StreakCard: View {
-    let stats: StreakStats
-
-    var body: some View {
-        Card(title: "Streak", icon: "flame.fill", tint: Color(hex: 0xF97316)) {
-            HStack(spacing: 10) {
-                Image(systemName: "flame.fill")
-                    .font(.system(size: 30))
-                    .foregroundStyle(stats.current > 0 ? AnyShapeStyle(Theme.flame) : AnyShapeStyle(Theme.textDim))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(stats.current)")
-                        .font(.system(size: 26, weight: .bold, design: .rounded))
-                    Text("day\(stats.current == 1 ? "" : "s")")
-                        .font(.caption)
-                        .foregroundStyle(Theme.textDim)
-                }
-            }
-            Text("\(Int(stats.consistency * 100))% consistency")
-                .font(.caption)
-                .foregroundStyle(Theme.textDim)
-        }
-    }
-}
-
-// MARK: - Projection
-
-private struct ProjectionCard: View {
-    let plan: Plan
-    let dayNumber: Int
-
-    var body: some View {
-        NavigationLink {
-            WeightHistoryView(plan: plan)
-        } label: {
-            card
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("Opens weight history")
-    }
-
-    private var card: some View {
-        Card(title: "Goal", icon: "target", tint: Theme.accent, opens: true) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(plan.goalWeight.formatted(.number.precision(.fractionLength(0...1)))) lb")
-                    .font(.system(size: 26, weight: .bold, design: .rounded))
-                if let projected = plan.projectedGoalDate {
-                    Text("est. \(projected.formatted(.dateTime.month(.abbreviated).day()))")
-                        .font(.caption)
-                        .foregroundStyle(Theme.accent)
-                } else {
-                    Text("reached 🎉")
-                        .font(.caption)
-                        .foregroundStyle(Theme.accent)
-                }
-            }
-            Text(String(format: "%.1f lb/week", plan.paceLbsPerWeek))
-                .font(.caption)
-                .foregroundStyle(Theme.textDim)
         }
     }
 }
@@ -768,7 +578,7 @@ struct InsightCard: View {
 
     private func stat(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(value).font(.headline)
+            Text(value).font(Theme.readout(20))
             Text(label).font(.caption2).foregroundStyle(Theme.textDim)
         }
     }

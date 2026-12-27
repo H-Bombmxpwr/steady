@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import WidgetKit
 
 /// Pull-to-refresh: everything the app can bring in, and everything built
 /// from it.
@@ -19,16 +20,44 @@ enum DataRefresh {
         return await task.value
     }
 
+    /// Workouts and weigh-ins land as they arrive, not at the next refresh.
+    /// Called at launch too: Health can start the app in the background, with
+    /// no screen to do it from.
+    static func watchHealth() {
+        HealthKitService.shared.watchForArrivals {
+            let context = PersistenceController.shared.container.mainContext
+            guard let plan = try? context.fetch(FetchDescriptor<Plan>(sortBy: [SortDescriptor(\.createdAt)])).first,
+                  let profile = try? context.fetch(FetchDescriptor<UserProfile>(sortBy: [SortDescriptor(\.createdAt)])).first
+            else { return }
+            let workouts = await HealthKitService.shared.importExternalWorkouts(into: plan)
+            let weights = await HealthKitService.shared.importExternalWeights(into: plan)
+            guard workouts + weights > 0 else { return }
+            try? context.save()
+            PlanCopies.update(plan: plan, profile: profile)
+        }
+    }
+
+    /// Read the training calendars if it's been an hour. A coach editing the
+    /// week isn't a per-second event, and it's somebody else's server.
+    static func syncCalendarsIfStale(plan: Plan) async -> Bool {
+        guard plan.hasTrainingFeed else { return false }
+        if let last = plan.oldestFeedSync, Date().timeIntervalSince(last) < 3600 { return false }
+        guard let result = try? await TrainingPeaksSync.sync(plan: plan) else { return false }
+        plan.buildImportedWorkouts()
+        // Intervals.icu brings finished workouts and weigh-ins as well.
+        return !result.isEmpty || Intervals.isConnected
+    }
+
     private static func refresh(plan: Plan, profile: UserProfile, context: ModelContext) async -> String {
         var notes: [String] = []
         var problem: String?
 
         // The plan first, so a workout arriving from the watch finds the
         // session it answers.
-        if plan.trainingPeaksConnected {
+        if plan.hasTrainingFeed {
             do {
                 let result = try await TrainingPeaksSync.sync(plan: plan)
-                if !result.isEmpty { notes.append("TrainingPeaks: \(result.summary)") }
+                if !result.isEmpty { notes.append("Training plan: \(result.summary)") }
             } catch {
                 problem = error.localizedDescription
             }
@@ -45,9 +74,7 @@ enum DataRefresh {
         let food = FoodPlanningStore(context: context, plan: plan)
         ShoppingPublisher.applyWidgetCommands(store: food)
         FoodSideEffects.publish(store: food)
-        NotificationManager.rescheduleAll(plan: plan)
-        let today = plan.dayLog(on: Date())
-        WidgetSnapshot.build(plan: plan, profile: profile, today: today).save()
+        PlanCopies.update(plan: plan, profile: profile)
         NotificationCenter.default.post(name: .dataRefreshed, object: nil)
 
         // Neither is waited on: a location fix or iCloud can take a while, and
@@ -59,7 +86,7 @@ enum DataRefresh {
         }
 
         if let problem { notes.append(problem) }
-        if !health.isEnabled, plan.trainingPeaksConnected {
+        if !health.isEnabled, plan.hasTrainingFeed, !Intervals.isConnected {
             notes.append("Turn on Apple Health in Settings to bring in recorded workouts")
         }
         return notes.isEmpty ? "Up to date" : notes.joined(separator: " · ")
@@ -71,6 +98,14 @@ extension Notification.Name {
     static let dataRefreshed = Notification.Name("dataRefreshed")
 }
 
+enum GarminConnect {
+    @MainActor
+    static func open(_ openURL: OpenURLAction) {
+        guard let app = URL(string: "gcm-ciq://"), let store = URL(string: "https://apps.apple.com/app/id583446403") else { return }
+        openURL(app) { opened in if !opened { openURL(store) } }
+    }
+}
+
 private struct PullToRefresh: ViewModifier {
     @Environment(\.modelContext) private var context
     let plan: Plan
@@ -78,6 +113,7 @@ private struct PullToRefresh: ViewModifier {
     let onDone: () -> Void
 
     @State private var note: String?
+    @Environment(\.openURL) private var openURL
 
     func body(content: Content) -> some View {
         content
@@ -89,14 +125,24 @@ private struct PullToRefresh: ViewModifier {
             }
             .overlay(alignment: .top) {
                 if let note {
-                    Text(note)
-                        .font(.caption.weight(.semibold))
-                        .multilineTextAlignment(.center)
+                    VStack(spacing: 8) {
+                        Text(note)
+                            .font(.caption.weight(.semibold))
+                            .multilineTextAlignment(.center)
+                        // Garmin only hands data to Health when its own app
+                        // runs. Opening it is the one nudge there is; coming
+                        // back here reads whatever it sent.
+                        if HealthKitService.usesGarmin {
+                            Button("Missing something? Sync Garmin") { GarminConnect.open(openURL) }
+                                .font(.caption.weight(.semibold))
+                                .accessibilityIdentifier("refresh.garmin")
+                        }
+                    }
                         .padding(.horizontal, 14).padding(.vertical, 8)
                         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                         .padding(.horizontal)
                         .transition(.move(edge: .top).combined(with: .opacity))
-                        .allowsHitTesting(false)
+                        .allowsHitTesting(HealthKitService.usesGarmin)
                         .accessibilityIdentifier("refresh.note")
                 }
             }

@@ -28,20 +28,19 @@ struct MealDetailView: View {
 
     private var foods: [FoodLog] { day.foods(for: meal) }
     private var calories: Int { foods.reduce(0) { $0 + $1.calories } }
+    private var facts: NutritionFacts { foods.reduce(into: NutritionFacts()) { $0.add($1.facts) } }
     private var protein: Int { foods.reduce(0) { $0 + $1.proteinGrams } }
 
     var body: some View {
-        Form {
+        PanelForm {
             Section {
-                HStack {
-                    SectionIcon(systemImage: icon, tint: meal?.color ?? Theme.foodTint)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(label).font(.headline)
-                        Text("\(calories) cal · \(protein) g protein")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+                HStack(spacing: 0) {
+                    readout("\(calories)", "cal", meal?.color ?? Theme.foodTint)
+                    readout("\(protein)", "g protein", Theme.workoutTint)
+                    readout("\(Int(facts.carbsGrams.rounded()))", "g carbs", Theme.foodTint)
+                    readout("\(Int(facts.fatGrams.rounded()))", "g fat", Theme.alcoholTint)
                 }
+                .padding(.vertical, 6)
                 // When the meal happened, not when it got typed in. The day
                 // plan moves a meal to its logged time and pushes everything
                 // after it along, so "logged at three, eaten at one" has to be
@@ -103,6 +102,8 @@ struct MealDetailView: View {
                 }
                 .onDelete { idx in
                     idx.map { foods[$0] }.forEach { day.removeFood($0) }
+                    try? context.save()
+                    WidgetSnapshot.refreshTotals(from: day)
                 }
                 if let meal {
                     NavigationLink {
@@ -129,14 +130,6 @@ struct MealDetailView: View {
                     Text("Eat this combo often? Save it once and re-log the whole thing with one tap next time. Cooked a batch? Say how many servings it makes and logging a portion of it is a stepper from then on.")
                 }
             }
-            Section {
-                Button(role: .destructive) {
-                    confirmDeleteMeal = true
-                } label: {
-                    Label("Delete \(label)", systemImage: "trash")
-                        .frame(maxWidth: .infinity)
-                }
-            }
         }
         .themedForm()
         .navigationTitle(label)
@@ -149,6 +142,7 @@ struct MealDetailView: View {
                     Image(systemName: "trash")
                 }
                 .tint(Theme.danger)
+                .accessibilityLabel("Delete \(label)")
             }
         }
         .confirmationDialog("Delete \(label)?", isPresented: $confirmDeleteMeal,
@@ -169,6 +163,16 @@ struct MealDetailView: View {
             }
             .themedRoot()
         }
+    }
+
+    private func readout(_ value: String, _ unit: String, _ tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Capsule().fill(tint).frame(width: 16, height: 2)
+            Text(value).font(Theme.readout(28)).contentTransition(.numericText())
+            Text(unit).font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
     /// The meal's clock time — a single time, or the span it was eaten over.
@@ -248,7 +252,7 @@ struct SaveAsMealSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PanelForm {
                 Section {
                     TextField("Name (e.g. Sunday chicken and rice)", text: $name)
                         .textInputAutocapitalization(.words)
@@ -330,13 +334,13 @@ struct CoachReviewSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PanelForm {
                 if let review {
                     Section {
                         HStack(alignment: .top, spacing: 12) {
                             Image(systemName: "sparkles")
                                 .font(.title3)
-                                .foregroundStyle(.white)
+                                .foregroundStyle(Theme.onAccent)
                                 .padding(8)
                                 .background(Circle().fill(Theme.gradient))
                             Text(review.headline)

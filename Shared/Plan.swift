@@ -33,6 +33,10 @@ final class Plan {
     /// Sync. Empty until connected.
     var trainingPeaksFeedURL: String?
     var trainingPeaksLastSync: Date?
+    /// Other training calendars (`TrainingFeed`), as JSON.
+    var extraFeedsData: Data? = nil
+    /// Health workouts deleted here, so the next import doesn't bring them back.
+    var ignoredHealthIDs: [String] = []
     /// Fold local heat and humidity into the hydration and sodium guidance.
     var weatherAwareFueling: Bool = true
     /// Athlete mode: eat at maintenance plus training rather than in a
@@ -186,8 +190,9 @@ final class Plan {
 
     func plannedWorkouts(on date: Date) -> [PlannedWorkout] {
         let day = Calendar.current.startOfDay(for: date)
+        guard let next = Calendar.current.date(byAdding: .day, value: 1, to: day) else { return [] }
         return plannedWorkouts
-            .filter { Calendar.current.isDate($0.date, inSameDayAs: day) }
+            .filter { $0.date >= day && $0.date < next }
             .sorted { ($0.hour, $0.minute) < ($1.hour, $1.minute) }
     }
 
@@ -227,18 +232,44 @@ final class Plan {
         return TrainingSession.reconciled(bookedSessions(on: date), with: day.workouts).unmatched
     }
 
-    /// What's on the calendar for a date, exactly as booked — before any
-    /// log moves it. A dated plan wins outright over the weekly slot, and a
+    /// What's on the calendar for a date — before any log moves it. A dated plan wins outright over the weekly slot, and a
     /// Rest Day is never a session.
     func bookedSessions(on date: Date) -> [TrainingSession] {
         let dated = plannedWorkouts(on: date)
-        return dated.isEmpty
+        let booked = dated.isEmpty
             ? scheduledWorkouts(on: date).filter { !$0.isRest }.map(TrainingSession.init)
-            : dated.filter { !$0.isRest }.map(TrainingSession.init)
+            : Self.withoutTwins(dated.filter { !$0.isRest }).map(TrainingSession.init)
+        // Dragged to another time, for this day.
+        guard let day = dayLog(on: date), !day.movedTimesRaw.isEmpty else { return booked }
+        return booked.map { session in
+            guard let to = day.movedTime(DayLog.moveKey(session: session.skipKey)) else { return session }
+            var moved = session.moved(toMinutesOfDay: to)
+            moved.movedByHand = true
+            return moved
+        }
+    }
+
+    /// Two connected calendars often carry the same session (a coach's plan
+    /// copied into a second app). It's one workout.
+    static func withoutTwins(_ sessions: [PlannedWorkout]) -> [PlannedWorkout] {
+        var kept: [PlannedWorkout] = []
+        for s in sessions {
+            let isTwin = s.isImported && kept.contains { k in
+                guard k.isImported, k.source != s.source else { return false }
+                let sameName = k.name.caseInsensitiveCompare(s.name) == .orderedSame
+                let sports = Sport.named(in: k.name), other = Sport.named(in: s.name)
+                let close = abs(k.minutes - s.minutes) <= max(10, max(k.minutes, s.minutes) * 15 / 100)
+                return close && (sameName || (!sports.isEmpty && sports == other))
+            }
+            if !isTwin { kept.append(s) }
+        }
+        return kept
     }
 
     func dayLog(on date: Date) -> DayLog? {
-        days.first { Calendar.current.isDate($0.date, inSameDayAs: date) }
+        let day = Calendar.current.startOfDay(for: date)
+        guard let next = Calendar.current.date(byAdding: .day, value: 1, to: day) else { return nil }
+        return days.first { $0.date >= day && $0.date < next }
     }
 
     /// True once any dated plan exists at all — the signal that this person
@@ -247,6 +278,15 @@ final class Plan {
 
     var trainingPeaksConnected: Bool {
         !(trainingPeaksFeedURL ?? "").trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    /// Delete a logged workout for good, wherever it came from.
+    func deleteWorkout(_ log: WorkoutLog, from day: DayLog) {
+        if let id = log.healthKitID, !ignoredHealthIDs.contains(id) {
+            ignoredHealthIDs = Array((ignoredHealthIDs + [id]).suffix(500))
+        }
+        day.workouts.removeAll { $0.persistentModelID == log.persistentModelID }
+        log.modelContext?.delete(log)
     }
 
     // MARK: - Meal schedule

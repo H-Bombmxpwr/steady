@@ -40,7 +40,7 @@ struct DayShapeSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PanelForm {
                 // --- The whole day
                 Section {
                     Button {

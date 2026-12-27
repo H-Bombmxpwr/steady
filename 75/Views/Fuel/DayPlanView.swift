@@ -16,27 +16,21 @@ struct DayPlanView: View {
     var plan: Plan
     var profile: UserProfile
 
-    /// False when this is pushed onto an existing navigation stack rather
-    /// than being a tab's root. A view that supplies its own NavigationStack
-    /// cannot be pushed onto one — the push lands on a dead end — so the
-    /// stack belongs to whoever owns the screen, not to the screen.
-    var isRoot: Bool = true
+    /// The day another screen asked for.
+    var request: DayRequest?
 
-    @State private var date: Date
-
-    init(plan: Plan, profile: UserProfile, date: Date? = nil, isRoot: Bool = true) {
-        self.plan = plan
-        self.profile = profile
-        self.isRoot = isRoot
-        let start = Calendar.current.startOfDay(for: date ?? Date())
-        _date = State(initialValue: start)
-    }
+    @State private var date = Calendar.current.startOfDay(for: Date())
+    @State private var showLog = false
+    @State private var recovery = Recovery()
+    /// Planned meals already asked about ("Ate this instead?") and put off.
+    @AppStorage("dayplan.instead.notyet") private var notYet = ""
 
     @State private var expanded: Set<String> = []
     @State private var showShapeSheet = false
     @State private var foodEntry: FoodEntryRequest?
     @State private var ideasRequest: MealIdeasRequest?
     @State private var fuelDetail: FuelingPlan?
+    @State private var recorded: WorkoutLog?
     /// A logged meal opened for its full detail, so the plan doesn't have to
     /// hand you off to the Today screen to answer "what did I eat there?".
     @State private var mealDetail: MealDetailRequest?
@@ -78,8 +72,9 @@ struct DayPlanView: View {
     /// Carbs per hour, fluid per hour, sodium, the mid-session line — that is
     /// the language of a training block, and it is noise on a screen whose job
     /// is a calorie deficit. Someone in weight loss who rides on Saturday wants
-    /// to know the ride happened and what it cost, not what to drink during it.
-    private var showsFueling: Bool { profile.mode == .athlete }
+    /// to know the ride happened and what it cost, not what to drink during
+    /// it, unless they've linked a training plan.
+    private var showsFueling: Bool { plan.showsFueling(profile) }
 
     // MARK: Cached day plan
     //
@@ -94,14 +89,18 @@ struct DayPlanView: View {
         let key: String
         let targets: DailyTargets
         let plan: MealPlanEngine.DayPlan
+        var bedtime: (minutes: Int, reason: String)?
     }
 
     @State private var cache: PlanCache?
-    /// Bumped every few minutes while today's plan is on screen. The plan
+    /// Bumped every minute while today's plan is on screen. The plan
     /// depends on the clock — meals that have passed lock, a workout whose
     /// slot went by unlogged moves to now — so the cache key carries the
     /// quarter-hour, and this is what makes the view look at it again.
     @State private var clockTick = 0
+    @State private var drag: TimelineDrag?
+    /// Letting go of a dragged row isn't a tap on it.
+    @State private var droppedAt = Date.distantPast
 
     /// Everything the plan is built from, cheaply. Counts and totals rather
     /// than the objects themselves — a food edited in place still moves the
@@ -120,10 +119,17 @@ struct DayPlanView: View {
         parts.append(d.skippedMealsRaw.sorted().joined(separator: ","))
         parts.append(d.bigMealRaw ?? "")
         parts.append(d.skippedWorkoutsRaw.sorted().joined(separator: ","))
+        parts.append(d.movedTimesRaw.sorted().joined(separator: ","))
         parts.append(String(d.wakeHour ?? -1))
         parts.append(String(d.wakeMinute ?? -1))
-        parts.append(String(plan.plannedWorkouts.count))
-        parts.append(String(plan.schedule.count))
+        // The sessions themselves, not a count: a coach moving Thursday's ride
+        // an hour changes nothing you can count. Tomorrow's too, for bedtime.
+        for offset in 0...1 {
+            guard let day = Calendar.current.date(byAdding: .day, value: offset, to: date) else { continue }
+            parts.append(plan.allSessions(on: day)
+                .map { "\($0.skipKey)@\($0.hour):\($0.minute)/\($0.minutes)/\($0.intensity.rawValue)" }.joined(separator: ","))
+        }
+        parts.append("\(plan.sleepGoalHours)")
         parts.append(String(plan.days.count))
         // The meal schedule is the first thing the plan is built from, and it
         // was the one thing missing here — so switching a meal off in "my
@@ -168,12 +174,12 @@ struct DayPlanView: View {
 
     private func computeTargets() -> DailyTargets {
         CalorieEngine.targets(profile: profile, plan: plan, on: date,
-                              weather: weather.effective, cyclePhase: cyclePhase)
+                              weather: isToday ? weather.effective : nil, cyclePhase: cyclePhase)
     }
 
     private func computePlan(targets: DailyTargets) -> MealPlanEngine.DayPlan {
         MealPlanEngine.plan(for: date, day: day, plan: plan, profile: profile,
-                            targets: targets, weather: weather.effective,
+                            targets: targets, weather: isToday ? weather.effective : nil,
                             cyclePhase: cyclePhase)
     }
 
@@ -182,17 +188,14 @@ struct DayPlanView: View {
         let key = planSignature
         guard force || cache?.key != key else { return }
         let t = computeTargets()
-        cache = PlanCache(key: key, targets: t, plan: computePlan(targets: t))
+        cache = PlanCache(key: key, targets: t, plan: computePlan(targets: t),
+                          bedtime: date >= Calendar.current.startOfDay(for: Date()) ? plan.bedtime(after: date, profile: profile) : nil)
     }
 
     private var isToday: Bool { Calendar.current.isDateInToday(date) }
 
     var body: some View {
-        if isRoot {
-            NavigationStack { content }
-        } else {
-            content
-        }
+        NavigationStack { content }
     }
 
     @ViewBuilder
@@ -205,13 +208,21 @@ struct DayPlanView: View {
                 .refreshesAllData(plan: plan, profile: profile) { refreshCache(force: true) }
                 .onAppear {
                     refreshCache()
-                    scrollToNow(plan: dayPlan, proxy: proxy)
+                    if request == nil { scrollToNow(plan: dayPlan, proxy: proxy) }
                 }
-                .onChange(of: planSignature) { _, _ in refreshCache() }
+                .onChange(of: request?.id, initial: true) { show(request, proxy: proxy) }
+                .onChange(of: planSignature) { old, new in
+                    refreshCache()
+                    // Same day, different plan: tell the reminders, widgets and
+                    // calendar. Looking at another day isn't a change.
+                    if old.prefix(while: { $0 != "|" }) == new.prefix(while: { $0 != "|" }) {
+                        PlanCopies.updateSoon(plan: plan, profile: profile)
+                    }
+                }
                 .task(id: isToday) {
                     guard isToday else { return }
                     while !Task.isCancelled {
-                        try? await Task.sleep(for: .seconds(300))
+                        try? await Task.sleep(for: .seconds(60))
                         clockTick += 1
                     }
                 }
@@ -220,12 +231,9 @@ struct DayPlanView: View {
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                // Adjust is the only thing this screen owns. Settings lives on
-                // the dashboard — one gear, one place, rather than the same
-                // button repeated on every tab.
-                //
-                // Pushed, the leading slot belongs to the back button.
-                ToolbarItem(placement: isRoot ? .topBarLeading : .topBarTrailing) {
+                // Settings lives on the dashboard — one gear, one place, rather
+                // than the same button repeated on every tab.
+                ToolbarItem(placement: .topBarLeading) {
                     Button {
                         Haptics.tap()
                         showShapeSheet = true
@@ -234,6 +242,15 @@ struct DayPlanView: View {
                             .font(.headline)
                     }
                     .accessibilityIdentifier("dayplan.adjust")
+                }
+                // What happened, beside what's planned: water, weight, photos.
+                if date <= Date() {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { showLog = true } label: {
+                            Label("Log", systemImage: "square.and.pencil").font(.headline)
+                        }
+                        .accessibilityIdentifier("dayplan.log")
+                    }
                 }
                 // Meal planning, groceries, prep and recipes: one compact menu,
                 // so someone who only logs food sees nothing new on the screen.
@@ -249,6 +266,9 @@ struct DayPlanView: View {
                     }
                     .accessibilityIdentifier("dayplan.food")
                 }
+            }
+            .navigationDestination(isPresented: $showLog) {
+                DayDetailView(plan: plan, profile: profile, date: date)
             }
             .sheet(isPresented: $showShapeSheet) {
                 DayShapeSheet(plan: plan, day: day)
@@ -298,6 +318,7 @@ struct DayPlanView: View {
                 }
                 .themedRoot()
             }
+            .sheet(item: $recorded) { WorkoutRecordingView(log: $0, date: date).themedRoot() }
             .sheet(item: $fuelDetail) { detail in
                 NavigationStack {
                     Form { FuelPlanBreakdown(plan: detail) }
@@ -308,6 +329,7 @@ struct DayPlanView: View {
                 .themedRoot()
             }
             .task { await weather.refreshIfNeeded() }
+            .task { if TrainingCoach.shows(profile) { recovery = await HealthKitService.shared.recovery(days: 30) } }
         }
     }
 
@@ -335,7 +357,11 @@ struct DayPlanView: View {
                 }
             }
 
+            NightRow(plan: plan, date: date, showsRecovery: profile.mode == .athlete)
+
             timeline(today, log: log, proxy: proxy)
+
+            if let bed = cache?.bedtime { BedtimeRow(minutes: bed.minutes, reason: bed.reason, goal: plan.sleepGoalHours) }
 
             unplacedFood(today)
 
@@ -375,9 +401,16 @@ struct DayPlanView: View {
                     VStack(spacing: 1) {
                         Text(isToday ? "Today" : date.formatted(.dateTime.weekday(.wide)))
                             .font(.title3.bold())
-                        Text(date.formatted(.dateTime.month().day()))
-                            .font(.caption)
-                            .foregroundStyle(Theme.textDim)
+                        if isToday {
+                            Text(date.formatted(.dateTime.month().day()))
+                                .font(.caption)
+                                .foregroundStyle(Theme.textDim)
+                        } else {
+                            Button("\(date.formatted(.dateTime.month().day())) · Back to today") { go(to: Date()) }
+                                .font(.caption)
+                                .foregroundStyle(Theme.accent)
+                                .accessibilityIdentifier("dayplan.backToToday")
+                        }
                     }
                     Spacer()
 
@@ -398,6 +431,16 @@ struct DayPlanView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+
+                if isToday, let advice = TrainingCoach.read(plan: plan, profile: profile, recovery: recovery)?.advice, advice.aboutToday {
+                    Label {
+                        Text("\(Text(advice.title).bold()). \(advice.line)")
+                    } icon: { Image(systemName: DashCard.form.icon) }
+                        .font(.footnote)
+                        .foregroundStyle(FormCard.tint(advice.mood))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("dayplan.advice")
+                }
 
                 Divider().opacity(0.4)
 
@@ -449,15 +492,24 @@ struct DayPlanView: View {
         let drift = foodStore.driftNotes(on: date, targets: p.items.compactMap {
             if case .meal(let m) = $0 { return m } else { return nil }
         })
+        let now = isToday ? Self.minutesNow : nil
+        // After everything that has started.
+        let nowIndex = now.map { n in p.items.firstIndex { $0.minutesOfDay > n } ?? p.items.count }
         return VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(p.items.enumerated()), id: \.element.id) { index, item in
+                if index == nowIndex { NowLine().id(Self.nowID) }
                 TimelineRow(isFirst: index == 0,
                             isLast: index == p.items.count - 1,
-                            item: item) {
+                            item: item,
+                            isPast: now.map { Self.end(of: item) <= $0 } ?? false && !expanded.contains(item.id) && !asks(item),
+                            draggedTo: drag?.id == item.id ? drag?.minutes : nil) {
                     switch item {
                     case .meal(let target):
                         MealPlanRow(target: target,
                                     planned: plannedLine(for: target, drift: drift),
+                                    dish: assignment(for: target)?.title,
+                                    asks: assignment(for: target).map(needsAnswer) ?? false,
+                                    onLogDish: assignment(for: target).flatMap { a in a.status == .planned ? { logging = a } : nil },
                                     logged: log.foods(for: target.meal),
                                     isExpanded: expanded.contains(target.id),
                                     onToggle: { toggle(target.id) },
@@ -468,11 +520,14 @@ struct DayPlanView: View {
                                                                                 label: target.label) })
                     case .session(let block):
                         SessionPlanRow(block: block,
+                                       recorded: recordedLog(block, log), date: date,
+                                       canTap: { drag == nil && Date().timeIntervalSince(droppedAt) > 0.4 },
                                        showsFueling: showsFueling,
                                        weekday: date.formatted(.dateTime.weekday(.wide)),
                                        check: checkState(block, log: log),
                                        onCheck: { toggleCheck(block) },
                                        onOpen: canOpen(block) ? { open(block) } : nil,
+                                       onRecording: recordedLog(block, log).map { found in { recorded = found } },
                                        onDetail: { fuelDetail = block.fuel },
                                        onToggleSkip: { toggleSkip(block) },
                                        onDeleteSeries: block.session.origin == .schedule
@@ -481,9 +536,101 @@ struct DayPlanView: View {
                                            ? { deleteOne(block) } : nil)
                     }
                 }
+                .offset(y: drag?.id == item.id ? drag?.offset ?? 0 : 0)
+                .zIndex(drag?.id == item.id ? 1 : 0)
+                .gesture(HoldToDrag(isEnabled: canMove(item)) { phase, y in dragged(item, phase, y) })
+                .accessibilityActions {
+                    if canMove(item) {
+                        Button("Move 15 minutes earlier") { move(item, to: item.minutesOfDay - 15) }
+                        Button("Move 15 minutes later") { move(item, to: item.minutesOfDay + 15) }
+                    }
+                }
                 .id(item.id)
             }
+            if nowIndex == p.items.count, !p.items.isEmpty { NowLine().id(Self.nowID) }
         }
+        .coordinateSpace(.named(HoldToDrag.space))
+    }
+
+    private static let nowID = "now"
+
+    private static var minutesNow: Int {
+        let c = Calendar.current.dateComponents([.hour, .minute], from: Date())
+        return (c.hour ?? 0) * 60 + (c.minute ?? 0)
+    }
+
+    private static func end(of item: MealPlanEngine.Item) -> Int {
+        if case .session(let s) = item { return s.endMinutesOfDay }
+        return item.minutesOfDay
+    }
+
+    // MARK: - Moving things
+
+    private func asks(_ item: MealPlanEngine.Item) -> Bool {
+        guard case .meal(let m) = item, let a = assignment(for: m) else { return false }
+        return needsAnswer(a)
+    }
+
+    /// What's still a plan can be moved, and so can when a meal was eaten.
+    /// A finished workout is where it happened, and an invented snack follows
+    /// the session it belongs to.
+    private func canMove(_ item: MealPlanEngine.Item) -> Bool {
+        switch item {
+        case .meal(let m): !m.skipped && !m.isSynthetic
+        case .session(let s): !s.isSkipped && !s.session.completed
+        }
+    }
+
+    private func dragged(_ item: MealPlanEngine.Item, _ phase: HoldToDrag.Phase, _ y: CGFloat) {
+        switch phase {
+        case .began:
+            Haptics.soft()
+            withAnimation(.spring(response: 0.25)) {
+                drag = TimelineDrag(id: item.id, from: y, start: item.minutesOfDay, y: y)
+            }
+        case .moved:
+            let before = drag?.minutes
+            drag?.y = y
+            if drag?.minutes != before { Haptics.selection() }
+        case .ended:
+            droppedAt = Date()
+            let target = drag?.minutes
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                drag = nil
+                if let target, target != item.minutesOfDay { move(item, to: target) }
+            }
+        case .cancelled:
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { drag = nil }
+        }
+    }
+
+    private func move(_ item: MealPlanEngine.Item, to minutes: Int) {
+        let log = day
+        var to = min(max(minutes, 0), 23 * 60 + 45)
+        switch item {
+        case .meal(let m):
+            if m.hasLoggedFood {
+                // Food that's been eaten was eaten by now.
+                if isToday { to = min(to, Self.minutesNow) }
+                if let time = Calendar.current.date(byAdding: .minute, value: to, to: date) { log.setMealTime(m.meal, to: time) }
+            }
+            log.setMovedTime(DayLog.moveKey(m.meal), to: to)
+        case .session(let s):
+            log.setMovedTime(DayLog.moveKey(session: s.session.skipKey), to: to)
+        }
+        Haptics.success()
+    }
+
+    /// Something about the planned dish wants an answer, so the row shows it
+    /// without being opened.
+    private func needsAnswer(_ a: MealAssignment) -> Bool {
+        !eatenInstead(of: a).isEmpty || (a.storage == .freezer && foodStore.readiness(a).state == .thawPlanned)
+    }
+
+    private func recordedLog(_ block: MealPlanEngine.SessionBlock, _ log: DayLog?) -> WorkoutLog? {
+        guard block.session.recorded != nil else { return nil }
+        let done = (log?.workouts ?? []).filter { $0.recorded != nil }
+        return done.min { abs($0.minutesOfDay - block.minutesOfDay) < abs($1.minutesOfDay - block.minutesOfDay) }
     }
 
     /// The fuelling engine's advisories are about heat, sweat rate and carb
@@ -532,6 +679,8 @@ struct DayPlanView: View {
         return AnyView(PlannedMealLine(
             assignment: a, readiness: foodStore.readiness(a), driftNote: drift[a.uid],
             tint: target.meal.color,
+            eatenInstead: eatenInstead(of: a),
+            onNotYet: { notYet = (notYet.split(separator: ",").suffix(50) + [Substring(a.uid)]).joined(separator: ",") },
             onLog: { logging = a },
             onChange: { openIdeas(target, in: p) },
             onOpen: { detailAssignment = a },
@@ -543,6 +692,13 @@ struct DayPlanView: View {
             onRemove: { run { try foodStore.remove(a) } },
             onThaw: { run { try foodStore.thaw(a) } },
             onPack: { run { try foodStore.pack(a) } }))
+    }
+
+    /// Food logged at this meal that isn't the planned dish. Only the person
+    /// knows whether it replaced the plan or came with it, so they're asked.
+    private func eatenInstead(of a: MealAssignment) -> [String] {
+        guard a.status == .planned, date <= Date(), !notYet.split(separator: ",").contains(Substring(a.uid)) else { return [] }
+        return day.foods(for: a.meal).filter { $0.planningOpID == nil }.map(\.name)
     }
 
     /// Food planned for a meal that isn't on today's plan any more (the
@@ -629,6 +785,7 @@ struct DayPlanView: View {
     // MARK: - Actions
 
     private func toggle(_ id: String) {
+        guard drag == nil, Date().timeIntervalSince(droppedAt) > 0.4 else { return }
         Haptics.tap()
         withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
             if expanded.contains(id) { expanded.remove(id) } else { expanded.insert(id) }
@@ -682,7 +839,6 @@ struct DayPlanView: View {
     private func deleteSeries(_ block: MealPlanEngine.SessionBlock) {
         guard let entry = plan.schedule.first(where: { "sched-\($0.persistentModelID.hashValue)" == block.session.id })
         else { return }
-        let eventIDs = [entry.calendarEventID].compactMap { $0 }
         Haptics.success()
         withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
             day.setWorkoutSkipped(block.session.skipKey, false)
@@ -690,7 +846,6 @@ struct DayPlanView: View {
         }
         try? context.save()
         NotificationManager.rescheduleAll(plan: plan)
-        Task { await CalendarSync.removeEvents(ids: eventIDs) }
     }
 
     /// Delete a one-off: a session planned for this date, or a logged workout.
@@ -709,8 +864,7 @@ struct DayPlanView: View {
                 if let log = day.workouts.first(where: {
                     "logged-\($0.persistentModelID.hashValue)" == block.session.id
                 }) {
-                    day.workouts.removeAll { $0.persistentModelID == log.persistentModelID }
-                    context.delete(log)
+                    plan.removeWorkout(log, from: day)
                 }
             default:
                 break
@@ -728,10 +882,34 @@ struct DayPlanView: View {
 
     private func shift(by days: Int) {
         Haptics.selection()
-        guard let next = Calendar.current.date(byAdding: .day, value: days, to: date) else { return }
+        if let next = Calendar.current.date(byAdding: .day, value: days, to: date) { go(to: next) }
+    }
+
+    private func go(to day: Date) {
         withAnimation(.easeInOut(duration: 0.2)) {
-            date = Calendar.current.startOfDay(for: next)
+            date = Calendar.current.startOfDay(for: day)
             expanded.removeAll()
+        }
+    }
+
+    /// Bring up the day another screen asked for, at the thing tapped there.
+    private func show(_ request: DayRequest?, proxy: ScrollViewProxy) {
+        guard let request else { return }
+        showLog = false
+        go(to: request.date)
+        refreshCache()
+        let items = dayPlan.items
+        let target = items.first { item in
+            switch (item, request.focus) {
+            case (.session(let s), .session(let key)): s.session.skipKey == key
+            case (.meal(let m), .meal(let meal)): m.meal == meal
+            default: false
+            }
+        }
+        guard let target else { return scrollToNow(plan: dayPlan, proxy: proxy) }
+        if case .meal = target { expanded.insert(target.id) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            withAnimation { proxy.scrollTo(target.id, anchor: .center) }
         }
     }
 
@@ -741,9 +919,10 @@ struct DayPlanView: View {
         guard isToday else { return }
         let c = Calendar.current.dateComponents([.hour, .minute], from: Date())
         let minutes = (c.hour ?? 0) * 60 + (c.minute ?? 0)
-        guard let next = p.next(after: minutes) else { return }
+        // Nothing behind you yet: the top of the day is the place to be.
+        guard p.items.contains(where: { $0.minutesOfDay <= minutes }) else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-            withAnimation { proxy.scrollTo(next.id, anchor: .center) }
+            withAnimation { proxy.scrollTo(Self.nowID, anchor: .center) }
         }
     }
 }
@@ -870,7 +1049,7 @@ private struct DayWeightCard: View {
                 TextField("—", text: $text)
                     .keyboardType(.decimalPad)
                     .focused($focused)
-                    .font(.system(size: 26, weight: .bold, design: .rounded))
+                    .font(Theme.readout(26))
                     .frame(maxWidth: 110)
                     .onChange(of: text) { newValue in
                         let cleaned = DayPage.sanitizeWeight(newValue)
@@ -936,10 +1115,14 @@ private struct TimelineRow<Content: View>: View {
     let isFirst: Bool
     let isLast: Bool
     let item: MealPlanEngine.Item
+    var isPast = false
+    /// The time under it, while it's being dragged.
+    var draggedTo: Int?
     @ViewBuilder var content: Content
 
     private var timeString: String {
-        let comps = DateComponents(hour: item.minutesOfDay / 60, minute: item.minutesOfDay % 60)
+        let minutes = draggedTo ?? item.minutesOfDay
+        let comps = DateComponents(hour: minutes / 60, minute: minutes % 60)
         let date = Calendar.current.date(from: comps) ?? Date()
         return date.formatted(date: .omitted, time: .shortened)
     }
@@ -954,10 +1137,12 @@ private struct TimelineRow<Content: View>: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Text(timeString)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(Theme.textDim)
+                .font(draggedTo == nil ? .caption2.weight(.semibold) : .footnote.weight(.bold))
+                .foregroundStyle(draggedTo == nil ? Theme.textDim : Theme.accent)
+                .contentTransition(.numericText())
+                .lineLimit(1).minimumScaleFactor(0.8)
                 .frame(width: 58, alignment: .trailing)
-                .padding(.top, 18)
+                .padding(.top, 15)
 
             VStack(spacing: 0) {
                 Rectangle()
@@ -974,9 +1159,13 @@ private struct TimelineRow<Content: View>: View {
                     .frame(maxHeight: .infinity)
                     .opacity(isLast ? 0 : 1)
             }
-            .padding(.top, 8)
+            .padding(.top, 5)
+            .opacity(draggedTo == nil ? 1 : 0)
 
             content
+                .scaleEffect(draggedTo == nil ? 1 : 1.03)
+                .shadow(color: .black.opacity(draggedTo == nil ? 0 : 0.35), radius: 14, y: 6)
+                .opacity(isPast && draggedTo == nil ? 0.62 : 1)
                 .padding(.bottom, 10)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -989,6 +1178,10 @@ private struct MealPlanRow: View {
     let target: MealPlanEngine.MealTarget
     /// The dish chosen for this meal, when there is one.
     var planned: AnyView?
+    var dish: String?
+    /// The dish needs an answer, so it shows even when the row is closed.
+    var asks = false
+    var onLogDish: (() -> Void)?
     /// What's actually logged against this meal, so the row can show it
     /// instead of only a progress bar.
     let logged: [FoodLog]
@@ -1001,68 +1194,86 @@ private struct MealPlanRow: View {
 
     private var tint: Color { target.skipped ? Theme.textDim : target.meal.color }
 
+    /// What's in it: eaten, or else chosen.
+    private var food: String? {
+        guard !target.skipped else { return nil }
+        return logged.isEmpty ? dish : logged.map(\.name).joined(separator: ", ")
+    }
+
+    private var calories: some View {
+        Text(target.skipped ? "Skipped" : target.hasLoggedFood ? "\(target.eatenCalories) cal" : "about \(target.calories) cal")
+            .font(.footnote.weight(.medium).monospacedDigit())
+            .foregroundStyle(target.hasLoggedFood ? tint : Theme.textDim)
+            .lineLimit(1)
+            .fixedSize()
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Button(action: onToggle) {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 6) {
-                        Text(target.label)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(target.skipped ? Theme.textDim : .primary)
-                            .strikethrough(target.skipped)
-                        if let badge = target.role.badge {
-                            TagChip(text: badge, tint: badgeTint)
+            HStack(spacing: 8) {
+                Button(action: onToggle) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Text(target.label)
+                                .font(food == nil ? .subheadline.weight(.semibold) : .caption.weight(.semibold))
+                                .foregroundStyle(target.skipped ? Theme.textDim : food == nil ? .primary : tint)
+                                .strikethrough(target.skipped)
+                                .lineLimit(1)
+                            if !target.isSynthetic, let badge = target.role.badge { TagChip(text: badge, tint: badgeTint) }
+                            if target.isBig { TagChip(text: "BIG", tint: Theme.alcoholTint) }
+                            if target.isIronFocus { TagChip(text: "IRON", tint: Theme.workoutTint) }
+                            if target.movedFrom != nil {
+                                Image(systemName: "arrow.up.arrow.down")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundStyle(Theme.textDim)
+                                    .accessibilityLabel("Moved")
+                            }
+                            Spacer(minLength: 0)
+                            if food == nil { calories }
                         }
-                        if target.isBig { TagChip(text: "BIG", tint: Theme.alcoholTint) }
-                        if target.isIronFocus { TagChip(text: "IRON", tint: Theme.workoutTint) }
-                        if target.movedFrom != nil {
-                            Image(systemName: "arrow.up.arrow.down")
-                                .font(.system(size: 9, weight: .bold))
-                                .foregroundStyle(Theme.textDim)
-                                .accessibilityLabel("Moved for training")
-                        }
-                        Spacer(minLength: 0)
-                        Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
-                            .font(.caption2)
-                            .foregroundStyle(Theme.textDim)
-                    }
-
-                    Text(target.aim)
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(target.skipped ? Theme.textDim : tint)
-
-                    if !target.skipped {
-                        Text(target.macroLine)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-
-                        if let moved = target.movedNote {
-                            Text(moved)
-                                .font(.caption2)
-                                .foregroundStyle(Theme.textDim)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-
-                        if target.hasLoggedFood {
-                            MealProgressBar(progress: target.progress, tint: tint)
-                            Text("\(target.eatenCalories) of \(target.calories) cal logged · \(target.eatenProtein) g protein")
-                                .font(.caption2)
-                                .foregroundStyle(Theme.textDim)
-                            if !isExpanded, !logged.isEmpty {
-                                Text(logged.map(\.name).joined(separator: " · "))
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
+                        if let food {
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text(food).font(.subheadline.weight(.medium)).lineLimit(1)
+                                Spacer(minLength: 0)
+                                calories
                             }
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+                .accessibilityHint(isExpanded ? "Closes it" : "Shows the rest")
+                .accessibilityIdentifier("meal.\(target.meal.rawValue)")
 
-            if !target.skipped, let planned { planned }
+                if !isExpanded, !asks, let onLogDish, !target.skipped {
+                    Button(action: onLogDish) {
+                        Image(systemName: "checkmark.circle").font(.title3).foregroundStyle(tint)
+                            .frame(width: 32, height: 32).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel("Log \(dish ?? "meal")")
+                    .accessibilityIdentifier("plan.logDish")
+                }
+            }
+
+            if isExpanded, !target.skipped {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(target.macroLine).font(.caption).foregroundStyle(.secondary)
+                    if let moved = target.movedNote {
+                        Text(moved).font(.caption2).foregroundStyle(Theme.textDim)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if target.hasLoggedFood {
+                        MealProgressBar(progress: target.progress, tint: tint)
+                        Text("\(target.eatenCalories) of \(target.calories) cal logged · \(target.eatenProtein) g protein")
+                            .font(.caption2).foregroundStyle(Theme.textDim)
+                    }
+                }
+            }
+
+            if !target.skipped, isExpanded || asks, let planned { planned }
 
             if isExpanded {
                 VStack(alignment: .leading, spacing: 8) {
@@ -1220,6 +1431,11 @@ private struct MealProgressBar: View {
 
 private struct SessionPlanRow: View {
     let block: MealPlanEngine.SessionBlock
+    /// What a device recorded for it, for the shape of the route.
+    var recorded: WorkoutLog?
+    let date: Date
+    /// False while it's being dragged, or was just let go of.
+    let canTap: () -> Bool
     /// Carbs-per-hour and fluid-per-hour are a training block's vocabulary.
     /// Off, the row is just what the session is and what it cost.
     let showsFueling: Bool
@@ -1230,6 +1446,8 @@ private struct SessionPlanRow: View {
     let onCheck: () -> Void
     /// Show it in the Workouts tab.
     let onOpen: (() -> Void)?
+    /// The map and heart rate, for a session a device recorded.
+    let onRecording: (() -> Void)?
     let onDetail: () -> Void
     let onToggleSkip: () -> Void
     /// Weekly slots: take it off every week.
@@ -1237,6 +1455,7 @@ private struct SessionPlanRow: View {
     /// One-offs (planned for this date, or logged): delete it.
     let onDelete: (() -> Void)?
 
+    @State private var showActions = false
     @State private var confirmSeries = false
     @State private var confirmDelete = false
 
@@ -1259,10 +1478,12 @@ private struct SessionPlanRow: View {
             case .unavailable:
                 EmptyView()
             }
+            if let onRecording {
+                Button(action: onRecording) { Label("Map and heart rate", systemImage: "map") }
+            }
             if let onOpen {
                 Button(action: onOpen) { Label("Open workout", systemImage: "figure.strengthtraining.traditional") }
             }
-            Divider()
             if showsFueling {
                 Button {
                     onDetail()
@@ -1296,13 +1517,11 @@ private struct SessionPlanRow: View {
 
     /// Tap anywhere on the row for the menu.
     var body: some View {
-        Menu {
-            actions
-        } label: {
-            card
-        }
-        .menuOrder(.fixed)
+        // A button and not a Menu: a Menu opens on touch-down, which leaves
+        // nothing to hold and drag.
+        Button { if canTap() { showActions = true } } label: { card }
         .buttonStyle(.plain)
+        .confirmationDialog(block.session.name, isPresented: $showActions, titleVisibility: .visible) { actions }
         .accessibilityIdentifier("session.menu")
         .confirmationDialog("Delete \(block.session.name) from every \(weekday)?",
                             isPresented: $confirmSeries, titleVisibility: .visible) {
@@ -1338,6 +1557,7 @@ private struct SessionPlanRow: View {
                         .foregroundStyle(.green)
                 }
                 Spacer(minLength: 0)
+                if let recorded { RouteThumbnail(log: recorded, date: date, size: 38).padding(.vertical, -6) }
                 Image(systemName: "ellipsis.circle")
                     .font(.subheadline)
                     .foregroundStyle(Theme.textDim)
@@ -1347,7 +1567,7 @@ private struct SessionPlanRow: View {
             if let from = block.session.rescheduledFrom, !block.isSkipped {
                 let was = Calendar.current.date(from: DateComponents(hour: from / 60, minute: from % 60))
                     .map { $0.formatted(date: .omitted, time: .shortened) } ?? ""
-                Label(block.session.completed
+                Label(block.session.movedByHand && !block.session.completed ? "Moved from \(was)." : block.session.completed
                       ? "Planned for \(was) — you did it at \(block.session.timeString), so the meals around it follow."
                       : "Planned for \(was), not logged yet — the plan has it coming up next. Log it when you train and it moves to the real time.",
                       systemImage: "clock.arrow.circlepath")
@@ -1411,6 +1631,8 @@ struct TagChip: View {
         Text(text)
             .font(.system(size: 9, weight: .heavy))
             .kerning(0.6)
+            .lineLimit(1)
+            .fixedSize()
             .foregroundStyle(tint)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
