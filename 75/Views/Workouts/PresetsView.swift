@@ -418,6 +418,7 @@ struct WorkoutDetailView: View {
     var logDate = Date()
 
     @State private var showExercisePicker = false
+    @State private var sending = false
     @State private var scheduleWeekday = 2
     @State private var scheduleTime = Calendar.current.date(from: DateComponents(hour: 7, minute: 0))!
     @State private var scheduledConfirm: String?
@@ -530,6 +531,18 @@ struct WorkoutDetailView: View {
         .keyboardDoneButton()
         .navigationTitle(preset.name)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if !preset.isRestDay, SocialService.shared.enabled, !SocialService.shared.friends.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { sending = true } label: { Image(systemName: "paperplane") }
+                        .accessibilityLabel("Send to a friend")
+                        .accessibilityIdentifier("workout.send")
+                }
+            }
+        }
+        .sheet(isPresented: $sending) {
+            NavigationStack { SendWorkoutView(preset: preset) }.themedRoot()
+        }
         .sheet(isPresented: $showExercisePicker) {
             ExercisePickerView(plan: plan) { exercise in
                 let next = (preset.exercises.map(\.orderIndex).max() ?? -1) + 1

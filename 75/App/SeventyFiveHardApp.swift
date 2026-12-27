@@ -390,6 +390,17 @@ struct SeventyFiveHardApp: App {
 final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 didReceive response: UNNotificationResponse) async {
+        if let text = NotificationManager.friendReply(from: response) {
+            let userInfo = response.notification.request.content.userInfo
+            if let problem = await SocialService.shared.reply(toPush: userInfo, text: text) {
+                // The app isn't on screen, so say so where they are.
+                let content = UNMutableNotificationContent()
+                content.title = "Your reply didn't send"
+                content.body = problem
+                try? await center.add(UNNotificationRequest(identifier: "friend.reply.failed", content: content, trigger: nil))
+            }
+            return
+        }
         guard response.actionIdentifier == NotificationManager.logWaterAction else { return }
         let context = ModelContext(PersistenceController.shared.container)
         if let plan = try? context.fetch(FetchDescriptor<Plan>()).first {

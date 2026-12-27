@@ -169,3 +169,181 @@ final class WorkoutChallengeTests: XCTestCase {
         XCTAssertEqual(c.title, "Bench Press PR")
     }
 }
+
+final class FriendTrainingTests: XCTestCase {
+    private let cal = Calendar.current
+    private func key(_ ago: Int, from now: Date = Date()) -> String {
+        DayKey.string(cal.date(byAdding: .day, value: -ago, to: now)!)
+    }
+    private func status(_ name: String, _ history: [String: Double] = [:]) -> FriendStatus {
+        FriendStatus(name: name, day: key(0), goals: [], streak: nil, history: history, updatedAt: Date())
+    }
+    private func challenge(_ kind: Challenge.Kind, start: String, end: String, repeats: Challenge.Repeat? = nil) -> Challenge {
+        Challenge(id: "c", creatorID: "me", participantIDs: ["me", "f"], kind: kind, start: start, end: end,
+                  createdAt: Date(), repeats: repeats)
+    }
+    private func plan() -> Plan {
+        Plan(startDate: cal.date(byAdding: .day, value: -5, to: Date())!, startingWeight: 200, goalWeight: 180,
+             paceLbsPerWeek: 1, proteinTargetGrams: 150)
+    }
+    private func offer(_ id: String = "o", startsAt: Date? = nil, workout: SharedWorkout? = nil) -> FriendOffer {
+        FriendOffer(id: id, fromID: "f", fromName: "Riley", to: ["me"], createdAt: Date(), name: "Ride", minutes: 60,
+                    category: "cardio", intensity: "moderate", workout: workout, startsAt: startsAt)
+    }
+
+    // MARK: Repeating challenges
+
+    func testWeeklyRounds() {
+        let c = challenge(.points, start: "2026-03-02", end: "2026-03-08", repeats: .weekly)
+        XCTAssertEqual(c.round(on: "2026-03-01").start, "2026-03-02")
+        XCTAssertEqual(c.round(on: "2026-03-08").end, "2026-03-08")
+        XCTAssertEqual(c.round(on: "2026-03-09").start, "2026-03-09")
+        XCTAssertEqual(c.recentRounds(today: "2026-03-20").map(\.start), ["2026-03-16", "2026-03-09"])
+        XCTAssertEqual(c.recentRounds(today: "2026-03-05").count, 1, "no round before the first")
+    }
+
+    func testMonthlyRoundsDontDrift() {
+        let c = challenge(.points, start: "2026-01-31", end: "2026-02-27", repeats: .monthly)
+        XCTAssertEqual(c.round(on: "2026-03-01").start, "2026-02-28")
+        XCTAssertEqual(c.round(on: "2026-04-01").start, "2026-03-31")
+        XCTAssertEqual(c.round(on: "2027-02-01").start, "2027-01-31")
+    }
+
+    func testChallengesFromOlderVersionsStillDecode() throws {
+        let json = #"{"id":"a","creatorID":"b","participantIDs":["b"],"kind":"points","start":"2026-01-01","end":"2026-01-07","createdAt":0}"#
+        let c = try JSONDecoder().decode(Challenge.self, from: Data(json.utf8))
+        XCTAssertNil(c.repeats)
+        XCTAssertEqual(c.round(on: "2026-05-01"), c)
+    }
+
+    /// They share a record type, so each payload must only decode as itself.
+    func testPayloadsDontPassForEachOther() throws {
+        let o = try JSONEncoder().encode(offer()), r = try JSONEncoder().encode(FriendReply(about: "o", answer: .yes, at: Date()))
+        let c = try JSONEncoder().encode(challenge(.steps, start: key(1), end: key(0)))
+        XCTAssertNil(try? JSONDecoder().decode(Challenge.self, from: o))
+        XCTAssertNil(try? JSONDecoder().decode(Challenge.self, from: r))
+        XCTAssertNil(try? JSONDecoder().decode(FriendOffer.self, from: c))
+        XCTAssertNil(try? JSONDecoder().decode(FriendOffer.self, from: r))
+        XCTAssertNil(try? JSONDecoder().decode(FriendReply.self, from: o))
+    }
+
+    // MARK: Miles and steps
+
+    func testMilesAndStepsShareOnlyTheirOwnDays() {
+        let p = plan()
+        let profile = UserProfile(birthDate: cal.date(byAdding: .year, value: -30, to: Date())!, heightInches: 70, sex: .male, activityLevel: .moderate)
+        for ago in [0, 4] {
+            let day = DayLog(date: cal.date(byAdding: .day, value: -ago, to: Date())!)
+            let run = WorkoutLog(name: "Run", minutes: 30)
+            run.recordedMiles = 3.14
+            day.workouts.append(run)
+            p.days.append(day)
+        }
+        let c = challenge(.miles, start: key(1), end: key(0))
+        let miles = FriendStatus.build(plan: p, profile: profile, name: "Me", shareGoals: true, shareStreak: true,
+                                       challenges: [c], myID: "me", steps: [key(0): 9000])
+        XCTAssertEqual(miles.miles, [key(0): 3.14])
+        XCTAssertNil(miles.steps)
+        XCTAssertNil(miles.workouts)
+        XCTAssertEqual(c.kind.scoreText(c.score(miles)), "3.1")
+
+        let s = challenge(.steps, start: key(1), end: key(0))
+        let steps = FriendStatus.build(plan: p, profile: profile, name: "Me", shareGoals: true, shareStreak: true,
+                                       challenges: [s], myID: "me", steps: [key(0): 9000, key(1): 500, key(3): 7000],
+                                       milestones: ["streak7", "lost10"])
+        XCTAssertEqual(s.score(steps), 9500)
+        XCTAssertEqual(steps.steps?.count, 2)
+        XCTAssertNil(steps.miles)
+        XCTAssertEqual(steps.milestones, ["streak7"], "weight badges never leave")
+    }
+
+    // MARK: Streaks together
+
+    func testPairStreak() {
+        let five = Dictionary(uniqueKeysWithValues: (1...5).map { (key($0), 1.0) })
+        var mine = five; mine[key(6)] = 0
+        XCTAssertEqual(PairStreak.update(nil, mine: mine, theirs: five)?.days, 5, "today still open doesn't break it")
+        mine[key(1)] = 0.5
+        XCTAssertNil(PairStreak.update(nil, mine: mine, theirs: five))
+    }
+
+    func testPairStreakOutgrowsTheSharedWindow() {
+        let window = Dictionary(uniqueKeysWithValues: (0..<35).map { (key($0), 1.0) })
+        let known = PairStreak(start: key(50), through: key(1))
+        XCTAssertEqual(PairStreak.update(known, mine: window, theirs: window)?.days, 51)
+        XCTAssertEqual(PairStreak.update(PairStreak(start: key(90), through: key(60)), mine: window, theirs: window)?.days, 35,
+                       "a gap nobody saw isn't assumed")
+    }
+
+    func testPairStreakWaitsForALateSync() {
+        let known = PairStreak(start: key(50), through: key(2))
+        let mine = Dictionary(uniqueKeysWithValues: (0..<35).map { (key($0), 1.0) })
+        var theirs = mine; theirs[key(0)] = nil; theirs[key(1)] = nil
+        XCTAssertEqual(PairStreak.update(known, mine: mine, theirs: theirs), known)
+        theirs[key(1)] = 0
+        XCTAssertNil(PairStreak.update(known, mine: mine, theirs: theirs))
+    }
+
+    // MARK: Results and recap
+
+    func testRecapShowsSundayAndMondayOnly() {
+        let sunday = DayKey.date("2026-03-15")!.addingTimeInterval(36000)
+        let ana = Dictionary(uniqueKeysWithValues: (1...7).map { (key($0, from: sunday), 1.0) } + (8...14).map { (key($0, from: sunday), 0.5) })
+        let ben = Dictionary(uniqueKeysWithValues: (1...7).map { (key($0, from: sunday), 0.5) })
+        let people = [(id: "a", status: status("Ana", ana)), (id: "b", status: status("Ben", ben))]
+        let recap = WeeklyRecap.build(people: people, results: [], now: sunday)
+        XCTAssertEqual(recap?.top, .init(id: "a", name: "Ana", value: 700))
+        XCTAssertEqual(recap?.improved, .init(id: "a", name: "Ana", value: 350), "Ben only just joined")
+        XCTAssertEqual(WeeklyRecap.build(people: people, results: [], now: sunday.addingTimeInterval(86400)), recap)
+        XCTAssertNil(WeeklyRecap.build(people: people, results: [], now: sunday.addingTimeInterval(2 * 86400)))
+    }
+
+    func testResultsNeedTheirNumbers() {
+        let days = Dictionary(uniqueKeysWithValues: (0..<35).map { (key($0), 1.0) })
+        let people = [(id: "me", status: status("Me", days)), (id: "f", status: status("Riley", days))]
+        let done = challenge(.points, start: key(8), end: key(2))
+        XCTAssertEqual(ChallengeResult.of(done, people: people, today: key(0))?.winners(myID: "me"),
+                       ListFormatter.localizedString(byJoining: ["You", "Riley"]))
+        XCTAssertNil(ChallengeResult.of(challenge(.points, start: key(1), end: key(0)), people: people, today: key(0)), "still on")
+        XCTAssertNil(ChallengeResult.of(challenge(.points, start: key(40), end: key(34)), people: people, today: key(0)), "history has moved on")
+    }
+
+    // MARK: Workouts and sessions
+
+    func testSentWorkoutKeepsWeightsAndNotesPrivateUnlessChosen() {
+        let preset = WorkoutPreset(name: "Push", notes: "knee hurts")
+        preset.exercises = [PresetExercise(name: "Bench Press", sets: 4, reps: 6, weightLbs: 185)]
+        let sent = SharedWorkout(preset, weights: false, notes: false)
+        XCTAssertNil(sent.exercises[0].weightLbs)
+        XCTAssertNil(sent.notes)
+        XCTAssertEqual(SharedWorkout(preset, weights: true, notes: true).exercises[0].weightLbs, 185)
+
+        let p = plan()
+        p.presets.append(preset)
+        XCTAssertEqual(p.addSharedWorkout(sent, from: "Riley").name, "Push (Riley)")
+        XCTAssertEqual(p.addSharedWorkout(sent, from: "Riley").name, "Push (Riley 2)")
+        XCTAssertEqual(p.presets.last?.exercises.first?.sets, 4)
+    }
+
+    func testFriendSessionJoinsTheDayAndStaysPutWhenPushedBack() {
+        let p = plan()
+        let today = cal.startOfDay(for: Date())
+        p.schedule.append(WorkoutScheduleEntry(weekday: cal.component(.weekday, from: today), name: "Leg Day", minutes: 45, hour: 7, minute: 0))
+        let o = offer(startsAt: cal.date(bySettingHour: 18, minute: 30, second: 0, of: today)!)
+        p.planSession(o, at: o.startsAt!, with: "With Riley")
+        p.planSession(o, at: o.startsAt!, with: "With Riley")
+        XCTAssertEqual(Set(p.sessions(on: today).map(\.name)), ["Leg Day", "Ride"], "once, alongside the weekly workout")
+        XCTAssertFalse(p.plannedSession(for: "o")!.isImported)
+
+        p.pushBack(from: today, scope: .day)
+        XCTAssertEqual(p.sessions(on: today).map(\.name), ["Ride"])
+        XCTAssertEqual(p.sessions(on: cal.date(byAdding: .day, value: 1, to: today)!).map(\.name), ["Leg Day"])
+    }
+
+    func testOffersExpire() {
+        let now = Date()
+        XCTAssertTrue(offer(startsAt: now.addingTimeInterval(-600)).isCurrent(now: now), "still going")
+        XCTAssertFalse(offer(startsAt: now.addingTimeInterval(-4000)).isCurrent(now: now))
+        XCTAssertFalse(offer().isCurrent(now: now.addingTimeInterval(31 * 86400)))
+    }
+}

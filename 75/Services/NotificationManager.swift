@@ -27,6 +27,21 @@ enum NotificationManager {
         return (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
     }
 
+    /// A friend's cheer, nudge, or invite: answer it from the notification.
+    static let friendCategory = "friendMessage"
+    static let friendReplyAction = "friend.reply"
+    static let friendReplyPrefix = "friend.quick."
+    private static let quickReplies = ["❤️", "💪"]
+
+    /// What to send back, if this response is a reply to a friend.
+    static func friendReply(from response: UNNotificationResponse) -> String? {
+        let id = response.actionIdentifier
+        if id.hasPrefix(friendReplyPrefix) { return String(id.dropFirst(friendReplyPrefix.count)) }
+        guard id == friendReplyAction, let typed = (response as? UNTextInputNotificationResponse)?.userText else { return nil }
+        let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : String(text.prefix(140))
+    }
+
     static func registerCategories() {
         let logWater = UNNotificationAction(identifier: logWaterAction,
                                             title: "Log a bottle",
@@ -34,7 +49,12 @@ enum NotificationManager {
         let hydration = UNNotificationCategory(identifier: hydrationCategory,
                                                actions: [logWater],
                                                intentIdentifiers: [])
-        UNUserNotificationCenter.current().setNotificationCategories([hydration])
+        let friend = UNNotificationCategory(identifier: friendCategory, actions: quickReplies.map {
+            UNNotificationAction(identifier: friendReplyPrefix + $0, title: $0, options: [])
+        } + [UNTextInputNotificationAction(identifier: friendReplyAction, title: "Reply", options: [],
+                                           textInputButtonTitle: "Send", textInputPlaceholder: "Say something back")],
+                                            intentIdentifiers: [])
+        UNUserNotificationCenter.current().setNotificationCategories([hydration, friend])
     }
 
     static func hydrationTimes() -> [(hour: Int, minute: Int)] {

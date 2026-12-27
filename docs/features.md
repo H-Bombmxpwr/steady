@@ -62,7 +62,9 @@ See [Friends](friends.md). Opt-in, over your own iCloud, only with people you in
 - **See each other's rings** for the goals you each track, and your streaks.
 - **Cheers and nudges** — write your own message or pick a suggestion; they arrive as notifications, or as a banner if you're in the app.
 - **A weekly leaderboard** scored on the share of your *own* goals you hit, so different targets compete fairly.
-- **Challenges** — most goal points, most perfect days, most workout minutes, most workouts, most weight lifted, or a **lift PR** on one exercise.
+- **Challenges** — most goal points, most perfect days, most workout minutes, most workouts, most weight lifted, most miles, most steps, or a **lift PR** on one exercise. They can repeat every week or month, with past winners kept.
+- **Train together** — send a friend a workout, or invite them to a session that lands on both Day Plans.
+- **Streaks together, badges, and a weekly recap.**
 
 ## Tracking and stats
 

@@ -13,7 +13,7 @@ Where everything you log lives, exactly what leaves your phone and when, how you
 - **Everything you log stays on your iPhone.** There is no Steady account and no Steady server — nothing to sign in to, nothing to breach.
 - **No analytics, no advertising, no tracking.** No analytics or ad SDKs, and no crash reporter phoning home.
 - **A few features talk to outside services, only when you use them** — every one is listed below, with exactly what it sends.
-- **Your progress photos and cycle log never leave your phone.** Neither do your weight and Health data, unless you connect Intervals.icu and turn on sending them.
+- **Your progress photos and cycle log never leave your phone.** Neither does your weight, unless you connect Intervals.icu and turn on sending it. The only other Health numbers that leave are the daily totals in a challenge with friends.
 
 ## Where it lives
 
@@ -41,13 +41,13 @@ It's included in your **normal iPhone backup** (iCloud or Finder) if you have th
 
 **AI requests** go straight from your phone to Google. Steady's AI works out of the box with a built-in key; if you add your own free key in **Settings → Food → AI & Estimates**, requests go under your own Google account instead. Either way nothing passes through a Steady server, and Google's handling is governed by the [Google APIs Terms](https://developers.google.com/terms) and [Privacy Policy](https://policies.google.com/privacy). More in [AI features](ai-features.md).
 
-**Never sent anywhere, by any feature:** progress photos, your sleep, steps, and recorded workouts from Apple Health, your precise location, or your cycle log. **Your weight** goes only to Intervals.icu, and only if you turn on *Send food, water and weight*; that includes weigh-ins that came from Apple Health.
+**Never sent anywhere, by any feature:** progress photos, your sleep, your precise location, or your cycle log. **Steps and recorded workouts** from Apple Health stay on your phone except for the daily totals in a [challenge with friends](#friends-and-icloud). **Your weight** goes only to Intervals.icu, and only if you turn on *Send food, water and weight*; that includes weigh-ins that came from Apple Health.
 
 **What Intervals.icu sends back** (fitness, activities, sleep, and recovery) is kept on your phone, isn't used in AI requests, and is removed when you disconnect, apart from workouts and weigh-ins already in your log.
 
 ## Apple Health
 
-With your permission, Steady **reads** steps, sleep, resting heart rate, heart rate variability, weigh-ins, and workouts with their calories, distance, heart rate, and route maps (including from Apple Watch and Garmin), and during setup your height, birth date, and sex, and **writes** the weight, water, nutrition, and workouts you log. All of it happens on your phone. Health data is never sent to Steady, never used for advertising, and never shared with friends. The one way any of it leaves is a weigh-in going to your own Intervals.icu account, if you turn that on. Revoke access any time in the Health app under **Sources**.
+With your permission, Steady **reads** steps, sleep, resting heart rate, heart rate variability, weigh-ins, and workouts with their calories, distance, heart rate, and route maps (including from Apple Watch and Garmin), and during setup your height, birth date, and sex, and **writes** the weight, water, nutrition, and workouts you log. Health data is never sent to us and never used for advertising. It leaves your phone in two ways, both up to you: a weigh-in going to your own Intervals.icu account, if you turn that on, and the daily totals in a workout, steps, or miles challenge with friends. Revoke access any time in the Health app under **Sources**.
 
 ## Friends and iCloud
 
@@ -62,9 +62,13 @@ Friends is off until you turn it on. When it's on:
 
 **Workout challenges are the one exception to "percentages only".** While you're in one, and for a week after it ends, the people in it see exactly the numbers it compares — daily workout minutes, workout count, and weight × reps for the totals challenges, or only your heaviest sets of the chosen exercise for a lift PR. Nothing else.
 
-**Cheers, nudges, and challenge invites** are stored in the app's iCloud public database, addressed to an anonymous iCloud identifier, so they can arrive as notifications. Only messages from your friends are ever shown to you.
+**Steps and miles challenges ask first.** Your daily steps (from Apple Health) or miles (from recorded workouts) are shared only if you start the challenge or tap **Join**, and only for its days. A challenge that repeats keeps sharing each round until you leave it.
 
-**Never shared with friends:** calories, food, amounts, body weight, measurements, photos, Health data, or your cycle log.
+**Workouts and training invites you send** hold the workout's name, length, exercises, sets, and reps, or the session's name, time, and length. Your weights and notes are left out unless you include them. Steady shows them only to the friends you picked, but they're kept in the same iCloud space all your friends can read, so don't put anything private in the name. Badges are shared one at a time, when you switch them on.
+
+**Cheers, replies, nudges, and invites** are stored in the app's iCloud public database, addressed to an anonymous iCloud identifier, so they can arrive as notifications. Only messages from your friends are ever shown to you.
+
+**Never shared with friends:** calories, food, amounts, body weight, measurements, photos, sleep, heart rate, routes, or your cycle log.
 
 **To stop sharing:** *Remove friend* ends sharing both ways with one person. **Settings → Friends → Turn off Friends** deletes your profile from iCloud and ends all sharing at once. Do this *before* deleting the app — deleting Steady doesn't reach into iCloud, so a profile you leave on stays there until you turn Friends off (or delete Steady's data under **Settings → [your name] → iCloud → Manage Account Storage**).
 

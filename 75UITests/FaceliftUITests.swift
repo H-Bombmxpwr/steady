@@ -95,6 +95,50 @@ final class FaceliftUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Jo"].waitForExistence(timeout: 5))
     }
 
+    func testFriendsSendWorkoutsAndTrainTogether() {
+        launch("-seedDemo", "-seedFriends")
+        let card = app.buttons["friends.card"]
+        for _ in 0..<5 where !(card.exists && card.frame.maxY < app.frame.height * 0.85) { app.swipeUp(velocity: .slow) }
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap()
+        func reveal(_ e: XCUIElement) {
+            for _ in 0..<8 where !(e.exists && e.isHittable) { app.swipeUp(velocity: .slow) }
+        }
+        func snap(_ name: String) {
+            let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = name; shot.lifetime = .keepAlways; add(shot)
+        }
+
+        let workout = app.buttons["offer.workout"]
+        reveal(workout)
+        snap("friends-offers")
+        workout.tap()
+        XCTAssertTrue(app.buttons["offer.add"].waitForExistence(timeout: 5))
+        snap("friends-received")
+        app.buttons["offer.add"].tap()
+        XCTAssertTrue(workout.waitForNonExistence(timeout: 5), "an added workout still asks")
+
+        let yes = app.buttons["offer.yes"]
+        reveal(yes)
+        yes.tap()
+        XCTAssertTrue(app.staticTexts["It's on your Day Plan."].waitForExistence(timeout: 5))
+
+        let plan = app.buttons["friends.train"]
+        reveal(plan)
+        plan.tap()
+        XCTAssertTrue(app.textFields["train.name"].waitForExistence(timeout: 5))
+        app.textFields["train.name"].tap()
+        app.textFields["train.name"].typeText("Hill Repeats\n")
+        snap("friends-train")
+        let jo = app.buttons["pick.Jo"]
+        reveal(jo)
+        jo.tap()
+        app.buttons["Invite"].tap()
+        XCTAssertTrue(app.staticTexts["Hill Repeats"].waitForExistence(timeout: 5), "the invite isn't listed")
+
+        reveal(app.buttons["challenge.join"])
+        XCTAssertTrue(app.buttons["challenge.join"].exists, "a steps challenge shares without asking")
+        snap("friends-challenges")
+    }
+
     func testNewWorkoutOpensForExercises() {
         launch("-seedDemo")
         app.tabBars.buttons["Workouts"].tap()

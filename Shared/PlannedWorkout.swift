@@ -74,7 +74,7 @@ final class PlannedWorkout {
     }
 
     /// From a connected calendar: TrainingPeaks, or "calendar:<name>".
-    var isImported: Bool { source != "manual" }
+    var isImported: Bool { source != "manual" && !isFromFriend }
 
     var timeString: String {
         let comps = DateComponents(hour: hour, minute: minute)
@@ -126,6 +126,8 @@ struct TrainingSession: Identifiable, Hashable {
     var recorded: RecordedStats? = nil
     /// The calendar an imported session came from.
     var sourceName: String? = nil
+    /// Agreed with a friend, so it doesn't move when the plan is pushed back.
+    var withFriend = false
 
     var timeString: String {
         let comps = DateComponents(hour: hour, minute: minute)
@@ -218,6 +220,7 @@ struct TrainingSession: Identifiable, Hashable {
     }
 
     init(_ planned: PlannedWorkout) {
+        self.withFriend = planned.isFromFriend
         self.id = "planned-\(planned.persistentModelID.hashValue)"
         self.name = planned.name
         self.minutes = planned.minutes

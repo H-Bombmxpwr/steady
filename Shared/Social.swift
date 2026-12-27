@@ -27,6 +27,12 @@ struct FriendStatus: Codable, Equatable {
     /// Heaviest set per day for the exercises in lift-PR challenges they're
     /// in: exercise name → (DayKey → lb). Nothing else is shared.
     var lifts: [String: [String: Double]]? = nil
+    /// Recorded miles and Apple Health steps per day, each only while in a
+    /// challenge on it that this person started or joined.
+    var miles: [String: Double]? = nil
+    var steps: [String: Int]? = nil
+    /// Badges this person chose to share, by `Milestone.id`. Never weight.
+    var milestones: [String]? = nil
 
     static let historyDays = 35
 
@@ -45,7 +51,8 @@ struct FriendStatus: Codable, Equatable {
     /// their own mode, so this works the same for every kind of user.
     static func build(plan: Plan, profile: UserProfile, name: String,
                       shareGoals: Bool, shareStreak: Bool, now: Date = Date(),
-                      challenges: [Challenge] = [], myID: String? = nil) -> FriendStatus {
+                      challenges: [Challenge] = [], myID: String? = nil,
+                      steps: [String: Int] = [:], milestones: [String] = []) -> FriendStatus {
         let cal = Calendar.current
         let today = cal.startOfDay(for: now)
         let byDate = Dictionary(plan.days.map { (cal.startOfDay(for: $0.date), $0) },
@@ -78,19 +85,21 @@ struct FriendStatus: Codable, Equatable {
         let streak = shareStreak ? CalorieEngine.streakStats(plan: plan, targets: book).current : nil
         var status = FriendStatus(name: name, day: DayKey.string(today), goals: goals,
                                   streak: streak, history: history, updatedAt: now)
+        let badges = milestones.filter { !$0.hasPrefix("lost") }.sorted()
+        if !badges.isEmpty { status.milestones = badges }
 
         // Workout numbers only for workout challenges I'm in that are running
         // (or finished within the week, so the final standings hold).
         let todayKey = DayKey.string(today)
         let graceKey = DayKey.string(cal.date(byAdding: .day, value: -7, to: today) ?? today)
-        let mine = challenges.filter { c in
+        let mine = challenges.flatMap { $0.recentRounds(today: todayKey) }.filter { c in
             c.kind.isWorkout && (myID.map(c.participantIDs.contains) ?? false)
                 && c.end >= graceKey && c.start <= todayKey
         }
         if !mine.isEmpty {
             var keys = Set<String>()
             for c in mine { keys.formUnion(c.days) }
-            let wantTotals = mine.contains { $0.kind != .liftPR }
+            let wantTotals = mine.contains { [.workoutMinutes, .workoutCount, .volume].contains($0.kind) }
             let exercises = Set(mine.compactMap { $0.kind == .liftPR ? $0.exercise?.lowercased() : nil })
             var totals: [String: WorkoutDay] = [:]
             var lifts: [String: [String: Double]] = [:]
@@ -111,6 +120,19 @@ struct FriendStatus: Codable, Equatable {
             }
             if wantTotals { status.workouts = totals }
             if !exercises.isEmpty { status.lifts = lifts }
+            // These two share only the days of their own challenge.
+            func days(of kind: Challenge.Kind) -> Set<String> { Set(mine.filter { $0.kind == kind }.flatMap(\.days)) }
+            let mileDays = days(of: .miles)
+            if !mileDays.isEmpty {
+                var miles: [String: Double] = [:]
+                for day in plan.days where mileDays.contains(DayKey.string(day.date)) {
+                    let total = day.workouts.reduce(0) { $0 + ($1.recordedMiles ?? 0) }
+                    if total > 0 { miles[DayKey.string(day.date)] = (total * 100).rounded() / 100 }
+                }
+                status.miles = miles
+            }
+            let stepDays = days(of: .steps)
+            if !stepDays.isEmpty { status.steps = steps.filter { stepDays.contains($0.key) } }
         }
         return status
     }
@@ -215,14 +237,24 @@ struct Challenge: Codable, Identifiable, Equatable {
         case volume
         /// Heaviest set of one exercise (`Challenge.exercise`).
         case liftPR
+        /// Most miles in recorded workouts.
+        case miles
+        /// Most steps, from Apple Health.
+        case steps
 
         var id: String { rawValue }
 
         /// Workout challenges share the workout numbers they compare.
-        var isWorkout: Bool { [.workoutMinutes, .workoutCount, .volume, .liftPR].contains(self) }
+        var isWorkout: Bool { [.workoutMinutes, .workoutCount, .volume, .liftPR, .miles, .steps].contains(self) }
+        /// Nobody's numbers are shared until they join.
+        var asksToJoin: Bool { self == .miles || self == .steps }
 
         static var goalKinds: [Kind] { allCases.filter { !$0.isWorkout } }
-        static var workoutKinds: [Kind] { allCases.filter(\.isWorkout) }
+        static var workoutKinds: [Kind] { allCases.filter { $0.isWorkout && (offersHealthTotals || !$0.asksToJoin) } }
+        /// Steps and miles come from Apple Health and are stored in iCloud,
+        /// which App Review guideline 5.1.3(ii) may not allow. False takes
+        /// them out of New challenge.
+        static let offersHealthTotals = true
 
         var label: String {
             switch self {
@@ -232,6 +264,8 @@ struct Challenge: Codable, Identifiable, Equatable {
             case .workoutCount: "Most workouts"
             case .volume: "Most weight lifted"
             case .liftPR: "Lift PR"
+            case .miles: "Most miles"
+            case .steps: "Most steps"
             }
         }
         var detail: String {
@@ -242,6 +276,8 @@ struct Challenge: Codable, Identifiable, Equatable {
             case .workoutCount: "Each workout you log is a point."
             case .volume: "Weight × reps, added up across every set you log."
             case .liftPR: "Your heaviest set of one exercise during the challenge wins."
+            case .miles: "Miles from workouts recorded by a watch or phone: runs, rides, walks, and swims."
+            case .steps: "Daily steps from Apple Health."
             }
         }
         /// What a score is counted in.
@@ -252,7 +288,13 @@ struct Challenge: Codable, Identifiable, Equatable {
             case .workoutMinutes: "min"
             case .workoutCount: "workouts"
             case .volume, .liftPR: "lb"
+            case .miles: "mi"
+            case .steps: "steps"
             }
+        }
+        /// Miles are scored in tenths, so close races aren't ties.
+        func scoreText(_ score: Int) -> String {
+            self == .miles ? (Double(score) / 10).formatted(.number.precision(.fractionLength(0...1))) : score.formatted()
         }
     }
 
@@ -266,6 +308,50 @@ struct Challenge: Codable, Identifiable, Equatable {
     var createdAt: Date
     /// The exercise for a lift-PR challenge.
     var exercise: String? = nil
+    /// Starts again when it ends. `start` and `end` are the first round.
+    var repeats: Repeat? = nil
+
+    enum Repeat: String, Codable, CaseIterable, Identifiable {
+        case weekly, monthly
+        var id: String { rawValue }
+        var label: String { self == .weekly ? "Every week" : "Every month" }
+    }
+
+    /// The first day of round `n`, always counted from the original start so
+    /// one that began on the 31st doesn't drift.
+    private func roundStart(_ n: Int) -> Date? {
+        guard let repeats, let first = DayKey.date(start) else { return nil }
+        return repeats == .weekly ? Calendar.current.date(byAdding: .day, value: 7 * n, to: first)
+            : Calendar.current.date(byAdding: .month, value: n, to: first)
+    }
+
+    private func round(_ n: Int) -> Challenge? {
+        guard n >= 0, let from = roundStart(n), let next = roundStart(n + 1),
+              let to = Calendar.current.date(byAdding: .day, value: -1, to: next) else { return nil }
+        var copy = self
+        copy.start = DayKey.string(from)
+        copy.end = DayKey.string(to)
+        return copy
+    }
+
+    private func roundNumber(today: String) -> Int {
+        guard let first = DayKey.date(start), let now = DayKey.date(today), now > first else { return 0 }
+        var n = Calendar.current.dateComponents([.day], from: first, to: now).day.map { $0 / (repeats == .weekly ? 7 : 31) } ?? 0
+        while let next = roundStart(n + 1), next <= now { n += 1 }
+        return n
+    }
+
+    /// The round being played, or the challenge itself when it doesn't repeat.
+    func round(on today: String) -> Challenge {
+        repeats == nil ? self : round(roundNumber(today: today)) ?? self
+    }
+
+    /// The round being played and the one before it.
+    func recentRounds(today: String) -> [Challenge] {
+        guard repeats != nil else { return [self] }
+        let n = roundNumber(today: today)
+        return [round(n), round(n - 1)].compactMap { $0 }
+    }
 
     /// "Lift PR — Bench Press".
     var title: String {
@@ -296,6 +382,10 @@ struct Challenge: Codable, Identifiable, Equatable {
         case .liftPR:
             guard let exercise = exercise?.lowercased(), let byDay = status.lifts?[exercise] else { return 0 }
             return Int(days.compactMap { byDay[$0] }.max() ?? 0)
+        case .miles:
+            return Int((days.reduce(0.0) { $0 + (status.miles?[$1] ?? 0) } * 10).rounded())
+        case .steps:
+            return days.reduce(0) { $0 + (status.steps?[$1] ?? 0) }
         }
     }
 
@@ -362,7 +452,13 @@ struct CheerMessage: Identifiable, Equatable {
     let text: String
     let sentAt: Date
 
+    /// What a message is about, carried at the front of its record name so
+    /// CloudKit's schema doesn't have to know.
+    enum Topic: String, CaseIterable { case reply, workout, session }
+    var topic: Topic? { Topic.allCases.first { id.hasPrefix($0.rawValue + "-") } }
+
     static let cheers = ["Let's go! 🎉", "You crushed it 💪", "Proud of you 👏", "On fire today 🔥"]
     static let nudges = ["Still time to close your goals ⏰", "Your rings are waiting 👀",
                          "Don't let me win this one 😤", "Quick workout? I'll wait 🏃"]
+    static let replies = ["Thank you! 🙏", "Right back at you 💪", "On it 🏃", "❤️"]
 }

@@ -25,15 +25,28 @@ Friends works across every mode. Because everyone is scored against their own ta
 - **Today** — each friend's rings for the goals they track, and their streak.
 - **One-tap cheers** — the clapping hands beside a friend sends a ready-made cheer.
 - **Cheers & nudges** — open a friend to write your own message (or start from a suggestion) and send a cheer, or nudge a friend who hasn't closed their goals yet — up to 30 messages a day per friend. They arrive as notifications; nudges and cheers each have their own switch in Friends settings, both on by default.
+- **Replies** — answer a message from the notification itself (press and hold it) or with the arrow beside it in Friends.
+- **Streaks together** — the two-person badge counts the days in a row you *both* closed every goal.
+- **Last week** — on Sundays and Mondays: who led, who improved most, the longest streak, and challenges that finished.
+- **Badges** — ones a friend has chosen to share are on their page. Choose yours in Friends settings. Weight badges can't be shared.
 - **This week** — a leaderboard where each day is worth up to 100 points: the share of your own goals you hit.
-- **Challenges** — pick friends, a length (rest of the week, 7, 14, or 30 days), and what to compete on: *most goal points* or *most perfect days*, or a workout challenge — *most workout minutes*, *most workouts*, *most weight lifted* (weight × reps), or a *lift PR* on one exercise you choose.
+- **Challenges** — pick friends, a length (rest of the week, 7, 14, or 30 days), and what to compete on: *most goal points* or *most perfect days*, or a workout challenge — *most workout minutes*, *most workouts*, *most weight lifted* (weight × reps), or a *lift PR* on one exercise you choose. *Most miles* counts workouts recorded by a watch or phone, and *most steps* comes from Apple Health; both share nothing of yours until you start one or tap **Join**. Swipe a challenge to leave it.
+- **Repeating challenges** — set one to start again every week or month. Past winners stay on it. A round is recorded when you open Steady within a few days of it ending.
 - **Notifications** when a friend closes every goal or hits a streak milestone. Each kind can be switched off in Friends settings (the gear on the Friends screen, or **Settings → Friends**). Changes there save as you make them.
+
+## Train together
+
+- **Send a workout** — open one in **All Workouts** and tap the paper plane. Your friend gets the exercises, sets, and reps, and can add it to their workouts and their Day Plan. Your weights and notes go only if you switch them on.
+- **Plan a session** — tap **Plan a session together** in Friends, or **Train together** on a friend's page. Pick a time and, if you like, one of your workouts. It goes on their Day Plan when they tap **I'm in**, and on yours as soon as someone does, alongside whatever else is on that day.
+- **Change of plan** — swipe a session you set up to call it off. Anyone invited can switch to **Can't make it**.
 
 ## Privacy
 
 What's shared: your name, your photo if you add one, today's progress (as percentages) on the goals you track, your streak, and five weeks of daily scores. You can hide today's progress and your streak; your daily score still counts toward the leaderboard and challenges.
 
-Workout challenges are the one exception to "percentages only": while you're in one, the people in it see the numbers it compares — daily workout minutes, workout count, and weight × reps for the totals challenges, or just your heaviest sets of the chosen exercise for a lift PR. Nothing else, and only until a week after it ends.
+Workout challenges are the one exception to "percentages only": while you're in one, the people in it see the numbers it compares — daily workout minutes, workout count, and weight × reps for the totals challenges, or just your heaviest sets of the chosen exercise for a lift PR. Nothing else, and only until a week after it ends. Steps and miles are shared only in a challenge on them that you started or joined.
+
+Workouts and invites you send are shown only to the friends you picked, but they're kept in the same iCloud space all your friends can read, so keep anything private out of the name.
 
 What's never shared: calories, food, body weight, measurements, progress photos, cycle data, or anything else you log.
 
@@ -46,8 +59,13 @@ The app uses the container `iCloud.com.hunter.seventyfivehard`.
 1. In Xcode → target **75** → *Signing & Capabilities*, confirm **iCloud** (CloudKit, with that container) and **Push Notifications** are enabled so the entitlements in `75/75.entitlements` are provisioned.
 2. Run the app once in Development and use Friends (invite, accept, cheer) so CloudKit creates the `Status`, `Challenge`, `Handshake`, and `Cheer` record types.
 3. In the [CloudKit Console](https://icloud.developer.apple.com/) → Schema → Indexes, add a **QUERYABLE** index on the `to` field of both `Cheer` and `Handshake`, and on the `kind` field of `Cheer`. The inbox, the mutual-friend handshake, and push subscriptions query on them (`kind` lets nudges and cheers have separate notification switches).
-4. **Deploy Schema Changes** to Production before shipping a TestFlight or App Store build.
+4. With the indexes in place, run the app in Development again and open Friends with the cheer and nudge notifications on. This creates the push subscriptions; Production refuses kinds it hasn't seen deployed ("attempting to create a subscription in a production container").
+5. **Deploy Schema Changes** to Production before shipping a TestFlight or App Store build.
 
 Keep a copy with **Export Schema**, and export again whenever the schema changes. To rebuild from it, choose **Import Schema** in the console's Development environment, then deploy.
+
+Sent workouts, training invites, and answers are stored as `Challenge` records, whose payload CloudKit doesn't look inside, so they need no schema change.
+
+Reply buttons add a category to the `cheers` and `nudges` subscriptions. Run step 4 again with a version that has them, then deploy. If Production still refuses the category, Steady saves the subscriptions without it: messages arrive, without reply buttons.
 
 Push needs a real device, not the simulator.

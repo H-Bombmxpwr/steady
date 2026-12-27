@@ -85,10 +85,10 @@ extension Plan {
 
         if scope == .forever {
             for entry in schedule { entry.weekday = entry.weekday % 7 + 1 }
-            for planned in plannedWorkouts where planned.date >= start {
+            for planned in plannedWorkouts where planned.date >= start && !planned.isFromFriend {
                 planned.date = cal.date(byAdding: .day, value: 1, to: planned.date) ?? planned.date
             }
-            if plannedWorkouts(on: start).isEmpty { addRest(on: start) }
+            if plannedWorkouts(on: start).allSatisfy(\.isFromFriend) { addRest(on: start) }
             return
         }
 
@@ -110,7 +110,7 @@ extension Plan {
         }
         var original: [Date: [Moving]] = [:]
         for day in dates {
-            original[day] = sessions(on: day).map {
+            original[day] = sessions(on: day).filter { !$0.withFriend }.map {
                 Moving(name: $0.name, minutes: $0.minutes, hour: $0.hour, minute: $0.minute,
                        category: $0.category, intensity: $0.intensity, details: $0.details,
                        tss: $0.tss, distanceMiles: $0.distanceMiles)
@@ -124,7 +124,7 @@ extension Plan {
             let staying = inWindow(day) ? [] : (original[day] ?? [])
             let next = arriving + staying
 
-            for old in plannedWorkouts(on: day) {
+            for old in plannedWorkouts(on: day) where !old.isFromFriend {
                 plannedWorkouts.removeAll { $0.persistentModelID == old.persistentModelID }
                 modelContext?.delete(old)
             }

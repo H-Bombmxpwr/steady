@@ -236,9 +236,12 @@ final class Plan {
     /// Rest Day is never a session.
     func bookedSessions(on date: Date) -> [TrainingSession] {
         let dated = plannedWorkouts(on: date)
-        let booked = dated.isEmpty
+        // Training with a friend is on top of the day, not instead of it.
+        let own = dated.filter { !$0.isFromFriend }
+        let booked = (own.isEmpty
             ? scheduledWorkouts(on: date).filter { !$0.isRest }.map(TrainingSession.init)
-            : Self.withoutTwins(dated.filter { !$0.isRest }).map(TrainingSession.init)
+            : Self.withoutTwins(own.filter { !$0.isRest }).map(TrainingSession.init))
+            + dated.filter(\.isFromFriend).map(TrainingSession.init)
         // Dragged to another time, for this day.
         guard let day = dayLog(on: date), !day.movedTimesRaw.isEmpty else { return booked }
         return booked.map { session in

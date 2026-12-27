@@ -37,6 +37,20 @@ struct Milestone: Identifiable {
         }
         return out
     }
+
+    /// Weight stays private: those badges can't be shared.
+    var canShare: Bool { !id.hasPrefix("lost") }
+
+    /// A friend's badge, from the ID they shared.
+    static func badge(_ id: String) -> Milestone? {
+        if let days = id.hasPrefix("streak") ? Int(id.dropFirst(6)) : nil {
+            return Milestone(id: id, icon: "flame.fill", label: "\(days)-day streak", tint: Color(hex: 0xF97316), earned: true)
+        }
+        if let days = id.hasPrefix("tracked") ? Int(id.dropFirst(7)) : nil {
+            return Milestone(id: id, icon: "checkmark.seal.fill", label: "\(days) days tracked", tint: Theme.supplementTint, earned: true)
+        }
+        return nil
+    }
 }
 
 /// Earned badges up front, the next locked ones as motivation.
