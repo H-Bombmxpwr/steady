@@ -55,3 +55,7 @@ fastlane/test_output
 # Sphinx output
 docs/_build/
 .venv/
+
+# Local working plan / tickets
+/plan.md
+/plans.md

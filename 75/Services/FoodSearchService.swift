@@ -10,6 +10,8 @@ enum FoodSearchService {
     /// only when Open Food Facts failed and USDA had nothing either — one
     /// source down is not an error.
     static func search(_ query: String, page: Int = 1) async throws -> [FoodItem] {
+        let key = "\(FoodSearch.key(query))#\(page)"
+        if let hit = lock.withLock({ cache[key] }) { return hit }
         async let usda = FoodDataCentral.search(query, page: page, pageSize: usdaPageSize)
         let off: Result<[FoodItem], Error>
         do { off = .success(try await OpenFoodFacts.search(query, page: page, limit: offPageSize)) }
@@ -21,11 +23,24 @@ enum FoodSearchService {
         case .failure(let error) where fdc.isEmpty:
             throw error
         case .failure:
+            // Half an answer is worth showing but not worth keeping.
             return merge([], fdc, query: query)
         case .success(let items):
-            return merge(items, fdc, query: query)
+            let merged = merge(items, fdc, query: query)
+            if !merged.isEmpty {
+                lock.withLock {
+                    if cache.count >= 60 { cache.removeAll() }
+                    cache[key] = merged
+                }
+            }
+            return merged
         }
     }
+
+    /// This session's answers, so backspacing to a word already searched
+    /// shows its results at once.
+    private static let lock = NSLock()
+    private static var cache: [String: [FoodItem]] = [:]
 
     /// A later page tacked onto what's already showing: the rows on screen
     /// keep their order, new foods (ranked among themselves) go after, and

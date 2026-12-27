@@ -37,17 +37,41 @@ struct NutritionFactsRows: View {
     }
 }
 
-/// Where an AI estimate's numbers came from: a live web lookup (search
-/// grounding) or model memory alone — grounding can silently fall back, and
-/// the difference is worth a glance before trusting a number.
+/// Where an estimate's numbers came from: a live web lookup, food databases,
+/// or model memory alone. The difference is worth a glance before trusting a
+/// number.
 struct GroundingBadge: View {
-    let grounded: Bool
+    let origin: AIFoodEstimator.Origin
+
+    init(origin: AIFoodEstimator.Origin) { self.origin = origin }
+    init(grounded: Bool) { origin = grounded ? .web : .model }
 
     var body: some View {
-        Label(grounded ? "Looked up" : "Best guess",
-              systemImage: grounded ? "checkmark.seal.fill" : "wand.and.stars")
+        Label(text, systemImage: icon)
             .font(.caption2.bold())
-            .foregroundStyle(grounded ? Color.green : Color.orange)
+            .foregroundStyle(tint)
+    }
+
+    private var text: String {
+        switch origin {
+        case .web: "Looked up"
+        case .model: "Best guess"
+        case .databases: "From databases"
+        }
+    }
+    private var icon: String {
+        switch origin {
+        case .web: "checkmark.seal.fill"
+        case .model: "wand.and.stars"
+        case .databases: "books.vertical.fill"
+        }
+    }
+    private var tint: Color {
+        switch origin {
+        case .web: .green
+        case .model: .orange
+        case .databases: Theme.waterTint
+        }
     }
 }
 

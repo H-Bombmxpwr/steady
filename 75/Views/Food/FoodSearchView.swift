@@ -17,6 +17,9 @@ struct FoodSearchView: View {
     @State private var showAllMyFoods = false
     /// Distinct foods from your whole log, for matching while you search.
     @State private var historyFoods: [FoodLog] = []
+    /// The ones matching what's typed. Worked out once per keystroke, not
+    /// three times per redraw over the whole log.
+    @State private var localMatches: [FoodLog] = []
     /// A food from your log being logged again at a different amount.
     @State private var relogRequest: RelogRequest?
     /// A saved meal being renamed.
@@ -147,110 +150,9 @@ struct FoodSearchView: View {
                 }
             }
 
-            // ===== Which meal this goes into (always visible, no scrolling)
-            Section {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3),
-                          spacing: 8) {
-                    ForEach(Meal.allCases) { m in
-                        Button {
-                            meal = m
-                        } label: {
-                            VStack(spacing: 5) {
-                                Image(systemName: m.icon)
-                                    .font(.subheadline)
-                                    .foregroundStyle(meal == m ? .white : m.color)
-                                Text(m.label)
-                                    .font(.caption.weight(meal == m ? .bold : .regular))
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.75)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 9)
-                            .background(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .fill(meal == m
-                                        ? AnyShapeStyle(LinearGradient(
-                                            colors: [m.color, m.color.opacity(0.65)],
-                                            startPoint: .topLeading, endPoint: .bottomTrailing))
-                                        : AnyShapeStyle(Theme.surface))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .strokeBorder(meal == m ? Color.clear : Theme.hairline)
-                            )
-                            .foregroundStyle(meal == m ? .white : .primary)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-                .listRowBackground(Color.clear)
-
-                // Eaten *when*. Collapsed to a line until it's needed — the
-                // common case is "just now" and shouldn't cost a tap — but
-                // logging lunch at three in the afternoon has to be able to
-                // say so, or the plan moves lunch to three.
-                Button {
-                    withAnimation(.easeInOut(duration: 0.2)) { showTimePicker.toggle() }
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "clock")
-                            .foregroundStyle(Theme.foodTint)
-                        Text("Eaten at")
-                            .foregroundStyle(.primary)
-                        Spacer()
-                        Text(timeLabel)
-                            .foregroundStyle(.secondary)
-                        Image(systemName: showTimePicker ? "chevron.up" : "chevron.down")
-                            .font(.caption2)
-                            .foregroundStyle(Theme.textDim)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("food.time.toggle")
-
-                if showTimePicker {
-                    DatePicker("Eaten at",
-                               selection: Binding(get: { eatenAt },
-                                                  set: { pickedTime = $0; pickedIsNow = false }),
-                               displayedComponents: .hourAndMinute)
-                        .datePickerStyle(.wheel)
-                        .labelsHidden()
-                        .frame(maxWidth: .infinity)
-                }
-
-                // Usual time is the default; eating it right now is one tap.
-                if isToday && !pickedIsNow {
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            pickedTime = Date()
-                            pickedIsNow = true
-                        }
-                        Haptics.selection()
-                    } label: {
-                        Label("Just now", systemImage: "clock.badge.checkmark")
-                            .font(.subheadline.weight(.semibold))
-                    }
-                    .accessibilityIdentifier("food.time.now")
-                }
-                if pickedTime != nil {
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            pickedTime = nil
-                            pickedIsNow = false
-                        }
-                    } label: {
-                        Label("Back to the usual \(meal.label.lowercased()) time",
-                              systemImage: "arrow.uturn.backward")
-                            .font(.caption)
-                    }
-                }
-            } header: {
-                SectionHeader(icon: "fork.knife", title: "Logging to", tint: Theme.foodTint)
-            } footer: {
-                Text(timeFooter)
-            }
+            // ===== Which meal, and when. Once a search is under way the
+            // results get the room.
+            if query.isEmpty { loggingToSection }
 
             if query.isEmpty {
                 // ===== Recent first: the fastest log is the one you've done before
@@ -498,7 +400,7 @@ struct FoodSearchView: View {
         .searchable(text: $query, isPresented: $searchActive,
                     placement: .navigationBarDrawer(displayMode: .always),
                     prompt: "Search foods (e.g. chicken breast)")
-        .onChange(of: query) { _ in runSearch() }
+        .onChange(of: query) { _, _ in matchHistory(); runSearch() }
         .toolbar {
             if !addedThisVisit.isEmpty {
                 ToolbarItem(placement: .confirmationAction) {
@@ -635,6 +537,90 @@ struct FoodSearchView: View {
         }
     }
 
+    /// Meal chips on one scrolling line, and the time on one row beneath.
+    private var loggingToSection: some View {
+        Section {
+            ScrollViewReader { scroll in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(Meal.allCases) { m in
+                            Button {
+                                withAnimation(.snappy(duration: 0.2)) { meal = m }
+                                Haptics.selection()
+                            } label: {
+                                Label(m.label, systemImage: m.icon)
+                                    .font(.subheadline.weight(meal == m ? .semibold : .regular))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 9)
+                                    .foregroundStyle(meal == m ? Color.black.opacity(0.85) : .primary)
+                                    .background(Capsule().fill(meal == m ? m.color : Theme.surface))
+                                    .overlay(Capsule().strokeBorder(meal == m ? .clear : Theme.hairline))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(meal == m ? .isSelected : [])
+                            .id(m)
+                        }
+                    }
+                }
+                .onAppear { scroll.scrollTo(meal, anchor: .center) }
+                .onChange(of: meal) { _, m in withAnimation { scroll.scrollTo(m, anchor: .center) } }
+            }
+            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+
+            HStack(spacing: 10) {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) { showTimePicker.toggle() }
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "clock").foregroundStyle(Theme.foodTint)
+                        Text(timeLabel).foregroundStyle(.primary)
+                        Image(systemName: showTimePicker ? "chevron.up" : "chevron.down")
+                            .font(.caption2)
+                            .foregroundStyle(Theme.textDim)
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Eaten at \(timeLabel)")
+                .accessibilityIdentifier("food.time.toggle")
+
+                // Usual time is the default; eating it right now is one tap.
+                if isToday && !pickedIsNow {
+                    Button("Just now") {
+                        withAnimation(.easeInOut(duration: 0.2)) { pickedTime = Date(); pickedIsNow = true }
+                        Haptics.selection()
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("food.time.now")
+                }
+                if pickedTime != nil {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) { pickedTime = nil; pickedIsNow = false }
+                    } label: {
+                        Image(systemName: "arrow.uturn.backward")
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Back to the usual \(meal.label.lowercased()) time")
+                }
+            }
+
+            if showTimePicker {
+                DatePicker("Eaten at",
+                           selection: Binding(get: { eatenAt },
+                                              set: { pickedTime = $0; pickedIsNow = false }),
+                           displayedComponents: .hourAndMinute)
+                    .datePickerStyle(.wheel)
+                    .labelsHidden()
+                    .frame(maxWidth: .infinity)
+                Text(timeFooter).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
     private func add(_ log: FoodLog) {
         day.addFood(log, meal: meal, at: eatenAt)
     }
@@ -724,10 +710,10 @@ struct FoodSearchView: View {
 
     /// Foods from your own log (favorites, recents, custom foods) matching
     /// every word of what's typed, best first — same matching as search.
-    private var localMatches: [FoodLog] {
+    private func matchHistory() {
         let q = query.trimmingCharacters(in: .whitespaces)
-        guard q.count >= 2 else { return [] }
-        return Array(FoodSearch.rank(historyFoods, query: q, requireAll: true, name: \.name).prefix(6))
+        guard q.count >= 2 else { localMatches = []; return }
+        localMatches = Array(FoodSearch.rank(historyFoods, query: q, requireAll: true, name: \.name).prefix(6))
     }
 
     /// One food from your log: tap the name to pick an amount, ⊕ to log the
@@ -786,8 +772,9 @@ struct FoodSearchView: View {
     private func toggleFavorite(_ food: FoodLog) {
         let key = food.name.lowercased()
         let newValue = !food.favorite
-        var descriptor = FetchDescriptor<FoodLog>()
-        descriptor.fetchLimit = 1000
+        // Every copy, not whichever thousand the store returned first.
+        let name = food.name
+        let descriptor = FetchDescriptor<FoodLog>(predicate: #Predicate { $0.name.localizedStandardContains(name) })
         for f in (try? context.fetch(descriptor)) ?? [] where f.name.lowercased() == key {
             f.favorite = newValue
         }
@@ -1246,8 +1233,8 @@ private struct CustomFoodSheet: View {
     @State private var estimateError: String?
     @State private var estimated = false
     @State private var assumedText = ""
-    /// Whether the estimate came from a live web lookup (nil until one runs).
-    @State private var groundedResult: Bool?
+    /// Where the numbers came from (nil until an estimate runs).
+    @State private var origin: AIFoodEstimator.Origin?
     /// Portion multiplier vs the assumed serving — stepping it rescales
     /// calories, protein, grams, and the full panel in place (by ratio, so
     /// it composes with manual edits).
@@ -1293,9 +1280,7 @@ private struct CustomFoodSheet: View {
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                             Spacer()
-                            if let g = groundedResult {
-                                GroundingBadge(grounded: g)
-                            }
+                            if let origin { GroundingBadge(origin: origin) }
                         }
                     }
                 } footer: {
@@ -1382,7 +1367,7 @@ private struct CustomFoodSheet: View {
         estimateError = nil
         defer { estimating = false }
         do {
-            let result = try await AIFoodEstimator.estimate(food: name)
+            let result = try await MealEstimates.food(name)
             calories = result.calories
             protein = result.proteinGrams
             proteinUnknown = false
@@ -1392,7 +1377,7 @@ private struct CustomFoodSheet: View {
             estimated = true
             servings = 1
             assumedText = result.assumed
-            groundedResult = result.grounded
+            origin = result.origin
         } catch {
             estimateError = error.localizedDescription
         }

@@ -13,9 +13,11 @@ enum AIFoodEstimator {
     /// numbers on complex meals.
     static let accurateModelKey = "ai.model.accurate"
 
-    private static var model: String {
-        UserDefaults.standard.bool(forKey: accurateModelKey)
-            ? "gemini-flash-latest" : "gemini-flash-lite-latest"
+    private static var accurate: Bool { UserDefaults.standard.bool(forKey: accurateModelKey) }
+
+    /// Every free model worth asking, best first. See `GeminiTransport`.
+    private static var models: [String] {
+        accurate ? GeminiTransport.accurate : GeminiTransport.fast
     }
 
     /// A key entered in Settings wins; otherwise the one bundled from
@@ -48,7 +50,7 @@ enum AIFoodEstimator {
         let facts: NutritionFacts
         let density: String?       // computed locally from kcal ÷ grams
         let assumed: String        // what food + serving the model based this on
-        let grounded: Bool         // numbers came from a live web lookup
+        let origin: Origin
     }
 
     struct ProteinEstimate {
@@ -84,10 +86,17 @@ enum AIFoodEstimator {
         }
     }
 
+    /// Where an estimate's numbers came from.
+    enum Origin {
+        case web, model, databases
+    }
+
     struct MealBreakdown {
         let items: [MealItem]
         let assumed: String
-        let grounded: Bool         // numbers came from a live web lookup
+        let origin: Origin
+        /// Foods named that no route could put numbers to.
+        var missing: [String] = []
     }
 
     struct RecipeBreakdown {
@@ -171,7 +180,10 @@ enum AIFoodEstimator {
 
     /// "Describe your meal" — plain text (typed or dictated) in, itemized
     /// estimate out.
-    static func mealBreakdown(description: String) async throws -> MealBreakdown {
+    ///
+    /// `fresh` skips the saved answer, for someone who asked again because
+    /// they didn't like the first one.
+    static func mealBreakdown(description: String, fresh: Bool = false) async throws -> MealBreakdown {
         struct Payload: Decodable {
             let items: [FoodPayload]?
             let assumed: String?
@@ -192,10 +204,12 @@ enum AIFoodEstimator {
         "assumed": "<one short sentence: overall assumptions about the meal>"}
         """
         let (payload, grounded): (Payload, Bool) =
-            try await generateGrounded(parts: [["text": prompt]])
+            try await generateGrounded(parts: [["text": prompt]], about: description,
+                                       cacheKey: EstimateCache.key("meal", description, accurate: accurate),
+                                       fresh: fresh)
         let items = mealItems(from: payload.items ?? [])
         guard !items.isEmpty else { throw EstimatorError.badResponse }
-        return MealBreakdown(items: items, assumed: payload.assumed ?? "", grounded: grounded)
+        return MealBreakdown(items: items, assumed: payload.assumed ?? "", origin: grounded ? .web : .model)
     }
 
     /// "Photo of Food" — same itemized breakdown as the text path, from a
@@ -227,10 +241,10 @@ enum AIFoodEstimator {
             ["inline_data": ["mime_type": "image/jpeg",
                              "data": jpeg.base64EncodedString()]]
         ]
-        let (payload, grounded): (Payload, Bool) = try await generateGrounded(parts: parts)
+        let (payload, grounded): (Payload, Bool) = try await generateGrounded(parts: parts, about: trimmedNotes)
         let items = mealItems(from: payload.items ?? [])
         guard !items.isEmpty else { throw EstimatorError.badResponse }
-        return MealBreakdown(items: items, assumed: payload.assumed ?? "", grounded: grounded)
+        return MealBreakdown(items: items, assumed: payload.assumed ?? "", origin: grounded ? .web : .model)
     }
 
     /// "Paste a link" — read a recipe from a web page or video URL and break
@@ -282,13 +296,14 @@ enum AIFoodEstimator {
         if isYouTube {
             parts.append(["file_data": ["file_uri": trimmed]])
         }
-        // url_context reads the page; google_search lets it cross-check brand
-        // or packaged-ingredient nutrition. Recipe import always uses the
-        // fuller model — it's an occasional, get-it-right action.
-        let tools: [[String: Any]] = [["url_context": [String: String]()],
-                                      ["google_search": [String: String]()]]
-        let payload: Payload = try await generateTooled(parts: parts, tools: tools,
-                                                        modelName: "gemini-flash-latest")
+        // Only url_context, which reads the page. Google Search used to ride
+        // along to cross-check brands, but the free tier has no search
+        // allowance on current models, so asking for it could sink the whole
+        // import. Uses the fuller models: it's an occasional, get-it-right
+        // action.
+        let payload: Payload = try await generateTooled(parts: parts,
+                                                        tools: [["url_context": [String: String]()]],
+                                                        models: GeminiTransport.accurate)
         let items = mealItems(from: payload.items ?? [])
         guard !items.isEmpty else {
             let why = (payload.note?.isEmpty == false) ? payload.note! : nil
@@ -772,7 +787,7 @@ enum AIFoodEstimator {
         } else {
             payload = nearby == nil
                 ? try await generate(prompt: prompt)
-                : try await performGenerate(parts: [["text": prompt]], grounded: true)
+                : try decode(try await performGenerate(parts: [["text": prompt]], grounded: true))
         }
         let suggestions = (payload.suggestions ?? []).compactMap { s -> MealSuggestion? in
             guard let name = s.name, !name.isEmpty,
@@ -890,7 +905,7 @@ enum AIFoodEstimator {
     }
 
     /// Turn a non-200 reply into the error that actually describes it.
-    private static func failure(status: Int, data: Data, grounded: Bool) -> EstimatorError {
+    static func failure(status: Int, data: Data, grounded: Bool) -> EstimatorError {
         let body = (try? JSONDecoder().decode(APIError.self, from: data))?.error
         let message = body?.message
         let code = body?.status ?? ""
@@ -911,7 +926,7 @@ enum AIFoodEstimator {
 
     /// A transport failure, named. `URLError` is where a dead Wi-Fi network and
     /// a slow model both land, and they need different sentences.
-    private static func transportFailure(_ error: Error) -> EstimatorError {
+    static func transportFailure(_ error: Error) -> EstimatorError {
         guard let urlError = error as? URLError else { return .badResponse }
         switch urlError.code {
         case .notConnectedToInternet, .dataNotAllowed, .cannotFindHost,
@@ -958,7 +973,7 @@ enum AIFoodEstimator {
     }
 
     /// Full nutrition for one typical serving (Custom Food "Estimate with AI").
-    static func estimate(food: String) async throws -> Estimate {
+    static func estimate(food: String, fresh: Bool = false) async throws -> Estimate {
         struct Payload: Decodable {
             let food: FoodPayload?
             let assumed: String?
@@ -971,7 +986,9 @@ enum AIFoodEstimator {
         "assumed": "<one short sentence: exactly what food and serving size you assumed>"}
         """
         let (payload, grounded): (Payload, Bool) =
-            try await generateGrounded(parts: [["text": prompt]])
+            try await generateGrounded(parts: [["text": prompt]], about: food,
+                                       cacheKey: EstimateCache.key("food", food, accurate: accurate),
+                                       fresh: fresh)
         guard let p = payload.food, let calories = p.calories else {
             throw EstimatorError.badResponse
         }
@@ -982,7 +999,7 @@ enum AIFoodEstimator {
                         facts: p.facts,
                         density: p.density,
                         assumed: payload.assumed ?? "",
-                        grounded: grounded)
+                        origin: grounded ? .web : .model)
     }
 
     /// Protein per 100 g — auto-fills Open Food Facts results that are
@@ -998,7 +1015,8 @@ enum AIFoodEstimator {
         {"protein_grams_per_100g": <number, grams of protein per 100 grams>, \
         "assumed": "<short phrase: what food you assumed this is>"}
         """
-        let payload: Payload = try await generate(prompt: prompt)
+        let payload: Payload = try await generate(
+            prompt: prompt, cacheKey: EstimateCache.key("protein", food, accurate: accurate))
         guard let protein = payload.protein_grams_per_100g, protein >= 0 else {
             throw EstimatorError.badResponse
         }
@@ -1015,50 +1033,55 @@ enum AIFoodEstimator {
     }
 
     /// One plain Gemini call decoding the model's JSON reply into `T`.
-    private static func generate<T: Decodable>(prompt: String) async throws -> T {
-        try await performGenerate(parts: [["text": prompt]], grounded: false)
+    private static func generate<T: Decodable>(prompt: String, cacheKey: String? = nil) async throws -> T {
+        if let cacheKey, let hit = EstimateCache.get(cacheKey), let payload: T = try? decode(hit.json) { return payload }
+        let json = try await performGenerate(parts: [["text": prompt]], grounded: false)
+        let payload: T = try decode(json)
+        if let cacheKey { EstimateCache.put(cacheKey, .init(json: json, grounded: false, saved: Date())) }
+        return payload
     }
 
-    /// Grounded call: runs with Google Search so nutrition comes from real
-    /// sources (restaurant pages, USDA) instead of memory; if the grounded
-    /// attempt fails (search quota, transport), it falls back to the plain
-    /// call so logging never breaks. Reports which one actually answered so
-    /// the UI can badge "looked up" vs "best guess".
-    private static func generateGrounded<T: Decodable>(parts: [[String: Any]]) async throws -> (payload: T, grounded: Bool) {
-        guard !groundingIsCoolingDown else {
-            return (try await performGenerate(parts: parts, grounded: false), false)
+    /// An estimate, checked against the web when that could help.
+    ///
+    /// Every estimate used to send two requests at once, one plain and one
+    /// with Google Search. For "two eggs and toast" the search had nothing to
+    /// find, and on a free key it was refused every time, so half of everyone's
+    /// shared quota went on nothing. Now the plain call is the only one unless
+    /// `about` names a restaurant or brand, whose published numbers are the
+    /// thing a search can actually improve on.
+    private static func generateGrounded<T: Decodable>(parts: [[String: Any]], about: String,
+                                                       cacheKey: String? = nil,
+                                                       fresh: Bool = false) async throws -> (payload: T, grounded: Bool) {
+        if !fresh, let cacheKey, let hit = EstimateCache.get(cacheKey), let payload: T = try? decode(hit.json) {
+            return (payload, hit.grounded)
+        }
+        func finish(_ json: String, grounded: Bool) throws -> (payload: T, grounded: Bool) {
+            let payload: T = try decode(json)
+            if let cacheKey { EstimateCache.put(cacheKey, .init(json: json, grounded: grounded, saved: Date())) }
+            return (payload, grounded)
+        }
+        guard BrandHint.namesBrand(about), !groundingIsCoolingDown else {
+            return try finish(try await performGenerate(parts: parts, grounded: false), grounded: false)
         }
 
-        // Both at once, rather than grounded-then-plain.
-        //
-        // This used to run the search-grounded call first and only fall back
-        // when it failed, which meant the *normal* path was the slow one: a
-        // grounded call runs a web search before it generates, and a meal with
-        // seven items was waiting on that before the fast call had even
-        // started. Now the plain call — a couple of seconds — is always in
-        // flight, and grounding is an upgrade that has to arrive within
-        // `groundingDeadline` to be used. Worst case is the deadline instead of
-        // the sum of the two.
-        async let plainAttempt = attempt { try await performGenerate(parts: parts, grounded: false) as T }
+        // Side by side, so a slow search never holds up the plain answer by
+        // more than `groundingDeadline`.
+        async let plainAttempt = attempt { try await performGenerate(parts: parts, grounded: false) }
         async let groundedAttempt = attempt {
             try await withDeadline(seconds: groundingDeadline) {
-                try await performGenerate(parts: parts, grounded: true) as T
+                try await performGenerate(parts: parts, grounded: true)
             }
         }
         let plain = await plainAttempt
         let grounded = await groundedAttempt
 
         switch grounded {
-        case .success(let payload):
-            return (payload, true)
+        case .success(let json):
+            if let result = try? finish(json, grounded: true) { return result }
         case .failure(let error):
-            if case EstimatorError.quotaExhausted = error {
-                // Park it so the next estimate doesn't pay for the same
-                // rejection — and skips straight to the fast call.
-                parkGrounding()
-            }
-            return (try plain.get(), false)
+            if case EstimatorError.quotaExhausted = error { parkGrounding() }
         }
+        return try finish(try plain.get(), grounded: false)
     }
 
     /// How long a web-checked answer gets to beat the plain one. Past this the
@@ -1091,62 +1114,23 @@ enum AIFoodEstimator {
     /// page or video is slow, so this gets a generous timeout.
     private static func generateTooled<T: Decodable>(parts: [[String: Any]],
                                                      tools: [[String: Any]],
-                                                     modelName: String) async throws -> T {
+                                                     models: [String]) async throws -> T {
         let key = apiKey
         guard !key.isEmpty else { throw EstimatorError.noKey }
-
-        var request = URLRequest(url: URL(string:
-            "https://generativelanguage.googleapis.com/v1beta/models/\(modelName):generateContent")!)
-        request.timeoutInterval = 90
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue(key, forHTTPHeaderField: "x-goog-api-key")
-
         let body: [String: Any] = ["contents": [["parts": parts]],
                                    "tools": tools,
                                    "generationConfig": ["temperature": 0]]
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
-
-        let data: Data
-        let response: URLResponse
-        do {
-            (data, response) = try await URLSession.shared.data(for: request)
-        } catch {
-            throw transportFailure(error)
-        }
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status == 200 else {
-            // Reading a link is a tool call, so a quota rejection here is the
-            // grounded quota — the same one estimates fall back from. Say so
-            // instead of blaming the key.
-            let error = failure(status: status, data: data, grounded: true)
-            if case .quotaExhausted = error { parkGrounding() }
-            throw error
-        }
-        let decoded = try JSONDecoder().decode(GeminiResponse.self, from: data)
-        let text = (decoded.candidates?.first?.content?.parts ?? [])
-            .compactMap(\.text)
-            .joined()
-        guard let payload = try? JSONDecoder().decode(T.self, from: Data(extractJSON(text).utf8)) else {
-            throw EstimatorError.badResponse
-        }
-        return payload
+        let data = try await GeminiTransport.send(body: try JSONSerialization.data(withJSONObject: body),
+                                                  models: models, key: key, grounded: true,
+                                                  attemptTimeout: 75, budget: 120)
+        return try decode(try replyText(data))
     }
 
-    private static func performGenerate<T: Decodable>(parts: [[String: Any]],
-                                                      grounded: Bool,
-                                                      keyOverride: String? = nil) async throws -> T {
+    /// One estimate request, returning the model's JSON as text.
+    private static func performGenerate(parts: [[String: Any]], grounded: Bool,
+                                        keyOverride: String? = nil) async throws -> String {
         let key = keyOverride ?? apiKey
         guard !key.isEmpty else { throw EstimatorError.noKey }
-
-        var request = URLRequest(url: URL(string:
-            "https://generativelanguage.googleapis.com/v1beta/models/\(model):generateContent")!)
-        // Full Flash thinks before answering — give accurate mode more room.
-        let accurate = UserDefaults.standard.bool(forKey: accurateModelKey)
-        request.timeoutInterval = accurate ? 60 : (grounded ? 35 : 20)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue(key, forHTTPHeaderField: "x-goog-api-key")
 
         // Search grounding can't be combined with JSON response mode, so
         // grounded calls ask for raw text and the JSON is extracted below.
@@ -1158,35 +1142,36 @@ enum AIFoodEstimator {
             body["generationConfig"] = ["responseMimeType": "application/json",
                                         "temperature": 0]
         }
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
-
-        let data: Data
-        let response: URLResponse
         do {
-            (data, response) = try await URLSession.shared.data(for: request)
-        } catch {
-            throw transportFailure(error)
-        }
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status == 200 else {
-            let error = failure(status: status, data: data, grounded: grounded)
+            let data = try await GeminiTransport.send(
+                body: try JSONSerialization.data(withJSONObject: body),
+                models: grounded ? GeminiTransport.search : models,
+                key: key, grounded: grounded,
+                // Full Flash thinks before answering, so it gets more room.
+                attemptTimeout: accurate ? 45 : 15, budget: accurate ? 75 : 35)
+            return try replyText(data)
+        } catch EstimatorError.invalidKey(let detail) {
             // A key the user pasted can be revoked or restricted while the
-            // bundled one is fine. Falling back once — and only for a rejected
-            // key, never for a quota or an outage — is the difference between
-            // "AI stopped working" and never noticing.
-            if case .invalidKey = error, keyOverride == nil,
-               usingUserKey, !bundledKey.isEmpty {
-                return try await performGenerate(parts: parts, grounded: grounded,
-                                                 keyOverride: bundledKey)
+            // bundled one is fine. Falling back once, and only for a rejected
+            // key, is the difference between "AI stopped working" and never
+            // noticing.
+            if keyOverride == nil, usingUserKey, !bundledKey.isEmpty {
+                return try await performGenerate(parts: parts, grounded: grounded, keyOverride: bundledKey)
             }
-            throw error
+            throw EstimatorError.invalidKey(detail)
         }
+    }
 
-        let decoded = try JSONDecoder().decode(GeminiResponse.self, from: data)
-        let text = (decoded.candidates?.first?.content?.parts ?? [])
-            .compactMap(\.text)
-            .joined()
-        guard let payload = try? JSONDecoder().decode(T.self, from: Data(extractJSON(text).utf8)) else {
+    /// The JSON inside a Gemini reply.
+    private static func replyText(_ data: Data) throws -> String {
+        guard let decoded = try? JSONDecoder().decode(GeminiResponse.self, from: data) else {
+            throw EstimatorError.badResponse
+        }
+        return extractJSON((decoded.candidates?.first?.content?.parts ?? []).compactMap(\.text).joined())
+    }
+
+    private static func decode<T: Decodable>(_ json: String) throws -> T {
+        guard let payload = try? JSONDecoder().decode(T.self, from: Data(json.utf8)) else {
             throw EstimatorError.badResponse
         }
         return payload
@@ -1233,9 +1218,9 @@ enum AIFoodEstimator {
 
         var plainWorks = false
         do {
-            let _: Ping = try await performGenerate(
+            let _: Ping = try decode(try await performGenerate(
                 parts: [["text": #"Reply with this JSON exactly: {"ok":"yes"}"#]],
-                grounded: false)
+                grounded: false))
             plainWorks = true
             notes.append("Estimates: working. Describing a meal, photos, custom foods, meal ideas and the day review all go through this.")
         } catch EstimatorError.badResponse {
@@ -1249,9 +1234,9 @@ enum AIFoodEstimator {
 
         var groundedWorks = false
         do {
-            let _: Ping = try await performGenerate(
+            let _: Ping = try decode(try await performGenerate(
                 parts: [["text": #"Reply with this JSON exactly: {"ok":"yes"}"#]],
-                grounded: true)
+                grounded: true))
             groundedWorks = true
             resumeGrounding()
             notes.append("Web-checked lookups: working. Numbers get checked against published data, and recipe links can be read.")
@@ -1264,7 +1249,7 @@ enum AIFoodEstimator {
                 notes.append("Web-checked lookups: working.")
             } else if case .quotaExhausted = error {
                 parkGrounding()
-                notes.append("Web-checked lookups: out of free quota. Estimates still work — they just fall back to the model's own knowledge, badged “Best guess”. Reading a recipe link needs this quota, so that feature waits for the reset.")
+                notes.append("Web-checked lookups: not available on this key. Google's free tier doesn't include web search on current models. Estimates still work and are badged “Best guess”.")
             } else {
                 notes.append("Web-checked lookups: failing — \(error.localizedDescription)")
             }
@@ -1563,14 +1548,6 @@ extension AIFoodEstimator {
         guard !key.isEmpty else { throw EstimatorError.noKey }
         if grounded && groundingIsCoolingDown { throw EstimatorError.quotaExhausted(grounded: true) }
 
-        let modelName = preferFullModel ? "gemini-flash-latest" : model
-        var request = URLRequest(url: URL(string:
-            "https://generativelanguage.googleapis.com/v1beta/models/\(modelName):generateContent")!)
-        request.timeoutInterval = interactive ? 35 : (grounded ? 90 : 75)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue(key, forHTTPHeaderField: "x-goog-api-key")
-
         var body: [String: Any] = ["contents": [["parts": [["text": prompt]]]]]
         if grounded {
             body["tools"] = [["google_search": [String: String]()]]
@@ -1578,18 +1555,14 @@ extension AIFoodEstimator {
         } else {
             body["generationConfig"] = ["responseMimeType": "application/json", "temperature": temperature]
         }
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
-
+        let chain = preferFullModel ? GeminiTransport.accurate : models
         let data: Data
-        let response: URLResponse
         do {
-            (data, response) = try await URLSession.shared.data(for: request)
-        } catch {
-            throw transportFailure(error)
-        }
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status == 200 else {
-            let error = failure(status: status, data: data, grounded: grounded)
+            data = try await GeminiTransport.send(
+                body: try JSONSerialization.data(withJSONObject: body),
+                models: grounded ? GeminiTransport.search : chain, key: key, grounded: grounded,
+                attemptTimeout: interactive ? 25 : 60, budget: interactive ? 45 : 110)
+        } catch let error as EstimatorError {
             if case .quotaExhausted = error, grounded { parkGrounding() }
             if case .invalidKey = error, keyOverride == nil, usingUserKey, !bundledKey.isEmpty {
                 return try await rawGenerate(prompt: prompt, grounded: grounded, temperature: temperature,

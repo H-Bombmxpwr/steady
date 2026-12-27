@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 import Speech
 import AVFoundation
+import SwiftData
 
 /// "Describe your meal" — type or dictate plain text ("two eggs, sourdough
 /// toast with butter, and an orange juice") and Gemini breaks it into items
@@ -10,6 +11,7 @@ import AVFoundation
 /// becomes optional notes for what the photo can't show.
 struct DescribeMealView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
     var mealLabel: String = "Today"
     var photo: UIImage? = nil
     let onLog: ([FoodLog]) -> Void
@@ -25,8 +27,14 @@ struct DescribeMealView: View {
     /// the scaled values, so a half-portion is two taps, not a rebuild.
     @State private var multipliers: [UUID: Double] = [:]
     @State private var assumed = ""
-    /// Whether the estimate came from a live web lookup (nil until built).
-    @State private var grounded: Bool?
+    /// Where the numbers came from (nil until built).
+    @State private var origin: AIFoodEstimator.Origin?
+    /// Set when Gemini was busy and databases answered instead.
+    @State private var routeNote: String?
+    @State private var missing: [String] = []
+    /// The words the current estimate was built from: building the same ones
+    /// again means "try harder", not "show me that again".
+    @State private var builtFrom: String?
     @State private var editingItem: AIFoodEstimator.MealItem?
 
     private func portion(of item: AIFoodEstimator.MealItem) -> Double {
@@ -115,6 +123,20 @@ struct DescribeMealView: View {
                     }
                 }
 
+                if let routeNote {
+                    Section {
+                        Label(routeNote, systemImage: "books.vertical.fill")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        if !missing.isEmpty {
+                            Label("No match for \(ListFormatter.localizedString(byJoining: missing)). Add it with Custom Food.",
+                                  systemImage: "questionmark.circle")
+                                .font(.footnote)
+                                .foregroundStyle(Theme.warn)
+                        }
+                    }
+                }
+
                 if !items.isEmpty {
                     Section {
                         ForEach(items) { item in
@@ -177,9 +199,7 @@ struct DescribeMealView: View {
                         HStack {
                             Text("Your Meal")
                             Spacer()
-                            if let grounded {
-                                GroundingBadge(grounded: grounded)
-                            }
+                            if let origin { GroundingBadge(origin: origin) }
                         }
                     } footer: {
                         Text(assumed.isEmpty
@@ -227,19 +247,29 @@ struct DescribeMealView: View {
         buildError = nil
         defer { building = false }
         do {
-            let breakdown: AIFoodEstimator.MealBreakdown
-            if let photo {
-                breakdown = try await AIFoodEstimator.mealBreakdown(photo: photo, notes: text)
-            } else {
-                breakdown = try await AIFoodEstimator.mealBreakdown(description: text)
-            }
-            items = breakdown.items
+            let result = try await MealEstimates.meal(text, photo: photo, fresh: builtFrom == text,
+                                                      history: recentFoods())
+            items = result.meal.items
             multipliers = [:]
-            assumed = breakdown.assumed
-            grounded = breakdown.grounded
+            assumed = result.meal.assumed
+            origin = result.meal.origin
+            missing = result.meal.missing
+            routeNote = result.note
+            builtFrom = text
+        } catch is CancellationError {
         } catch {
             buildError = error.localizedDescription
         }
+    }
+
+    /// Your own foods, newest first: the best match for something you eat.
+    private func recentFoods() -> [FoodItem] {
+        var d = FetchDescriptor<FoodLog>(sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
+        d.fetchLimit = 400
+        var seen = Set<String>()
+        return ((try? context.fetch(d)) ?? [])
+            .filter { $0.calories > 0 && seen.insert(FoodSearch.key($0.name)).inserted }
+            .map(FoodItem.init(log:))
     }
 }
 
