@@ -29,6 +29,8 @@ struct MealPlanningSheet: View {
     @State private var request: PlanRequest?
     @State private var error: String?
     @State private var runID = UUID()
+    /// The run itself, so leaving or cancelling stops the request too.
+    @State private var run: Task<Void, Never>?
     @State private var showManual = false
     @State private var progress = PlanningProgress.newRun()
     @State private var confirmDelete: MealPlanWindow?
@@ -68,6 +70,7 @@ struct MealPlanningSheet: View {
             }
         }
         .onAppear(perform: seed)
+        .onDisappear { if !showManual { stop() } }
         .navigationDestination(isPresented: $showManual) {
             ManualPlanView(plan: plan, profile: profile, dates: sortedDates, meals: meals)
         }
@@ -217,6 +220,7 @@ struct MealPlanningSheet: View {
             }
         }
         .themedForm()
+        .keyboardDoneButton()
         .navigationTitle("Plan meals")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
@@ -296,26 +300,37 @@ struct MealPlanningSheet: View {
 
     // MARK: Generating
 
-    /// The live feed: an eased bar and each step as it happens, with what it
-    /// found — recipe names as soon as they exist, then what's being fixed.
+    /// Each step as it happens, with what it found, and the time so far.
     private var working: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Card(title: "Planning your meals", icon: "sparkles", tint: Theme.accent) {
-                    TimelineView(.periodic(from: .now, by: 0.25)) { context in
-                        let fraction = progress.fraction(now: context.date)
-                        VStack(alignment: .leading, spacing: 8) {
-                            GradientBar(value: fraction)
-                                .accessibilityLabel("Planning progress")
-                                .accessibilityValue("\(Int(fraction * 100)) percent")
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        let seconds = Int(progress.elapsed(now: context.date))
+                        VStack(alignment: .leading, spacing: 12) {
                             HStack {
-                                Text(progress.activeTitle ?? "Finishing up…")
-                                    .font(.caption).foregroundStyle(.secondary)
+                                Text(progress.activeTitle ?? "Finishing up")
+                                    .font(.subheadline).foregroundStyle(.secondary)
                                 Spacer()
-                                Text("\(Int(fraction * 100))%")
-                                    .font(.system(.caption).bold())
+                                Text("\(seconds) s")
+                                    .font(.system(.subheadline).bold())
                                     .monospacedDigit()
                                     .foregroundStyle(Theme.accent)
+                            }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("planning.elapsed")
+                            if progress.isSlow(now: context.date) {
+                                Text("This is taking longer than usual. It stops by itself at \(Int(MealPlannerAI.planSeconds)) seconds, or you can go another way now.")
+                                    .font(.footnote).foregroundStyle(.secondary)
+                                Button {
+                                    stop()
+                                    phase = .setup
+                                    showManual = true
+                                } label: {
+                                    Label("Choose recipes myself", systemImage: "hand.tap").frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.bordered)
+                                .accessibilityIdentifier("planning.slow.manual")
                             }
                         }
                     }
@@ -351,13 +366,14 @@ struct MealPlanningSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.surface))
 
-                Text("Progress is estimated. Nothing is saved until you review it.")
+                Text("Usually 10 to 30 seconds. Nothing is saved until you review it.")
                     .font(.caption2).foregroundStyle(Theme.textDim)
 
                 Button("Cancel") {
-                    runID = UUID()
+                    stop()
                     phase = .setup
                 }
+                .accessibilityIdentifier("planning.cancel")
                 .buttonStyle(.bordered)
                 .frame(maxWidth: .infinity)
             }
@@ -369,7 +385,17 @@ struct MealPlanningSheet: View {
         .navigationBarBackButtonHidden()
     }
 
+    /// Ends the run, and makes sure anything it still sends back is ignored.
+    private func stop() {
+        run?.cancel()
+        run = nil
+        runID = UUID()
+    }
+
     private func generate() {
+        guard phase != .working else { return }
+        Keyboard.dismiss()
+        stop()
         error = nil
         // Remember the cooking choices as the new defaults.
         plan.updateFoodPlanning { p in
@@ -418,7 +444,7 @@ struct MealPlanningSheet: View {
         let id = UUID()
         runID = id
         let print = fingerprint
-        Task {
+        run = Task {
             progress.start("plan")
             if !note.isEmpty { progress.note("You asked for: \(note)", on: "plan") }
             do {
@@ -433,12 +459,10 @@ struct MealPlanningSheet: View {
                         }
                     }
                 }
-                // Stale: cancelled, or the picks changed while it ran.
-                guard runID == id, print == fingerprint else { return }
+                // Stale: cancelled, or replaced by a newer run.
+                guard runID == id, !Task.isCancelled else { return }
+                guard print == fingerprint else { phase = .setup; return }
                 progress.finish()
-                // A beat at 100% so the finish is visible.
-                try? await Task.sleep(nanoseconds: 400_000_000)
-                guard runID == id else { return }
                 draft = result
                 request = req
                 phase = .review

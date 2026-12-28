@@ -1,21 +1,17 @@
 import Foundation
 
-/// A planning run as the progress screen shows it.
+/// A planning run as the progress screen shows it: which step it's really on,
+/// and how long it's been.
 ///
-/// Most of the time goes to waiting on the AI, which reports no progress of
-/// its own. So, as in EatRight, a step's share of the bar eases toward its end
-/// based on how long that step usually takes, and only completes when the step
-/// really does — the bar is an honest estimate, never past 99% until it's done.
+/// There used to be a percentage. Nearly all of the time goes to one request
+/// that reports no progress, so the number was a guess that crept toward 66%
+/// and sat there. A clock can't be wrong.
 struct PlanningProgress: Equatable {
     enum State: Equatable { case waiting, active, done, skipped }
 
     struct Step: Identifiable, Equatable {
         let id: String
         let title: String
-        /// Rough share of the whole run.
-        let weight: Double
-        /// How long this step usually takes.
-        let usualSeconds: Double
         var detail: String?
         var state: State = .waiting
         var startedAt: Date?
@@ -23,15 +19,19 @@ struct PlanningProgress: Equatable {
 
     var steps: [Step]
     var isFinished = false
+    var startedAt = Date()
 
-    static func newRun() -> PlanningProgress {
+    /// After this, the screen offers other ways on.
+    static let slowAfter: TimeInterval = 30
+
+    static func newRun(now: Date = Date()) -> PlanningProgress {
         PlanningProgress(steps: [
-            Step(id: "targets", title: "Reading each meal's target", weight: 0.04, usualSeconds: 1),
-            Step(id: "taste", title: "Applying what you've liked", weight: 0.03, usualSeconds: 1),
-            Step(id: "plan", title: "Planning your meals", weight: 0.63, usualSeconds: 18),
-            Step(id: "repair", title: "Fixing what it got wrong", weight: 0.22, usualSeconds: 14),
-            Step(id: "check", title: "Checking portions, restrictions and storage", weight: 0.08, usualSeconds: 1)
-        ])
+            Step(id: "targets", title: "Reading each meal's target"),
+            Step(id: "taste", title: "Applying what you've liked"),
+            Step(id: "plan", title: "Planning your meals"),
+            Step(id: "repair", title: "Fixing what it got wrong"),
+            Step(id: "check", title: "Checking portions, restrictions and storage")
+        ], startedAt: now)
     }
 
     var activeTitle: String? { steps.first { $0.state == .active }?.title }
@@ -61,20 +61,6 @@ struct PlanningProgress: Equatable {
         isFinished = true
     }
 
-    func fraction(now: Date = Date()) -> Double {
-        if isFinished { return 1 }
-        let total = steps.map(\.weight).reduce(0, +)
-        var progress = 0.0
-        for step in steps {
-            switch step.state {
-            case .done, .skipped: progress += step.weight
-            case .active:
-                let elapsed = now.timeIntervalSince(step.startedAt ?? now)
-                // Never quite reaches the end of the step until it's truly done.
-                progress += step.weight * 0.95 * (1 - exp(-elapsed / max(step.usualSeconds, 0.1)))
-            case .waiting: break
-            }
-        }
-        return min(progress / max(total, 0.0001), 0.99)
-    }
+    func elapsed(now: Date = Date()) -> TimeInterval { max(0, now.timeIntervalSince(startedAt)) }
+    func isSlow(now: Date = Date()) -> Bool { !isFinished && elapsed(now: now) >= Self.slowAfter }
 }

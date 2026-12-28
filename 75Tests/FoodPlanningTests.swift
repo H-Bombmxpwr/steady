@@ -321,21 +321,21 @@ final class FoodPlanningTests: XCTestCase {
 
     // MARK: Planning progress
 
-    func testProgressNeverClaimsDoneEarlyAndCountsSkippedSteps() {
-        var run = PlanningProgress.newRun()
+    func testProgressShowsRealStepsAndOffersAWayOutWhenSlow() {
         let start = Date()
+        var run = PlanningProgress.newRun(now: start)
         run.start("targets", now: start)
         run.start("taste", now: start)
         run.start("plan", now: start)
-        let hourLater = start.addingTimeInterval(3600)
-        XCTAssertLessThan(run.fraction(now: hourLater), 0.99 + 1e-9, "a stalled AI step never reads as finished")
-        let early = run.fraction(now: start.addingTimeInterval(2))
-        XCTAssertLessThan(early, run.fraction(now: start.addingTimeInterval(10)), "the bar keeps moving while it waits")
-        run.start("check", now: hourLater)   // no repair needed
+        XCTAssertEqual(run.activeTitle, "Planning your meals")
+        XCTAssertFalse(run.isSlow(now: start.addingTimeInterval(29)))
+        XCTAssertTrue(run.isSlow(now: start.addingTimeInterval(30)))
+        run.start("check", now: start.addingTimeInterval(40))   // no repair needed
         XCTAssertEqual(run.steps.first { $0.id == "repair" }?.state, .skipped)
         XCTAssertEqual(run.steps.first { $0.id == "plan" }?.state, .done)
+        XCTAssertFalse(run.isFinished, "checking isn't done")
         run.finish()
-        XCTAssertEqual(run.fraction(), 1)
+        XCTAssertFalse(run.isSlow(now: start.addingTimeInterval(500)))
     }
 
     // MARK: CookSplit
