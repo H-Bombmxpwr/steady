@@ -8,7 +8,11 @@ import SwiftData
 struct FoodSearchView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
-    var day: DayLog
+    /// The day being logged to. Nil when picking foods for a recipe.
+    private var day: DayLog?
+    /// Picking for a recipe: foods go here, and nothing is written to a day,
+    /// Health or the widgets.
+    private var onPick: (([FoodLog]) -> Void)?
 
     @State private var meal: Meal
     @State private var quickFoods: [FoodLog] = []
@@ -77,6 +81,8 @@ struct FoodSearchView: View {
     // A saved meal being logged — how many servings is a question, not an
     // assumption, once meals can be whole recipes.
     @State private var savedMealToLog: SavedMeal?
+    /// Just imported, and logged once its sheet has closed.
+    @State private var savedForLog: SavedMeal?
 
     // When the food was eaten. Logging is always behind eating, and the plan
     // reads the log's clock time, so this is asked here once and stamped on
@@ -94,6 +100,18 @@ struct FoodSearchView: View {
         _meal = State(initialValue: meal)
     }
 
+    /// The same menu, for building a recipe.
+    init(searchingFor name: String = "", onPick: @escaping ([FoodLog]) -> Void) {
+        self.onPick = onPick
+        _meal = State(initialValue: .suggested())
+        _query = State(initialValue: name)
+    }
+
+    private var isPicking: Bool { onPick != nil }
+    private var date: Date { day?.date ?? Date() }
+    /// Finishes "Add to …".
+    private var destination: String { isPicking ? "recipe" : meal.label }
+
     private var eatenAt: Date { pickedTime ?? usualTime(for: meal) }
 
     /// The meal's slot in your own schedule ("my usual meal times"), falling
@@ -102,14 +120,15 @@ struct FoodSearchView: View {
         let cal = Calendar.current
         let minutes = plans.first?.mealSlot(for: meal)?.minutesOfDay ?? meal.typicalMinutesOfDay
         return cal.date(bySettingHour: minutes / 60, minute: minutes % 60,
-                        second: 0, of: cal.startOfDay(for: day.date)) ?? day.date
+                        second: 0, of: cal.startOfDay(for: date)) ?? date
     }
 
-    private var isToday: Bool { Calendar.current.isDateInToday(day.date) }
+    private var isToday: Bool { Calendar.current.isDateInToday(date) }
 
     private var plannedDish: MealAssignment? {
-        assignments.first {
-            $0.status == .planned && $0.meal == meal && Calendar.current.isDate($0.date, inSameDayAs: day.date)
+        guard !isPicking else { return nil }
+        return assignments.first {
+            $0.status == .planned && $0.meal == meal && Calendar.current.isDate($0.date, inSameDayAs: date)
                 && !$0.occurrenceKey.hasPrefix("now-")
         }
     }
@@ -117,7 +136,12 @@ struct FoodSearchView: View {
     var body: some View {
         PanelList {
             // ===== Running total while building a meal one food at a time
-            if !addedThisVisit.isEmpty {
+            if isPicking, !addedThisVisit.isEmpty {
+                Section {
+                    Label("Added to the recipe: \(addedThisVisit.joined(separator: ", "))", systemImage: "checkmark.circle.fill")
+                        .font(.subheadline).foregroundStyle(Theme.foodTint)
+                }
+            } else if let day, !addedThisVisit.isEmpty {
                 let soFar = day.foods(for: meal)
                 Section {
                     HStack(spacing: 10) {
@@ -181,7 +205,7 @@ struct FoodSearchView: View {
 
             // ===== Which meal, and when. Once a search is under way the
             // results get the room.
-            if query.isEmpty { loggingToSection }
+            if query.isEmpty, !isPicking { loggingToSection }
 
             if query.isEmpty {
                 // ===== Recent first: the fastest log is the one you've done before
@@ -193,12 +217,12 @@ struct FoodSearchView: View {
                     } header: {
                         SectionHeader(icon: "clock.arrow.circlepath", title: "Recent", tint: Theme.warn)
                     } footer: {
-                        Text("Tap ⊕ to log the same amount again, or tap the food to change how much. Star one to keep it at the top.")
+                        Text("Tap ⊕ to \(isPicking ? "add" : "log") the same amount again, or tap the food to change how much. Star one to keep it at the top.")
                     }
                 }
 
                 // ===== Leftovers: food already made, not promised elsewhere
-                if let plan = plans.first {
+                if !isPicking, let plan = plans.first {
                     let store = FoodPlanningStore(context: context, plan: plan)
                     let ready = batches.filter { $0.finishedAt == nil && !$0.isEmpty }
                         .map { ($0, store.freePortions(in: $0)) }
@@ -238,7 +262,8 @@ struct FoodSearchView: View {
                                 // Tapping the meal asks how much — half the
                                 // meal is as common as all of it.
                                 Button {
-                                    savedMealToLog = saved
+                                    // In a recipe the amount is changed there.
+                                    if isPicking { logSavedMeal(saved) } else { savedMealToLog = saved }
                                 } label: {
                                     HStack(spacing: 8) {
                                         VStack(alignment: .leading, spacing: 2) {
@@ -268,13 +293,15 @@ struct FoodSearchView: View {
                                         .foregroundStyle(Theme.accent)
                                 }
                                 .buttonStyle(.borderless)
-                                .accessibilityLabel("Log one serving of \(saved.name)")
+                                .accessibilityLabel("\(isPicking ? "Add" : "Log") one serving of \(saved.name)")
                             }
                             .contextMenu {
-                                Button {
-                                    savedMealToLog = saved
-                                } label: {
-                                    Label("Portion or batch size…", systemImage: "slider.horizontal.3")
+                                if !isPicking {
+                                    Button {
+                                        savedMealToLog = saved
+                                    } label: {
+                                        Label("Portion or batch size…", systemImage: "slider.horizontal.3")
+                                    }
                                 }
                                 Button {
                                     renameText = saved.name
@@ -293,11 +320,11 @@ struct FoodSearchView: View {
                                 .tint(Theme.foodTint)
                             }
                         }
-                        .onDelete { idx in
+                        .onDelete(perform: isPicking ? nil : { idx in
                             idx.map { savedMeals[$0] }.forEach { context.delete($0) }
                             try? context.save()
-                        }
-                        if let plan = plans.first, let profile = profiles.first {
+                        })
+                        if !isPicking, let plan = plans.first, let profile = profiles.first {
                             NavigationLink {
                                 RecipeLibraryView(plan: plan, profile: profile)
                             } label: {
@@ -308,7 +335,7 @@ struct FoodSearchView: View {
                     } header: {
                         SectionHeader(icon: "bookmark.fill", title: "Saved Meals", tint: Theme.accent)
                     } footer: {
-                        Text("Tap a meal to say how much you're having — all of it, half, a percentage — or ⊕ to log one serving straight away. Swipe right to rename, left to remove.")
+                        Text(isPicking ? "Tap a meal to add one serving of each food in it. You can change the amounts in the recipe." : "Tap a meal to say how much you're having — all of it, half, a percentage — or ⊕ to log one serving straight away. Swipe right to rename, left to remove.")
                     }
                 }
 
@@ -333,8 +360,10 @@ struct FoodSearchView: View {
 
                 // ===== Smaller fallbacks
                 Section {
-                    Button { showRecipeLink = true } label: {
-                        Label("Recipe from a Link", systemImage: "link")
+                    if !isPicking {
+                        Button { showRecipeLink = true } label: {
+                            Label("Recipe from a Link", systemImage: "link")
+                        }
                     }
                     Button { searchActive = true } label: {
                         Label("Search the Database", systemImage: "magnifyingglass")
@@ -345,7 +374,7 @@ struct FoodSearchView: View {
                         Label("Custom Food", systemImage: "square.and.pencil")
                     }
                 } header: {
-                    SectionHeader(icon: "tray.full.fill", title: "Other ways to log")
+                    SectionHeader(icon: "tray.full.fill", title: isPicking ? "Other ways to add" : "Other ways to log")
                 } footer: {
                     Text("""
                     Search covers ~3M crowd-sourced products (Open Food Facts) plus USDA FoodData Central — generic foods with household servings, US brands and classic fast food. No internet? Custom Food takes manual numbers.
@@ -423,15 +452,21 @@ struct FoodSearchView: View {
             }
         }
         .themedForm()
-        .navigationTitle(Calendar.current.isDateInToday(day.date)
+        .navigationTitle(isPicking ? "Food search" : isToday
                          ? "Add Food"
-                         : "Add Food · \(day.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))")
+                         : "Add Food · \(date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))")
         .searchable(text: $query, isPresented: $searchActive,
                     placement: .navigationBarDrawer(displayMode: .always),
                     prompt: "Search foods (e.g. chicken breast)")
         .onChange(of: query) { _, _ in matchHistory(); runSearch() }
         .toolbar {
-            if !addedThisVisit.isEmpty {
+            if isPicking {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(addedThisVisit.isEmpty ? "Close" : "Done (\(addedThisVisit.count))") { dismiss() }
+                        .bold()
+                        .accessibilityIdentifier("food.search.done")
+                }
+            } else if !addedThisVisit.isEmpty {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done (\(addedThisVisit.count))") { dismiss() }
                         .bold()
@@ -452,7 +487,11 @@ struct FoodSearchView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .onAppear { loadQuickFoods() }
+        .onAppear {
+            loadQuickFoods()
+            // Opened with a name to look for.
+            if !query.isEmpty, results.isEmpty, !searching { matchHistory(); runSearch(immediately: true) }
+        }
         .sheet(isPresented: $showKeySetup) {
             NavigationStack {
                 AISettingsView()
@@ -464,12 +503,12 @@ struct FoodSearchView: View {
             }
         }
         .sheet(item: $portionItem) { item in
-            PortionSheet(item: item, source: item.src ?? "off", mealLabel: meal.label) { log in
+            PortionSheet(item: item, source: item.src ?? "off", mealLabel: destination) { log in
                 addAndStay(log)
             }
         }
         .sheet(item: $relogRequest) { req in
-            PortionSheet(item: req.item, source: req.source, mealLabel: meal.label) { log in
+            PortionSheet(item: req.item, source: req.source, mealLabel: destination) { log in
                 addAndStay(log)
             }
         }
@@ -487,7 +526,7 @@ struct FoodSearchView: View {
             Button("Cancel", role: .cancel) { renaming = nil }
         }
         .sheet(item: $savedMealToLog) { saved in
-            SavedMealServingsSheet(saved: saved, mealLabel: meal.label) { servings in
+            SavedMealServingsSheet(saved: saved, mealLabel: destination) { servings in
                 logSavedMeal(saved, servings: servings)
             }
             .themedRoot()
@@ -516,7 +555,7 @@ struct FoodSearchView: View {
             customRequest = redo ?? customRequest
             redo = nil
         }) { item in
-            PortionSheet(item: item, source: "barcode", mealLabel: meal.label, onWrong: {
+            PortionSheet(item: item, source: "barcode", mealLabel: destination, onWrong: {
                 redo = CustomFoodRequest(barcode: missedCode, scanLabel: false, name: item.name)
                 scanned = nil
             }) { log in
@@ -525,13 +564,13 @@ struct FoodSearchView: View {
             }
         }
         .sheet(isPresented: $showDescribe) {
-            DescribeMealView(mealLabel: meal.label) { logs in
+            DescribeMealView(mealLabel: destination) { logs in
                 addAndStay(logs)
             }
             .themedRoot()
         }
         .sheet(item: $customRequest) { req in
-            CustomFoodSheet(request: req, mealLabel: meal.label) { log in
+            CustomFoodSheet(request: req, mealLabel: destination) { log in
                 addAndStay(log)
             }
         }
@@ -547,16 +586,19 @@ struct FoodSearchView: View {
             }
             .ignoresSafeArea()
         }
-        .sheet(isPresented: $showRecipeLink) {
-            RecipeImportView(mealLabel: meal.label) { logs in
-                addAndStay(logs)
+        .sheet(isPresented: $showRecipeLink, onDismiss: {
+            // Saved: now, how much of it?
+            savedMealToLog = savedForLog
+            savedForLog = nil
+        }) {
+            if let plan = plans.first {
+                RecipeSheet(start: .paste, plan: plan, saveTitle: "Save & Log") { savedForLog = $0 }.themedRoot()
             }
-            .themedRoot()
         }
         .sheet(item: $capturedPlate) { plate in
             // Photo goes through the same itemized review as Describe —
             // per-component items, portion steppers, editable numbers.
-            DescribeMealView(mealLabel: meal.label, photo: plate.image) { logs in
+            DescribeMealView(mealLabel: destination, photo: plate.image) { logs in
                 addAndStay(logs)
             }
             .themedRoot()
@@ -667,7 +709,7 @@ struct FoodSearchView: View {
     }
 
     private func add(_ log: FoodLog) {
-        day.addFood(log, meal: meal, at: eatenAt)
+        day?.addFood(log, meal: meal, at: eatenAt)
     }
 
     /// Logs one food and stays put, cleared for the next search.
@@ -677,13 +719,21 @@ struct FoodSearchView: View {
     /// at the top moves, and Done is there when the meal is.
     private func addAndStay(_ logs: [FoodLog], as title: String? = nil) {
         guard let first = logs.first else { return }
+        if let onPick {
+            onPick(logs)
+            didAdd(title ?? (logs.count == 1 ? first.name : "\(logs.count) items"), names: logs.map(\.name))
+            return
+        }
         logs.forEach { add($0) }
         didAdd(title ?? (logs.count == 1 ? first.name : "\(logs.count) items"), names: logs.map(\.name))
     }
 
     private func didAdd(_ title: String, names: [String]) {
-        try? context.save()
-        WidgetSnapshot.refreshTotals(from: day)
+        if let day {
+            try? context.save()
+            WidgetSnapshot.refreshTotals(from: day)
+        }
+        Keyboard.dismiss()
         addedThisVisit += names
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         query = ""
@@ -810,7 +860,7 @@ struct FoodSearchView: View {
                     .foregroundStyle(Theme.accent)
             }
             .buttonStyle(.borderless)
-            .accessibilityLabel("Log \(f.name) again")
+            .accessibilityLabel(isPicking ? "Add \(f.name)" : "Log \(f.name) again")
         }
     }
 
@@ -849,7 +899,7 @@ struct FoodSearchView: View {
     /// goes down with it and Undo (from the meal) can put it back.
     private func logLeftover(_ batch: PreparedBatch, store: FoodPlanningStore) {
         do {
-            let a = try store.assign(store.choice(for: batch), date: day.date, meal: meal,
+            let a = try store.assign(store.choice(for: batch), date: date, meal: meal,
                                      occurrenceKey: "now-\(UUID().uuidString.prefix(8))", label: meal.label, resync: false)
             try store.log(a, meal: meal, at: eatenAt)
             didAdd(batch.title, names: [batch.title])

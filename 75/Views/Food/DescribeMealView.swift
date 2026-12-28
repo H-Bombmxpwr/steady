@@ -204,7 +204,7 @@ struct DescribeMealView: View {
                                                       facts: $0.facts) })
                             dismiss()
                         } label: {
-                            Text("Log \(items.count) Item\(items.count == 1 ? "" : "s") to \(mealLabel) — \(totalCalories) cal · \(totalProtein)g protein")
+                            Text("\(mealLabel == "recipe" ? "Add" : "Log") \(items.count) Item\(items.count == 1 ? "" : "s") to \(mealLabel) — \(totalCalories) cal · \(totalProtein)g protein")
                                 .bold()
                         }
                     } header: {

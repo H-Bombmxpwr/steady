@@ -16,13 +16,22 @@ struct RecipeLibraryView: View {
 
     @State private var tab: Tab = .saved
     @State private var search = ""
-    @State private var importing = false
+    @State private var adding: Adding?
+    @State private var waiting: [RecipeInbox.Item] = []
+    @Environment(\.scenePhase) private var scenePhase
     @State private var list: RecipeCatalog.List = .trending
     @State private var catalog: RecipeCatalog? = RecipeCatalog.current()
     @State private var working: String?
     @State private var refreshing = false
     @State private var error: String?
     @Query(sort: \SavedMeal.createdAt, order: .reverse) private var saved: [SavedMeal]
+
+    private struct Adding: Identifiable {
+        let id = UUID()
+        let start: RecipeIntakeView.Start
+        /// The shared recipe this came from, taken off the list once saved.
+        var inboxID: String?
+    }
 
     private var taste: TasteProfile {
         TasteProfile(ratings: plan.foodPlanning.ratings, rejectedIdeas: plan.foodPlanning.rejectedIdeas)
@@ -49,17 +58,57 @@ struct RecipeLibraryView: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             ToolbarItem(placement: .topBarLeading) {
-                Button { importing = true } label: { Image(systemName: "plus") }.accessibilityLabel("Add a recipe")
+                Menu {
+                    Button { adding = .init(start: .paste) } label: { Label("Import recipe", systemImage: "link") }
+                    Button { adding = .init(start: .byHand) } label: { Label("Create by hand", systemImage: "square.and.pencil") }
+                    Button { adding = .init(start: .create) } label: { Label("Create with AI", systemImage: "sparkles") }
+                } label: { Image(systemName: "plus") }
+                    .accessibilityLabel("Add a recipe")
+                    .accessibilityIdentifier("library.add")
             }
         }
-        .sheet(isPresented: $importing) { ImportRecipeSheet(plan: plan).themedRoot() }
+        .sheet(item: $adding, onDismiss: loadWaiting) { item in
+            RecipeSheet(start: item.start, plan: plan) { _ in
+                if let id = item.inboxID { RecipeInbox.shared.remove(id) }
+                tab = .saved
+            }
+            .themedRoot()
+        }
+        .onAppear(perform: loadWaiting)
+        .onChange(of: scenePhase) { _, phase in if phase == .active { loadWaiting() } }
     }
+
+    private func loadWaiting() { waiting = RecipeInbox.shared.items().filter { $0.finished == nil } }
 
     @ViewBuilder
     private var savedList: some View {
+        if !waiting.isEmpty {
+            Section {
+                ForEach(waiting) { item in
+                    Button { adding = .init(start: .shared(item.input), inboxID: item.id) } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.title).foregroundStyle(Color.primary).lineLimit(2)
+                                Text("Shared \(item.receivedAt.formatted(.relative(presentation: .named)))").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Text("Review").font(.subheadline.weight(.semibold))
+                        }
+                    }
+                }
+                .onDelete { offsets in
+                    offsets.map { waiting[$0].id }.forEach(RecipeInbox.shared.remove)
+                    loadWaiting()
+                }
+            } header: {
+                SectionHeader(icon: "tray.and.arrow.down.fill", title: "To review", tint: Theme.warn)
+            } footer: {
+                Text("Shared to Steady and not saved yet. Swipe to remove one.")
+            }
+        }
         let library = saved.filter { $0.inLibrary && (search.isEmpty || $0.name.localizedCaseInsensitiveContains(search)) }
         if library.isEmpty {
-            Text("Save meals from Add Food or meal ideas, or tap + to add a recipe from a link or pasted text.")
+            Text("Save meals from Add Food or meal ideas, or tap + to import a recipe, write one yourself, or have AI make one.")
                 .font(.footnote).foregroundStyle(.secondary)
         }
         let recipes = library.filter(\.hasRecipeDetails)
@@ -211,55 +260,6 @@ struct RecipeLibraryView: View {
     }
 }
 
-/// Add your own: a link to a recipe page, or the recipe pasted in. Kept as
-/// written, with purchase quantities so it can drive groceries and prep.
-struct ImportRecipeSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.modelContext) private var context
-    let plan: Plan
-    @State private var input = ""
-    @State private var working = false
-    @State private var error: String?
-
-    var body: some View {
-        NavigationStack {
-            PanelForm {
-                Section {
-                    TextField("Paste a link, or the whole recipe", text: $input, axis: .vertical)
-                        .lineLimit(6...14)
-                } footer: {
-                    Text("A recipe site link works best. For Instagram or TikTok, paste the caption. Nutrition per portion is estimated and stays editable.")
-                }
-                if working { HStack { ProgressView(); Text("Reading your recipe…") } }
-                if let error { Text(error).foregroundStyle(Theme.danger) }
-            }
-            .themedForm()
-            .navigationTitle("Add a recipe")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") { Task { await add() } }
-                        .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || working)
-                }
-            }
-        }
-    }
-
-    private func add() async {
-        working = true
-        error = nil
-        defer { working = false }
-        do {
-            let recipe = try await MealPlannerAI().importRecipe(input)
-            context.insert(recipe.makeSavedMeal(inLibrary: true))
-            try context.save()
-            Haptics.success()
-            dismiss()
-        } catch { self.error = error.localizedDescription }
-    }
-}
-
 /// A recipe in full: what it takes, how it's made, how it keeps, where it's
 /// from — and the ways to use it.
 struct RecipeDetailView: View {
@@ -303,7 +303,11 @@ struct RecipeDetailView: View {
                     Label("Ready in \(FoodPlanningStore.duration(recipe.elapsedMinutes)), \(recipe.activeMinutesValue) min hands-on.",
                           systemImage: "clock").font(.caption).foregroundStyle(.secondary)
                 }
-                if recipe.partialNutrition {
+                let missing = recipe.ingredientsWithoutNutrition
+                if !missing.isEmpty {
+                    Label("Not counted yet: \(missing.joined(separator: ", ")). Tap Edit to match a food.", systemImage: "exclamationmark.triangle")
+                        .font(.caption).foregroundStyle(Theme.warn)
+                } else if recipe.partialNutrition {
                     Label("Only calories and macros are known.",
                           systemImage: "info.circle").font(.caption2).foregroundStyle(Theme.textDim)
                 }
@@ -415,15 +419,13 @@ struct RecipeDetailView: View {
         .navigationTitle(recipe.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if recipe.hasRecipeDetails {
-                Button("Edit") { editing = true }
-            }
+            Button("Edit") { editing = true }.accessibilityIdentifier("recipe.edit")
         }
         .sheet(isPresented: $planning) {
             NavigationStack { AddRecipeToMealSheet(recipe: recipe, plan: plan, profile: profile) }.themedRoot()
         }
         .sheet(isPresented: $editing) {
-            NavigationStack { RecipeIngredientsEditor(recipe: recipe) }.themedRoot()
+            RecipeSheet(start: .edit(RecipeDraft(meal: recipe)), plan: plan, editing: recipe).themedRoot()
         }
         .sheet(isPresented: $cookedSheet) {
             CookedThisSheet(recipe: recipe, plan: plan).themedRoot()
@@ -442,6 +444,7 @@ struct RecipeDetailView: View {
                     }
                 }
                 .themedForm()
+                .keyboardDoneButton()
                 .navigationTitle("What didn't work?")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -578,84 +581,5 @@ struct CookedThisSheet: View {
             }
         }
         .presentationDetents([.medium])
-    }
-}
-
-/// Add or fix what you buy for a recipe, how many it makes, and how it keeps.
-/// Never invented from calories: amounts come from you.
-struct RecipeIngredientsEditor: View {
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.modelContext) private var context
-    @Bindable var recipe: SavedMeal
-    @State private var items: [RecipeIngredient] = []
-    @State private var steps = ""
-    @State private var yield: Double = 1
-    @State private var active: Int = 30
-
-    var body: some View {
-        PanelForm {
-            Section {
-                Stepper("Makes \(QuantityFormatter.servings(yield)) portions", value: $yield, in: 1...48, step: 1)
-                Stepper("Hands-on: \(active) min", value: $active, in: 0...240, step: 5)
-                Toggle("Freezes well", isOn: Binding(get: { recipe.freezes ?? false }, set: { recipe.freezes = $0 }))
-                Toggle("Packs well for work", isOn: Binding(get: { recipe.packable ?? true }, set: { recipe.packable = $0 }))
-                Toggle("Make fresh, no prep session", isOn: $recipe.makeFresh)
-            } footer: {
-                Text("Changing what it makes changes the per-portion numbers — the batch's total stays the same.")
-            }
-            Section("What you buy") {
-                ForEach($items) { $item in
-                    VStack(alignment: .leading) {
-                        TextField("Ingredient, as bought", text: $item.name)
-                        HStack {
-                            TextField("Amount", value: $item.quantity, format: .number).keyboardType(.decimalPad)
-                            Picker("", selection: $item.unit) {
-                                Text("g").tag(FoodBaseUnit.grams)
-                                Text("ml").tag(FoodBaseUnit.milliliters)
-                                Text("count").tag(FoodBaseUnit.count)
-                            }
-                            .pickerStyle(.segmented)
-                        }
-                        Picker("Aisle", selection: $item.category) {
-                            ForEach(GroceryCategory.allCases) { Text($0.label).tag($0) }
-                        }
-                        .font(.caption)
-                    }
-                }
-                .onDelete { items.remove(atOffsets: $0) }
-                Button { items.append(RecipeIngredient(name: "", quantity: nil, unit: .grams)) } label: {
-                    Label("Add ingredient", systemImage: "plus")
-                }
-            }
-            Section("Method (one step per line)") {
-                TextField("Steps", text: $steps, axis: .vertical).lineLimit(4...12)
-            }
-        }
-        .themedForm()
-        .keyboardDoneButton()
-        .navigationTitle("Recipe details")
-        .navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-            items = recipe.ingredients
-            steps = recipe.steps.joined(separator: "\n")
-            yield = recipe.servings
-            active = recipe.activeMinutesValue
-        }
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Save") {
-                    recipe.ingredients = items.filter { !$0.name.trimmingCharacters(in: .whitespaces).isEmpty }
-                    recipe.steps = steps.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-                    recipe.activeMinutes = active
-                    if abs(yield - recipe.servings) > 0.01 { recipe.setServings(yield) }
-                    recipe.ensureUID()
-                    if recipe.origin == nil { recipe.origin = .manual }
-                    recipe.noteEdited()
-                    try? context.save()
-                    dismiss()
-                }
-            }
-        }
     }
 }
