@@ -16,9 +16,9 @@ Food is logged into **meals** — breakfast, morning snack, lunch, afternoon sna
 | **Saved Meals / Quick Log / Custom** | Re-log a whole saved combo, a starred or recent food, or type the numbers yourself | Things you eat often |
 | **Describe Your Meal** *(optional AI)* | Type or dictate a sentence; each food comes back as its own estimate | Home cooking, restaurant meals, anything without a label |
 | **Photo of Food** *(optional AI)* | Estimates the foods in a picture | When there's no label and it's hard to describe |
-| **Recipe from a Link** *(optional AI)* | Paste a recipe page or YouTube URL; reads the ingredients into items with a servings stepper | Cooking from a recipe you found online |
+| **Recipe from a Link** *(optional AI)* | Paste a link, a caption, or the whole recipe; check it, save it, and say how many servings you had | Cooking from a recipe you found online |
 
-A photo or a recipe link is sent to Google Gemini. A described meal is worked out on the phone where it can be, and otherwise goes to Gemini too. See [AI features](ai-features.md). The rest don't use AI, except that a database food with no protein value has its protein estimated from its name.
+A photo or a recipe's text is sent to Google Gemini, and so is a YouTube link. A described meal is worked out on the phone where it can be, and otherwise goes to Gemini too. See [AI features](ai-features.md). The rest don't use AI, except that a database food with no protein value has its protein estimated from its name.
 
 ### Describe Your Meal
 
@@ -38,11 +38,11 @@ You can also photograph a label any time from **Custom Food**. Labels per 100 g 
 
 ### Recipe from a Link
 
-Paste a recipe website or a YouTube cooking video. Steady reads the ingredient list — for videos, it uses the description and top comments too, since that's usually where exact quantities end up — and breaks the **whole recipe** into ingredients with nutrition for each.
+Paste a recipe website, an Instagram or TikTok post, a YouTube cooking video, or the recipe's text. Steady reads it, and you check the ingredients, amounts, and servings before saving.
 
-Then it asks **how many servings you ate**, and scales the numbers to match.
+**Save & Log** adds it to your recipes, then asks **how many servings you ate**.
 
-If a link can't be read, Steady says so. Short videos often can't be.
+If a link can't be read, Steady says why and keeps the link while you paste the text. [Adding a recipe](meal-planning.md#adding-a-recipe) covers the rest, including sharing straight from another app.
 
 ## What gets recorded
 

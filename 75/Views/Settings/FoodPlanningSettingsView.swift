@@ -17,6 +17,8 @@ struct FoodPlanningSettingsView: View {
     @State private var storeMessage: String?
     @State private var finder: StoreFinder?
 
+    @State private var shareStyle = SharedSettings.shareStyle
+
     var body: some View {
         PanelForm {
             Section {
@@ -155,6 +157,20 @@ struct FoodPlanningSettingsView: View {
                 SectionHeader(icon: "bell.fill", title: "Reminders", tint: Theme.supplementTint)
             } footer: {
                 Text("A morning note on cooking days and an evening one to thaw or pack. Turning these off doesn't affect other reminders.")
+            }
+
+            Section {
+                Picker("When you share one", selection: $shareStyle) {
+                    ForEach(SharedSettings.ShareStyle.allCases) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+                .accessibilityIdentifier("settings.shareStyle")
+                .onChange(of: shareStyle) { _, new in SharedSettings.shareStyle = new }
+            } header: {
+                SectionHeader(icon: "square.and.arrow.up.fill", title: "Sharing recipes to Steady", tint: Theme.foodTint)
+            } footer: {
+                Text("\(shareStyle.detail) To share one, tap Share on a reel, post or web page, then Steady. If Steady isn't in the row, tap More to add it.")
             }
         }
         .themedForm()

@@ -52,6 +52,9 @@ struct SeventyFiveHardApp: App {
         if CommandLine.arguments.contains("-seedPlanned") {
             Self.seedPlannedLunch()
         }
+        if CommandLine.arguments.contains("-seedShared") {
+            _ = try? RecipeInbox.shared.receive("Lemon Orzo\nServes 2\nIngredients:\n200 g orzo\n1 lemon\nMethod:\nBoil and toss.")
+        }
         if CommandLine.arguments.contains("-seedRoute") {
             Self.seedRecordedRun()
         }
@@ -89,6 +92,7 @@ struct SeventyFiveHardApp: App {
         let context = ModelContext(PersistenceController.shared.container)
         PersistenceController.eraseEverything(context)
         WorkoutDraft.clear()
+        RecipeInbox.shared.items().forEach { RecipeInbox.shared.remove($0.id) }
         UserDefaults.standard.removeObject(forKey: "calendar.byWeek")
     }
 
@@ -319,6 +323,7 @@ struct SeventyFiveHardApp: App {
     var body: some Scene {
         WindowGroup {
             RootRouterView()
+                .modifier(SharedRecipeBanner())
                 .modelContainer(sharedModelContainer)
                 .environmentObject(appLock)
                 .themedRoot()
@@ -339,6 +344,7 @@ struct SeventyFiveHardApp: App {
                         hasBecomeActive = true
                         showPrivacyShield = false
                         Task { await Backups.shared.backUpIfDue() }
+                        SharedRecipes.shared.collect(into: sharedModelContainer.mainContext)
                     case .inactive:
                         // Fires constantly — app switcher peeks, Control Center,
                         // an incoming banner. Cheap work only; rebuilding the
@@ -351,6 +357,7 @@ struct SeventyFiveHardApp: App {
                         if hasBecomeActive { showPrivacyShield = true }
                         appLock.lockAll()
                         refreshStreakGuard()   // and the widgets, reminders and calendar
+                        SharedRecipes.shared.publishSettings(from: sharedModelContainer.mainContext)
                     @unknown default:
                         if hasBecomeActive { showPrivacyShield = true }
                         appLock.lockAll()

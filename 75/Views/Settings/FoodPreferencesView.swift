@@ -40,7 +40,7 @@ struct FoodPreferencesView: View {
                     Label("Meal planning, allergies & shopping", systemImage: "calendar.badge.plus")
                 }
             } footer: {
-                Text("How often you cook, work lunches, allergies and diet, store locations, and prep reminders.")
+                Text("How often you cook, work lunches, allergies and diet, store locations, prep reminders, and what happens when you share a recipe to Steady.")
             }
 
             // ===== Stores

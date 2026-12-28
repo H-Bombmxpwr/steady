@@ -81,7 +81,7 @@ Don't use `-resetStore` on a phone with a log you care about.
 
 ## Run on your iPhone
 
-In Xcode, choose your phone and press **⌘R**. The first time, set your team for both the `75` and `WidgetsExtension` targets under **Signing & Capabilities**.
+In Xcode, choose your phone and press **⌘R**. The first time, set your team for the `75`, `WidgetsExtension`, and `ShareExtension` targets under **Signing & Capabilities**.
 
 ## Test
 

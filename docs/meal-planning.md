@@ -23,6 +23,8 @@ Tap a meal on Day Plan, then **Choose** (or **Change** if something's already pl
 
 **Food → Plan meals**: pick the days and meals (three work lunches, or a full week), how often you'll cook each, and whether you're cooking for others too. Then either **Choose recipes myself**, or use the optional **Plan with AI**, which drafts recipes against each meal's own target. You review portions, cooking time, groceries, and anything it couldn't satisfy before anything is saved. A meal that would break an allergy or exclusion is left open, not accepted with a warning.
 
+Plan with AI usually takes 10 to 30 seconds. The screen shows the step it's on and how long it's been. After 30 seconds it offers **Choose recipes myself**, and at 60 it stops. If a draft came back by then, you get it, with any meals it couldn't fill left open. If not, your choices are still there to try again. **Cancel** stops it at any time.
+
 ## Prep and leftovers
 
 **Food → Prep & leftovers** shows what to cook and when. **Finished cooking** records how much you made; portions for meals more than three days out go to the freezer, and you'll get an evening reminder to move them to the fridge. Prepared food counts toward your calories, rings, and streak when you log it.
@@ -45,4 +47,28 @@ One list covers everything still to be made or bought, minus what you have (tap 
 
 ## Recipes
 
-**Food → Saved meals & recipes** holds your quick-log meals and full recipes in one place. **Discover** has real recipes people are making, with links to their sources. Saving one reads the ingredients from its own page; when a post doesn't list any, Steady says so and estimates them. Saving an idea and refreshing the list use [AI](ai-features.md). If you've set an allergy or diet, plans only draw on ideas whose full ingredients are known; **+** adds one from a link or pasted text. Rate what you cook and future plans lean toward what you liked.
+**Food → Saved meals & recipes** holds your quick-log meals and full recipes in one place. **Discover** has real recipes people are making, with links to their sources. Saving one reads the ingredients from its own page; when a post doesn't list any, Steady says so and estimates them. Saving an idea and refreshing the list use [AI](ai-features.md). If you've set an allergy or diet, plans only draw on ideas whose full ingredients are known. Rate what you cook and future plans lean toward what you liked.
+
+### Adding a recipe
+
+Tap **+** in Saved meals & recipes. There are three ways to start, and all of them end on the same screen, where you can change everything before saving.
+
+| | What it does | AI |
+|---|---|---|
+| **Import recipe** | Reads a link, a caption, or pasted text, and keeps the recipe as written | Used if it's on; otherwise the text is read by simple rules |
+| **Create by hand** | You type the name and steps, and add foods | None |
+| **Create with AI** | Writes a recipe from a description and lists everything it guessed | Always |
+
+**Add food** opens **Food search**, the same menu you log food with: search, barcode, recent and saved foods, custom foods, and the optional AI ways. The button says **Add to recipe**, and nothing goes on your day. You can also type an ingredient and match it to a food later.
+
+Amounts are for the whole recipe. Change one and the nutrition follows. **Makes** sets how many servings the batch divides into. An ingredient with no nutrition is listed as missing, not counted as zero.
+
+If a recipe states its own calories, those are used until you change the ingredients. The two are never added together.
+
+### Sharing a recipe to Steady
+
+In Instagram, Safari, or any app with a Share button, tap **Share**, then **Steady**. If Steady isn't in the row, tap **More** to add it. The recipe is read right there; check it, change it, and tap **Save**. It joins your recipes the next time you open Steady.
+
+To save now and check later, choose **Save it for later** in **Settings → Food Preferences → Meal planning, allergies & shopping**, under **Sharing recipes to Steady**. Those wait under **To review** in Saved meals & recipes. If you close the share sheet early, the recipe waits there too.
+
+**Instagram, TikTok, and Facebook.** Steady reads the caption that a public post shows in its link preview. Sometimes that's cut short, and private posts don't have one. Steady tells you, keeps the link, and asks you to paste the caption. It can't read comments, so if the recipe is in a pinned comment, copy it and use **Add more text**.

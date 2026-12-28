@@ -14,7 +14,8 @@ These features are optional. Describing a meal can use Apple's model on your pho
 |---|---|---|
 | **Describe Your Meal** | Splits a sentence into foods, [on the phone](#described-meals) where it can | Search, scan a barcode, or enter it yourself |
 | **Photo of Food** | Estimates the foods in a picture | The same |
-| **Recipe from a Link**, **Add a recipe** | Turns a recipe into ingredients and nutrition | Build a saved meal from foods you log |
+| **Import recipe**, **Recipe from a Link**, sharing to Steady | Turns a recipe into ingredients and nutrition | Steady reads the text by simple rules, and you match foods; or **Create by hand** |
+| **Create with AI** | Writes a recipe from a description | **Create by hand** |
 | **Estimate Nutrition** | Estimates a food you name | Type the numbers from the label, or photograph it; labels are read on your phone |
 | **Missing protein** | Estimates protein when a database entry has none | Enter the food as a custom food |
 | **What should I eat?** (Cook, Buy, Eat out) | Suggests meals | Pick from your saved meals and recipes |
@@ -29,10 +30,11 @@ The calorie budget, weight trend, streaks, fueling, and stats don't use AI.
 
 **Settings → Food → AI & Estimates → Use AI** turns these off. It's on by default. While it's off, a described meal is split up by simple rules and matched against your own log, USDA, and Open Food Facts.
 
-While it's on, most requests are sent when you tap the button for that feature. Three are sent without a separate tap:
+While it's on, most requests are sent when you tap the button for that feature. Four are sent without a separate tap:
 
 - Opening **What should I eat?** asks for Cook ideas, and switching to Buy asks for those.
 - Opening **Eat out** again repeats the search for the last area you used.
+- Sharing a recipe to Steady reads it straight away, unless you've chosen **Save it for later**.
 - Opening the portion screen for a database food with no protein value asks for an estimate, sending the food's name.
 
 ## Described meals
@@ -55,7 +57,8 @@ See [AI prompts](ai-prompts.md) for the text of each request.
 |---|---|
 | Describe Your Meal, with Gemini | The text you entered |
 | Photo of Food | The photo, scaled down, and any notes |
-| Recipe from a Link, Add a recipe | The link, or the recipe's text |
+| Import recipe, Recipe from a Link, sharing to Steady | The recipe's text or the post's caption. For YouTube, the link |
+| Create with AI | What you typed, with your diet, allergies, and exclusions |
 | Estimate Nutrition, Missing protein | The food's name |
 | Cook, Buy | The meal and its target, your stores, diet, allergies, and exclusions; for Cook, also your time limit, what you typed, and dishes you rated |
 | Eat out | An area name, the meal and its target, the names of foods logged today, and foods you excluded |
@@ -96,7 +99,7 @@ Asking about the same meal again reuses the saved answer without sending a reque
 
 ### Higher accuracy
 
-This setting uses a larger model for estimates. It's slower and reaches its limits sooner. Recipe links always use the larger model.
+This setting uses a larger model for estimates. It's slower and reaches its limits sooner.
 
 ## How far to trust the numbers
 

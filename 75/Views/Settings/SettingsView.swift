@@ -1097,6 +1097,7 @@ struct SettingsView: View {
     private func eraseAll() {
         if Intervals.isConnected { Task { await Intervals.shared.leave() } }
         PersistenceController.eraseEverything(context)
+        RecipeInbox.shared.items().forEach { RecipeInbox.shared.remove($0.id) }
         UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
         // Backups you've made stay where you put them. Making more, of nothing,
         // would in time push those out.
