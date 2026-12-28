@@ -128,66 +128,6 @@ extension AIFoodEstimator {
                 "assumed": "<short phrase: what food you assumed this is>"}
                 """),
             PromptInfo(
-                id: "suggest",
-                title: "What Should I Eat?",
-                whenUsed: "When you ask for meal ideas — for one meal on the day plan, or for whatever's left of the budget.",
-                sends: "The meal name and its target (or your remaining calories and protein), the names of foods already logged today, and the stores and excluded foods you set in Food Preferences (plus lab numbers only if you turned that on).",
-                grounded: false,
-                template: """
-                Suggest 3 realistic ‹meal› options someone could actually make at \
-                home or grab easily. This is specifically their ‹meal›, and it has \
-                its own target: about ‹calories› calories, ‹carbs› g carbs, \
-                ‹protein› g protein, ‹fat› g fat. Every suggestion should land \
-                close to ALL FOUR of those numbers, not just the calories. \
-                Already eaten today: ‹foods logged today›. Don't repeat these.
-                Every ingredient must be something they can buy at one of these \
-                stores: ‹your stores›.
-                Hard exclusions — never suggest these, and never suggest a dish \
-                that contains them: ‹foods you excluded›.
-                \(nutritionGuidance)
-                Respond with only JSON:
-                {"suggestions": [{"name": "<short dish name>", \
-                "why": "<one short sentence: why this fits right now>", \
-                "assumed": "<short: the exact portion assumed>", \
-                "food": {\(nutritionSchema)}}]}
-                """),
-            PromptInfo(
-                id: "restaurants",
-                title: "Feeling Restaurants?",
-                whenUsed: "When you tap Restaurants in What Should I Eat.",
-                sends: "The neighbourhood name your location resolves to (never coordinates, and nothing is stored), plus the same meal target, logged foods and preferences as the ideas above. Runs with web search.",
-                grounded: true,
-                template: """
-                Find 3 genuinely good ‹meal› options on the menus of real \
-                restaurants, cafés or fast-casual chains in or very near \
-                ‹your neighbourhood›. Search for their actual published menus \
-                and nutrition information — only name places that really exist \
-                there, and only dishes that are really on their menu. If you \
-                can't verify a place has the dish, leave it out rather than \
-                guessing.
-                This is specifically their ‹meal›, and it has its own target: \
-                about ‹calories› calories, ‹carbs› g carbs, ‹protein› g \
-                protein, ‹fat› g fat.
-                Already eaten today: ‹foods logged today›. Don't repeat these.
-                ‹when you refresh one idea: do NOT suggest the ones already on \
-                screen›
-                Hard exclusions — never suggest these: ‹foods you excluded›.
-                Prefer things that are ordinary orders rather than obscure \
-                hacks, and say plainly how to order each one so the numbers \
-                hold (what to leave off, what to ask for on the side, what size).
-                \(nutritionGuidance)
-                Use the restaurant's own published numbers when they exist, and \
-                say so in "assumed"; otherwise estimate from the ingredients \
-                and say that instead.
-                Respond with only JSON:
-                {"suggestions": [{"name": "<the menu item, as they call it>", \
-                "restaurant": "<the restaurant or chain name, and its neighbourhood>", \
-                "order": "<one short sentence: how to order it>", \
-                "why": "<one short sentence: why this fits right now>", \
-                "assumed": "<short: published numbers, or what you estimated from>", \
-                "food": {\(nutritionSchema)}}]}
-                """),
-            PromptInfo(
                 id: "day",
                 title: "Summarize My Day",
                 whenUsed: "The end-of-day review with swap suggestions.",

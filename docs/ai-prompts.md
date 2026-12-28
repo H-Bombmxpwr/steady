@@ -14,7 +14,7 @@ The first prompt runs on your phone. The others are sent to Google Gemini. See [
 - `«if …: text»` is sent only when the condition holds.
 - Other braces and `<angle brackets>` are part of the prompt. They describe the format the reply should use.
 
-Each request to Google also carries the API key, the model name, and settings such as the reply format. Google sees your IP address, as any website does. Steady adds no name, account, or device identifier.
+Each request to Google also carries the API key, the model name, and settings such as the reply format. Google sees your IP address, as any website does. Steady adds no name, account, or device identifier. If the model is busy, the same request goes to another Gemini model.
 
 ## Logging food
 
@@ -137,7 +137,7 @@ If ordering changes (no sauce, a different size) mean the published numbers no l
 
 **Sent when:** you ask for a review of a day.
 
-**Filled in:** your calorie and protein targets, the day's totals, and each food's meal, name, calories, protein, and where known sodium, saturated fat, added sugar, and fiber. Stores, excluded foods, and blood-work values if **Lab-aware coaching** is on.
+**Filled in:** your calorie and protein targets, the day's totals, and each food's meal (or that it was taken during a workout), name, calories, protein, and where known sodium, saturated fat, added sugar, and fiber. Stores, excluded foods, and blood-work values if **Lab-aware coaching** is on.
 
 ```text
 You are a supportive nutrition coach reviewing one day of eating. Be specific and practical, never preachy. Suggestions must be food SUBSTITUTIONS into what was actually eaten (swap X for Y in that meal), not generic advice.{food_preferences}{blood_work}
@@ -147,6 +147,12 @@ Eaten (total {total_calories} cal, {total_protein} g protein, {total_sodium} mg 
 Respond with only JSON:
 {"headline": "<one sentence verdict on the day>", "wins": ["<1-3 short things that went well>"], "suggestions": [{"issue": "<what to improve, tied to a specific food eaten>", "swap": "<the concrete substitution and roughly what it saves or adds>"}]}
 Give 2-4 suggestions.
+```
+
+`{foods_logged}` is one line per food. The last four numbers are left out when they're zero:
+
+```text
+- [{meal}, "During a workout" or "Unspecified"] {food}: {calories} cal, {protein} g protein, {sodium} mg sodium, {sat_fat} g sat fat, {added_sugar} g added sugar, {fiber} g fiber
 ```
 
 ### Review a longer period
@@ -163,6 +169,18 @@ The {period} ({days_logged} logged days«if more than 45 days: , summarized by w
 Respond with only JSON:
 {"headline": "<one sentence verdict on the {period}>", "wins": ["<1-3 short things that went well>"], "suggestions": [{"issue": "<the recurring pattern to improve, tied to specific foods>", "swap": "<the concrete substitution and roughly what it saves per week>"}]}
 Give 2-4 suggestions.
+```
+
+`{one_line_per_day}`, up to 45 logged days:
+
+```text
+- {weekday, month, day}: {calories} cal, {protein} g protein, {sodium} mg sodium, {sat_fat} g sat fat, {added_sugar} g added sugar, {fiber} g fiber; biggest: {three biggest foods, with calories}
+```
+
+Past 45 days:
+
+```text
+- Week of {date} ({n} days): avg {calories} cal, {protein} g protein, {sodium} mg sodium, {sat_fat} g sat fat, {added_sugar} g added sugar, {fiber} g fiber; most eaten: {three most-eaten foods, with counts}
 ```
 
 ## Planning, recipes, and groceries
@@ -221,7 +239,29 @@ Reply with only this JSON:
 Rules: unit is exactly "g", "ml" or "count" (solids in g, liquids in ml, whole items by count). Quantities are for the whole recipe ("servings" portions); nutrition is per portion. category is produce, protein, dairy, grains, canned, frozen, spices or other. serve is cold, reheat or either. makeFresh is true only for no-cook food thrown together in under 5 minutes from ingredients that keep.
 ```
 
-If the draft breaks one of your restrictions or doesn't add up, it's sent back once:
+`{one_line_per_meal}`:
+
+```text
+slot {number}: {weekday, date} {meal} — about {calories} kcal, {protein} g protein, {carbs} g carbs, {fat} g fat« if it's near training:  ({pre-workout or recovery} meal, training {N} min later)»« if it's a work lunch:  [packed for work]»
+```
+
+If a meal's target is too small for real food, its line has the date and the first paragraph of `{meal_target}` instead.
+
+`{how_often_you_cook_each_meal}`, one line for each kind of meal:
+
+```text
+«if you cook it: - {meal}: exactly {n} clearly different recipes: batch 1 feeds slots {numbers}; batch 2 feeds slots {numbers}.»
+«if you don't: - {meal} (slots {numbers}): no cooking. One simple no-cook option for all of them, with makeFresh true and activeMinutes under 10 — or something bought ready to eat.»
+```
+
+`{saved_recipes}` and `{recipe_ideas_from_the_catalog}`, up to 40 ideas:
+
+```text
+s1: {name}, {calories} kcal and {protein} g protein per portion, {packs well or doesn't pack}, {freezes or doesn't freeze}
+0. {title} [{calories} kcal; {protein} g protein; crock pot] Ingredients: {up to 10 ingredients}
+```
+
+If the first reply can't be used at all, the same prompt is sent once more. If the draft breaks one of your restrictions or doesn't add up, it's sent back once:
 
 ```text
 {the_full_prompt_above}
@@ -241,8 +281,6 @@ Return the complete corrected JSON.
 
 **Filled in:** the meal and its target, your time limit, diet, allergies, exclusions, stores, what you typed, and dishes you rated.
 
-If nothing suitable comes back, it's asked once more with a line saying so.
-
 ```text
 Suggest {number_of_ideas} recipes someone could cook for their {meal}.
 {meal_target}
@@ -258,13 +296,18 @@ Reply with only JSON: {"recipes":[{recipe_format}]}
 unit is exactly "g", "ml" or "count". Quantities are for the whole recipe; nutrition is per portion.
 ```
 
+If nothing suitable comes back, it's asked once more with this added:
+
+```text
+The previous response contained no suitable meals. Return real food with meaningful nutrition and complete ingredients and steps.
+{real_food_rule}
+```
+
 ### Buy
 
 **Sent when:** you switch to **Buy**, or refresh its ideas.
 
 **Filled in:** the meal and its target, your stores, diet, allergies, and exclusions.
-
-If nothing suitable comes back, it's asked once more with a line saying so.
 
 ```text
 Suggest {number_of_ideas} practical grocery-store meals for their {meal} — things bought ready to eat or assembled in under 5 minutes, like a rotisserie chicken with a bagged salad kit, or Greek yogurt with granola and berries.
@@ -275,6 +318,13 @@ Suggest {number_of_ideas} practical grocery-store meals for their {meal} — thi
 Name real, common product types (brand only when it matters for the numbers). Don't claim anything is in stock today.
 Reply with only JSON: {"meals":[{"name":"...","store":"store name or empty","items":["1 rotisserie chicken breast (about 150 g)","..."],"why":"one short sentence","calories":450,"protein":35,"carbs":40,"fat":12,"fiber":5}]}
 Nutrition is for the whole meal as one portion.
+```
+
+If nothing suitable comes back, it's asked once more with this added:
+
+```text
+The previous response contained no suitable meals. Return substantive food, not drinks or token bites.
+{real_food_rule}
 ```
 
 ### Save a recipe idea
@@ -298,7 +348,9 @@ unit is exactly "g", "ml" or "count".
 
 **Sent when:** you import a recipe from a link or pasted text, or share one to Steady. YouTube links use [Recipe from a video](#recipe-from-a-video) instead.
 
-**Filled in:** the recipe's text: what you pasted, the page's recipe, or the post's caption.
+**Filled in:** the recipe's text: what you pasted, the page's recipe, or the post's caption. If a page has no recipe marked up in it, that's the text of the page, up to 20,000 characters. A description of the reply's fields is attached, matching the JSON at the end of the prompt.
+
+The book you save it in isn't sent.
 
 ```text
 Turn the recipe between the markers into JSON. Keep the dish exactly as written: don't add, drop, swap or rescale ingredients. Copy each ingredient's own wording into "original". If an amount isn't given ("salt to taste"), use quantity null. If the number of servings isn't given, estimate it and say so in assumptions. List anything else you had to guess in assumptions. If the text isn't a recipe (no dish with ingredients), reply {"isRecipe":false}.
@@ -317,7 +369,19 @@ Reply with only this JSON:
 {"isRecipe":true,"name":"...","summary":"one plain sentence","servings":4,"ingredients":[{"name":"yellow onion","quantity":1,"unit":"count","category":"produce","note":"diced","original":"1 onion, diced","nutrition":{"calories":44,"protein":1,"carbs":10,"fat":0,"fiber":2}}],"steps":["..."],"nutrition":{"calories":450,"protein":35,"carbs":40,"fat":12,"fiber":8},"activeMinutes":25,"totalMinutes":40,"freezes":true,"packable":true,"makeFresh":false,"isCrockPot":false,"serve":"cold, reheat or either","storageNotes":"...","assumptions":["..."]}
 ```
 
-If the answer has gaps, such as missing nutrition, it's sent once more with a list of what to fix.
+If the answer has gaps, it's sent once more:
+
+```text
+{the_full_prompt_above}
+
+Your previous answer had these problems:
+{problems_the_app_found, one per line, e.g. "- There are no ingredients."}
+
+Previous answer:
+{the_model's_first_reply, up to 12,000 characters}
+
+Return the complete corrected JSON and nothing else.
+```
 
 ### Create with AI
 
@@ -416,9 +480,11 @@ Suggest actual, nourishing food appropriate to the meal. Never offer water, ice,
 
 ```text
 «if you loved some: They made and loved these. Lean toward similar flavors, and repeat them when it fits:
-{up to 10 dishes, with main ingredients, reasons, and your note}»
+{up to 10 dishes, as below}»
 «if you rejected some: They made these and don't want them again. Never use these dishes; take any reasons into account:
-{up to 10 dishes, with main ingredients, reasons, and your note}»
+{up to 10 dishes, as below}»
+
+- {dish} ({up to 6 main ingredients}). Why: {your reasons}. They said: {your note}
 ```
 
 **`{blood_work}`** — empty unless **Lab-aware coaching** is on in Settings. Only the values are sent. The wording depends on the request.

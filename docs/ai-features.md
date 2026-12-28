@@ -61,17 +61,17 @@ See [AI prompts](ai-prompts.md) for the text of each request.
 | Create with AI | What you typed, with your diet, allergies, and exclusions |
 | Estimate Nutrition, Missing protein | The food's name |
 | Cook, Buy | The meal and its target, your stores, diet, allergies, and exclusions; for Cook, also your time limit, what you typed, and dishes you rated |
-| Eat out | An area name, the meal and its target, the names of foods logged today, and foods you excluded |
+| Eat out | An area name, the meal and its target, the names of foods logged today (workout fuel included), and foods you excluded |
 | Plan with AI | Meal dates and targets, training near a meal, which mode you use, cooking and work-lunch setup, food preferences, and recipes you've planned, saved, or rated |
 | Discover | Titles of public posts, or the recipe you chose, with your diet, allergies, and exclusions |
 | Estimate prices | Store names and the items to buy |
-| Day and longer reviews | Calorie and protein targets, dates for longer reviews, food names, and nutrition totals |
+| Day and longer reviews | Calorie and protein targets, dates for longer reviews, food names, which meal or workout they were part of, and nutrition totals |
 
 **If Lab-aware coaching is on** in Settings, Eat out and the reviews also include the values you entered, such as LDL or A1C. It starts off, except that choosing general health in setup turns it on. Nothing is included until you've entered results.
 
 **Never sent to an AI:** your weight or measurements, progress photos, cycle log, Apple Health data, precise location, or name. Your calorie target is worked out from your weight, and Plan with AI says whether you're in weight loss, athlete, or general health mode.
 
-The prompts are also in the app, under **Settings → Food → AI & Estimates**, with some of the longer ones shortened.
+A shorter list is in the app, under **Settings → Food → AI & Estimates**. It summarizes some of the longer prompts and lists Cook and Buy with Plan with AI.
 
 ## Who receives it
 
