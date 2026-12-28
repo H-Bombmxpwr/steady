@@ -346,6 +346,7 @@ struct TrainTogetherView: View {
             }
         }
         .themedForm()
+        .keyboardDoneButton()
         .navigationTitle("Train Together")
         .navigationBarTitleDisplayMode(.inline)
         .friendProblem($problem)

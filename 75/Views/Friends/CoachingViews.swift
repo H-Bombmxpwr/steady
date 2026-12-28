@@ -462,6 +462,7 @@ private struct CoachSessionSheet: View {
                 }
             }
             .themedForm()
+            .keyboardDoneButton()
             .navigationTitle(session == nil ? "Plan a Workout" : "Change Workout")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -553,6 +554,7 @@ struct EffortSheet: View {
                 Section { TextField("Anything to tell \(coach)?", text: $note, axis: .vertical).lineLimit(2...5) }
             }
             .themedForm()
+            .keyboardDoneButton()
             .navigationTitle("How did it feel?")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -165,7 +165,9 @@ struct LockGate: View {
                         .textFieldStyle(.roundedBorder)
                         .focused($pinFocused)
                         .frame(maxWidth: 160)
-                    Button("Unlock") {
+                    // Too short to try yet: the button puts the keypad away.
+                    Button(pinFocused && pin.count < 4 ? "Cancel" : "Unlock") {
+                        guard pin.count >= 4 else { pinFocused = false; return }
                         if appLock.unlockWithPIN(pin, for: area) {
                             pin = ""
                             wrongPin = false
@@ -176,7 +178,7 @@ struct LockGate: View {
                         pinFocused = false
                     }
                     .buttonStyle(.bordered)
-                    .disabled(pin.count < 4)
+                    .disabled(pin.count < 4 && !pinFocused)
                 }
                 if wrongPin {
                     Text("Wrong PIN — try again.")

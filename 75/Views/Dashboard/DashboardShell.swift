@@ -398,6 +398,7 @@ struct WeightQuickSheet: View {
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.background.ignoresSafeArea())
+        .keyboardDoneButton()
         .onAppear {
             let last = day.weight ?? plan.days.filter { $0.weight != nil }.max { $0.date < $1.date }?.weight ?? plan.startingWeight
             text = Self.format(Units.shownWeight(last))

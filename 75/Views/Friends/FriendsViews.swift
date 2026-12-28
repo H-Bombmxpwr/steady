@@ -861,6 +861,7 @@ private struct MessageComposer: View {
             }
         }
         .themedForm()
+        .keyboardDoneButton()
         .navigationTitle(replying ? "Reply" : kind == .nudge ? "Nudge" : "Cheer")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -1378,6 +1379,7 @@ struct FriendsSetupView: View {
             }
         }
         .themedForm()
+        .keyboardDoneButton()
         .onChange(of: pick) { _, item in
             Task {
                 if let data = try? await item?.loadTransferable(type: Data.self) {
@@ -1485,6 +1487,7 @@ struct SocialSettingsView: View {
             }
         }
         .themedForm()
+        .keyboardDoneButton()
         .navigationTitle("Friends Settings")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

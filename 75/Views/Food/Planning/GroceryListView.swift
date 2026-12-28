@@ -502,6 +502,7 @@ struct AddGroceryExtraSheet: View {
                 }
             }
             .themedForm()
+            .keyboardDoneButton()
             .navigationTitle("Add an item")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

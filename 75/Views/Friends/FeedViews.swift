@@ -292,6 +292,7 @@ struct FeedItemView: View {
                 Button {
                     feed.comment(text.trimmingCharacters(in: .whitespacesAndNewlines), on: item)
                     text = ""
+                    Keyboard.dismiss()
                     Haptics.success()
                 } label: { Image(systemName: "arrow.up.circle.fill").font(.title) }
                     .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -301,6 +302,7 @@ struct FeedItemView: View {
             .padding(.horizontal).padding(.vertical, 8)
             .background(.bar)
         }
+        .keyboardDoneButton()
         .navigationTitle(item.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
@@ -339,6 +341,7 @@ struct NewPostView: View {
             }
         }
         .themedForm()
+        .keyboardDoneButton()
         .navigationTitle("New Post")
         .navigationBarTitleDisplayMode(.inline)
         .friendProblem($problem)

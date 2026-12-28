@@ -944,6 +944,7 @@ private struct MeasurementSheet: View {
                 .buttonStyle(.borderedProminent)
             }
             .themedForm()
+            .keyboardDoneButton()
             .navigationTitle("Measurements")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

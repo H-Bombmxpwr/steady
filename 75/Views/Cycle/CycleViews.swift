@@ -331,6 +331,7 @@ struct CycleEntrySheet: View {
                 }
             }
             .themedForm()
+            .keyboardDoneButton()
             .navigationTitle(entry == nil ? "Log a Period" : "Edit")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

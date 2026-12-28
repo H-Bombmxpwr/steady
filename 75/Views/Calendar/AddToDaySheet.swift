@@ -56,6 +56,7 @@ struct AddToDaySheet: View {
                 }
             }
             .themedForm()
+            .keyboardDoneButton()
             .navigationTitle(date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -71,6 +71,7 @@ struct BackupView: View {
             }
         }
         .themedForm()
+        .keyboardDoneButton()
         .navigationTitle("Backup")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $made) { ActivityView(activityItems: [$0.url]) }
@@ -163,6 +164,7 @@ private struct RestoreSheet: View {
                 }
             }
             .themedForm()
+            .keyboardDoneButton()
             .navigationTitle("Restore")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
@@ -206,6 +208,7 @@ private struct DailyBackupSetup: View {
                 }
             }
             .themedForm()
+            .keyboardDoneButton()
             .navigationTitle("Daily Backups")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }

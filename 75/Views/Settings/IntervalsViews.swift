@@ -145,6 +145,7 @@ private struct IntervalsKeyView: View {
                 }
             }
             .themedForm()
+            .keyboardDoneButton()
             .navigationTitle("Your Own Key")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

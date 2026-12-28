@@ -315,6 +315,7 @@ private struct AddFeedView: View {
                 }
             }
             .themedForm()
+            .keyboardDoneButton()
             .navigationTitle(replacing ? "Replace the Link" : "Add a Calendar")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
