@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 
 /// The one place a request to Gemini leaves the app.
 ///
@@ -20,6 +21,21 @@ enum GeminiTransport {
     /// "Higher accuracy": full Flash first, the fast ones if it's busy.
     static let accurate = ["gemini-3.8-flash", "gemini-3.6-flash",
                            "gemini-3.5-flash-lite", "gemini-flash-latest"]
+
+    /// For a job on a clock. The full model gets one short try, then the fast
+    /// ones. Measured on 28 December 2026: with the full models over capacity,
+    /// a five-day plan waited 66 seconds for one of them, and Flash-Lite wrote
+    /// a whole week in 10.
+    static let timed = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite",
+                        "gemini-3.6-flash", "gemini-flash-lite-latest"]
+    static let timedAttempt: TimeInterval = 12
+    /// Twice what Flash-Lite needs for a week of meals, and short enough that
+    /// if one hangs there's still time for the next.
+    static let timedFallback: TimeInterval = 24
+
+    /// Which model, how long and what came back. Never the prompt, the reply
+    /// or the key.
+    private static let log = Logger(subsystem: "com.hunter.seventyfivehard", category: "ai-timing")
 
     /// With Google Search attached. 2.5 Flash-Lite is the only one whose free
     /// tier includes search (and only for projects that used it before, hence
@@ -79,10 +95,12 @@ enum GeminiTransport {
     ///
     /// - `attemptTimeout` bounds one model; `budget` bounds the whole thing,
     ///   so falling through several never adds up to an endless spinner.
+    /// - `laterTimeout`, when given, is for every model after the first. A
+    ///   long answer needs its time from whichever model finally takes it.
     /// - One slow extra lap, with jitter, for models that were merely over
     ///   capacity. A spent quota isn't retried; waiting a second won't help.
     static func send(body: Data, models: [String], key: String, grounded: Bool = false,
-                     attemptTimeout: TimeInterval = 20, budget: TimeInterval = 45,
+                     attemptTimeout: TimeInterval = 20, laterTimeout: TimeInterval? = nil, budget: TimeInterval = 45,
                      fetch: Fetch = { try await URLSession.shared.data(for: $0) }) async throws -> Data {
         // Every AI request in the app goes through here, so this is the switch.
         guard AIFoodEstimator.isOn else { throw AIFoodEstimator.EstimatorError.turnedOff }
@@ -102,15 +120,17 @@ enum GeminiTransport {
                 var request = URLRequest(url: URL(string:
                     "https://generativelanguage.googleapis.com/v1beta/models/\(model):generateContent")!)
                 request.httpMethod = "POST"
-                request.timeoutInterval = min(attemptTimeout, left)
+                request.timeoutInterval = min(model == models.first ? attemptTimeout : laterTimeout ?? attemptTimeout, left)
                 request.setValue("application/json", forHTTPHeaderField: "Content-Type")
                 request.setValue(key, forHTTPHeaderField: "x-goog-api-key")
                 request.httpBody = body
 
                 let data: Data, response: URLResponse
+                let started = Date()
                 do {
                     (data, response) = try await fetch(request)
                 } catch {
+                    log.info("\(model, privacy: .public) no answer after \(Date().timeIntervalSince(started), format: .fixed(precision: 1), privacy: .public)s")
                     try Task.checkCancellation()
                     let failure = AIFoodEstimator.transportFailure(error)
                     // No connection is no connection, whichever model is asked.
@@ -120,6 +140,7 @@ enum GeminiTransport {
                 }
 
                 let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                log.info("\(model, privacy: .public) \(status, privacy: .public) in \(Date().timeIntervalSince(started), format: .fixed(precision: 1), privacy: .public)s")
                 if status == 200 { return data }
                 let failure = AIFoodEstimator.failure(status: status, data: data, grounded: grounded)
                 switch status {

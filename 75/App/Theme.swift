@@ -80,8 +80,12 @@ final class ThemeStore {
     }
 
     private init() {
-        palette = ThemePalette(rawValue: UserDefaults.standard.string(forKey: Theme.paletteKey) ?? "") ?? .standard
-        mode = ThemeMode(rawValue: UserDefaults.standard.string(forKey: Theme.modeKey) ?? "") ?? .dark
+        // The share sheet runs in its own process: it reads the mirrored copy
+        // and must never write its defaults over it.
+        let defaults = SharedSettings.isExtension ? SharedSettings.store : .standard
+        palette = ThemePalette(rawValue: defaults.string(forKey: Theme.paletteKey) ?? "") ?? .standard
+        mode = ThemeMode(rawValue: defaults.string(forKey: Theme.modeKey) ?? "") ?? .dark
+        guard !SharedSettings.isExtension else { return }
         Self.mirrorToWidgets(palette)
         Self.mirrorToWidgets(mode)
     }
@@ -414,12 +418,19 @@ extension View {
         toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button("Done") {
-                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
-                                                    to: nil, from: nil, for: nil)
-                }
+                Button("Done") { Keyboard.dismiss() }
+                    .accessibilityIdentifier("keyboard.done")
             }
         }
+    }
+}
+
+enum Keyboard {
+    /// Puts the keyboard away, whichever field has it. `UIApplication.shared`
+    /// doesn't exist in the share sheet, so this goes by its selector.
+    static func dismiss() {
+        let app = UIApplication.value(forKeyPath: "sharedApplication") as? UIApplication
+        app?.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 }
 

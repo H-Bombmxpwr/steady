@@ -53,11 +53,4 @@ enum FoodRecommendationPolicy {
         let pattern = #"^(?:(?:[\d./]+|g|ml|oz|cups?|tbsp|tsp|of|plain|tap|filtered|sparkling|bottled|hot|cold|warm|steamed|frozen|zero[- ]calorie|unsweetened|black|fresh|ground|sea|table)\s+)*(?:water(?:\s+vapo[u]?r)?|ice(?:\s+cubes?)?|steam|air|tea|coffee|salt|pepper)(?:\s*\([^)]*\)|\s+to taste)?[.!]?$"#
         return text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
     }
-
-    static func accepts(_ recipe: DraftRecipe, label: String) -> Bool {
-        let ingredients = recipe.ingredients.filter { $0.category != .spices }.map(\.name)
-        return !ingredients.isEmpty && recipe.steps.contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-            && accepts(name: recipe.name, calories: recipe.perPortion.calories, label: label, ingredients: ingredients)
-            && recipe.perPortion.protein >= 0
-    }
 }

@@ -90,9 +90,14 @@ struct RecipeIngredient: Codable, Hashable, Identifiable {
     var note: String?
     /// The line exactly as the recipe wrote it, for reference.
     var originalText: String?
+    /// What this ingredient is worth, once a food has been matched to it.
+    /// Nil means unknown, which is different from zero.
+    var food: MeasuredNutrition?
 
     init(id: UUID = UUID(), name: String, quantity: Double?, unit: FoodBaseUnit,
-         category: GroceryCategory = .other, note: String? = nil, originalText: String? = nil) {
+         category: GroceryCategory = .other, note: String? = nil, originalText: String? = nil,
+         food: MeasuredNutrition? = nil) {
+        self.food = food
         self.id = id
         self.name = name
         self.quantity = quantity
@@ -103,6 +108,55 @@ struct RecipeIngredient: Codable, Hashable, Identifiable {
     }
 
     var isResolved: Bool { (quantity ?? 0) > 0 }
+
+    /// The nutrition of the amount in the recipe now. A food's numbers
+    /// describe one amount, and scale from there, so typing a new amount
+    /// never rounds on top of an earlier rounding.
+    var nutrition: MeasuredNutrition? {
+        guard let food else { return nil }
+        guard let per = food.per, per > 0 else { return food }
+        guard let quantity, quantity > 0 else { return nil }
+        return food.scaled(by: quantity / per)
+    }
+}
+
+/// Nutrition for a known amount of something, unrounded so a long ingredient
+/// list doesn't add up its own rounding errors.
+struct MeasuredNutrition: Codable, Hashable {
+    var calories: Double
+    var protein: Double
+    var facts: NutritionFacts
+    /// How much of the ingredient, in its own unit, the numbers describe.
+    /// Nil when they're for "some", like salt to taste.
+    var per: Double?
+    /// What that amount weighs, when known.
+    var grams: Double?
+    /// "usda", "off", "barcode", "custom", "ai"...
+    var source: String = "custom"
+    var density: String?
+    /// Only macros are known.
+    var partial: Bool = false
+
+    static let zero = MeasuredNutrition(calories: 0, protein: 0, facts: NutritionFacts())
+
+    func scaled(by factor: Double) -> MeasuredNutrition {
+        var copy = self
+        copy.calories *= factor
+        copy.protein *= factor
+        copy.facts = facts.scaled(by: factor)
+        copy.per = per.map { $0 * factor }
+        copy.grams = grams.map { $0 * factor }
+        return copy
+    }
+
+    static func + (a: MeasuredNutrition, b: MeasuredNutrition) -> MeasuredNutrition {
+        var sum = a
+        sum.calories += b.calories
+        sum.protein += b.protein
+        sum.facts.add(b.facts)
+        sum.partial = a.partial || b.partial
+        return sum
+    }
 }
 
 /// Where the planned food is going to come from.

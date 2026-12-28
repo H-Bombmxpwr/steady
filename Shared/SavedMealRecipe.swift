@@ -5,7 +5,7 @@ import SwiftData
 /// keeps. One library holds quick-log templates and full recipes alike; a
 /// recipe is simply a saved meal that knows how it's made.
 extension SavedMeal {
-    enum Origin: String {
+    enum Origin: String, Codable {
         case imported, ai, adapted, manual, eatright, saved
     }
 
