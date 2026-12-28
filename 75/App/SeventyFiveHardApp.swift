@@ -345,6 +345,7 @@ struct SeventyFiveHardApp: App {
                         showPrivacyShield = false
                         Task { await Backups.shared.backUpIfDue() }
                         SharedRecipes.shared.collect(into: sharedModelContainer.mainContext)
+                        mergeDuplicateWorkouts()
                     case .inactive:
                         // Fires constantly — app switcher peeks, Control Center,
                         // an incoming banner. Cheap work only; rebuilding the
@@ -364,6 +365,16 @@ struct SeventyFiveHardApp: App {
                     }
                 }
         }
+    }
+
+    /// Workouts an older build counted more than once. Nothing to do, on most
+    /// opens.
+    private func mergeDuplicateWorkouts() {
+        let context = sharedModelContainer.mainContext
+        guard let plan = try? context.fetch(FetchDescriptor<Plan>(sortBy: [SortDescriptor(\.createdAt)])).first,
+              plan.mergeDuplicateWorkouts() > 0,
+              let profile = try? context.fetch(FetchDescriptor<UserProfile>(sortBy: [SortDescriptor(\.createdAt)])).first else { return }
+        PlanCopies.update(plan: plan, profile: profile)
     }
 
     /// Re-evaluates the streak-at-risk notification whenever the app backgrounds.

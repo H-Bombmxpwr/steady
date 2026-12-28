@@ -22,6 +22,15 @@ struct RecordedWorkout {
             - max(startMinutes, log.minutesOfDay)
         return shared * 2 > min(minutes, log.minutes)
     }
+
+    /// The same workout, by when it happened. Apps don't agree on types
+    /// ("Strength" in one, "Workout" in the other), so near-identical times
+    /// are enough without one.
+    func isSame(as log: WorkoutLog) -> Bool {
+        guard overlaps(log) else { return false }
+        return log.category == category
+            || (abs(log.minutesOfDay - startMinutes) <= 10 && abs(log.minutes - minutes) * 4 <= max(log.minutes, minutes))
+    }
 }
 
 extension Plan {
@@ -36,11 +45,7 @@ extension Plan {
         let day = ensureDay(plan: self, date: w.start)
 
         if let twin = day.workouts.first(where: {
-            guard $0.healthKitID != nil, w.overlaps($0) else { return false }
-            // Apps don't agree on types ("Strength" in one, "Workout" in the
-            // other), so near-identical times are the same workout anyway.
-            return $0.category == w.category
-                || (abs($0.minutesOfDay - w.startMinutes) <= 10 && abs($0.minutes - w.minutes) * 4 <= max($0.minutes, w.minutes))
+            $0.healthKitID != nil && w.isSame(as: $0)
         }) {
             if twin.category == .other { twin.category = w.category }
             // Whichever copy arrived second may know what the first didn't.
@@ -60,7 +65,7 @@ extension Plan {
         // times, so it fills that log in rather than adding another.
         let mine = nearest(day.workouts.filter { log in
             guard log.healthKitID == nil else { return false }
-            if log.scheduledKey == nil, log.category == w.category, w.overlaps(log) { return true }
+            if log.scheduledKey == nil, w.isSame(as: log) { return true }
             return booked.contains {
                 ($0.skipKey == log.scheduledKey
                     || $0.name.caseInsensitiveCompare(log.name) == .orderedSame)
@@ -96,6 +101,56 @@ extension Plan {
         }
         day.workouts.append(log)
         return true
+    }
+
+    /// Merges copies of one workout that are already stored, and returns how
+    /// many went.
+    ///
+    /// Builds before December 10, 2026 added every copy Health held as its own
+    /// workout, and nothing looked at those again. The longest copy stays and
+    /// takes on whatever the others knew. Two that both have sets, or that
+    /// were both logged by hand, are left for the person to sort out.
+    @discardableResult
+    func mergeDuplicateWorkouts() -> Int {
+        var merged = 0
+        for day in days where day.workouts.count > 1 {
+            var kept: [WorkoutLog] = []
+            for log in day.workouts.sorted(by: { ($0.minutes, $1.createdAt) > ($1.minutes, $0.createdAt) }) {
+                let start = Calendar.current.startOfDay(for: day.date).addingTimeInterval(TimeInterval(log.minutesOfDay * 60))
+                let asRecorded = RecordedWorkout(id: log.healthKitID ?? "", name: log.name, start: start, minutes: log.minutes, category: log.category)
+                guard let twin = kept.first(where: { other in
+                    // One logged by hand counts only when its time was entered
+                    // and it isn't tied to the plan.
+                    let known = [log, other].allSatisfy { $0.healthKitID != nil || ($0.startHour != nil && $0.scheduledKey == nil) }
+                    return known && (log.healthKitID != nil || other.healthKitID != nil)
+                        && (log.sets.isEmpty || other.sets.isEmpty) && asRecorded.isSame(as: other)
+                }) else { kept.append(log); continue }
+                twin.absorb(log)
+                deleteWorkout(log, from: day)
+                merged += 1
+            }
+        }
+        if merged > 0 { try? modelContext?.save() }
+        return merged
+    }
+}
+
+private extension WorkoutLog {
+    /// Take on what another copy of this workout knew.
+    func absorb(_ copy: WorkoutLog) {
+        // The person's or the plan's name beats "Cycling · Garmin Connect".
+        if name.contains(" · "), !copy.name.contains(" · ") { name = copy.name; intensity = copy.intensity; category = copy.category }
+        if category == .other { category = copy.category }
+        healthKitID = healthKitID ?? copy.healthKitID
+        outdoor = outdoor || copy.outdoor
+        effort = effort ?? copy.effort
+        effortNote = effortNote ?? copy.effortNote
+        fill(from: RecordedStats(calories: copy.recordedCalories, miles: copy.recordedMiles, heartRate: copy.recordedHeartRate))
+        if sets.isEmpty, !copy.sets.isEmpty {
+            let moving = copy.sets
+            copy.sets = []
+            sets = moving
+        }
     }
 }
 

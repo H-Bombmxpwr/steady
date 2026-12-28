@@ -73,7 +73,7 @@ The app that recorded it didn't share the route with Apple Health. Connecting [I
 It goes by way of [Intervals.icu](integrations.md#sending-workouts-to-a-garmin). Check that **Send my workouts** is on in Steady, that **Upload planned workouts** is on in Intervals.icu's settings, and that it's within the next seven days. Then sync the watch.
 
 **My workouts import twice.**
-Please report it, and say which apps recorded the workout.
+Steady merges copies of the same workout when it opens, going by when they happened. Open Steady once and check again. If there are still two, please report it, and say which apps recorded the workout.
 
 ## Widgets and notifications
 

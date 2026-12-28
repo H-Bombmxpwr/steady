@@ -316,7 +316,15 @@ extension OtherAppImport {
             }
             // The same session, counted by a watch or sent to Apple Health by
             // the other app: the sets belong with it.
-            let recorded = w.hasTime ? log.workouts.first { $0.healthKitID != nil && $0.category == .strength && abs($0.minutesOfDay - at) <= 30 } : nil
+            let recorded = log.workouts.first { have in
+                guard have.healthKitID != nil else { return false }
+                guard w.hasTime else {
+                    // Only a day and a length to go on.
+                    return abs(have.minutes - w.minutes) * 4 <= max(have.minutes, w.minutes)
+                }
+                if have.category == .strength, !w.lifts.isEmpty, abs(have.minutesOfDay - at) <= 30 { return true }
+                return RecordedWorkout(id: "", name: w.name, start: w.start, minutes: w.minutes, category: w.lifts.isEmpty ? .cardio : .strength).isSame(as: have)
+            }
             if let target = same ?? recorded {
                 guard target.sets.isEmpty, !w.lifts.isEmpty else { receipt.alreadyThere += 1; continue }
                 let made = sets()

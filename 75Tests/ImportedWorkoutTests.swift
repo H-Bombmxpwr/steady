@@ -189,4 +189,61 @@ final class ImportedWorkoutTests: XCTestCase {
         XCTAssertTrue(plan.allSessions(on: today)[0].completed)
         XCTAssertTrue(plan.bonusWorkouts(on: today).isEmpty)
     }
+
+    // MARK: Copies already stored
+
+    private func stored(_ name: String, at minutes: Int, _ length: Int, _ category: WorkoutCategory = .cardio, id: String? = UUID().uuidString) -> WorkoutLog {
+        let log = WorkoutLog(name: name, minutes: length, category: category)
+        log.healthKitID = id
+        log.createdAt = today.addingTimeInterval(TimeInterval(minutes * 60))
+        if id == nil { log.startHour = minutes / 60; log.startMinute = minutes % 60 }
+        ensureDay(plan: plan, date: today).workouts.append(log)
+        return log
+    }
+
+    /// What builds before December 10 left behind.
+    func testStoredCopiesOfOneWorkoutBecomeOne() {
+        let day = ensureDay(plan: plan, date: today)
+        let ids = (0..<12).map { "ride-\($0)" }
+        for (i, id) in ids.enumerated() { _ = stored("Cycling · App \(i)", at: 420 + i % 3, 60 - i % 4, id: id) }
+        let lifted = stored("Workout · Strava", at: 1080, 50, .other)
+        lifted.recordedHeartRate = 121
+        let mine = stored("Push Day", at: 1082, 48, .strength, id: nil)
+        mine.sets = [SetLog(exerciseName: "Bench Press", setIndex: 0, reps: 5, weightLbs: 185)]
+        _ = stored("Walking · Garmin Connect", at: 720, 25)
+        XCTAssertGreaterThan(day.workoutMinutes, 800)
+
+        XCTAssertEqual(plan.mergeDuplicateWorkouts(), 12)
+        XCTAssertEqual(day.workouts.map(\.minutes).sorted(), [25, 50, 60])
+        let push = day.workouts.first { $0.minutes == 50 }!
+        XCTAssertEqual([push.name, push.category.rawValue], ["Push Day", "strength"])
+        XCTAssertEqual(push.sets.map(\.exerciseName), ["Bench Press"], "the sets came along")
+        XCTAssertEqual(push.recordedHeartRate, 121)
+
+        XCTAssertEqual(plan.mergeDuplicateWorkouts(), 0)
+        let known = Set(day.workouts.compactMap(\.healthKitID)).union(plan.ignoredHealthIDs)
+        XCTAssertTrue(known.isSuperset(of: ids), "the next sync doesn't bring them back")
+    }
+
+    func testSeparateWorkoutsStaySeparate() {
+        _ = stored("Running · Garmin Connect", at: 420, 40)
+        _ = stored("Running · Garmin Connect", at: 1020, 40)
+        _ = stored("Strength · Garmin Connect", at: 465, 45, .strength)
+        _ = stored("Easy Run", at: 420, 40, id: nil)
+        let twice = ["A", "B"].map { stored($0, at: 1200, 30, .strength, id: nil) }
+        XCTAssertEqual(plan.mergeDuplicateWorkouts(), 1, "only the run logged by hand and by the watch")
+        XCTAssertEqual(plan.dayLog(on: today)?.workouts.count, 5)
+        XCTAssertTrue(twice.allSatisfy { $0.modelContext != nil }, "two logged by hand are the person's call")
+    }
+
+    func testAnotherAppsCardioIsntCountedOnTopOfTheWatch() throws {
+        _ = stored("Running · Garmin Connect", at: 420, 40)
+        var file = OtherAppImport(sources: [.hevy])
+        file.workouts = [.init(start: today.addingTimeInterval(421 * 60), name: "Morning Run", minutes: 39),
+                         .init(start: today, name: "Running (jogging)", minutes: 41, hasTime: false),
+                         .init(start: today.addingTimeInterval(900 * 60), name: "Evening Run", minutes: 30)]
+        let receipt = try file.apply(to: plan, context: container.mainContext, unit: .lb)
+        XCTAssertEqual([receipt.workouts, receipt.alreadyThere], [1, 2])
+        XCTAssertEqual(plan.dayLog(on: today)?.workoutMinutes, 70)
+    }
 }

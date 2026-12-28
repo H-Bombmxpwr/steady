@@ -301,7 +301,7 @@ final class Plan {
     /// Delete a logged workout for good, wherever it came from.
     func deleteWorkout(_ log: WorkoutLog, from day: DayLog) {
         if let id = log.healthKitID, !ignoredHealthIDs.contains(id) {
-            ignoredHealthIDs = Array((ignoredHealthIDs + [id]).suffix(500))
+            ignoredHealthIDs = Array((ignoredHealthIDs + [id]).suffix(5000))
         }
         day.workouts.removeAll { $0.persistentModelID == log.persistentModelID }
         log.modelContext?.delete(log)
