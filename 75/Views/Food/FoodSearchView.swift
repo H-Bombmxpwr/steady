@@ -13,6 +13,8 @@ struct FoodSearchView: View {
     /// Picking for a recipe: foods go here, and nothing is written to a day,
     /// Health or the widgets.
     private var onPick: (([FoodLog]) -> Void)?
+    /// What picked foods go into.
+    private var place = "recipe"
 
     @State private var meal: Meal
     @State private var quickFoods: [FoodLog] = []
@@ -101,8 +103,9 @@ struct FoodSearchView: View {
     }
 
     /// The same menu, for building a recipe.
-    init(searchingFor name: String = "", onPick: @escaping ([FoodLog]) -> Void) {
+    init(searchingFor name: String = "", addingTo place: String = "recipe", onPick: @escaping ([FoodLog]) -> Void) {
         self.onPick = onPick
+        self.place = place
         _meal = State(initialValue: .suggested())
         _query = State(initialValue: name)
     }
@@ -110,7 +113,7 @@ struct FoodSearchView: View {
     private var isPicking: Bool { onPick != nil }
     private var date: Date { day?.date ?? Date() }
     /// Finishes "Add to …".
-    private var destination: String { isPicking ? "recipe" : meal.label }
+    private var destination: String { isPicking ? place : meal.label }
 
     private var eatenAt: Date { pickedTime ?? usualTime(for: meal) }
 
@@ -299,7 +302,7 @@ struct FoodSearchView: View {
                     } header: {
                         SectionHeader(icon: "bookmark.fill", title: "Saved Meals", tint: Theme.accent)
                     } footer: {
-                        Text(isPicking ? "Tap a meal to add one serving of each food in it. You can change the amounts in the recipe." : "Tap a meal to say how much you're having — all of it, half, a percentage — or ⊕ to log one serving straight away. Swipe right to rename, left to remove.")
+                        Text(isPicking ? "Tap a meal to add one serving of each food in it. You can change the amounts in the \(place)." : "Tap a meal to say how much you're having — all of it, half, a percentage — or ⊕ to log one serving straight away. Swipe right to rename, left to remove.")
                     }
                 }
 

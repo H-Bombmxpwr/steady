@@ -31,6 +31,7 @@ struct DayPlanView: View {
     @State private var foodEntry: FoodEntryRequest?
     @State private var ideasRequest: MealIdeasRequest?
     @State private var fuelDetail: FuelingPlan?
+    @State private var fueling: FuelRequest?
     @State private var recorded: WorkoutLog?
     /// A logged meal opened for its full detail, so the plan doesn't have to
     /// hand you off to the Today screen to answer "what did I eat there?".
@@ -155,7 +156,7 @@ struct DayPlanView: View {
         // Same for food: moving a meal to when it was eaten changes no count
         // or total, so without the times here the plan kept its cached shape.
         parts.append(d.foods
-            .map { "\($0.meal?.rawValue ?? "-")@\(Int($0.occurredAt.timeIntervalSince1970 / 60))" }
+            .map { "\($0.meal?.rawValue ?? $0.workoutKey ?? "-")@\(Int($0.occurredAt.timeIntervalSince1970 / 60))" }
             .sorted().joined(separator: ","))
         _ = clockTick   // read, so the tick re-evaluates this; the key only moves per quarter-hour
         if Calendar.current.isDateInToday(date) {
@@ -328,6 +329,7 @@ struct DayPlanView: View {
                     SocialService.shared.publishSoon(plan: plan, profile: profile)
                 }
             }
+            .sheet(item: $fueling) { WorkoutFuelSheet(plan: plan, day: day, request: $0) }
             .sheet(item: $fuelDetail) { detail in
                 NavigationStack {
                     Form { FuelPlanBreakdown(plan: detail) }
@@ -539,6 +541,9 @@ struct DayPlanView: View {
                                        onOpen: canOpen(block) ? { open(block) } : nil,
                                        onRecording: recordedLog(block, log).map { found in { recorded = found } },
                                        onDetail: { fuelDetail = block.fuel },
+                                       fuelTaken: taken(block, log),
+                                       onFuel: profile.mode == .athlete && !block.isSkipped
+                                           ? { fueling = FuelRequest(session: block.session, target: block.fuel) } : nil,
                                        effort: coachLog(block, log)?.effort,
                                        onEffort: coachLog(block, log).map { found in { feeling = found } },
                                        onToggleSkip: { toggleSkip(block) },
@@ -839,6 +844,13 @@ struct DayPlanView: View {
         WidgetSnapshot.refreshTotals(from: day)
         // A coach would like to hear how it went.
         if session.fromCoach { feeling = day.workouts.first { $0.scheduledKey == session.skipKey } }
+    }
+
+    /// Nil until something's been logged for it.
+    private func taken(_ block: MealPlanEngine.SessionBlock, _ log: DayLog) -> FuelTaken? {
+        guard !log.workoutFuel.isEmpty else { return nil }
+        let foods = log.fuel(for: block.session, among: plan.trainedSessions(on: date))
+        return foods.isEmpty ? nil : FuelTaken(foods)
     }
 
     private func canOpen(_ block: MealPlanEngine.SessionBlock) -> Bool {
@@ -1468,6 +1480,9 @@ private struct SessionPlanRow: View {
     /// The map and heart rate, for a session a device recorded.
     let onRecording: (() -> Void)?
     let onDetail: () -> Void
+    /// Gels and drinks logged for it, and logging more (athlete mode).
+    var fuelTaken: FuelTaken?
+    var onFuel: (() -> Void)?
     /// How it felt, and asking. Only for a finished session a coach set.
     var effort: Int?
     var onEffort: (() -> Void)?
@@ -1508,6 +1523,9 @@ private struct SessionPlanRow: View {
             }
             if let onOpen {
                 Button(action: onOpen) { Label("Open workout", systemImage: "figure.strengthtraining.traditional") }
+            }
+            if let onFuel {
+                Button(action: onFuel) { Label("Add fuel", systemImage: "bolt.fill") }
             }
             if showsFueling {
                 Button {
@@ -1623,8 +1641,13 @@ private struct SessionPlanRow: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+                if let fuelTaken {
+                    Label("Took \(fuelTaken.line(target: block.fuel.duringCarbs))", systemImage: "bolt.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.foodTint)
+                }
                 if showsFueling {
-                    if let during = block.duringLine {
+                    if fuelTaken == nil, let during = block.duringLine {
                         Label(during, systemImage: "bolt.fill")
                             .font(.caption)
                             .foregroundStyle(Theme.foodTint)

@@ -65,6 +65,44 @@ final class AthleteModeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Carbs"].exists, "carb target is missing")
     }
 
+    /// Gels go on the workout, and show up on the day plan and the day.
+    func testWorkoutFuel() throws {
+        let app = launch("-seedAthlete")
+        let add = app.buttons["session.fuel"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 10), "no Add fuel on today's session")
+        add.tap()
+        let gel = app.buttons["fuel.quick.Gel"]
+        XCTAssertTrue(gel.waitForExistence(timeout: 5))
+        gel.tap()
+        gel.tap()
+        app.buttons["fuel.quick.Drink mix"].tap()
+        XCTAssertTrue(app.staticTexts["Taken"].waitForExistence(timeout: 5) || app.staticTexts["TAKEN"].exists)
+        attach("fuel-sheet")
+        app.buttons["Search or scan a food"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["food.search.done"].waitForExistence(timeout: 5))
+        attach("fuel-search")
+        app.buttons["food.search.done"].tap()
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH '71 '")).firstMatch.waitForExistence(timeout: 5),
+                      "the card doesn't show what was taken")
+        attach("fuel-card")
+        app.buttons["Today"].firstMatch.tap()
+        let group = app.staticTexts["During workouts"].firstMatch
+        for _ in 0..<6 where !(group.exists && group.isHittable) { scroll(app) }
+        XCTAssertTrue(group.exists, "the day log has no group for it")
+        attach("fuel-day-log")
+        group.tap()
+        XCTAssertTrue(app.navigationBars["During workouts"].waitForExistence(timeout: 5))
+        attach("fuel-day-group")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.navigationBars.buttons.firstMatch.tap()
+        let session = app.staticTexts["Threshold 3x12"].firstMatch
+        XCTAssertTrue(session.waitForExistence(timeout: 5))
+        session.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Took 71 '")).firstMatch.waitForExistence(timeout: 10))
+        attach("fuel-day-plan")
+    }
+
     /// Scrolling reaches hydration, the week, and the locked cycle card.
     func testAthleteDashboardCards() throws {
         let app = launch("-seedAthlete")

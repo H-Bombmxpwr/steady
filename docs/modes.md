@@ -22,6 +22,7 @@ You can switch modes later in **Settings → Mode** without losing anything you'
 | **Hydration** | A flat daily goal | Your measured sweat rate, scaled to the weather | A flat daily goal |
 | **Weight** | Shown first | Watched for under-fuelling | Shown as a trend |
 | **Fueling (carbs per hour, sodium)** | Once you link a training plan | Always | Once you link a training plan |
+| **Logging gels and drinks on a workout** | No | Yes | No |
 | **Plan** | A weekly grid of workout days | Dated sessions, imported or entered | A weekly grid, if you want one |
 | **Health metrics** | Optional add-on | Optional add-on | Built in |
 

@@ -112,12 +112,14 @@ struct FoodNutritionSheet: View {
                         TextField("Name", text: $food.name)
                             .font(.headline)
                     }
-                    Picker("Meal", selection: Binding(
-                        get: { food.meal ?? .lunch },
-                        set: { food.meal = $0 }
-                    )) {
-                        ForEach(Meal.allCases) { m in
-                            Label(m.label, systemImage: m.icon).tag(m)
+                    if food.workoutKey == nil {
+                        Picker("Meal", selection: Binding(
+                            get: { food.meal ?? .lunch },
+                            set: { food.meal = $0 }
+                        )) {
+                            ForEach(Meal.allCases) { m in
+                                Label(m.label, systemImage: m.icon).tag(m)
+                            }
                         }
                     }
                     // Logging runs behind eating. The plan moves a meal to
@@ -400,6 +402,9 @@ struct DayNutritionView: View {
                         if !foods.isEmpty {
                             mealRow(label: meal.label, icon: meal.icon, foods: foods)
                         }
+                    }
+                    if !day.workoutFuel.isEmpty {
+                        mealRow(label: "During workouts", icon: "bolt.fill", foods: day.workoutFuel)
                     }
                     let unassigned = day.foods(for: nil)
                     if !unassigned.isEmpty {

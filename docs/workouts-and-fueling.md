@@ -101,6 +101,16 @@ At a dangerous heat index, Steady warns you and suggests moving the session, bec
 
 Fluid advice is capped at about what a person can absorb, 34 oz an hour. If you lose more than that, Steady says so and tells you to make up the rest afterwards.
 
+## Logging fuel during a workout
+
+*Athlete mode.* Tap **Add fuel** under a session on the dashboard or in the day log, or tap the session on the Day Plan and choose it there.
+
+- **Gel**, **Chews**, and **Drink mix** log one serving in a tap. They start with typical label values: 25, 24, and 21 g of carbs. Tap a logged one to match it to its label, and the button uses your numbers from then on.
+- Anything else you've used during a workout is listed below them. **Search or scan a food** opens the usual food search and barcode scanner.
+- The top of the screen shows the carbs you've taken against the session's target, such as *45 of 90 g carbs*, with sodium and calories.
+
+Fuel counts in the day's calories, carbs, and sodium. It isn't part of any meal: the day log lists it under **During workouts**. The Day Plan already leaves room for the session's carbs, so logging them doesn't make your meals smaller. If you switch modes later, what you logged stays.
+
 ## Where fueling shows up
 
 **Today's Fuel card** appears on the dashboard on days with a scheduled workout. It shows carbs-per-hour at a glance for each session; tap one for the full before/during/after breakdown.

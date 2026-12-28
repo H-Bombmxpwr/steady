@@ -430,7 +430,7 @@ enum AIFoodEstimator {
         let foodLines = day.foods
             .sorted { ($0.meal?.rawValue ?? "z", $0.occurredAt) < ($1.meal?.rawValue ?? "z", $1.occurredAt) }
             .map { f -> String in
-                let meal = f.meal?.label ?? "Unspecified"
+                let meal = f.meal?.label ?? (f.workoutKey == nil ? "Unspecified" : "During a workout")
                 var line = "- [\(meal)] \(f.name): \(f.calories) cal, \(f.proteinGrams) g protein"
                 let facts = f.facts
                 if facts.sodiumMg > 0 { line += ", \(Int(facts.sodiumMg)) mg sodium" }

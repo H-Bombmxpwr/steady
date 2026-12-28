@@ -1303,6 +1303,8 @@ extension MealPlanEngine {
 
         func ateDuring(_ start: Int, _ end: Int) -> Bool {
             day.foods.contains {
+                // A gel at the start time means they are training.
+                guard $0.workoutKey == nil else { return false }
                 guard calendar.isDate($0.occurredAt, inSameDayAs: date) else { return false }
                 let f = calendar.dateComponents([.hour, .minute], from: $0.occurredAt)
                 let m = (f.hour ?? 0) * 60 + (f.minute ?? 0)
@@ -1317,7 +1319,8 @@ extension MealPlanEngine {
         }
         for i in order {
             let s = sessions[i]
-            guard !s.completed, !day.isWorkoutSkipped(s.skipKey) else { continue }
+            guard !s.completed, !day.isWorkoutSkipped(s.skipKey),
+                  !day.foods.contains(where: { $0.workoutKey == s.skipKey }) else { continue }
             let start = s.hour * 60 + s.minute
             let end = start + s.minutes
             let overdue = nowMinutes >= end || (nowMinutes > start && ateDuring(start, min(end, nowMinutes + 1)))

@@ -8,6 +8,8 @@ struct MealDetailView: View {
     @Environment(\.dismiss) private var dismiss
     var day: DayLog
     let meal: Meal?
+    /// What was taken during workouts, which belongs to no meal.
+    var isFuel = false
     let label: String
     let icon: String
 
@@ -27,7 +29,7 @@ struct MealDetailView: View {
     @State private var showTimePicker = false
     @State private var mealTime = Date()
 
-    private var foods: [FoodLog] { day.foods(for: meal) }
+    private var foods: [FoodLog] { isFuel ? day.workoutFuel : day.foods(for: meal) }
     private var calories: Int { foods.reduce(0) { $0 + $1.calories } }
     private var facts: NutritionFacts { foods.reduce(into: NutritionFacts()) { $0.add($1.facts) } }
     private var protein: Int { foods.reduce(0) { $0 + $1.proteinGrams } }
@@ -46,7 +48,7 @@ struct MealDetailView: View {
                 // plan moves a meal to its logged time and pushes everything
                 // after it along, so "logged at three, eaten at one" has to be
                 // a correction you can make to the whole meal at once.
-                if !foods.isEmpty {
+                if !foods.isEmpty, !isFuel {
                     Button {
                         mealTime = foods.first?.occurredAt ?? Date()
                         withAnimation(.easeInOut(duration: 0.2)) { showTimePicker.toggle() }
@@ -150,7 +152,7 @@ struct MealDetailView: View {
                             titleVisibility: .visible) {
             Button("Delete \(foods.count) item\(foods.count == 1 ? "" : "s")",
                    role: .destructive) {
-                day.removeMeal(meal)
+                if isFuel { foods.forEach { day.removeFood($0) } } else { day.removeMeal(meal) }
                 dismiss()
             }
         } message: {

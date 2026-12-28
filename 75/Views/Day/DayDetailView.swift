@@ -249,7 +249,7 @@ struct DayPage: View {
                 if isSelecting {
                     selectableFoods
                 } else {
-                    ForEach(mealGroups, id: \.meal) { group in
+                    ForEach(mealGroups, id: \.label) { group in
                         mealRow(group, aim: group.meal.flatMap { aims[$0] })
                     }
                 }
@@ -440,7 +440,7 @@ struct DayPage: View {
             // ===== Fueling — nutrition guidance for this day's scheduled
             // sessions, any day on the calendar (not just today).
             if plan.showsFueling(profile), !plan.sessions(on: date).isEmpty {
-                DayFuelSection(plan: plan, date: date)
+                DayFuelSection(plan: plan, date: date, day: profile.mode == .athlete ? day : nil)
             }
 
             // ===== Photos (Face ID gated)
@@ -653,7 +653,7 @@ struct DayPage: View {
         if mealGroups.isEmpty {
             Text("Nothing logged yet.").foregroundStyle(.secondary)
         }
-        ForEach(mealGroups, id: \.meal) { group in
+        ForEach(mealGroups, id: \.label) { group in
             let ids = Set(group.foods.map(\.persistentModelID))
             let allOn = ids.isSubset(of: selectedFoods)
             Button {
@@ -742,7 +742,7 @@ struct DayPage: View {
     /// expand its macros in place.
     @ViewBuilder
     private func mealRow(_ group: MealGroup, aim: String?) -> some View {
-        let key = group.meal?.rawValue ?? "other"
+        let key = group.meal?.rawValue ?? group.label
         let expanded = expandedMeals.contains(key)
         let calories = group.foods.reduce(0) { $0 + $1.calories }
         let tint = group.meal?.color ?? Theme.foodTint
@@ -802,7 +802,7 @@ struct DayPage: View {
         }
         .background(
             NavigationLink {
-                MealDetailView(day: day, meal: group.meal, label: group.label, icon: group.icon)
+                MealDetailView(day: day, meal: group.meal, isFuel: group.meal == nil && group.foods.first?.workoutKey != nil, label: group.label, icon: group.icon)
             } label: { EmptyView() }
             .opacity(0)
         )
@@ -842,6 +842,7 @@ struct DayPage: View {
         var groups: [(Meal?, String, String, [FoodLog])] = Meal.allCases.map {
             ($0, $0.label, $0.icon, day.foods(for: $0))
         }
+        groups.append((nil, "During workouts", "bolt.fill", day.workoutFuel))
         groups.append((nil, "Other", "fork.knife", day.foods(for: nil)))
         return groups.filter { !$0.3.isEmpty }.map {
             (meal: $0.0, label: $0.1, icon: $0.2, foods: $0.3)

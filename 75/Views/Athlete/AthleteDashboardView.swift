@@ -143,6 +143,7 @@ struct TodaysSessionCard: View {
     let onSync: () async -> Void
 
     @State private var detail: FuelingPlan?
+    @State private var fueling: FuelRequest?
     @Environment(\.openDay) private var openDay
 
     private func fuel(for session: TrainingSession) -> FuelingPlan {
@@ -157,6 +158,7 @@ struct TodaysSessionCard: View {
     var body: some View {
         Folding(done: !sessions.isEmpty && sessions.allSatisfy(\.completed), title: "Today's Training",
                 line: "\(sessions.reduce(0) { $0 + $1.minutes }) min", tint: Theme.workoutTint) { card }
+        .sheet(item: $fueling) { WorkoutFuelSheet(plan: plan, day: ensureDay(plan: plan, date: Calendar.current.startOfDay(for: Date())), request: $0) }
         .sheet(item: $detail) { fp in
             NavigationStack {
                 Form { FuelPlanBreakdown(plan: fp) }
@@ -176,6 +178,9 @@ struct TodaysSessionCard: View {
             } else {
                 ForEach(sessions) { session in
                     sessionRow(session)
+                    if fuel(for: session).needsInWorkoutFuel {
+                        FuelButton(plan: plan, day: plan.dayLog(on: Date()), session: session, target: fuel(for: session)) { fueling = $0 }
+                    }
                     if session.id != sessions.last?.id {
                         Divider().overlay(Theme.hairline)
                     }

@@ -97,7 +97,10 @@ struct FuelCard: View {
 struct DayFuelSection: View {
     let plan: Plan
     let date: Date
+    /// The day to log fuel on. Nil outside athlete mode.
+    var day: DayLog?
     @State private var detail: FuelingPlan?
+    @State private var fueling: FuelRequest?
 
     private var workouts: [TrainingSession] {
         plan.sessions(on: date).sorted { $0.minutes > $1.minutes }
@@ -132,6 +135,7 @@ struct DayFuelSection: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                if let day { FuelButton(plan: plan, day: day, session: entry, target: fp) { fueling = $0 } }
             }
         } header: {
             SectionHeader(icon: "bolt.fill", title: "Fueling", tint: Theme.foodTint)
@@ -141,6 +145,9 @@ struct DayFuelSection: View {
                 let oz = CalorieEngine.trainingFluidOunces(plan: plan, on: date)
                 Text("This day's targets already include the training: \(FuelCard.budgetLine(burn: burn, fluidOz: oz)).")
             }
+        }
+        .sheet(item: $fueling) { request in
+            if let day { WorkoutFuelSheet(plan: plan, day: day, request: request) }
         }
         .sheet(item: $detail) { fp in
             NavigationStack {

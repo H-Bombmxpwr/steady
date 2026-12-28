@@ -192,7 +192,7 @@ final class DayLog {
     func foods(for meal: Meal?) -> [FoodLog] {
         // In the order they were eaten, not the order they were typed in — a
         // meal logged late belongs where it happened.
-        foods.filter { $0.meal == meal }.sorted { $0.occurredAt < $1.occurredAt }
+        foods.filter { $0.meal == meal && $0.workoutKey == nil }.sorted { $0.occurredAt < $1.occurredAt }
     }
 
     func calories(for meal: Meal?) -> Int {
@@ -549,6 +549,9 @@ final class FoodLog {
     /// planned meal. Links the log to the portion it consumed so a retry
     /// can't log twice and Undo can put the portion back.
     var planningOpID: String? = nil
+    /// The session this was taken during (`TrainingSession.skipKey`), for
+    /// workout fuel. Such a food belongs to no meal.
+    var workoutKey: String? = nil
     /// True when the source only knew macros — micronutrients below are
     /// "not provided", not measured zeros.
     var partialNutrition: Bool = false
@@ -583,7 +586,10 @@ final class FoodLog {
 
     var meal: Meal? {
         get { Meal(rawValue: mealRaw) }
-        set { mealRaw = newValue?.rawValue ?? "" }
+        set {
+            mealRaw = newValue?.rawValue ?? ""
+            if newValue != nil { workoutKey = nil }
+        }
     }
 
     /// When this food counts as eaten — the corrected time when there is one,

@@ -38,6 +38,8 @@ struct BackupPayload: Codable {
         var partialNutrition: Bool? = nil
         /// Links a log to the planned meal it came from.
         var planningOpID: String? = nil
+        /// The workout it was taken during.
+        var workoutKey: String? = nil
     }
     struct BDay: Codable {
         let date: Date
@@ -132,7 +134,7 @@ enum BackupService {
                 .init(name: $0.name, calories: $0.calories, proteinGrams: $0.proteinGrams,
                       grams: $0.grams, source: $0.source, mealRaw: $0.mealRaw, createdAt: $0.createdAt,
                       eatenAt: $0.eatenAt, density: $0.density, favorite: $0.favorite, facts: $0.facts,
-                      partialNutrition: $0.partialNutrition, planningOpID: $0.planningOpID)
+                      partialNutrition: $0.partialNutrition, planningOpID: $0.planningOpID, workoutKey: $0.workoutKey)
             }
             return .init(
                 date: d.date,
