@@ -6,7 +6,7 @@ summary: The full text of every request Steady can send to an AI model, with the
 # AI prompts
 
 {.lede}
-Every request Steady can send to Google Gemini, copied from the app's source code. All of these features are optional. [AI features](ai-features.md) covers what they do and how to avoid them.
+The instructions for every AI feature in Steady, copied from the app's source code. All but the first are requests to Google Gemini. All of these features are optional. [AI features](ai-features.md) covers what they do and how to avoid them.
 
 **How to read them**
 
@@ -14,13 +14,34 @@ Every request Steady can send to Google Gemini, copied from the app's source cod
 - `«if …: text»` is sent only when the condition holds.
 - Other braces and `<angle brackets>` are part of the prompt. They describe the format the reply should use.
 
-Each request also carries the API key, the model name, and settings such as the reply format. Google sees your IP address, as any website does. Steady adds no name, account, or device identifier.
+Each request to Google also carries the API key, the model name, and settings such as the reply format. Google sees your IP address, as any website does. Steady adds no name, account, or device identifier.
 
 ## Logging food
 
-### Describe Your Meal
+### Describe Your Meal, on the phone
 
-**Sent when:** you type or dictate a meal and ask for an estimate.
+**Used when:** you describe a meal and tap **Build My Meal** on a phone with Apple Intelligence, unless you've turned off **Describe meals on this phone**.
+
+**Sent:** nothing. Apple's model runs on the phone. Foods that aren't in your log are then looked up by name in USDA and Open Food Facts.
+
+```text
+You split a description of a meal into the separate foods eaten. List each food once with how much of it there was. Use plain food names a nutrition database would have. Never add foods that weren't mentioned.
+
+{your_meal_text}
+```
+
+The model fills in a list instead of writing a reply. These describe its fields:
+
+```text
+foods: Every separate food or drink mentioned
+name: Short generic food name, such as scrambled eggs
+quantity: How many of the unit; 1 when not stated
+unit: One of: g, oz, lb, cup, tbsp, tsp, slice, piece, scoop, glass, bowl, can, handful, serving
+```
+
+### Describe Your Meal, with Gemini
+
+**Sent when:** you tap **Estimate with Gemini Instead**, or tap **Build My Meal** on a phone that doesn't do it itself.
 
 **Filled in:** the text you entered.
 

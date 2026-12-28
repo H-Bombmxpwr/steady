@@ -8,6 +8,7 @@ struct AISettingsView: View {
     @AppStorage(AIFoodEstimator.apiKeyKey) private var geminiKey = ""
     @AppStorage(AIFoodEstimator.accurateModelKey) private var accurateModel = false
     @AppStorage(AIFoodEstimator.onKey) private var aiOn = true
+    @AppStorage(MealEstimates.onPhoneKey) private var mealsOnPhone = true
     @FocusState private var keyFocused: Bool
 
     // A live check, because the shape of a key says nothing about whether
@@ -25,21 +26,32 @@ struct AISettingsView: View {
                 Text("Off means Steady sends no AI requests at all. Described meals are matched against your own foods, USDA and Open Food Facts, and everything else works as usual.")
             }
 
+            if LocalMealEstimator.hasOnDeviceModel {
+                Section {
+                    Toggle("Describe meals on this phone", isOn: $mealsOnPhone)
+                        .accessibilityIdentifier("ai.meals.onPhone")
+                        .disabled(!aiOn)
+                } footer: {
+                    Text("Apple's on-device model splits what you type into foods, and the text stays on this phone. Foods that aren't in your own log are looked up by name in Open Food Facts and USDA. Off sends the text to Gemini instead.")
+                }
+            }
+
             // --- What it powers / what leaves the device
             Section {
                 Text("""
-                Nutrition estimates in this app are powered by Google's Gemini model. It's behind:
+                Only these features use Google's Gemini, and only when you use them:
 
-                • Describe Your Meal — itemizing what you type or dictate
-                • Photo of Food — reading a plate into separate items
-                • Recipe from a Link — reading a web or video recipe into items
-                • Estimate Nutrition on custom foods and “Look up … online” in search
+                • Describe Your Meal: \(MealEstimates.startsOnPhone ? "only if you choose “Estimate with Gemini Instead”" : "splitting what you type or dictate into foods")
+                • Photo of Food: reading a plate into separate items
+                • Recipe from a Link: reading a web or video recipe
+                • Estimate Nutrition on custom foods, and “Look up … online” in search
                 • Filling in protein when a database entry is missing it
-                • What Should I Eat? — meal ideas that fit your remaining budget
-                • Feeling Restaurants? — healthy orders at real places near you
-                • Summarize My Day — the end-of-day review and swaps
+                • What Should I Eat? and Feeling Restaurants?: meal ideas
+                • Summarize My Day, and the weekly review
 
-                Each request sends only what that feature needs: the food you describe or photograph, a recipe, your meal targets and food preferences, the foods in a day you ask to have reviewed, or — for restaurants — an area name. Lab numbers go only while Lab-aware coaching is on. When Gemini is busy, a described meal is matched against your own foods, USDA and Open Food Facts instead; only the food names are sent. Your weight, progress photos, cycle log and Health data are never sent. Estimates are good, not perfect — every number stays editable after logging, and a green “Looked up” badge marks numbers checked against real published data (vs an orange “Best guess”).
+                Each request sends only what that feature needs: the food you describe or photograph, a recipe, your meal targets and food preferences, the foods in a day you ask to have reviewed, or, for restaurants, an area name. Lab numbers go only while Lab-aware coaching is on. Your weight, progress photos, cycle log and Health data are never sent.
+
+                Estimates can be wrong, and every number can be edited after logging. A green “Looked up” badge means published data was found, an orange “Best guess” means it wasn't, and “From databases” means Gemini wasn't used.
                 """)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -261,7 +273,7 @@ private struct PromptDetailView: View {
             Section {
                 labeled("When", info.whenUsed)
                 labeled("Sends", info.sends)
-                labeled("Grounding", info.groundingNote)
+                if info.onPhone { labeled("Runs", "On this phone, with Apple's on-device model. Nothing is sent to Google.") } else { labeled("Grounding", info.groundingNote) }
             }
             Section {
                 Text(info.template)
@@ -269,7 +281,7 @@ private struct PromptDetailView: View {
                     .textSelection(.enabled)
                     .padding(.vertical, 2)
             } header: {
-                Text("Prompt sent")
+                Text(info.onPhone ? "Prompt used" : "Prompt sent")
             } footer: {
                 Text("The model is asked to reply with only JSON, which the app parses into editable nutrition numbers.")
             }

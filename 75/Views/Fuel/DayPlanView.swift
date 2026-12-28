@@ -100,6 +100,8 @@ struct DayPlanView: View {
     /// quarter-hour, and this is what makes the view look at it again.
     @State private var clockTick = 0
     @State private var drag: TimelineDrag?
+    /// A finished coach's session being rated.
+    @State private var feeling: WorkoutLog?
     /// Letting go of a dragged row isn't a tap on it.
     @State private var droppedAt = Date.distantPast
 
@@ -320,6 +322,12 @@ struct DayPlanView: View {
                 .themedRoot()
             }
             .sheet(item: $recorded) { WorkoutRecordingView(log: $0, date: date).themedRoot() }
+            .sheet(item: $feeling) { done in
+                EffortSheet(log: done, coach: CoachDesk.shared.coach?.status.name ?? "your coach") {
+                    try? context.save()
+                    SocialService.shared.publishSoon(plan: plan, profile: profile)
+                }
+            }
             .sheet(item: $fuelDetail) { detail in
                 NavigationStack {
                     Form { FuelPlanBreakdown(plan: detail) }
@@ -531,6 +539,8 @@ struct DayPlanView: View {
                                        onOpen: canOpen(block) ? { open(block) } : nil,
                                        onRecording: recordedLog(block, log).map { found in { recorded = found } },
                                        onDetail: { fuelDetail = block.fuel },
+                                       effort: coachLog(block, log)?.effort,
+                                       onEffort: coachLog(block, log).map { found in { feeling = found } },
                                        onToggleSkip: { toggleSkip(block) },
                                        onDeleteSeries: block.session.origin == .schedule
                                            ? { deleteSeries(block) } : nil,
@@ -540,7 +550,7 @@ struct DayPlanView: View {
                 }
                 .offset(y: drag?.id == item.id ? drag?.offset ?? 0 : 0)
                 .zIndex(drag?.id == item.id ? 1 : 0)
-                .gesture(HoldToDrag(isEnabled: canMove(item)) { phase, y in dragged(item, phase, y) })
+                .gesture(HoldToDrag(isEnabled: canMove(item)) { phase, at in dragged(item, phase, at.y) })
                 .accessibilityActions {
                     if canMove(item) {
                         Button("Move 15 minutes earlier") { move(item, to: item.minutesOfDay - 15) }
@@ -552,6 +562,11 @@ struct DayPlanView: View {
             if nowIndex == p.items.count, !p.items.isEmpty { NowLine().id(Self.nowID) }
         }
         .coordinateSpace(.named(HoldToDrag.space))
+    }
+
+    /// The log of a finished session a coach set, which they'd like to hear about.
+    private func coachLog(_ block: MealPlanEngine.SessionBlock, _ log: DayLog) -> WorkoutLog? {
+        block.session.fromCoach && block.session.completed ? log.workoutLog(for: block.session) : nil
     }
 
     private static let nowID = "now"
@@ -823,6 +838,8 @@ struct DayPlanView: View {
         }
         try? context.save()
         WidgetSnapshot.refreshTotals(from: day)
+        // A coach would like to hear how it went.
+        if session.fromCoach { feeling = day.workouts.first { $0.scheduledKey == session.skipKey } }
     }
 
     private func canOpen(_ block: MealPlanEngine.SessionBlock) -> Bool {
@@ -974,7 +991,7 @@ private struct DayWeightCard: View {
         self.day = day
         self.date = date
         _text = State(initialValue: day.weight.map {
-            $0.formatted(.number.precision(.fractionLength(0...1)).grouping(.never))
+            Units.weightField($0)
         } ?? "")
     }
 
@@ -1027,11 +1044,11 @@ private struct DayWeightCard: View {
                     .font(.subheadline.weight(.semibold))
                 Spacer(minLength: 4)
                 if let shown {
-                    Text(shown.formatted(.number.precision(.fractionLength(0...1))) + " lb")
+                    Text(Units.weight(shown))
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(day.weight == nil ? Theme.textDim : .primary)
                     let delta = shown - plan.startingWeight
-                    Text(String(format: "%@%.1f", delta > 0 ? "+" : "", delta))
+                    Text(Units.weightChange(delta))
                         .font(.caption)
                         .foregroundStyle(delta <= 0 ? Theme.accent : Theme.danger)
                 }
@@ -1059,10 +1076,10 @@ private struct DayWeightCard: View {
                             text = cleaned
                             return
                         }
-                        save(Double(cleaned))
+                        save(Double(cleaned).map(Units.storedWeight))
                     }
                     .accessibilityIdentifier("dayplan.weight")
-                Text("lb")
+                Text(Units.weightUnit)
                     .font(.subheadline)
                     .foregroundStyle(Theme.textDim)
                 Spacer()
@@ -1078,12 +1095,13 @@ private struct DayWeightCard: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .transition(.opacity.combined(with: .move(edge: .top)))
+        .onChange(of: UnitSettings.shared.weight) { text = day.weight.map(Units.weightField) ?? "" }
     }
 
     private var subhead: String {
         if day.weight != nil {
             if let toGo {
-                return "Logged for \(dayName) · \(toGo.formatted(.number.precision(.fractionLength(0...1)))) lb to go to \(plan.goalWeight.formatted(.number.precision(.fractionLength(0...1)))) lb."
+                return "Logged for \(dayName) · \(Units.weight(toGo)) to go to \(Units.weight(plan.goalWeight))."
             }
             return "Logged for \(dayName) — you're at or past the goal weight."
         }
@@ -1451,6 +1469,9 @@ private struct SessionPlanRow: View {
     /// The map and heart rate, for a session a device recorded.
     let onRecording: (() -> Void)?
     let onDetail: () -> Void
+    /// How it felt, and asking. Only for a finished session a coach set.
+    var effort: Int?
+    var onEffort: (() -> Void)?
     let onToggleSkip: () -> Void
     /// Weekly slots: take it off every week.
     let onDeleteSeries: (() -> Void)?
@@ -1479,6 +1500,9 @@ private struct SessionPlanRow: View {
                 Button(action: onCheck) { Label("Undo check-off", systemImage: "arrow.uturn.backward.circle") }
             case .unavailable:
                 EmptyView()
+            }
+            if let onEffort {
+                Button(action: onEffort) { Label(effort == nil ? "Say how it felt" : "Change how it felt", systemImage: "gauge.with.dots.needle.50percent") }
             }
             if let onRecording {
                 Button(action: onRecording) { Label("Map and heart rate", systemImage: "map") }
@@ -1589,6 +1613,12 @@ private struct SessionPlanRow: View {
                 Text("\(block.session.minutes) min · \(block.session.intensity.label) · \(block.fuel.burnCalories) cal\(showsFueling ? "" : " burned")")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if let coach = block.session.fromCoach ? block.session.sourceName : nil {
+                    Label("From \(coach)" + (effort.map { ", felt \($0) out of 10" } ?? (block.session.completed ? ". Tap to say how it felt." : "")),
+                          systemImage: "figure.strengthtraining.functional")
+                        .font(.caption)
+                        .foregroundStyle(Theme.accent)
+                }
                 if let stats = block.session.recorded?.distanceAndHeartRate {
                     Label(stats, systemImage: "applewatch")
                         .font(.caption)

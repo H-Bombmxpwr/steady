@@ -21,7 +21,13 @@ No. There's no sign-up, no login, and no server. Open the app and start logging.
 No. There's no subscription and no ads.
 
 **Is my data backed up anywhere?**
-Not to any server — but your log is included in your normal iPhone iCloud or Finder backup. You can also export a complete backup file from Settings whenever you like. See [Your data & privacy](your-data.md).
+Not to a server of ours. Your log is included in your normal iPhone iCloud or Finder backup. You can also make a backup file, or have Steady save an encrypted one every day to a folder you choose. See [Backup and restore](your-data.md#backup-and-restore).
+
+**I forgot my backup password.**
+It can't be reset, and the file can't be opened without it. If Steady is still on your phone, make a new backup with a new password.
+
+**Can I use kilograms, litres, or kilometres?**
+Yes: **Settings → Goals & Targets → Units**.
 
 **Can I use it on iPad?**
 Not currently. Steady is iPhone-only, requiring iOS 18 or later.
@@ -34,6 +40,9 @@ Check **Settings → Food → AI & Estimates**. If you've pasted your own key, m
 
 **Estimates feel slow.**
 Turn off *Higher accuracy* in **Settings → Food → AI & Estimates**. The default lighter model answers in about a second. The built-in key's limits are shared by everyone using Steady; with your own key, only your requests count.
+
+**A described meal matched the wrong food.**
+Tap the item to change it, or tap **Estimate with Gemini Instead** if you're happy to send the text to Google.
 
 **The calories look wrong.**
 Usually portion size. Tap the item and check its assumption — it'll say something like "assumed 2 cups, ~250 g." Edit the portion and every number rescales. Also check the grounding badge: *Best guess* deserves more scrutiny than *Looked up*.
@@ -77,6 +86,12 @@ Check **iOS Settings → Notifications → Steady** is allowed, then **Settings 
 **Live Activity isn't showing.**
 It's off by default — turn it on in **Settings → Appearance**. It refreshes when the app runs.
 
+**Notifications still show the old app icon.**
+After you change the icon, iOS keeps the old one on notifications for a while. Restarting your iPhone updates it.
+
+**The rest timer doesn't show on the Lock Screen.**
+Check that **Live Activities** is on under **iOS Settings → Apps → Steady**.
+
 ## Progress and streaks
 
 **I missed a day — is my streak gone?**
@@ -91,7 +106,7 @@ Check the trend line rather than individual readings, and check your measurement
 ## Privacy
 
 **What leaves my phone?**
-Your log stays on your phone. Some features contact an outside service and send only what they need: barcodes and food searches to Open Food Facts and USDA; meal text, photos, links, or food names to Google if you use the [optional AI features](ai-features.md); exercise photos when you open an exercise; and, if you turn on Friends, your Friends profile in your own iCloud. Never your progress photos, cycle log, or precise location. Your weight goes only to your own Intervals.icu account, and only if you turn that on. The full list, feature by feature, is on [Your data & privacy](your-data.md); the legal version is the [privacy policy](privacy-policy.md).
+Your log stays on your phone. Some features contact an outside service and send only what they need: barcodes and food searches to Open Food Facts and USDA; food photos, recipe links, meal text, or food names to Google if you use the [optional AI features](ai-features.md) that need it; exercise photos when you open an exercise; and, if you turn on Friends, your Friends profile in your own iCloud. Never your progress photos, cycle log, or precise location. Your weight goes only to your own Intervals.icu account, and only if you turn that on. The full list, feature by feature, is on [Your data & privacy](your-data.md); the legal version is the [privacy policy](privacy-policy.md).
 
 **Can anyone see my progress photos?**
 They're stored inside the app's private container, gated behind Face ID, and never written to your Photos library unless you export one yourself.

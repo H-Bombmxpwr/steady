@@ -84,7 +84,7 @@ struct FuelCard: View {
     /// "+450 cal · +20 oz water added to today's budget for training"
     static func budgetLine(burn: Int, fluidOz: Int) -> String {
         var line = "+\(burn) cal"
-        if fluidOz > 0 { line += " · +\(fluidOz) oz water" }
+        if fluidOz > 0 { line += " · +\(Units.water(Double(fluidOz))) water" }
         return line + " added to today's budget for training"
     }
 }
@@ -243,7 +243,7 @@ struct WeekFuelView: View {
                     let oz = CalorieEngine.trainingFluidOunces(plan: plan, on: day)
                     HStack(spacing: 6) {
                         Image(systemName: "plus.circle.fill").foregroundStyle(Theme.accent)
-                        Text("+\(burn) cal" + (oz > 0 ? " · +\(oz) oz water" : "") + " on this day's budget")
+                        Text("+\(burn) cal" + (oz > 0 ? " · +\(Units.water(Double(oz))) water" : "") + " on this day's budget")
                         Spacer()
                     }
                     .font(.caption)
@@ -275,7 +275,7 @@ struct FuelPlanBreakdown: View {
         if plan.needsInWorkoutFuel {
             Section("During") {
                 row("Carbs", "\(plan.carbsPerHour) g/hr", detail: "≈\(plan.duringCarbs) g across the session")
-                row("Fluid", "\(plan.fluidOzPerHour) oz/hr")
+                row("Fluid", Units.perHour(Double(plan.fluidOzPerHour)))
                 if plan.sodiumMgPerHour > 0 {
                     row("Sodium", "\(plan.sodiumMgPerHour) mg/hr")
                 }
@@ -355,7 +355,7 @@ struct FuelCalculatorView: View {
             } header: {
                 Text("Workout")
             } footer: {
-                Text("Sized to your current weight (\(Int(plan.currentWeight)) lb). Carbs mid-workout mainly matter for cardio and sports longer than an hour; strength and short sessions are all about before and after.")
+                Text("Sized to your current weight (\(Units.weight(plan.currentWeight, 0...0))). Carbs mid-workout mainly matter for cardio and sports longer than an hour; strength and short sessions are all about before and after.")
             }
 
             FuelPlanBreakdown(plan: fuelingPlan)

@@ -30,6 +30,9 @@ struct WidgetSnapshot: Codable {
     var caloriesEaten = 0
     var protein = 0
     var waterOz = 0
+    /// The same two with their fractions, for milliliters.
+    var waterExact: Double? = nil
+    var waterStepExact: Double? = nil
     var dayDate: Date?
 
     // Extra stats the large widget has room for.
@@ -82,6 +85,7 @@ extension WidgetSnapshot {
         s.caloriesEaten = 0
         s.protein = 0
         s.waterOz = 0
+        s.waterExact = 0
         s.carbs = 0
         s.workoutMinutes = 0
         s.workoutCount = 0
@@ -104,6 +108,7 @@ extension WidgetSnapshot {
         cached.caloriesEaten = day.totalCalories
         cached.protein = day.totalProtein
         cached.waterOz = day.waterOunces
+        cached.waterExact = day.water
         cached.carbs = Int(day.totalFacts.carbsGrams.rounded())
         cached.workoutMinutes = day.workouts.reduce(0) { $0 + $1.minutes }
         cached.workoutCount = day.workouts.count
@@ -129,11 +134,13 @@ extension WidgetSnapshot {
         s.proteinTarget = targets.proteinGrams
         s.waterGoal = targets.waterOunces
         s.waterStep = max(1, plan.waterStepOunces)
+        s.waterStepExact = plan.waterStep
         s.streak = CalorieEngine.streakStats(plan: plan, targets: book).current
         s.goalDate = plan.projectedGoalDate
         s.caloriesEaten = today?.totalCalories ?? 0
         s.protein = today?.totalProtein ?? 0
         s.waterOz = today?.waterOunces ?? 0
+        s.waterExact = today?.water ?? 0
         s.dayDate = Calendar.current.startOfDay(for: Date())
         s.currentWeight = plan.currentWeight
         s.startingWeight = plan.startingWeight

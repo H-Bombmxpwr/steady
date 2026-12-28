@@ -17,7 +17,7 @@ struct FinishSetupCard: View {
     }
 
     private var items: [Item] {
-        var out = [Item(id: "targets", title: "Water, sleep and streak", detail: "\(plan.waterGoalOunces) oz and \(SleepNote.text(plan.sleepGoalHours)) a night for now",
+        var out = [Item(id: "targets", title: "Water, sleep and streak", detail: "\(Units.waterGoal(plan.waterGoalOunces)) and \(SleepNote.text(plan.sleepGoalHours)) a night for now",
                         icon: "drop.fill", tint: Theme.waterTint, page: .goals)]
         if profile.mode == .athlete {
             if !plan.hasTrainingFeed {

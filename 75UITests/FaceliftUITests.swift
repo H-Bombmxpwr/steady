@@ -140,42 +140,137 @@ final class FaceliftUITests: XCTestCase {
         }
     }
 
-    func testFriendsCheerAndDetail() {
+    private func openFriends(_ page: String? = nil) {
         launch("-seedDemo", "-seedFriends")
         let card = app.buttons["friends.card"]
         for _ in 0..<5 where !(card.exists && card.frame.maxY < app.frame.height * 0.85) { app.swipeUp(velocity: .slow) }
         // On the faces: they used to sit in a scroll view that ate the tap.
         card.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["face.Riley"].waitForExistence(timeout: 5), "Friends didn't open")
+        if let page { app.segmentedControls["friends.page"].buttons[page].tap() }
+    }
+
+    private func reveal(_ e: XCUIElement) {
+        for _ in 0..<8 where !(e.exists && e.isHittable) { app.swipeUp(velocity: .slow) }
+    }
+
+    func testFriendsCheerAndDetail() {
+        openFriends("Compete")
         let cheer = app.buttons["Cheer Riley on"]
-        for _ in 0..<4 where !(cheer.exists && cheer.isHittable) { app.swipeUp(velocity: .slow) }
-        XCTAssertTrue(cheer.exists, "Friends didn't open")
+        reveal(cheer)
         cheer.tap()
         XCTAssertTrue(app.navigationBars["Friends"].exists, "cheering opened the friend instead")
         app.staticTexts["Jo"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Jo"].waitForExistence(timeout: 5))
     }
 
-    func testFriendsSendWorkoutsAndTrainTogether() {
-        launch("-seedDemo", "-seedFriends")
-        let card = app.buttons["friends.card"]
-        for _ in 0..<5 where !(card.exists && card.frame.maxY < app.frame.height * 0.85) { app.swipeUp(velocity: .slow) }
-        card.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap()
-        func reveal(_ e: XCUIElement) {
-            for _ in 0..<8 where !(e.exists && e.isHittable) { app.swipeUp(velocity: .slow) }
-        }
-        func snap(_ name: String) {
-            let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = name; shot.lifetime = .keepAlways; add(shot)
-        }
+    func testFriendsFeed() {
+        openFriends()
+        keepScreenshot("friends-feed")
+        // My own first, so there's something of mine to find.
+        reveal(app.buttons["feed.post"])
+        app.buttons["feed.post"].tap()
+        let text = app.textViews["post.text"].exists ? app.textViews["post.text"] : app.textFields["post.text"]
+        XCTAssertTrue(text.waitForExistence(timeout: 5))
+        text.typeText("Rest day, finally")
+        app.buttons["post.send"].tap()
+        let mine = app.staticTexts["Rest day, finally"]
+        XCTAssertTrue(mine.waitForExistence(timeout: 5), "the post isn't in the feed")
 
+        let jos = app.staticTexts["First 5K without stopping. Knees held up!"]
+        reveal(jos)
+        XCTAssertTrue(jos.exists)
+        let comment = app.buttons["feed.comment"].firstMatch
+        reveal(comment)
+        comment.tap()
+        let field = app.textViews["feed.comment.text"].exists ? app.textViews["feed.comment.text"] : app.textFields["feed.comment.text"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("Well done")
+        app.buttons["feed.comment.send"].tap()
+        XCTAssertTrue(app.staticTexts["Well done"].waitForExistence(timeout: 5))
+        keepScreenshot("friends-comments")
+    }
+
+    func testCoaching() {
+        openFriends()
+        reveal(app.buttons["coach.review"])
+        app.buttons["coach.review"].tap()
+        XCTAssertTrue(app.buttons["coach.agree"].waitForExistence(timeout: 5))
+        keepScreenshot("coach-approve")
+        app.buttons["coach.agree"].tap()
+        XCTAssertTrue(app.buttons["coach.review"].waitForNonExistence(timeout: 5), "it asks again")
+
+        for _ in 0..<4 where !app.segmentedControls["friends.page"].isHittable { app.swipeDown() }
+        app.segmentedControls["friends.page"].buttons["Train"].tap()
+        XCTAssertTrue(app.staticTexts["Riley is your coach"].waitForExistence(timeout: 5))
+        keepScreenshot("coach-train")
+        reveal(app.buttons["coach.Jo"])
+        app.buttons["coach.Jo"].tap()
+        XCTAssertTrue(app.navigationBars["Jo"].waitForExistence(timeout: 5))
+        let today = app.descendants(matching: .any)["day.add.\(key(0))"]
+        reveal(today)
+        today.tap()
+        app.buttons["Plan a workout"].tap()
+        let name = app.textFields["coach.name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Hill Sprints\n")
+        app.buttons["coach.save"].tap()
+        let added = app.buttons["session.Hill Sprints"]
+        reveal(added)
+        XCTAssertTrue(added.exists)
+        keepScreenshot("coach-week")
+    }
+
+    private func key(_ days: Int) -> String {
+        let c = Calendar.current.dateComponents([.year, .month, .day], from: Calendar.current.date(byAdding: .day, value: days, to: Date())!)
+        return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
+    }
+
+    /// Add a workout from the calendar, drag it to another day, and take that back.
+    func testCalendarPlansAndMoves() {
+        launch("-seedDemo")
+        app.tabBars.buttons["Calendar"].tap()
+        let mode = app.segmentedControls["calendar.mode"]
+        XCTAssertTrue(mode.waitForExistence(timeout: 5))
+        mode.buttons["Week"].tap()
+        // On a Saturday today is the week's last day, so work in the next one.
+        app.buttons["Next"].firstMatch.tap()
+        let days = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'day.add.'"))
+        XCTAssertTrue(days.firstMatch.waitForExistence(timeout: 5))
+        let first = String(days.element(boundBy: 0).identifier.dropFirst(8)), second = String(days.element(boundBy: 1).identifier.dropFirst(8))
+        app.descendants(matching: .any)["day.add.\(first)"].tap()
+        app.buttons["Workout on this day"].tap()
+        let name = app.textFields["add.name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Beach Run\n")
+        app.buttons["add.save"].tap()
+
+        let row = app.buttons["session.Beach Run"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        func inDay(_ key: String) -> Bool { app.descendants(matching: .any)["day.\(key)"].buttons["session.Beach Run"].exists }
+        XCTAssertTrue(inDay(first))
+        let target = app.descendants(matching: .any)["day.\(second)"].firstMatch
+        row.press(forDuration: 0.8, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertTrue(app.staticTexts["Beach Run"].waitForExistence(timeout: 3))
+        XCTAssertTrue(inDay(second), "dragging didn't move it")
+        keepScreenshot("calendar-dragged")
+        app.buttons["undo"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["day.\(first)"].buttons["session.Beach Run"].waitForExistence(timeout: 4), "undo didn't put it back")
+    }
+
+    func testFriendsSendWorkoutsAndTrainTogether() {
+        openFriends()
         let workout = app.buttons["offer.workout"]
         reveal(workout)
-        snap("friends-offers")
         workout.tap()
         XCTAssertTrue(app.buttons["offer.add"].waitForExistence(timeout: 5))
-        snap("friends-received")
         app.buttons["offer.add"].tap()
         XCTAssertTrue(workout.waitForNonExistence(timeout: 5), "an added workout still asks")
 
+        app.segmentedControls["friends.page"].buttons["Train"].tap()
         let yes = app.buttons["offer.yes"]
         reveal(yes)
         yes.tap()
@@ -187,16 +282,164 @@ final class FaceliftUITests: XCTestCase {
         XCTAssertTrue(app.textFields["train.name"].waitForExistence(timeout: 5))
         app.textFields["train.name"].tap()
         app.textFields["train.name"].typeText("Hill Repeats\n")
-        snap("friends-train")
         let jo = app.buttons["pick.Jo"]
         reveal(jo)
         jo.tap()
         app.buttons["Invite"].tap()
         XCTAssertTrue(app.staticTexts["Hill Repeats"].waitForExistence(timeout: 5), "the invite isn't listed")
 
+        for _ in 0..<5 where !app.segmentedControls["friends.page"].isHittable { app.swipeDown() }
+        app.segmentedControls["friends.page"].buttons["Compete"].tap()
         reveal(app.buttons["challenge.join"])
         XCTAssertTrue(app.buttons["challenge.join"].exists, "a steps challenge shares without asking")
-        snap("friends-challenges")
+    }
+
+    /// Make a file here; that restoring it works is covered by unit tests.
+    func testBackupMetricAndAIPages() {
+        launch("-seedDemo")
+        app.buttons["Settings"].firstMatch.tap()
+        func page(_ name: String) {
+            let row = app.buttons["settings.\(name)"]
+            reveal(row)
+            row.tap()
+        }
+        func back() { app.navigationBars.buttons.firstMatch.tap() }
+        page("data")
+        reveal(app.buttons["settings.backup"])
+        app.buttons["settings.backup"].tap()
+        let password = app.secureTextFields["backup.password"]
+        XCTAssertTrue(password.waitForExistence(timeout: 5))
+        keepScreenshot("backup")
+        password.tap()
+        password.typeText("steady-test-1")
+        reveal(app.buttons["backup.make"])
+        app.buttons["backup.make"].tap()
+        XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 20) || app.sheets.firstMatch.exists || app.navigationBars["UIActivityContentView"].exists, "no share sheet")
+        keepScreenshot("backup-share")
+        app.terminate()
+
+        app.launchArguments = ["-seedDemo", "-units.weight", "kg"]
+        app.launch()
+        app.buttons["Settings"].firstMatch.tap()
+        page("goals")
+        reveal(app.descendants(matching: .any)["units.weight"].firstMatch)
+        keepScreenshot("units")
+        back()
+        page("food")
+        let ai = app.buttons.matching(NSPredicate(format: "label CONTAINS 'AI & Estimates'")).firstMatch
+        reveal(ai)
+        ai.tap()
+        XCTAssertTrue(app.switches["ai.enabled"].waitForExistence(timeout: 5))
+        keepScreenshot("ai")
+    }
+
+    /// Every screen that shows amounts, in metric.
+    func testMetricScreens() {
+        launch("-seedDemo", "-units.weight", "kg", "-units.length", "cm", "-units.distance", "km", "-units.volume", "ml", "-units.temperature", "c")
+        for tab in ["Dashboard", "Day Plan", "Stats", "Calendar", "Workouts"] {
+            app.tabBars.buttons[tab].tap()
+            sleep(1)
+            keepScreenshot("metric-\(tab)")
+            let pounds = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", ".*[0-9] ?(lb|lbs|oz|mi)( .*|$)"))
+            for i in 0..<pounds.count { XCTFail("\(tab) still says: \(pounds.element(boundBy: i).label)") }
+        }
+    }
+
+    /// iOS 27 rebuilds a sheet opened from inside a scroll view when you leave
+    /// the app and come back, emptying whatever was being typed.
+    func testLeavingTheAppKeepsWhatYouTyped() {
+        launch("-seedDemo")
+        app.buttons["quick.food"].tap()
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("half typed")
+        XCUIDevice.shared.press(.home)
+        sleep(3)
+        app.activate()
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        XCTAssertEqual(search.value as? String, "half typed")
+    }
+
+    func testImportFromAnotherApp() {
+        launch("-seedDemo", "-sampleImport")
+        app.buttons["Settings"].firstMatch.tap()
+        let data = app.buttons["settings.data"]
+        reveal(data)
+        data.tap()
+        app.buttons["settings.import"].tap()
+        app.buttons["import.choose"].tap()
+        XCTAssertTrue(app.buttons["Kilograms"].waitForExistence(timeout: 5), "Strong's file doesn't say its unit")
+        app.buttons["Kilograms"].tap()
+        keepScreenshot("import-preview")
+        reveal(app.buttons["import.add"])
+        app.buttons["import.add"].tap()
+        XCTAssertTrue(app.buttons["Undo This Import"].waitForExistence(timeout: 5))
+        keepScreenshot("import-done")
+        app.buttons["Import Something Else"].tap()
+        app.buttons["import.choose"].tap()
+        reveal(app.buttons["import.add"])
+        app.buttons["import.add"].tap()
+        XCTAssertTrue(app.staticTexts["Nothing new: all of it was already here."].waitForExistence(timeout: 5))
+    }
+
+    /// Ticking sets rests, a superset doesn't, leaving loses nothing, and
+    /// logging asks about the sets that weren't done.
+    func testLoggingSetBySet() {
+        launch("-seedDemo")
+        func addExercise(_ name: String) {
+            let add = app.buttons["Add Exercise"]
+            reveal(add)
+            add.tap()
+            let search = app.searchFields.firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 5))
+            search.tap()
+            search.typeText(name)
+            let hit = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+            XCTAssertTrue(hit.waitForExistence(timeout: 5), name)
+            hit.tap()
+        }
+        app.buttons["quick.workout"].tap()
+        let title = app.textFields["Name (e.g., Upper body, Run)"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        title.tap()
+        title.typeText("Arms")
+        app.buttons["Done"].firstMatch.tap()
+        addExercise("Dips - Triceps Version")
+        addExercise("Hammer Curls")
+
+        let ticks = app.buttons.matching(identifier: "set.done")
+        reveal(ticks.firstMatch)
+        ticks.firstMatch.tap()
+        XCTAssertTrue(app.buttons["rest.skip"].waitForExistence(timeout: 3), "ticking a set starts the rest")
+        keepScreenshot("lift-rest")
+        app.buttons["rest.skip"].tap()
+        XCTAssertTrue(app.buttons["rest.skip"].waitForNonExistence(timeout: 3))
+
+        let options = app.buttons["Options for Dips - Triceps Version"]
+        reveal(options)
+        options.tap()
+        app.buttons["Superset with Hammer Curls"].tap()
+        XCTAssertTrue(app.staticTexts["Superset A1"].waitForExistence(timeout: 3))
+        ticks.element(boundBy: 1).tap()
+        XCTAssertFalse(app.buttons["rest.skip"].waitForExistence(timeout: 1), "the other half of the superset is next")
+        keepScreenshot("lift-superset")
+
+        app.buttons["Close"].tap()
+        app.buttons["quick.workout"].tap()
+        XCTAssertTrue(app.buttons["workout.startOver"].waitForExistence(timeout: 5), "leaving lost the workout")
+        let finish = app.buttons["workout.finish"]
+        for _ in 0..<8 where !finish.isHittable { app.swipeUp() }
+        finish.tap()
+        let ticked = app.buttons["Log Only the Ticked Ones"]
+        XCTAssertTrue(ticked.waitForExistence(timeout: 3))
+        ticked.tap()
+        XCTAssertTrue(app.buttons["undo"].waitForExistence(timeout: 5))
+
+        app.tabBars.buttons["Workouts"].tap()
+        app.buttons["workouts.lifts"].tap()
+        XCTAssertTrue(app.staticTexts["Dips - Triceps Version"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Hammer Curls"].exists, "nothing ticked there")
     }
 
     func testNewWorkoutOpensForExercises() {
@@ -307,6 +550,31 @@ final class FaceliftUITests: XCTestCase {
         row.press(forDuration: 0.05, thenDragTo: row.withOffset(CGVector(dx: -170, dy: 0)))
         sleep(1)
         XCTAssertTrue(tabs["Dashboard"].isSelected, "swiping the badges changed tabs")
+    }
+
+    /// The way a thumb does it: on a slant, from the edge, short and quick.
+    /// From a tab in the middle, where a swipe once always led to the second.
+    func testSwipesDontHaveToBeNeat() {
+        launch("-seedDemo")
+        let tabs = app.tabBars.buttons
+        func swipe(_ from: CGVector, _ to: CGVector, _ speed: XCUIGestureVelocity = .default) {
+            app.coordinate(withNormalizedOffset: from).press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: to),
+                                                             withVelocity: speed, thenHoldForDuration: 0)
+        }
+        for (from, to, speed) in [(CGVector(dx: 0.85, dy: 0.5), CGVector(dx: 0.35, dy: 0.64), XCUIGestureVelocity.default),
+                                  (CGVector(dx: 0.98, dy: 0.5), CGVector(dx: 0.4, dy: 0.5), .default),
+                                  (CGVector(dx: 0.7, dy: 0.5), CGVector(dx: 0.45, dy: 0.5), .fast)] {
+            tabs["Stats"].tap()
+            sleep(1)
+            swipe(from, to, speed)
+            XCTAssertTrue(tabs["Calendar"].wait(for: \.isSelected, toEqual: true, timeout: 3), "\(from) to \(to)")
+        }
+        // Scrolling, even carelessly, isn't a swipe.
+        tabs["Stats"].tap()
+        sleep(1)
+        swipe(CGVector(dx: 0.5, dy: 0.7), CGVector(dx: 0.38, dy: 0.45))
+        sleep(1)
+        XCTAssertTrue(tabs["Stats"].isSelected)
     }
 
     func testDraggingTheGlassChangesTabs() {

@@ -5,7 +5,7 @@ import AVFoundation
 import SwiftData
 
 /// "Describe your meal" — type or dictate plain text ("two eggs, sourdough
-/// toast with butter, and an orange juice") and Gemini breaks it into items
+/// toast with butter, and an orange juice") and it's split into items
 /// with calories, protein, and a calorie-density color. Review, prune, log.
 /// Pass a `photo` and the same flow reads the plate instead — the text field
 /// becomes optional notes for what the photo can't show.
@@ -29,8 +29,9 @@ struct DescribeMealView: View {
     @State private var assumed = ""
     /// Where the numbers came from (nil until built).
     @State private var origin: AIFoodEstimator.Origin?
-    /// Set when Gemini was busy and databases answered instead.
+    /// How it was worked out, when it wasn't Gemini.
     @State private var routeNote: String?
+    @State private var offerGemini = false
     @State private var missing: [String] = []
     /// The words the current estimate was built from: building the same ones
     /// again means "try harder", not "show me that again".
@@ -101,7 +102,7 @@ struct DescribeMealView: View {
                     }
                 } footer: {
                     Text(photo == nil
-                         ? "e.g. “two scrambled eggs, sourdough toast with butter, and an orange juice” — or “Chipotle chicken bowl with white rice, black beans, and guac”. Named restaurants and brands are looked up against their published nutrition."
+                         ? "e.g. “two scrambled eggs, sourdough toast with butter, and an orange juice” — or “Chipotle chicken bowl with white rice, black beans, and guac”. \(MealEstimates.startsOnPhone ? "It's split into foods on this phone; only the food names are looked up online." : "Named restaurants and brands are looked up against their published nutrition.")"
                          : "Notes are optional — the photo is read on its own, but a brand name or a hidden ingredient sharpens the numbers.")
                 }
 
@@ -120,6 +121,17 @@ struct DescribeMealView: View {
                     .disabled((photo == nil && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) || building)
                     if let err = buildError {
                         Text(err).font(.footnote).foregroundStyle(.red)
+                    }
+                    if offerGemini {
+                        Button { Task { await build(askGemini: true) } } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Estimate with Gemini Instead")
+                                Text("Sends the text above to Google. Better with restaurants and brands.")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        .disabled(building)
+                        .accessibilityIdentifier("meal.askGemini")
                     }
                 }
 
@@ -241,13 +253,13 @@ struct DescribeMealView: View {
         }
     }
 
-    private func build() async {
+    private func build(askGemini: Bool = false) async {
         speech.stop()
         building = true
         buildError = nil
         defer { building = false }
         do {
-            let result = try await MealEstimates.meal(text, photo: photo, fresh: builtFrom == text,
+            let result = try await MealEstimates.meal(text, photo: photo, fresh: builtFrom == text, askGemini: askGemini,
                                                       history: recentFoods())
             items = result.meal.items
             multipliers = [:]
@@ -255,10 +267,12 @@ struct DescribeMealView: View {
             origin = result.meal.origin
             missing = result.meal.missing
             routeNote = result.note
+            offerGemini = result.couldAskGemini
             builtFrom = text
         } catch is CancellationError {
         } catch {
             buildError = error.localizedDescription
+            offerGemini = error is MealEstimates.NoMatch && MealEstimates.canAskGemini
         }
     }
 

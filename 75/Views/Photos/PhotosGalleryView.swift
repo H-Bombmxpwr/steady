@@ -204,7 +204,7 @@ struct PhotoItem: Identifiable, Equatable {
     /// weight when there is one.
     var label: String {
         let base = dayNumber > 0 ? "Day \(dayNumber)" : date.formatted(.dateTime.month(.abbreviated).day())
-        return weight.map { "\(base) · \(String(format: "%.1f", $0)) lb" } ?? base
+        return weight.map { "\(base) · \(Units.weight($0, 1...1))" } ?? base
     }
 }
 

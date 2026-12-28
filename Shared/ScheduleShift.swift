@@ -88,7 +88,7 @@ extension Plan {
             for planned in plannedWorkouts where planned.date >= start && !planned.isFromFriend {
                 planned.date = cal.date(byAdding: .day, value: 1, to: planned.date) ?? planned.date
             }
-            if plannedWorkouts(on: start).allSatisfy(\.isFromFriend) { addRest(on: start) }
+            if plannedWorkouts(on: start).allSatisfy(\.joinsDay) { addRest(on: start) }
             return
         }
 
@@ -110,7 +110,7 @@ extension Plan {
         }
         var original: [Date: [Moving]] = [:]
         for day in dates {
-            original[day] = sessions(on: day).filter { !$0.withFriend }.map {
+            original[day] = sessions(on: day).filter { !$0.withFriend && !$0.fromCoach }.map {
                 Moving(name: $0.name, minutes: $0.minutes, hour: $0.hour, minute: $0.minute,
                        category: $0.category, intensity: $0.intensity, details: $0.details,
                        tss: $0.tss, distanceMiles: $0.distanceMiles)
@@ -118,13 +118,17 @@ extension Plan {
         }
 
         let inWindow = { (day: Date) in day >= start && day <= end }
+        // A coach's sessions move themselves, so the coach still knows them.
+        for planned in plannedWorkouts where planned.isFromCoach && inWindow(planned.date) {
+            planned.date = cal.date(byAdding: .day, value: 1, to: planned.date) ?? planned.date
+        }
         for day in dates {
             let previous = cal.date(byAdding: .day, value: -1, to: day)!
             let arriving = inWindow(previous) ? (original[previous] ?? []) : []
             let staying = inWindow(day) ? [] : (original[day] ?? [])
             let next = arriving + staying
 
-            for old in plannedWorkouts(on: day) where !old.isFromFriend {
+            for old in plannedWorkouts(on: day) where !old.joinsDay {
                 plannedWorkouts.removeAll { $0.persistentModelID == old.persistentModelID }
                 modelContext?.delete(old)
             }
@@ -141,7 +145,7 @@ extension Plan {
         }
     }
 
-    private func addRest(on day: Date) {
+    func addRest(on day: Date) {
         plannedWorkouts.append(PlannedWorkout(date: day, name: WorkoutPreset.restDayName,
                                               minutes: 0, category: .mobility))
     }

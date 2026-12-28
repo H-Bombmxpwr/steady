@@ -21,28 +21,43 @@ struct FriendTrainingSection: View {
     let onProblem: (String) -> Void
     /// Only sessions friends have invited me to.
     var invitesOnly = false
-    private var social: SocialService { .shared }
-    @State private var working: String?
 
     var body: some View {
-        let mine = social.offers.filter { $0.fromID == social.myID }
-        let theirs = social.offers.filter { $0.fromID != social.myID }
         Section("Train with friends") {
-            ForEach(invitesOnly ? [] : social.openWorkouts) { offer in
-                Button { onOpen(offer) } label: {
-                    row(offer, "\(offer.fromName) sent you a workout",
-                        "\(offer.minutes) min · \(offer.workout?.exercises.count ?? 0) exercises")
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("offer.workout")
-            }
-            ForEach(theirs.filter(\.isSession)) { invitation($0) }
+            FriendTrainingRows(plan: plan, onOpen: onOpen, onProblem: onProblem, invitesOnly: invitesOnly)
             if !invitesOnly {
-                ForEach(mine) { sent($0) }
                 Button(action: onPlan) { Label("Plan a session together", systemImage: "calendar.badge.plus") }
                     .accessibilityIdentifier("friends.train")
             }
         }
+    }
+}
+
+struct FriendTrainingRows: View {
+    let plan: Plan
+    let onOpen: (FriendOffer) -> Void
+    let onProblem: (String) -> Void
+    var invitesOnly = false
+    /// Only what I haven't answered, for the feed.
+    var unansweredOnly = false
+    private var social: SocialService { .shared }
+    @State private var working: String?
+    /// Answered just now, so the row stays to say so.
+    @State private var justAnswered: Set<String> = []
+
+    var body: some View {
+        let mine = social.offers.filter { $0.fromID == social.myID }
+        let theirs = social.offers.filter { $0.fromID != social.myID && $0.isSession }
+        ForEach(invitesOnly ? [] : social.openWorkouts) { offer in
+            Button { onOpen(offer) } label: {
+                row(offer, "\(offer.fromName) sent you a workout",
+                    "\(offer.minutes) min · \(offer.workout?.exercises.count ?? 0) exercises")
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("offer.workout")
+        }
+        ForEach(unansweredOnly ? theirs.filter { social.answer(to: $0.id) == nil || justAnswered.contains($0.id) } : theirs) { invitation($0) }
+        if !invitesOnly, !unansweredOnly { ForEach(mine) { sent($0) } }
     }
 
     private func row(_ offer: FriendOffer, _ caption: String, _ detail: String) -> some View {
@@ -120,6 +135,7 @@ struct FriendTrainingSection: View {
     }
 
     private func respond(_ answer: FriendReply.Answer, _ offer: FriendOffer) {
+        justAnswered.insert(offer.id)
         run(offer) {
             let problem = await social.reply(answer, about: offer.id)
             if problem == nil {
@@ -161,7 +177,7 @@ struct ReceivedWorkoutView: View {
                     Section("Exercises") {
                         ForEach(Array(workout.exercises.enumerated()), id: \.offset) { _, e in
                             LabeledContent(e.name, value: "\(e.sets)×\(e.reps)"
-                                           + (e.weightLbs.map { $0 > 0 ? " @ \($0.formatted()) lb" : "" } ?? ""))
+                                           + (e.weightLbs.map { $0 > 0 ? " @ \(Units.lift($0))" : "" } ?? ""))
                         }
                     }
                 }

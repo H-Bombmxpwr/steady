@@ -162,9 +162,9 @@ struct MonthlyWrapView: View {
                     .opacity(0.9)
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(String(format: "%+.1f", s.trendDelta))
+                    Text(Units.weightChange(s.trendDelta))
                         .font(Theme.readout(48))
-                    Text("lb \(phrase)")
+                    Text("\(Units.weightUnit) \(phrase)")
                         .font(.headline)
                         .opacity(0.85)
                 }
@@ -175,7 +175,7 @@ struct MonthlyWrapView: View {
                     stat("\(s.bestStreak)", "best streak")
                     stat(s.workoutCount > 0 ? "\(s.workoutCount) · \(hm(s.workoutMinutes))" : "0",
                          "workouts")
-                    stat("\(s.waterGallons.formatted(.number.precision(.fractionLength(1)))) gal",
+                    stat(Units.isMetricWater ? "\(Units.number(Units.shownWater(s.waterOunces), 0...1)) L" : "\(Units.number(s.waterOunces / 128, 1...1)) gal",
                          "water drunk")
                     if s.avgCalories > 0 {
                         stat("\(s.avgCalories)", "avg cal (budget \(s.budget))")
@@ -225,7 +225,7 @@ private struct MonthSummary {
     let bestStreak: Int
     let workoutCount: Int
     let workoutMinutes: Int
-    let waterGallons: Double
+    let waterOunces: Double
     let avgCalories: Int
     let budget: Int
     let topFood: (name: String, count: Int)?
@@ -258,7 +258,7 @@ private struct MonthSummary {
         let workouts = days.flatMap(\.workouts)
         workoutCount = workouts.count
         workoutMinutes = workouts.reduce(0) { $0 + $1.minutes }
-        waterGallons = Double(days.reduce(0) { $0 + $1.waterOunces }) / 128.0
+        waterOunces = days.reduce(0) { $0 + $1.water }
 
         let logged = days.filter { $0.totalCalories > 0 }
         avgCalories = logged.isEmpty ? 0

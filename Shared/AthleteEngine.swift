@@ -142,13 +142,15 @@ enum AthleteEngine {
                         maintenanceTDEE: Double,
                         sessions: [TrainingSession],
                         weather: WeatherContext? = nil,
-                        cyclePhase: CyclePhase? = nil) -> AthleteTargets {
+                        cyclePhase: CyclePhase? = nil,
+                        bodyweight: Double? = nil) -> AthleteTargets {
+        let bodyweight = bodyweight ?? plan.currentWeight
         let load = load(for: sessions)
-        let kg = max(30, plan.currentWeight * 0.45359237)
+        let kg = max(30, bodyweight * 0.45359237)
 
         let plans = sessions.map {
             FuelingEngine.plan(for: $0,
-                               bodyweightLbs: plan.currentWeight,
+                               bodyweightLbs: bodyweight,
                                sweat: plan.sweatProfile(matching: $0.category, intensity: $0.intensity),
                                weather: plan.weatherAwareFueling ? weather : nil,
                                cyclePhase: cyclePhase)
@@ -179,7 +181,7 @@ enum AthleteEngine {
         // days the fat floor below is what gives way. Applied as a floor, so
         // a heavy day that already asks for more keeps asking for more.
         if plan.proteinPerPoundTarget {
-            protein = max(protein, plan.currentWeight * AthleteEngine.proteinGramsPerPound)
+            protein = max(protein, bodyweight * AthleteEngine.proteinGramsPerPound)
         }
 
         let carbs = load.carbsPerKg * kg

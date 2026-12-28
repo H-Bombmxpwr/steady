@@ -33,6 +33,15 @@ struct FriendStatus: Codable, Equatable {
     var steps: [String: Int]? = nil
     /// Badges this person chose to share, by `Milestone.id`. Never weight.
     var milestones: [String]? = nil
+    /// Their public key for coaching. Anyone may see it: it only lets a
+    /// friend seal something that nobody but them can open. Its being there
+    /// also says their version can be coached.
+    var coachKey: Data? = nil
+    /// Streaks, shared badges, and, if they turned it on, finished workouts
+    /// from the last two weeks, for the feed.
+    var moments: [FeedMoment]? = nil
+    /// Changes with their profile photo, so it's only downloaded again then.
+    var photoTag: String? = nil
 
     static let historyDays = 35
 
@@ -52,7 +61,8 @@ struct FriendStatus: Codable, Equatable {
     static func build(plan: Plan, profile: UserProfile, name: String,
                       shareGoals: Bool, shareStreak: Bool, now: Date = Date(),
                       challenges: [Challenge] = [], myID: String? = nil,
-                      steps: [String: Int] = [:], milestones: [String] = []) -> FriendStatus {
+                      steps: [String: Int] = [:], milestones: [String] = [], coachKey: Data? = nil,
+                      workoutsSince: Date? = nil) -> FriendStatus {
         let cal = Calendar.current
         let today = cal.startOfDay(for: now)
         let byDate = Dictionary(plan.days.map { (cal.startOfDay(for: $0.date), $0) },
@@ -87,6 +97,17 @@ struct FriendStatus: Codable, Equatable {
                                   streak: streak, history: history, updatedAt: now)
         let badges = milestones.filter { !$0.hasPrefix("lost") }.sorted()
         if !badges.isEmpty { status.milestones = badges }
+        status.coachKey = coachKey
+        let moments = FeedMoment.recent(plan: plan, streak: streak, badges: badges, workoutsSince: workoutsSince, now: now)
+        // A streak's moment is dated from now; to the day is enough, and
+        // doesn't look like news on every sync.
+        if !moments.isEmpty {
+            status.moments = moments.map { m in
+                var m = m
+                if m.kind != FeedMoment.workout { m.at = cal.startOfDay(for: m.at).addingTimeInterval(12 * 3600) }
+                return m
+            }
+        }
 
         // Workout numbers only for workout challenges I'm in that are running
         // (or finished within the week, so the final standings hold).
@@ -264,7 +285,7 @@ struct Challenge: Codable, Identifiable, Equatable {
             case .workoutCount: "Most workouts"
             case .volume: "Most weight lifted"
             case .liftPR: "Lift PR"
-            case .miles: "Most miles"
+            case .miles: "Most distance"
             case .steps: "Most steps"
             }
         }
@@ -276,7 +297,7 @@ struct Challenge: Codable, Identifiable, Equatable {
             case .workoutCount: "Each workout you log is a point."
             case .volume: "Weight × reps, added up across every set you log."
             case .liftPR: "Your heaviest set of one exercise during the challenge wins."
-            case .miles: "Miles from workouts recorded by a watch or phone: runs, rides, walks, and swims."
+            case .miles: "Distance from workouts recorded by a watch or phone: runs, rides, walks, and swims."
             case .steps: "Daily steps from Apple Health."
             }
         }
@@ -287,14 +308,18 @@ struct Challenge: Codable, Identifiable, Equatable {
             case .perfectDays: "days"
             case .workoutMinutes: "min"
             case .workoutCount: "workouts"
-            case .volume, .liftPR: "lb"
-            case .miles: "mi"
+            case .volume, .liftPR: Units.weightUnit
+            case .miles: Units.distanceUnit
             case .steps: "steps"
             }
         }
         /// Miles are scored in tenths, so close races aren't ties.
         func scoreText(_ score: Int) -> String {
-            self == .miles ? (Double(score) / 10).formatted(.number.precision(.fractionLength(0...1))) : score.formatted()
+            switch self {
+            case .miles: Units.number(Units.shownDistance(Double(score) / 10))
+            case .volume, .liftPR: Units.number(Units.shownWeight(Double(score)), 0...(self == .liftPR ? 1 : 0))
+            default: score.formatted()
+            }
         }
     }
 
@@ -454,7 +479,7 @@ struct CheerMessage: Identifiable, Equatable {
 
     /// What a message is about, carried at the front of its record name so
     /// CloudKit's schema doesn't have to know.
-    enum Topic: String, CaseIterable { case reply, workout, session }
+    enum Topic: String, CaseIterable { case reply, workout, session, coach, post }
     var topic: Topic? { Topic.allCases.first { id.hasPrefix($0.rawValue + "-") } }
 
     static let cheers = ["Let's go! 🎉", "You crushed it 💪", "Proud of you 👏", "On fire today 🔥"]

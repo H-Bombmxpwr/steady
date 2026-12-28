@@ -116,6 +116,8 @@ final class DayLog {
     var date: Date
     var weight: Double?               // lb
     var waterOunces: Int
+    /// The part of an ounce `waterOunces` can't hold, so 250 ml stays 250 ml.
+    var waterExtra: Double = 0
     var caloriesEaten: Int            // manual quick-add, on top of logged foods
     var proteinGrams: Int             // manual quick-add, on top of logged foods
     var standardDrinks: Double = 0    // 1 std drink = 14 g alcohol (12 oz beer / 5 oz wine / 1.5 oz spirits)
@@ -394,7 +396,7 @@ struct RecordedStats: Hashable {
     /// "5.2 mi · 148 bpm avg"; nil when there's neither.
     var distanceAndHeartRate: String? {
         var parts: [String] = []
-        if let miles, miles > 0 { parts.append("\(miles.formatted(.number.precision(.fractionLength(0...1)))) mi") }
+        if let miles, miles > 0 { parts.append(Units.distance(miles)) }
         if let heartRate, heartRate > 0 { parts.append("\(heartRate) bpm avg") }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
@@ -425,6 +427,10 @@ final class WorkoutLog {
     var recordedCalories: Int? = nil
     var recordedMiles: Double? = nil
     var recordedHeartRate: Int? = nil
+    /// How it felt, 1 to 10, and a line about it. A coach on Steady sees
+    /// these for the sessions they set.
+    var effort: Int? = nil
+    var effortNote: String? = nil
     @Relationship(deleteRule: .cascade) var sets: [SetLog] = []
 
     init(name: String, minutes: Int, outdoor: Bool = false,
@@ -504,6 +510,8 @@ final class SetLog {
     /// `SetType` raw value; nil is a normal working set (and every set
     /// logged before set types existed).
     var setType: String? = nil
+    /// Shared by the exercises done back to back with this one.
+    var superset: String? = nil
 
     init(exerciseName: String, setIndex: Int = 0, reps: Int = 0, weightLbs: Double? = nil,
          type: SetType = .normal) {
@@ -672,6 +680,32 @@ extension DayLog {
             let mine = workouts.filter { $0.scheduledKey == session.skipKey }
             workouts.removeAll { $0.scheduledKey == session.skipKey }
             mine.forEach { modelContext?.delete($0) }
+        }
+    }
+}
+
+extension DayLog {
+    /// Everything drunk, in ounces.
+    var water: Double { Double(waterOunces) + waterExtra }
+
+    /// Less than nothing takes some back.
+    func addWater(_ ounces: Double) {
+        let total = max(0, water + ounces)
+        // Eight 250 ml glasses are 67.628 oz however they were added up.
+        waterOunces = Int((total + 0.0001).rounded(.down))
+        let rest = total - Double(waterOunces)
+        waterExtra = rest < 0.001 ? 0 : rest
+    }
+}
+
+extension Plan {
+    /// One glass or bottle, in ounces.
+    var waterStep: Double {
+        get { max(1, Double(waterStepOunces) + waterStepExtra) }
+        set {
+            let new = max(1, min(newValue, 256))
+            waterStepOunces = Int((new + 0.0001).rounded(.down))
+            waterStepExtra = max(0, new - Double(waterStepOunces))
         }
     }
 }

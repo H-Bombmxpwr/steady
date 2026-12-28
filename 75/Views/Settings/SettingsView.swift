@@ -151,6 +151,8 @@ struct SettingsView: View {
             }
         }
         .themedForm()
+        // On the form, not in it (see `QuickLogSheet`).
+        .sheet(isPresented: $showLabEntry) { LabEntrySheet(plan: plan).themedRoot() }
         .toolbar {
             if page == nil {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
@@ -265,7 +267,7 @@ struct SettingsView: View {
         case .notifications:
             let on = [weighInEnabled, hydrationEnabled, workoutEnabled, streakEnabled].filter { $0 }.count
             return on == 0 ? "All reminders off" : "\(on) of 4 reminders on"
-        case .data: return "Face ID, backup PIN, export, erase"
+        case .data: return "Face ID, import, backup, erase"
         }
     }
 
@@ -278,12 +280,13 @@ struct SettingsView: View {
                 HStack {
                     Text("Goal weight")
                     Spacer()
-                    TextField("lb", value: $plan.goalWeight, format: .number)
+                    TextField(Units.weightUnit, value: Binding(get: { (Units.shownWeight(plan.goalWeight) * 10).rounded() / 10 },
+                                                               set: { plan.goalWeight = Units.storedWeight($0) }), format: .number)
                         .keyboardType(.decimalPad)
                         .multilineTextAlignment(.trailing)
                         .frame(width: 90)
                         .focused($fieldFocused)
-                    Text("lb").foregroundStyle(.secondary)
+                    Text(Units.weightUnit).foregroundStyle(.secondary)
                 }
             }
             if profile.mode.includesGeneralHealth {
@@ -295,17 +298,17 @@ struct SettingsView: View {
                 if !plan.eatAtMaintenance {
                     Picker("Pace", selection: $plan.paceLbsPerWeek) {
                         ForEach([0.5, 1.0], id: \.self) { p in
-                            Text(String(format: "%.1f lb / week", p)).tag(p)
+                            Text(Units.pace(p)).tag(p)
                         }
                     }
-                    Text("Capped at 1 lb/week in athlete mode — steeper than that and performance goes before fat does.")
+                    Text("Capped at \(Units.weight(1)) a week in athlete mode — steeper than that and performance goes before fat does.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
             } else {
                 Picker("Pace", selection: $plan.paceLbsPerWeek) {
                     ForEach(paces, id: \.self) { p in
-                        Text(String(format: "%.1f lb / week", p)).tag(p)
+                        Text(Units.pace(p)).tag(p)
                     }
                 }
             }
@@ -402,18 +405,24 @@ struct SettingsView: View {
                 Text("Carbs, fat & goals by day")
             }
             .accessibilityIdentifier("settings.macros")
-            Stepper("Water goal: \(plan.waterGoalOunces) oz",
-                    value: $plan.waterGoalOunces, in: 32...256, step: 8)
+            if Units.isMetricWater {
+                Stepper("Water goal: \(Units.waterGoal(plan.waterGoalOunces))",
+                        value: Binding(get: { Units.goalML(plan.waterGoalOunces) }, set: { plan.waterGoalOunces = Units.goalOunces(ml: $0) }),
+                        in: 1000...7500, step: 250)
+            } else {
+                Stepper("Water goal: \(plan.waterGoalOunces) oz",
+                        value: $plan.waterGoalOunces, in: 32...256, step: 8)
+            }
             Stepper("Sleep goal: \(SleepCard.hoursText(plan.sleepGoalHours)) a night",
                     value: $plan.sleepGoalHours, in: 5...11, step: 0.5)
             Stepper(value: Binding(
-                get: { max(1, plan.waterStepOunces) },
-                set: { plan.waterStepOunces = max(1, min($0, 256)) }
-            ), in: 1...256) {
+                get: { Units.isMetricWater ? (Units.shownWater(plan.waterStep) * 1000).rounded() : plan.waterStep },
+                set: { plan.waterStep = Units.isMetricWater ? Units.storedWater(ml: $0) : $0.rounded() }
+            ), in: Units.isMetricWater ? 50...2000 : 1...256, step: Units.isMetricWater ? 10 : 1) {
                 HStack {
                     Text("Water log step")
                     Spacer()
-                    Text("\(plan.waterStepOunces) oz").foregroundStyle(.secondary)
+                    Text(Units.water(plan.waterStep)).foregroundStyle(.secondary)
                 }
             }
             Toggle("Fuel training days", isOn: $plan.fuelTrainingDays)
@@ -429,28 +438,13 @@ struct SettingsView: View {
             Picker("Sex", selection: Binding(get: { profile.sex }, set: { profile.sex = $0 })) {
                 ForEach(BiologicalSex.allCases) { Text($0.label).tag($0) }
             }
-            HStack {
-                Text("Height")
-                Spacer()
-                Picker("Feet", selection: Binding(
-                    get: { Int(profile.heightInches) / 12 },
-                    set: { profile.heightInches = Double($0 * 12 + Int(profile.heightInches) % 12) }
-                )) {
-                    ForEach(3...7, id: \.self) { Text("\($0) ft") }
-                }
-                .pickerStyle(.menu)
-                Picker("Inches", selection: Binding(
-                    get: { Int(profile.heightInches) % 12 },
-                    set: { profile.heightInches = Double((Int(profile.heightInches) / 12) * 12 + $0) }
-                )) {
-                    ForEach(0...11, id: \.self) { Text("\($0) in") }
-                }
-                .pickerStyle(.menu)
-            }
+            HeightPicker(inches: $profile.heightInches)
             Picker("Activity", selection: Binding(get: { profile.activityLevel }, set: { profile.activityLevel = $0 })) {
                 ForEach(ActivityLevel.allCases) { Text($0.label).tag($0) }
             }
         }
+
+        UnitsSection(plan: plan)
     }
 
     @ViewBuilder
@@ -592,12 +586,14 @@ struct SettingsView: View {
         } header: {
             Text("About Estimates")
         } footer: {
-            Text("Nutrition estimates are powered by Google's Gemini. Only food descriptions and photos are sent — everything else stays on this device.")
+            Text("Optional. What each feature sends, and the exact prompts, are listed inside.")
         }
     }
 
     @ViewBuilder
     private var trainingPage: some View {
+        LiftingSection()
+
         if profile.mode == .athlete {
             athleteSections
         }
@@ -625,10 +621,6 @@ struct SettingsView: View {
                     Label(plan.latestLabs == nil ? "Log Lab Results" : "Log a New Panel",
                           systemImage: "testtube.2")
                 }
-                .sheet(isPresented: $showLabEntry) {
-                    LabEntrySheet(plan: plan)
-                        .themedRoot()
-                }
             }
         } header: {
             Text("Blood Work")
@@ -654,6 +646,8 @@ struct SettingsView: View {
             }
             .pickerStyle(.segmented)
             appIconPicker
+            Text("If notifications still show the old icon, restart your iPhone. iOS keeps a copy of it.")
+                .font(.footnote).foregroundStyle(.secondary)
             if let iconMessage {
                 Text(iconMessage).font(.footnote).foregroundStyle(.secondary)
             }
@@ -729,6 +723,15 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var dataPage: some View {
+        Section {
+            NavigationLink { OtherAppImportView(plan: plan) } label: {
+                Label("Import from Another App", systemImage: "square.and.arrow.down")
+            }
+            .accessibilityIdentifier("settings.import")
+        } footer: {
+            Text("Export files from Strong, Hevy and MyFitnessPal.")
+        }
+
         // --- Security
         Section {
             Label(profile.cycleTracking
@@ -774,9 +777,11 @@ struct SettingsView: View {
             Text("Hiding your weight takes it off the dashboard in every mode — tap “Show weight” at the bottom of the dashboard and unlock with Face ID to see it. The backup PIN unlocks photos and weight when Face ID fails, or if you'd rather not use Face ID.")
         }
 
-        // --- Backup / Export (JSON)
-        Section("Backup / Export") {
-            Button("Export Backup (JSON)…") {
+        // --- Backup
+        Section("Backup") {
+            NavigationLink { BackupView() } label: { Label("Backup and Restore", systemImage: "externaldrive") }
+                .accessibilityIdentifier("settings.backup")
+            Button("Export as JSON…") {
                 do {
                     exportURL = try BackupService.exportJSON(profile: profile, plan: plan)
                     presentShare = (exportURL != nil)
@@ -809,7 +814,7 @@ struct SettingsView: View {
     /// showing the current state rather than empty boxes.
     private func loadAthleteFields() {
         if let manual = WeatherService.manual {
-            if manualTemp.isEmpty { manualTemp = String(Int(manual.tempF.rounded())) }
+            if manualTemp.isEmpty { manualTemp = String(Int(Units.shownTemperature(manual.tempF).rounded())) }
             if manualHumidity.isEmpty {
                 manualHumidity = String(Int(manual.humidityPercent.rounded()))
             }
@@ -842,7 +847,7 @@ struct SettingsView: View {
                     Label("Sweat Rate", systemImage: "drop.fill")
                     Spacer()
                     if let sweat = plan.sweatProfile() {
-                        Text("\(Int(sweat.ouncesPerHour.rounded())) oz/hr")
+                        Text(Units.perHour(sweat.ouncesPerHour))
                             .foregroundStyle(.secondary)
                     } else {
                         Text("Not measured").font(.caption).foregroundStyle(.secondary)
@@ -863,7 +868,7 @@ struct SettingsView: View {
                     HStack {
                         Text("Right now")
                         Spacer()
-                        Text("\(Int(current.tempF.rounded()))°F · \(Int(current.humidityPercent.rounded()))% RH")
+                        Text("\(Units.temperature(current.tempF)) · \(Int(current.humidityPercent.rounded()))% RH")
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -880,12 +885,12 @@ struct SettingsView: View {
             HStack {
                 Text("Temperature")
                 Spacer()
-                TextField("°F", text: $manualTemp)
+                TextField(Units.temperatureUnit, text: $manualTemp)
                     .keyboardType(.numbersAndPunctuation)
                     .multilineTextAlignment(.trailing)
                     .frame(width: 70)
                     .focused($fieldFocused)
-                Text("°F").font(.caption).foregroundStyle(.secondary)
+                Text(Units.temperatureUnit).font(.caption).foregroundStyle(.secondary)
             }
             HStack {
                 Text("Humidity")
@@ -899,7 +904,7 @@ struct SettingsView: View {
             }
             Button("Save Conditions") {
                 if let t = Double(manualTemp) {
-                    WeatherService.setManual(tempF: t,
+                    WeatherService.setManual(tempF: Units.storedTemperature(t),
                                              humidityPercent: Double(manualHumidity) ?? 50)
                     Haptics.success()
                 }
@@ -943,7 +948,7 @@ struct SettingsView: View {
         } header: {
             Text("Cycle Tracking")
         } footer: {
-            Text("Logs your period and shows which phase you're in, with the context behind scale jumps and a small hydration bump in the luteal phase. It's locked behind Face ID with your progress photos, stored only on this device, never written to Apple Health, and never part of anything sent for a nutrition estimate. Switching it off hides it; erasing removes it for good.")
+            Text("Logs your period and shows which phase you're in, with the context behind scale jumps and a small hydration bump in the luteal phase. It's locked behind Face ID with your progress photos, kept on this device and in any backup you make, never written to Apple Health, and never part of anything sent for a nutrition estimate. Switching it off hides it; erasing removes it for good.")
         }
     }
 
@@ -1091,20 +1096,14 @@ struct SettingsView: View {
 
     private func eraseAll() {
         if Intervals.isConnected { Task { await Intervals.shared.leave() } }
-        if let days = try? context.fetch(FetchDescriptor<DayLog>()) {
-            days.forEach { context.delete($0) }
-        }
-        if let ps = try? context.fetch(FetchDescriptor<WorkoutPreset>()) {
-            ps.forEach { context.delete($0) }
-        }
-        if let plans = try? context.fetch(FetchDescriptor<Plan>()) {
-            plans.forEach { context.delete($0) }
-        }
-        if let profiles = try? context.fetch(FetchDescriptor<UserProfile>()) {
-            profiles.forEach { context.delete($0) }
-        }
-        try? context.save()
+        PersistenceController.eraseEverything(context)
         UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+        // Backups you've made stay where you put them. Making more, of nothing,
+        // would in time push those out.
+        Backups.shared.stopAutomatic()
+        Backups.eraseOldCopies()
+        WorkoutDraft.clear()
+        RestTimer.shared.stop()
 
         // Delete photos directory
         try? FileManager.default.removeItem(at: photosDir())

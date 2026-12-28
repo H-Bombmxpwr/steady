@@ -85,8 +85,9 @@ struct WeightHistoryView: View {
 
     private func chart(_ visible: [WeightHistory.Entry], focus: WeightHistory.Entry?) -> some View {
         let weighed = visible.filter { $0.weight != nil }
-        var values = weighed.compactMap(\.weight) + weighed.compactMap(\.trend)
-        if showGoal { values.append(plan.goalWeight) }
+        var values = (weighed.compactMap(\.weight) + weighed.compactMap(\.trend)).map(Units.shownWeight)
+        let goal = Units.shownWeight(plan.goalWeight)
+        if showGoal { values.append(goal) }
         let lo = (values.min() ?? 0) - 1.5
         let hi = (values.max() ?? 1) + 1.5
         let tick = (hi - lo) * 0.07
@@ -95,24 +96,24 @@ struct WeightHistoryView: View {
 
         return Chart {
             ForEach(weighed) { e in
-                LineMark(x: .value("Date", e.date), y: .value("Trend", e.trend ?? e.weight!),
+                LineMark(x: .value("Date", e.date), y: .value("Trend", Units.shownWeight(e.trend ?? e.weight!)),
                          series: .value("Series", "trend"))
                     .foregroundStyle(Theme.gradient)
                     .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
                     .interpolationMethod(.catmullRom)
             }
             ForEach(weighed) { e in
-                PointMark(x: .value("Date", e.date), y: .value("lb", e.weight!))
+                PointMark(x: .value("Date", e.date), y: .value("Weight", Units.shownWeight(e.weight!)))
                     .foregroundStyle(Theme.weightTint)
                     .symbolSize(22)
             }
             if showGoal {
-                RuleMark(y: .value("Goal", plan.goalWeight))
+                RuleMark(y: .value("Goal", goal))
                     .foregroundStyle(Theme.warn.opacity(0.6))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
             }
             ForEach(visible.filter { !$0.photos.isEmpty }) { e in
-                RuleMark(x: .value("Date", e.date), yStart: .value("lb", lo), yEnd: .value("lb", lo + tick))
+                RuleMark(x: .value("Date", e.date), yStart: .value("Weight", lo), yEnd: .value("Weight", lo + tick))
                     .foregroundStyle(Color.pink)
                     .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
             }
@@ -121,7 +122,7 @@ struct WeightHistoryView: View {
                     .foregroundStyle(Theme.textDim.opacity(0.5))
                     .lineStyle(StrokeStyle(lineWidth: 1))
                 if let w = focus.weight {
-                    PointMark(x: .value("Date", focus.date), y: .value("lb", w))
+                    PointMark(x: .value("Date", focus.date), y: .value("Weight", Units.shownWeight(w)))
                         .foregroundStyle(Theme.weightTint)
                         .symbolSize(110)
                 }
@@ -159,7 +160,7 @@ struct WeightHistoryView: View {
                     if let w = e.weight {
                         Text(Self.lb(w))
                             .font(Theme.readout(34))
-                        Text("lb").foregroundStyle(Theme.textDim)
+                        Text(Units.weightUnit).foregroundStyle(Theme.textDim)
                     } else {
                         Text("Photo day").font(.title2.bold())
                     }
@@ -272,7 +273,7 @@ struct WeightHistoryView: View {
                         .font(.subheadline)
                         .foregroundStyle(.primary)
                     HStack(spacing: 8) {
-                        Text(e.weight.map { "\(Self.lb($0)) lb" } ?? "Photo only")
+                        Text(e.weight.map { Units.weight($0, 1...1) } ?? "Photo only")
                             .font(.subheadline.bold().monospacedDigit())
                             .foregroundStyle(e.weight == nil ? Theme.textDim : .primary)
                         if let c = e.change {
@@ -336,8 +337,8 @@ struct WeightHistoryView: View {
 
     // MARK: Formatting
 
-    static func lb(_ v: Double) -> String { String(format: "%.1f", v) }
-    static func signed(_ v: Double) -> String { String(format: "%@%.1f lb", v > 0 ? "+" : "", v) }
+    static func lb(_ v: Double) -> String { Units.weightValue(v, 1...1) }
+    static func signed(_ v: Double) -> String { "\(Units.weightChange(v)) \(Units.weightUnit)" }
 }
 
 private struct PhotoViewerRequest: Identifiable {

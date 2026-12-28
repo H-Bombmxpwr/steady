@@ -22,7 +22,7 @@ struct SweatTestView: View {
                     HStack {
                         Text("Sweat rate")
                         Spacer()
-                        Text("\(profile.ouncesPerHour, specifier: "%.0f") oz/hr")
+                        Text(Units.perHour(profile.ouncesPerHour))
                             .font(.body.weight(.semibold).monospacedDigit())
                     }
                     HStack {
@@ -112,7 +112,7 @@ struct SweatTestView: View {
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text("\(test.sweatRateOuncesPerHour, specifier: "%.0f") oz/hr")
+                Text(Units.perHour(test.sweatRateOuncesPerHour))
                     .font(.subheadline.weight(.semibold).monospacedDigit())
                     .foregroundStyle(test.isPlausible ? .primary : Theme.danger)
                 if !test.isPlausible {
@@ -140,7 +140,7 @@ struct SweatProtocolView: View {
     var body: some View {
         PanelForm {
             Section {
-                step(1, "Weigh yourself right before", "Nude or in minimal dry kit, after using the bathroom. Write it down to the tenth of a pound.")
+                step(1, "Weigh yourself right before", "Nude or in minimal dry kit, after using the bathroom. Write it down to a tenth.")
                 step(2, "Train as normal", "Twenty minutes minimum, an hour is better. Any session works, but pick one you do often.")
                 step(3, "Track everything you drink", "Every bottle, every sip. This is the number people forget, and it's half the calculation.")
                 step(4, "Towel off and weigh again", "Dry skin and hair, same clothes as the first weigh-in. Sweat still on you hasn't left your body's ledger.")
@@ -203,9 +203,9 @@ struct SweatTestSheet: View {
 
     @FocusState private var focused: Bool
 
-    private var pre: Double? { Double(preText) }
-    private var post: Double? { Double(postText) }
-    private var fluid: Double { Double(fluidText) ?? 0 }
+    private var pre: Double? { NumberBoxText.parse(preText).map(Units.storedWeight) }
+    private var post: Double? { NumberBoxText.parse(postText).map(Units.storedWeight) }
+    private var fluid: Double { NumberBoxText.parse(fluidText).map { Units.isMetricWater ? Units.storedWater(ml: $0) : $0 } ?? 0 }
 
     /// A live preview of the result, so a fat-fingered weight is obvious
     /// before it's saved rather than after it has skewed the average.
@@ -214,7 +214,7 @@ struct SweatTestSheet: View {
         return SweatTest(date: date, preWeightLbs: pre, postWeightLbs: post,
                          fluidOunces: fluid, minutes: minutes,
                          category: category, intensity: intensity,
-                         tempF: Double(tempText), humidityPercent: Double(humidityText))
+                         tempF: NumberBoxText.parse(tempText).map(Units.storedTemperature), humidityPercent: Double(humidityText))
     }
 
     var body: some View {
@@ -222,9 +222,9 @@ struct SweatTestSheet: View {
             PanelForm {
                 Section {
                     DatePicker("Date", selection: $date, in: ...Date(), displayedComponents: .date)
-                    field("Weight before", $preText, unit: "lb")
-                    field("Weight after", $postText, unit: "lb")
-                    field("Fluid drunk", $fluidText, unit: "oz")
+                    field("Weight before", $preText, unit: Units.weightUnit)
+                    field("Weight after", $postText, unit: Units.weightUnit)
+                    field("Fluid drunk", $fluidText, unit: Units.waterSmallUnit)
                     Stepper("Duration: \(minutes) min", value: $minutes, in: 20...360, step: 5)
                 } header: {
                     SectionHeader(icon: "scalemass.fill", title: "The measurements", tint: Theme.waterTint)
@@ -246,7 +246,7 @@ struct SweatTestSheet: View {
                 }
 
                 Section {
-                    field("Temperature", $tempText, unit: "°F")
+                    field("Temperature", $tempText, unit: Units.temperatureUnit)
                     field("Humidity", $humidityText, unit: "%")
                 } header: {
                     SectionHeader(icon: "thermometer", title: "Conditions", tint: Theme.warn)
@@ -261,7 +261,7 @@ struct SweatTestSheet: View {
                         HStack {
                             Text("Sweat rate")
                             Spacer()
-                            Text("\(preview.sweatRateOuncesPerHour, specifier: "%.0f") oz/hr")
+                            Text(Units.perHour(preview.sweatRateOuncesPerHour))
                                 .font(.body.weight(.semibold).monospacedDigit())
                                 .foregroundStyle(preview.isPlausible ? .primary : Theme.danger)
                         }
@@ -309,12 +309,12 @@ struct SweatTestSheet: View {
         .themedRoot()
         .onAppear {
             if let weather {
-                if tempText.isEmpty { tempText = String(Int(weather.tempF.rounded())) }
+                if tempText.isEmpty { tempText = String(Int(Units.shownTemperature(weather.tempF).rounded())) }
                 if humidityText.isEmpty {
                     humidityText = String(Int(weather.humidityPercent.rounded()))
                 }
             }
-            if preText.isEmpty { preText = String(format: "%.1f", plan.currentWeight) }
+            if preText.isEmpty { preText = Units.weightField(plan.currentWeight) }
         }
     }
 
@@ -336,7 +336,7 @@ struct SweatTestSheet: View {
         let test = SweatTest(date: date, preWeightLbs: pre, postWeightLbs: post,
                              fluidOunces: fluid, minutes: minutes,
                              category: category, intensity: intensity,
-                             tempF: Double(tempText),
+                             tempF: NumberBoxText.parse(tempText).map(Units.storedTemperature),
                              humidityPercent: Double(humidityText),
                              notes: notes.trimmingCharacters(in: .whitespacesAndNewlines)
                                 .isEmpty ? nil : notes)

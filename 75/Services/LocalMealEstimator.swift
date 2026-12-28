@@ -3,7 +3,7 @@ import UIKit
 import FoundationModels
 #endif
 
-/// Describe Your Meal without Gemini: free, and nothing to run out of.
+/// Describe Your Meal without Gemini.
 ///
 /// Two jobs, kept apart because they need different things. Splitting "two
 /// eggs, toast with butter" into foods and amounts is language, which Apple's
@@ -25,7 +25,8 @@ enum LocalMealEstimator {
     /// in the description could be matched.
     static func breakdown(description: String, history: [FoodItem] = [],
                           useModel: Bool = true,
-                          lookup: @escaping Lookup = { (try? await FoodSearchService.search($0)) ?? [] })
+                          lookup: @escaping Lookup = { (try? await FoodSearchService.search($0)) ?? [] },
+                          everyday: @escaping Lookup = { await FoodDataCentral.search($0, pageSize: 50, asEaten: true) })
     async throws -> AIFoodEstimator.MealBreakdown {
         var mentions: [Mention] = []
         if useModel { mentions = await modelMentions(description) }
@@ -36,7 +37,16 @@ enum LocalMealEstimator {
             for (i, m) in mentions.prefix(12).enumerated() {
                 group.addTask {
                     if let own = best(for: m.name, in: history, own: true) { return (i, own) }
-                    return (i, best(for: m.name, in: await lookup(m.name), own: false))
+                    // Ordinary foods first; then everything, for brands and
+                    // restaurants. A near miss beats nothing at all.
+                    let text = EverydayFoods.searchText(m.name)
+                    let near = EverydayFoods.best(for: text, in: await everyday(text))
+                    if let near, near.distance < 1 { return (i, near.food) }
+                    let all = await lookup(m.name)
+                    if let exact = best(for: m.name, in: all, own: false), near == nil || FoodSearch.match(FoodSearch.query(m.name), name: exact.n).extra == 0 {
+                        return (i, exact)
+                    }
+                    return (i, near?.food)
                 }
             }
             var out: [Int: FoodItem] = [:]
@@ -75,6 +85,9 @@ enum LocalMealEstimator {
         let serving = FoodMeasure.serving(name: food.n, description: food.pd, grams: food.pg)
         let cup = FoodMeasure.gramsPerCup(name: food.n, description: food.pd, servingGrams: food.pg)?.grams
         func note(_ unit: String) -> String { "\(FoodMeasure.format(m.quantity)) \(unit)" }
+        // A weight is a weight; anything else, USDA may have weighed.
+        if let portions = food.portions, !["g", "oz", "lb"].contains(m.unit ?? ""),
+           let p = EverydayFoods.portion(quantity: m.quantity, unit: m.unit, of: m.name, in: portions) { return p }
         switch m.unit {
         case "g": return (m.quantity, note("g"))
         case "oz": return (m.quantity * FoodMeasure.gramsPerOunce, note("oz"))
@@ -182,14 +195,17 @@ enum LocalMealEstimator {
         return false
     }
 
+    /// Shown word for word on the prompts screen.
+    static let modelInstructions = """
+    You split a description of a meal into the separate foods eaten. \
+    List each food once with how much of it there was. Use plain food \
+    names a nutrition database would have. Never add foods that weren't mentioned.
+    """
+
     private static func modelMentions(_ text: String) async -> [Mention] {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *), SystemLanguageModel.default.isAvailable {
-            let session = LanguageModelSession(instructions: """
-            You split a description of a meal into the separate foods eaten. \
-            List each food once with how much of it there was. Use plain food \
-            names a nutrition database would have. Never add foods that weren't mentioned.
-            """)
+            let session = LanguageModelSession(instructions: modelInstructions)
             if let reply = try? await session.respond(to: text, generating: ParsedMeal.self) {
                 return reply.content.foods.compactMap {
                     let name = $0.name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -226,18 +242,41 @@ private struct ParsedFood {
 
 // MARK: - Whichever route can answer
 
-/// What the food screens call. Gemini first, because it reads portions and
-/// restaurants best; when it's busy, the free route, without asking the
-/// person to understand why.
+/// What the food screens call. A described meal is split up on this phone when
+/// it can be, and goes to Gemini only when asked to, or on a phone without
+/// Apple's model. Photos always need Gemini.
 enum MealEstimates {
+    /// Whether described meals start on this phone. On unless turned off.
+    static let onPhoneKey = "ai.meals.onPhone"
+    static var prefersPhone: Bool { UserDefaults.standard.object(forKey: onPhoneKey) as? Bool ?? true }
+    static var startsOnPhone: Bool { startsOnPhone(ai: AIFoodEstimator.isOn, model: LocalMealEstimator.hasOnDeviceModel, preferred: prefersPhone) }
+    static func startsOnPhone(ai: Bool, model: Bool, preferred: Bool) -> Bool { ai && model && preferred }
+    /// Whether there's anything to offer when the phone's answer falls short.
+    static var canAskGemini: Bool { AIFoodEstimator.isOn && !AIFoodEstimator.apiKey.isEmpty }
+
     struct Result {
         let meal: AIFoodEstimator.MealBreakdown
-        /// Said out loud when Gemini couldn't take it.
+        /// How it was worked out, when it wasn't Gemini.
         var note: String?
+        /// Gemini hasn't seen it, and could be asked.
+        var couldAskGemini = false
+    }
+
+    /// Nothing in it was in a food database. Not sent on by itself.
+    struct NoMatch: LocalizedError {
+        var errorDescription: String? { "None of that matched a food database." }
     }
 
     static func meal(_ description: String, photo: UIImage? = nil, fresh: Bool = false,
-                     history: [FoodItem]) async throws -> Result {
+                     askGemini: Bool = false, history: [FoodItem]) async throws -> Result {
+        if photo == nil, !askGemini, startsOnPhone {
+            guard let local = try? await LocalMealEstimator.breakdown(description: description, history: history) else {
+                try Task.checkCancellation()
+                throw NoMatch()
+            }
+            return Result(meal: local, note: "Split into foods on this phone. The numbers come from your own foods and public databases, so check the portions.",
+                          couldAskGemini: canAskGemini)
+        }
         do {
             if let photo {
                 return Result(meal: try await AIFoodEstimator.mealBreakdown(photo: photo, notes: description))
@@ -248,7 +287,7 @@ enum MealEstimates {
             guard !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 throw PhotoBusy(reason: error)
             }
-            guard let local = try? await LocalMealEstimator.breakdown(description: description, history: history) else {
+            guard let local = try? await LocalMealEstimator.breakdown(description: description, history: history, useModel: AIFoodEstimator.isOn) else {
                 try Task.checkCancellation()
                 throw error
             }
@@ -261,7 +300,7 @@ enum MealEstimates {
         do {
             return try await AIFoodEstimator.estimate(food: name)
         } catch let error as AIFoodEstimator.EstimatorError where error.isBusy {
-            guard let meal = try? await LocalMealEstimator.breakdown(description: name, history: history) else {
+            guard let meal = try? await LocalMealEstimator.breakdown(description: name, history: history, useModel: AIFoodEstimator.isOn) else {
                 try Task.checkCancellation()
                 throw error
             }

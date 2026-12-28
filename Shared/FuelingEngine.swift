@@ -192,7 +192,7 @@ enum FuelingEngine {
             // isn't a target. The shortfall is real, which is what the
             // advisory is for — make it up at the table, not mid-session.
             sodiumMgPerHour *= cappedFluid / fluidOzPerHour
-            advisories.append("Your losses run higher than most people can absorb mid-session — capped at \(maxFluidOzPerHour) oz/hr here. Start fully topped up, expect to finish down a little, and make up the rest of the fluid and salt afterwards.")
+            advisories.append("Your losses run higher than most people can absorb mid-session — capped at \(Units.perHour(Double(maxFluidOzPerHour))) here. Start fully topped up, expect to finish down a little, and make up the rest of the fluid and salt afterwards.")
         }
         // Sodium guidance is meaningless on a session that barely raises a
         // sweat; it just makes the card look busy.

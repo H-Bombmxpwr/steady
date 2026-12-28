@@ -21,11 +21,13 @@ Food is logged into **meals** — breakfast, morning snack, lunch, afternoon sna
 | **Photo of Food** *(optional AI)* | Estimates the foods in a picture | When there's no label and it's hard to describe |
 | **Recipe from a Link** *(optional AI)* | Paste a recipe page or YouTube URL; reads the ingredients into items with a servings stepper | Cooking from a recipe you found online |
 
-The last three send a request to Google Gemini. [AI features](ai-features.md) says what each one sends, and [AI prompts](ai-prompts.md) has the full text. The rest don't use AI, except that a database food with no protein value has its protein estimated from its name.
+A photo or a recipe link is sent to Google Gemini. A described meal is worked out on the phone where it can be, and otherwise goes to Gemini too. [AI features](ai-features.md) says what each one sends, and [AI prompts](ai-prompts.md) has the full text. The rest don't use AI, except that a database food with no protein value has its protein estimated from its name.
 
 ### Describe Your Meal
 
-Type or hit the microphone and say it: *"two eggs, sourdough toast with butter, and a flat white."* You get back four separate items, each with its own calories, protein, full nutrition panel, and a note about the portion it assumed.
+Type or hit the microphone and say it: *"two eggs, sourdough toast with butter, and a flat white."* You get back separate items, each with its own calories, protein, nutrition panel, and a note about the portion it assumed. Foods that couldn't be matched are listed so you can add them yourself.
+
+On a phone with Apple Intelligence, the sentence is split up on the phone and the numbers come from your own log, USDA, and Open Food Facts. **Estimate with Gemini Instead** sends it to Google if the result isn't right.
 
 Every item is editable before it lands in your day, and you can swipe away anything you didn't actually eat.
 
@@ -55,6 +57,8 @@ carbohydrates · fat (including saturated and trans) · cholesterol · sodium ·
 
 **Everything stays editable.** Tap any logged food to fix its name, move it to a different meal, change the portion, or correct a single nutrient by hand. Swipe to delete. Changes save immediately.
 
+**From MyFitnessPal.** Its export can be [brought in](integrations.md#history-from-other-apps).
+
 **Copy to several days.** In a day's log, tap **Select**, pick foods, then **Copy**. Turn on **Several days** and tap each day on the calendar.
 
 ## Calorie-density colors
@@ -82,11 +86,11 @@ If you've opted into [blood work tracking](tracking-and-stats.md), the relevant 
 
 ## Grounding badge
 
-An AI estimate carries a badge that says where its numbers came from. When you name a brand or restaurant, Steady also asks with Google Search switched on, if the key allows it.
+An estimate carries a badge that says where its numbers came from. When you use Gemini and name a brand or restaurant, Steady also asks with Google Search switched on, if the key allows it.
 
 - **Looked up** *(green)* — the request ran with web search
 - **Best guess** *(orange)* — the model estimated it without looking anything up
-- **From databases** — Gemini was busy, so the foods were matched in your log, USDA, and Open Food Facts
+- **From databases** — Gemini wasn't used; the foods were matched in your log, USDA, and Open Food Facts
 
 Any of them can be wrong. Check the portion it assumed, and edit it if yours was different.
 

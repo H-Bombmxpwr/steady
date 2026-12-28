@@ -16,6 +16,7 @@ struct AthleteDashboardView: View {
 
     @State private var syncMessage: String?
     @State private var isSyncing = false
+    @State private var planning = false
 
     @AppStorage(Fasting.enabledKey) private var fastingEnabled = false
     @AppStorage(WeightPrivacy.hideKey) private var hideWeight = false
@@ -46,7 +47,7 @@ struct AthleteDashboardView: View {
         } card: { card, today in
             switch card {
             case .training:
-                TodaysSessionCard(plan: plan,
+                TodaysSessionCard(plan: plan, showAdd: $planning,
                                   // Unplanned work is still today's training.
                                   sessions: plan.sessions(on: today)
                                       + plan.bonusWorkouts(on: today).filter { $0.minutes > 0 }.map(TrainingSession.init),
@@ -71,6 +72,10 @@ struct AthleteDashboardView: View {
             case .health: GeneralHealthCard(plan: plan, day: ensureDay(plan: plan, date: today))
             default: EmptyView()
             }
+        }
+        // Out here rather than on the card (see `QuickLogSheet`).
+        .sheet(isPresented: $planning) {
+            PlannedWorkoutFormView(plan: plan, date: Calendar.current.startOfDay(for: Date()))
         }
         .task {
             await weather.refreshIfNeeded()
@@ -129,6 +134,7 @@ struct WeatherChip: View {
 /// for it one tap away.
 struct TodaysSessionCard: View {
     let plan: Plan
+    @Binding var showAdd: Bool
     let sessions: [TrainingSession]
     let weather: WeatherContext?
     let cyclePhase: CyclePhase?
@@ -137,7 +143,6 @@ struct TodaysSessionCard: View {
     let onSync: () async -> Void
 
     @State private var detail: FuelingPlan?
-    @State private var showAdd = false
     @Environment(\.openDay) private var openDay
 
     private func fuel(for session: TrainingSession) -> FuelingPlan {
@@ -161,9 +166,6 @@ struct TodaysSessionCard: View {
             }
             .themedRoot()
             .presentationDetents([.medium, .large])
-        }
-        .sheet(isPresented: $showAdd) {
-            PlannedWorkoutFormView(plan: plan, date: Calendar.current.startOfDay(for: Date()))
         }
     }
 
@@ -246,7 +248,7 @@ struct TodaysSessionCard: View {
                 }
 
                 HStack(spacing: 10) {
-                    pill("drop.fill", "\(fp.fluidOzPerHour) oz/hr", Theme.waterTint)
+                    pill("drop.fill", Units.perHour(Double(fp.fluidOzPerHour)), Theme.waterTint)
                     if fp.sodiumMgPerHour > 0 {
                         pill("bolt.horizontal.fill", "\(fp.sodiumMgPerHour) mg Na/hr", Theme.supplementTint)
                     }
@@ -368,18 +370,18 @@ struct HydrationCard: View {
     private var sessionFluid: Int { max(0, target - plan.waterGoalOunces) }
 
     var body: some View {
-        Folding(done: day.waterOunces >= target, title: "Hydration", line: "\(day.waterOunces) oz", tint: Theme.waterTint) { card }
+        Folding(done: day.waterOunces >= target, title: "Hydration", line: Units.waterTotal(day.water), tint: Theme.waterTint) { card }
     }
 
     private var card: some View {
         Card(title: "Hydration", icon: "drop.fill", tint: Theme.waterTint) {
             HStack(alignment: .firstTextBaseline) {
-                Text("\(day.waterOunces)")
+                Text(Units.waterTotalAmount(day.water))
                     .font(Theme.readout(34))
-                Text("of \(target) oz").foregroundStyle(Theme.textDim)
+                Text("of \(Units.waterGoal(target))").foregroundStyle(Theme.textDim)
                 Spacer()
                 if sessionFluid > 0 {
-                    Text("+\(sessionFluid) oz for training")
+                    Text("+\(Units.water(Double(sessionFluid))) for training")
                         .font(.caption)
                         .foregroundStyle(Theme.waterTint)
                 }
@@ -395,11 +397,11 @@ struct HydrationCard: View {
                         .foregroundStyle(profile == nil ? Theme.warn : Theme.accent)
                     VStack(alignment: .leading, spacing: 1) {
                         if let profile {
-                            Text("Your sweat rate: \(profile.ouncesPerHour, specifier: "%.0f") oz/hr")
+                            Text("Your sweat rate: \(Units.perHour(profile.ouncesPerHour))")
                                 .font(.subheadline.weight(.medium))
                                 .foregroundStyle(.primary)
                             Text("From \(profile.testCount) test\(profile.testCount == 1 ? "" : "s")"
-                                 + (profile.baselineTempF.map { " at ~\(Int($0.rounded()))°F" } ?? ""))
+                                 + (profile.baselineTempF.map { " at ~\(Units.temperature($0))" } ?? ""))
                                 .font(.caption2)
                                 .foregroundStyle(Theme.textDim)
                         } else {
@@ -496,12 +498,12 @@ struct WeightTrendCard: View {
             let headline = trend.last?.trend ?? plan.startingWeight
 
             HStack(alignment: .firstTextBaseline) {
-                Text(String(format: "%.1f", headline))
+                Text(Units.weightValue(headline, 1...1))
                     .font(Theme.readout(32))
-                Text("lb trend").foregroundStyle(Theme.textDim)
+                Text("\(Units.weightUnit) trend").foregroundStyle(Theme.textDim)
                 Spacer()
                 if let delta = sevenDayDelta(trend) {
-                    Text(String(format: "%@%.1f lb / 7d", delta > 0 ? "+" : "", delta))
+                    Text("\(Units.weightChange(delta)) \(Units.weightUnit) / 7d")
                         .font(.subheadline)
                         .foregroundStyle(abs(delta) > 2 ? Theme.warn : Theme.textDim)
                 }

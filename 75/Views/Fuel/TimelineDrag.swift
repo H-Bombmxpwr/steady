@@ -7,7 +7,8 @@ struct HoldToDrag: UIGestureRecognizerRepresentable {
     enum Phase { case began, moved, ended, cancelled }
     static let space = "timeline"
     let isEnabled: Bool
-    let onChange: (Phase, CGFloat) -> Void
+    var space = Self.space
+    let onChange: (Phase, CGPoint) -> Void
 
     /// The row under the finger is a button, which would otherwise keep the
     /// touch to itself. Scrolling still gives way once the hold has begun.
@@ -32,12 +33,12 @@ struct HoldToDrag: UIGestureRecognizerRepresentable {
     }
 
     func handleUIGestureRecognizerAction(_ g: UILongPressGestureRecognizer, context: Context) {
-        let y = context.converter.location(in: .named(Self.space)).y
+        let at = context.converter.location(in: .named(space))
         switch g.state {
-        case .began: onChange(.began, y)
-        case .changed: onChange(.moved, y)
-        case .ended: onChange(.ended, y)
-        default: onChange(.cancelled, y)
+        case .began: onChange(.began, at)
+        case .changed: onChange(.moved, at)
+        case .ended: onChange(.ended, at)
+        default: onChange(.cancelled, at)
         }
     }
 }

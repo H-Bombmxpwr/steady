@@ -7,7 +7,13 @@ import WidgetKit
 
 @main
 struct SeventyFiveHardApp: App {
-    var sharedModelContainer: ModelContainer = PersistenceController.shared.container
+    var sharedModelContainer: ModelContainer = {
+        // A restored backup takes its place before anything opens the database.
+        Backups.finishRestoreIfWaiting(store: PersistenceController.storeURL())
+        UnitSettings.shared.reload()
+        UnitSettings.shared.settle(wasUsingSteady: FileManager.default.fileExists(atPath: PersistenceController.storeURL().path))
+        return PersistenceController.shared.container
+    }()
     @UIApplicationDelegateAdaptor(SocialAppDelegate.self) private var appDelegate
     @StateObject private var appLock = AppLockManager()
     @Environment(\.scenePhase) private var scenePhase
@@ -81,16 +87,8 @@ struct SeventyFiveHardApp: App {
     /// workouts, sweat tests, and cycles with them.
     private static func resetStore() {
         let context = ModelContext(PersistenceController.shared.container)
-        for plan in (try? context.fetch(FetchDescriptor<Plan>())) ?? [] {
-            context.delete(plan)
-        }
-        for profile in (try? context.fetch(FetchDescriptor<UserProfile>())) ?? [] {
-            context.delete(profile)
-        }
-        for assignment in (try? context.fetch(FetchDescriptor<MealAssignment>())) ?? [] {
-            context.delete(assignment)
-        }
-        try? context.save()
+        PersistenceController.eraseEverything(context)
+        WorkoutDraft.clear()
     }
 
     private static func seedDemoData() {
@@ -339,6 +337,7 @@ struct SeventyFiveHardApp: App {
                     case .active:
                         hasBecomeActive = true
                         showPrivacyShield = false
+                        Task { await Backups.shared.backUpIfDue() }
                     case .inactive:
                         // Fires constantly — app switcher peeks, Control Center,
                         // an incoming banner. Cheap work only; rebuilding the
@@ -422,7 +421,7 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
         let context = ModelContext(PersistenceController.shared.container)
         if let plan = try? context.fetch(FetchDescriptor<Plan>()).first {
             let day = ensureDay(plan: plan, date: Date())
-            day.waterOunces += max(1, plan.waterStepOunces)
+            day.addWater(plan.waterStep)
             try? context.save()
             // The widget draws from its cache; a bare reload redrew the old number.
             WidgetSnapshot.refreshTotals(from: day)
@@ -437,6 +436,8 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
             await SocialService.shared.refresh()
             return []
         }
+        // The rest bar already says it on screen.
+        if notification.request.identifier == RestTimer.notificationID { return [.sound] }
         return [.banner, .sound]
     }
 }

@@ -1294,6 +1294,7 @@ extension AIFoodEstimator {
         let whenUsed: String       // when this call fires
         let sends: String          // what leaves the device
         let grounded: Bool         // runs with Google Search grounding
+        var onPhone = false        // Apple's on-device model
         let template: String       // the prompt, user input as ‹placeholders›
 
         var groundingNote: String {
@@ -1308,9 +1309,18 @@ extension AIFoodEstimator {
     static var promptCatalog: [PromptInfo] {
         [
             PromptInfo(
+                id: "describe-on-phone",
+                title: "Describe Your Meal, on this phone",
+                whenUsed: "When you type or dictate a meal and tap Build My Meal, on a phone with Apple Intelligence.",
+                sends: "Nothing to an AI service. Foods that aren't in your own log are looked up by name in Open Food Facts and USDA.",
+                grounded: false,
+                onPhone: true,
+                template: LocalMealEstimator.modelInstructions + "\n\n‹your meal description›"
+            ),
+            PromptInfo(
                 id: "describe",
-                title: "Describe Your Meal",
-                whenUsed: "When you type or dictate a meal and tap estimate.",
+                title: "Describe Your Meal, with Gemini",
+                whenUsed: "When you choose Estimate with Gemini Instead, or tap Build My Meal on a phone without Apple Intelligence.",
                 sends: "Only the meal text you entered.",
                 grounded: true,
                 template: """

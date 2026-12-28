@@ -9,19 +9,20 @@ import UIKit
 final class UndoCenter {
     static let shared = UndoCenter()
 
-    enum Kind { case food, water, workout }
+    enum Kind { case food, water, workout, plan }
     struct Offer {
         let id = UUID()
         let kind: Kind
-        var amount: Int
+        var amount: Double
         var name: String
         var undo: [() -> Void]
 
         var text: String {
             switch kind {
-            case .water: "Added \(amount) oz of water"
+            case .water: "Added \(Units.water(amount)) of water"
             case .workout: "Logged \(name)"
-            case .food: amount == 1 ? "Logged \(name)" : "Logged \(amount) foods"
+            case .plan: name
+            case .food: amount == 1 ? "Logged \(name)" : "Logged \(Int(amount)) foods"
             }
         }
     }
@@ -29,8 +30,8 @@ final class UndoCenter {
     private(set) var offer: Offer?
     private var expiry: Task<Void, Never>?
 
-    func add(_ kind: Kind, amount: Int = 1, name: String = "", undo: @escaping () -> Void) {
-        if var same = offer, same.kind == kind, kind != .workout {
+    func add(_ kind: Kind, amount: Double = 1, name: String = "", undo: @escaping () -> Void) {
+        if var same = offer, same.kind == kind, kind == .food || kind == .water {
             same.amount += amount
             same.name = name
             same.undo.append(undo)

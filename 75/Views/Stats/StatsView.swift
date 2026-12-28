@@ -217,7 +217,7 @@ struct StatsView: View {
     private var bodyTiles: some View {
         let days = daysInRange
         let totalMin = days.reduce(0) { $0 + $1.workoutMinutes }
-        let totalWater = days.reduce(0) { $0 + $1.waterOunces }
+        let totalWater = days.reduce(0.0) { $0 + $1.water }
         let trend = CalorieEngine.weightTrend(plan: plan)
         let trendInRange = trend.filter { $0.date >= interval.start && $0.date <= interval.end }
         // Explicitly Double: a bare `0` in the format vararg resolves as Int
@@ -227,10 +227,10 @@ struct StatsView: View {
             : 0
 
         return LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-            tile(String(format: "%+.1f", weightDelta), "lb trend",
+            tile(Units.weightChange(weightDelta), "\(Units.weightUnit) trend",
                  tint: Theme.weightTint)
             tile(hm(totalMin), "exercise", tint: Theme.workoutTint)
-            tile("\(totalWater / max(1, days.count))", "avg oz water", tint: Theme.waterTint)
+            tile(Units.waterTotalAmount(totalWater / Double(max(1, days.count))), "avg \(Units.waterUnit) water", tint: Theme.waterTint)
         }
     }
 
@@ -242,7 +242,7 @@ struct StatsView: View {
                     .foregroundStyle(Theme.accent)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(range.reviewTitle).font(.headline)
-                    Text("\(range.recapNoun) as one shareable card — pounds, streaks, workouts, wins")
+                    Text("\(range.recapNoun) as one shareable card — weight, streaks, workouts, wins")
                         .font(.caption)
                         .opacity(0.9)
                 }
@@ -367,8 +367,8 @@ struct StatsView: View {
     private func weightHeadline(_ trend: [TrendPoint]) -> Headline? {
         guard let first = trend.first, let last = trend.last, trend.count > 1 else { return nil }
         let delta = last.trend - first.trend
-        let size = abs(delta).formatted(.number.precision(.fractionLength(1)))
-        return Headline(value: size == "0.0" ? "Holding steady" : "\(delta < 0 ? "Down" : "Up") \(size) lb",
+        let size = Units.weightValue(abs(delta), 1...1)
+        return Headline(value: abs(Units.shownWeight(delta)) < 0.05 ? "Holding steady" : "\(delta < 0 ? "Down" : "Up") \(size) \(Units.weightUnit)",
                         note: "\(range.periodPhrase), by the smoothed trend")
     }
 
@@ -394,22 +394,22 @@ struct StatsView: View {
             Chart {
                 ForEach(trend) { p in
                     if let raw = p.raw {
-                        LineMark(x: .value("Date", p.date), y: .value("lb", raw),
+                        LineMark(x: .value("Date", p.date), y: .value("Weight", Units.shownWeight(raw)),
                                  series: .value("Series", "daily"))
                             .foregroundStyle(Theme.weightTint.opacity(0.35))
                             .lineStyle(StrokeStyle(lineWidth: 1.5))
                             .interpolationMethod(.monotone)
-                        PointMark(x: .value("Date", p.date), y: .value("lb", raw))
+                        PointMark(x: .value("Date", p.date), y: .value("Weight", Units.shownWeight(raw)))
                             .foregroundStyle(Theme.weightTint).symbolSize(24)
                     }
-                    LineMark(x: .value("Date", p.date), y: .value("Trend", p.trend),
+                    LineMark(x: .value("Date", p.date), y: .value("Trend", Units.shownWeight(p.trend)),
                              series: .value("Series", "trend"))
                         .foregroundStyle(Theme.weightTint)
                         .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
                         .interpolationMethod(.catmullRom)
                 }
                 if showGoal {
-                    RuleMark(y: .value("Goal", plan.goalWeight))
+                    RuleMark(y: .value("Goal", Units.shownWeight(plan.goalWeight)))
                         .foregroundStyle(Theme.warn.opacity(0.6))
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
                 }
@@ -468,17 +468,17 @@ struct StatsView: View {
         let data = daysInRange.filter { $0.waterOunces > 0 }
         let book = TargetBook(profile: profile, plan: plan)
         return ChartCard(title: "Water", icon: "drop.fill", tint: Theme.waterTint,
-                         info: "Full-strength bars reached that day's water goal, the dashed line.", headline: Headline(value: "\(average(data.map { Double($0.waterOunces) })) oz a day", note: "Goal reached \(count(data.filter { $0.waterOunces >= book.targets(on: $0.date).waterOunces }.count, of: data.count))"), empty: data.isEmpty,
+                         info: "Full-strength bars reached that day's water goal, the dashed line.", headline: Headline(value: "\(Units.waterTotal(data.map(\.water).reduce(0, +) / Double(max(1, data.count)))) a day", note: "Goal reached \(count(data.filter { $0.waterOunces >= book.targets(on: $0.date).waterOunces }.count, of: data.count))"), empty: data.isEmpty,
                          emptyText: "Water logs appear here.") {
             Chart {
                 ForEach(data) { d in
-                    BarMark(x: .value("Date", d.date, unit: .day), y: .value("oz", d.waterOunces))
+                    BarMark(x: .value("Date", d.date, unit: .day), y: .value("Water", Units.shownWater(d.water)))
                         .foregroundStyle(d.waterOunces >= book.targets(on: d.date).waterOunces
                                          ? Theme.waterTint : Theme.waterTint.opacity(0.3))
                         .cornerRadius(3)
                 }
                 ForEach(data) { d in
-                    LineMark(x: .value("Date", d.date, unit: .day), y: .value("Goal", book.targets(on: d.date).waterOunces))
+                    LineMark(x: .value("Date", d.date, unit: .day), y: .value("Goal", Units.shownWater(Double(book.targets(on: d.date).waterOunces))))
                         .interpolationMethod(.stepCenter)
                 }
                     .foregroundStyle(Theme.warn.opacity(0.7))
@@ -824,11 +824,11 @@ struct StatsView: View {
         }
         return Card(title: "Measurements", icon: "ruler.fill", tint: Theme.weightTint) {
             if points.isEmpty {
-                Text("Track waist, hips, chest, arm, and thigh — inches often move before the scale does.")
+                Text("Track waist, hips, chest, arm, and thigh — these often move before the scale does.")
                     .font(.footnote).foregroundStyle(Theme.textDim)
             } else {
                 Chart(points) { p in
-                    LineMark(x: .value("Date", p.date, unit: .day), y: .value("in", p.value))
+                    LineMark(x: .value("Date", p.date, unit: .day), y: .value("Size", Units.shownLength(p.value)))
                         .foregroundStyle(by: .value("Part", p.part))
                         .symbol(by: .value("Part", p.part))
                         .interpolationMethod(.catmullRom)
@@ -921,7 +921,7 @@ private struct MeasurementSheet: View {
         NavigationStack {
             PanelForm {
                 DatePicker("Date", selection: $date, in: ...Date(), displayedComponents: .date)
-                Section("Inches (leave blank to skip)") {
+                Section("\(Units.lengthUnit == "cm" ? "Centimeters" : "Inches") (leave blank to skip)") {
                     field("Waist", $waist)
                     field("Hips", $hips)
                     field("Chest", $chest)
@@ -930,11 +930,11 @@ private struct MeasurementSheet: View {
                 }
                 Button("Save") {
                     let m = MeasurementLog(date: date)
-                    m.waist = Double(waist)
-                    m.hips = Double(hips)
-                    m.chest = Double(chest)
-                    m.arm = Double(arm)
-                    m.thigh = Double(thigh)
+                    m.waist = NumberBoxText.parse(waist).map(Units.storedLength)
+                    m.hips = NumberBoxText.parse(hips).map(Units.storedLength)
+                    m.chest = NumberBoxText.parse(chest).map(Units.storedLength)
+                    m.arm = NumberBoxText.parse(arm).map(Units.storedLength)
+                    m.thigh = NumberBoxText.parse(thigh).map(Units.storedLength)
                     if !m.isEmpty {
                         plan.measurements.append(m)
                         try? context.save()

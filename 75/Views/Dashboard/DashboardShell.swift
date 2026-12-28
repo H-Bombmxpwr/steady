@@ -101,6 +101,7 @@ struct DashboardShell<Accessory: View, CardView: View>: View {
     @State private var layout: DashboardLayout
     @State private var showSettings = false
     @State private var editing = false
+    @State private var logging: QuickLogRow.Sheet?
     /// Scrolled past the greeting.
     @State private var slim = false
 
@@ -127,7 +128,7 @@ struct DashboardShell<Accessory: View, CardView: View>: View {
                             return view.opacity(1 + y / 90).scaleEffect(max(0.85, 1 + y / 500), anchor: .topLeading)
                         }
                     FinishSetupCard(plan: plan, profile: profile)
-                    QuickLogRow(plan: plan, date: today)
+                    QuickLogRow(plan: plan, date: today, sheet: $logging)
                     UpNextRow(plan: plan, profile: profile, date: today)
                     ForEach(layout.arranged(cards).filter { !layout.hidden.contains($0) }) { id in
                         card(id, today)
@@ -185,6 +186,7 @@ struct DashboardShell<Accessory: View, CardView: View>: View {
             .sheet(isPresented: $editing) {
                 ArrangeCardsView(mode: profile.mode, cards: cards, layout: $layout).themedRoot()
             }
+            .modifier(QuickLogSheet(plan: plan, date: today, sheet: $logging))
             // An app left open overnight used to keep showing, and logging to,
             // yesterday.
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
@@ -283,74 +285,49 @@ struct QuickLogRow: View {
     @Environment(\.modelContext) private var context
     let plan: Plan
     let date: Date
-    @State private var sheet: Sheet?
+    @Binding var sheet: Sheet?
     @State private var splash = 0
 
-    private enum Sheet: String, Identifiable { case food, weight, workout; var id: String { rawValue } }
+    enum Sheet: String, Identifiable { case food, weight, workout; var id: String { rawValue } }
 
     var body: some View {
-        let step = max(1, plan.waterStepOunces)
+        let step = plan.waterStep
         HStack(spacing: 8) {
             // Tap logs your usual glass; hold for another size, or to undo.
             Menu {
-                ForEach([8, 12, 16, 20, 32].filter { $0 != step }, id: \.self) { oz in
-                    Button("Add \(oz) oz") { water(oz) }
+                ForEach(Self.sizes.filter { abs($0 - step) > 0.1 }, id: \.self) { oz in
+                    Button("Add \(Units.water(oz))") { water(oz) }
                 }
-                Button("Take back \(step) oz", systemImage: "arrow.uturn.backward", role: .destructive) { water(-step) }
+                Button("Take back \(Units.water(step))", systemImage: "arrow.uturn.backward", role: .destructive) { water(-step) }
             } label: {
-                tile("+\(step) oz", "drop.fill", Theme.waterTint)
+                tile("+\(Units.water(step))", "drop.fill", Theme.waterTint)
                     .symbolEffect(.bounce, value: splash)
             } primaryAction: {
                 water(step)
             }
-            .accessibilityLabel("Log \(step) ounces of water")
+            .accessibilityLabel("Log \(Units.waterAmount(step)) \(Units.waterName) of water")
             .accessibilityIdentifier("quick.water")
 
             button(.food, "Food", "fork.knife", Theme.foodTint)
             button(.weight, "Weight", "scalemass.fill", Theme.weightTint)
             button(.workout, "Workout", "figure.run", Theme.workoutTint)
         }
-        .sheet(item: $sheet) { which in
-            let day = ensureDay(plan: plan, date: date)
-            Group {
-                switch which {
-                case .food:
-                    NavigationStack {
-                        FoodSearchView(day: day, meal: plan.suggestedMeal(for: day))
-                            .toolbar { closeButton }
-                    }
-                case .workout:
-                    NavigationStack {
-                        WorkoutFormView(day: day, plan: plan)
-                            .toolbar { closeButton }
-                    }
-                case .weight:
-                    WeightQuickSheet(plan: plan, day: day).presentationDetents([.height(300)])
-                }
-            }
-            .themedRoot()
-            .onDisappear {
-                try? context.save()
-                WidgetSnapshot.refreshTotals(from: day)
-                Task { await HealthKitService.shared.syncDay(day) }
-            }
-        }
     }
 
-    private var closeButton: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) { Button("Close") { sheet = nil } }
+    private static var sizes: [Double] {
+        Units.isMetricWater ? [200, 250, 330, 500, 750, 1000].map(Units.storedWater(ml:)) : [8, 12, 16, 20, 32]
     }
 
-    private func water(_ ounces: Int) {
+    private func water(_ ounces: Double) {
         let day = ensureDay(plan: plan, date: date)
-        day.waterOunces = max(0, day.waterOunces + ounces)
+        day.addWater(ounces)
         try? context.save()
         WidgetSnapshot.refreshTotals(from: day)
         splash += 1
         Haptics.soft()
         guard ounces > 0 else { UndoCenter.shared.clear(); return }
         UndoCenter.shared.add(.water, amount: ounces) { [context] in
-            day.waterOunces = max(0, day.waterOunces - ounces)
+            day.addWater(-ounces)
             try? context.save()
             WidgetSnapshot.refreshTotals(from: day)
         }
@@ -404,13 +381,13 @@ struct WeightQuickSheet: View {
                             let clean = DayPage.sanitizeWeight(new)
                             if clean != new { text = clean }
                         }
-                        .accessibilityLabel("Weight in pounds")
-                    Text("lb").foregroundStyle(Theme.textDim)
+                        .accessibilityLabel("Weight in \(Units.weightName)")
+                    Text(Units.weightUnit).foregroundStyle(Theme.textDim)
                 }
                 nudge("plus", 0.1)
             }
             Button("Save") {
-                day.weight = value
+                day.weight = value.map(Units.storedWeight)
                 try? context.save()
                 Haptics.success()
                 dismiss()
@@ -423,7 +400,7 @@ struct WeightQuickSheet: View {
         .background(Theme.background.ignoresSafeArea())
         .onAppear {
             let last = day.weight ?? plan.days.filter { $0.weight != nil }.max { $0.date < $1.date }?.weight ?? plan.startingWeight
-            text = Self.format(last)
+            text = Self.format(Units.shownWeight(last))
         }
     }
 
@@ -443,5 +420,48 @@ struct WeightQuickSheet: View {
         }
         .buttonRepeatBehavior(.enabled)
         .accessibilityLabel(by > 0 ? "Up a tenth" : "Down a tenth")
+    }
+}
+
+/// What the quick row opens. It goes on the scroll view, not in it: iOS 27
+/// rebuilds a sheet opened from inside one when you leave the app and come
+/// back, which emptied a half-typed meal.
+private struct QuickLogSheet: ViewModifier {
+    @Environment(\.modelContext) private var context
+    let plan: Plan
+    let date: Date
+    @Binding var sheet: QuickLogRow.Sheet?
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: $sheet) { which in
+                let day = ensureDay(plan: plan, date: date)
+                Group {
+                    switch which {
+                    case .food:
+                        NavigationStack {
+                            FoodSearchView(day: day, meal: plan.suggestedMeal(for: day))
+                                .toolbar { closeButton }
+                        }
+                    case .workout:
+                        NavigationStack {
+                            WorkoutFormView(day: day, plan: plan)
+                                .toolbar { closeButton }
+                        }
+                    case .weight:
+                        WeightQuickSheet(plan: plan, day: day).presentationDetents([.height(300)])
+                    }
+                }
+                .themedRoot()
+                .onDisappear {
+                    try? context.save()
+                    WidgetSnapshot.refreshTotals(from: day)
+                    Task { await HealthKitService.shared.syncDay(day) }
+                }
+            }
+    }
+
+    private var closeButton: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) { Button("Close") { sheet = nil } }
     }
 }

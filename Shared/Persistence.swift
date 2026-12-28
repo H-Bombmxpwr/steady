@@ -4,37 +4,39 @@ import SwiftData
 let appGroupID = "group.com.hunter.seventyfivehard"
 
 final class PersistenceController {
+    static let models: [any PersistentModel.Type] = [
+        UserProfile.self,
+        Plan.self,
+        DayLog.self,
+        WorkoutLog.self,
+        FoodLog.self,
+        PhotoEntry.self,
+        WorkoutPreset.self,
+        PresetExercise.self,
+        SetLog.self,
+        WorkoutScheduleEntry.self,
+        Supplement.self,
+        MeasurementLog.self,
+        LabResult.self,
+        SavedMeal.self,
+        SavedMealItem.self,
+        PlannedWorkout.self,
+        SweatTest.self,
+        CycleEntry.self,
+        MealSlot.self,
+        CustomExercise.self,
+        // Food planning — all new tables, so existing stores migrate by
+        // simply gaining them.
+        MealAssignment.self,
+        PrepSession.self,
+        PreparedBatch.self,
+        GroceryPurchase.self,
+        GroceryExtra.self,
+        MealPlanWindow.self
+    ]
+
     static let shared: PersistenceController = {
-        let schema = Schema([
-            UserProfile.self,
-            Plan.self,
-            DayLog.self,
-            WorkoutLog.self,
-            FoodLog.self,
-            PhotoEntry.self,
-            WorkoutPreset.self,
-            PresetExercise.self,
-            SetLog.self,
-            WorkoutScheduleEntry.self,
-            Supplement.self,
-            MeasurementLog.self,
-            LabResult.self,
-            SavedMeal.self,
-            SavedMealItem.self,
-            PlannedWorkout.self,
-            SweatTest.self,
-            CycleEntry.self,
-            MealSlot.self,
-            CustomExercise.self,
-            // Food planning — all new tables, so existing stores migrate by
-            // simply gaining them.
-            MealAssignment.self,
-            PrepSession.self,
-            PreparedBatch.self,
-            GroceryPurchase.self,
-            GroceryExtra.self,
-            MealPlanWindow.self
-        ])
+        let schema = Schema(models)
         // `.none` matters: with the iCloud entitlement (for Friends), SwiftData
         // would otherwise try to mirror the whole store to CloudKit. The
         // health data stays on this device; only the Friends status is shared.
@@ -71,7 +73,7 @@ final class PersistenceController {
     /// Bump when the schema gains models or fields, so the store is copied
     /// aside once before the new build migrates it. An older build may not
     /// read a migrated store; this copy is the way back.
-    static let schemaVersion = 7
+    static let schemaVersion = 8
     private static let schemaVersionKey = "persistence.schemaVersion"
 
     private static func backUpBeforeSchemaChange(storeAt url: URL) {
@@ -110,5 +112,19 @@ final class PersistenceController {
             }
         }
         return groupStore
+    }
+}
+
+extension PersistenceController {
+    /// Every kind of thing Steady stores, so nothing's left out as more are
+    /// added: this reads the schema's own list.
+    @MainActor static func eraseEverything(_ context: ModelContext) {
+        func erase<T: PersistentModel>(_ type: T.Type) {
+            for item in (try? context.fetch(FetchDescriptor<T>())) ?? [] { context.delete(item) }
+        }
+        // Plans first: they take what belongs to them along.
+        erase(Plan.self)
+        for type in models where type != Plan.self { erase(type) }
+        try? context.save()
     }
 }

@@ -1,12 +1,12 @@
 ---
 title: Friends
-summary: Share goal progress with friends who use Steady: rings, streaks, messages, a weekly leaderboard, and challenges.
+summary: A feed, challenges, shared training, and coaching with friends who use Steady.
 ---
 
 # Friends
 
 {.lede}
-Friends is opt-in. Nothing goes to iCloud until you turn it on, and friends only ever see how far along you are on your own goals — never what you ate, how much, or what you weigh.
+Friends is opt-in, and nothing goes to iCloud until you turn it on. Friends see how far along you are on your goals and what you choose to share. They don't see what you ate, how much, or what you weigh.
 
 ## Your daily goals
 
@@ -20,9 +20,26 @@ Under **Settings → Goals & Targets** you choose which goals count: calories, p
 
 Friends works across all modes. Everyone is scored against their own targets.
 
-## What you see
+Friends has three pages: **Feed**, **Compete**, and **Train**.
 
-- **Today** — each friend's rings for the goals they track, and their streak.
+## Feed
+
+Along the top is each friend's ring for today. Below it, newest first, are the last two weeks of:
+
+- closed goals, streak milestones, and badges people share
+- challenge wins
+- finished workouts, for people who share them
+- anything you or a friend posts, with or without a photo
+
+Tap **React** or comment on any of them. The person hears about it once. The menu on each entry hides it from your feed, deletes a post of yours, or reports a friend's post by email.
+
+**Finished workouts** are off until you turn them on in Friends settings. From then on, each one's name, type, and length is shared.
+
+A post goes to all your friends and stays for 90 days, or until you delete it. Where and when a photo was taken is removed, and your progress photos are never offered.
+
+## Messages, streaks, and challenges
+
+- **Rings** — a friend's page shows a ring for each goal they track, and their streak.
 - **One-tap cheers** — the clapping hands beside a friend sends a ready-made cheer.
 - **Cheers & nudges** — open a friend to write your own message (or start from a suggestion) and send a cheer, or nudge a friend who hasn't closed their goals yet — up to 30 messages a day per friend. They arrive as notifications; nudges and cheers each have their own switch in Friends settings, both on by default.
 - **Notifications** — tap one to open the message, workout, or invite it was about.
@@ -41,15 +58,29 @@ Friends works across all modes. Everyone is scored against their own targets.
 - **Plan a session** — tap **Plan a session together** in Friends, or **Train together** on a friend's page. Pick a time and, if you like, one of your workouts. It goes on their Day Plan when they tap **I'm in**, and on yours as soon as someone does, alongside whatever else is on that day.
 - **Change of plan** — swipe a session you set up to call it off. Anyone invited can switch to **Can't make it**.
 
+## Coaching
+
+A friend can plan your workouts. They offer from your page in Friends, and it starts only if you accept.
+
+**What a coach can do.** Put workouts on your calendar, and change, move, or remove the ones they set. They go straight on your calendar with your coach's name. You can move or skip any of them. A coach can't touch workouts anyone else put there, or anything you've logged.
+
+**What a coach sees.** Your training calendar, from four weeks back to six weeks ahead: each workout's name, type, time, and length, whether it was done or skipped, and your rest days. For workouts they set, also your sets, reps, and weights, time and distance, and how hard it felt with a note, if you say. Not your food, weight, heart rate, calories, or photos.
+
+What you send each other is encrypted so only the two of you can read it, and kept in your own iCloud accounts. It updates when each of you opens Steady.
+
+Either of you can end it under **Friends → Train**. Workouts you've done stay, and you choose whether to keep the ones still planned.
+
 ## Privacy
 
-What's shared: your name, your photo if you add one, today's progress (as percentages) on the goals you track, your streak, and five weeks of daily scores. You can hide today's progress and your streak; your daily score still counts toward the leaderboard and challenges.
+What's shared: your name, your photo if you add one, today's progress (as percentages) on the goals you track, your streak, five weeks of daily scores, and what you post in the feed. You can hide today's progress and your streak; your daily score still counts toward the leaderboard and challenges.
 
-Workout challenges are the one exception to "percentages only": while you're in one, the people in it see the numbers it compares — daily workout minutes, workout count, and weight × reps for the totals challenges, or just your heaviest sets of the chosen exercise for a lift PR. Nothing else, and only until a week after it ends. Steps and miles are shared only in a challenge on them that you started or joined.
+Workout challenges share numbers rather than percentages. While you're in one, the people in it see the numbers it compares — daily workout minutes, workout count, and weight × reps for the totals challenges, or just your heaviest sets of the chosen exercise for a lift PR. Nothing else, and only until a week after it ends. Steps and miles are shared only in a challenge on them that you started or joined.
 
 Workouts and invites you send are shown only to the friends you picked, but they're kept in the same iCloud space all your friends can read, so keep anything private out of the name.
 
-What's never shared: calories, food, body weight, measurements, progress photos, cycle data, or anything else you log.
+Finished workouts and coaching share the details listed above, once you turn them on.
+
+What's never shared: calories, food, body weight, measurements, progress photos, or cycle data.
 
 It's shared through your own iCloud account, only with people who accept your invite. **Remove friend** stops sharing both ways. **Turn off Friends** deletes your shared profile from iCloud and removes everyone's access. If iCloud can't be reached, Friends stays on and says so.
 
@@ -65,7 +96,7 @@ The app uses the container `iCloud.com.hunter.seventyfivehard`.
 
 Keep a copy with **Export Schema**, and export again whenever the schema changes. To rebuild from it, choose **Import Schema** in the console's Development environment, then deploy.
 
-Sent workouts, training invites, and answers are stored as `Challenge` records, whose payload CloudKit doesn't look inside, so they need no schema change.
+Sent workouts, training invites, answers, posts, comments, and coaching are stored as `Challenge` records, whose payload CloudKit doesn't look inside, so they need no schema change.
 
 Reply buttons add a category to the `cheers` and `nudges` subscriptions. Run step 4 again with a version that has them, then deploy. If Production still refuses the category, Steady saves the subscriptions without it: messages arrive, without reply buttons.
 

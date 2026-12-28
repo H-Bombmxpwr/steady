@@ -148,10 +148,10 @@ final class HealthKitService {
                 quantity: HKQuantity(unit: .pound(), doubleValue: w),
                 start: sampleDate, end: sampleDate))
         }
-        if day.waterOunces > 0 {
+        if day.water > 0 {
             samples.append(HKQuantitySample(
                 type: waterType,
-                quantity: HKQuantity(unit: .fluidOunceUS(), doubleValue: Double(day.waterOunces)),
+                quantity: HKQuantity(unit: .fluidOunceUS(), doubleValue: day.water),
                 start: sampleDate, end: sampleDate))
         }
         if day.totalCalories > 0 {

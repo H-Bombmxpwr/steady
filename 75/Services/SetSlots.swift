@@ -33,7 +33,7 @@ enum SetSlots {
 
     /// "135 × 8", or "BW × 12" for bodyweight.
     static func describe(_ set: Progression.LoggedSet) -> String {
-        let w = (set.weight ?? 0) > 0 ? set.weight!.formatted() : "BW"
+        let w = (set.weight ?? 0) > 0 ? Units.weightValue(set.weight!, 0...2) : "BW"
         return "\(w) × \(set.reps)"
     }
 
@@ -41,7 +41,7 @@ enum SetSlots {
     /// "Dec 3 · W 95×10, 135×8, 135×8, F 135×7".
     static func summary(_ session: Progression.Session) -> String {
         let sets = session.sets.map { set -> String in
-            let w = (set.weight ?? 0) > 0 ? set.weight!.formatted() : "BW"
+            let w = (set.weight ?? 0) > 0 ? Units.weightValue(set.weight!, 0...2) : "BW"
             let body = "\(w)×\(set.reps)"
             return set.type.letter.map { "\($0) \(body)" } ?? body
         }

@@ -16,11 +16,10 @@ struct QuickLogWaterIntent: AppIntent {
             return .result(dialog: "Set up your plan in the app first.")
         }
         let day = ensureDay(plan: plan, date: Date())
-        let step = max(1, plan.waterStepOunces)
-        day.waterOunces += step
+        day.addWater(plan.waterStep)
         try? context.save()
         WidgetSnapshot.refreshTotals(from: day)
-        return .result(dialog: "Added \(step) ounces — \(day.waterOunces) total today.")
+        return .result(dialog: "Added \(Units.water(plan.waterStep)). \(Units.waterTotal(day.water)) today.")
     }
 }
 
@@ -59,11 +58,12 @@ struct LogMealIntent: AppIntent {
         }
         try? context.save()
         WidgetSnapshot.refreshTotals(from: day)
+        let missed = breakdown.missing.isEmpty ? "" : " No match for \(breakdown.missing.formatted(.list(type: .and)))."
         let cal = breakdown.items.reduce(0) { $0 + $1.calories }
         let protein = breakdown.items.reduce(0) { $0 + $1.proteinGrams }
         return .result(dialog: """
         Logged \(breakdown.items.count) item\(breakdown.items.count == 1 ? "" : "s") \
-        to \(meal.label.lowercased()) — \(cal) calories, \(protein) grams of protein.
+        to \(meal.label.lowercased()) — \(cal) calories, \(protein) grams of protein.\(missed)
         """)
     }
 }

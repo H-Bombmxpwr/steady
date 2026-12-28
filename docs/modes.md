@@ -88,7 +88,7 @@ It adds:
 Cycle data is held to a stricter standard than anything else in the app:
 
 - **Locked behind Face ID**, with your backup PIN as the fallback, alongside your progress photos. It re-locks every time the app leaves the foreground, and the dashboard card shows nothing but the word "Locked" until you unlock it .
-- **Stored only on this device.** Never transmitted anywhere, by any feature.
+- **Stored only on this device.** No feature sends it anywhere. A [backup](your-data.md#backup-and-restore) you make includes it.
 - **Never written to Apple Health**, even with Health sync switched on.
 - **Never included in an AI request.**
 - **Switchable off, and erasable for good**, in Settings.

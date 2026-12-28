@@ -280,11 +280,11 @@ final class FaceliftTests: XCTestCase {
                        horizontalAccuracy: 5, verticalAccuracy: 5, timestamp: start.addingTimeInterval(Double(i) * 30))
         }
         let r = WorkoutRecording(source: "x", route: WorkoutRecording.clean(points.shuffled()))
-        XCTAssertEqual(r.splits.count, 3)
-        XCTAssertEqual(r.splits[0].seconds, 482.8, accuracy: 3)
-        XCTAssertEqual(r.splits.reduce(0) { $0 + $1.seconds }, 1200, accuracy: 1)
+        XCTAssertEqual(r.splits().count, 3)
+        XCTAssertEqual(r.splits()[0].seconds, 482.8, accuracy: 3)
+        XCTAssertEqual(r.splits().reduce(0) { $0 + $1.seconds }, 1200, accuracy: 1)
         XCTAssertEqual(r.ascentFeet ?? 0, 131, accuracy: 8)
-        XCTAssertTrue(WorkoutRecording(source: "x").splits.isEmpty)
+        XCTAssertTrue(WorkoutRecording(source: "x").splits().isEmpty)
     }
 
     // MARK: Moving things on the Day Plan

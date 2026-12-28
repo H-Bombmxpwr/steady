@@ -53,6 +53,15 @@ struct FoodItem: Codable, Identifiable, Hashable {
     var fx: NutritionFacts? = nil
     /// Where a search result came from ("usda"); nil means Open Food Facts.
     var src: String? = nil
+    /// Every portion USDA gives, on foods looked up for a described meal.
+    var portions: [Portion]? = nil
+
+    struct Portion: Codable, Hashable {
+        /// "1 medium or regular slice".
+        let t: String
+        /// Grams.
+        let g: Double
+    }
 
     /// Extended nutrients per 100 g, when the source knows them.
     struct Micro: Codable, Hashable {

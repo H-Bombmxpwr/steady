@@ -52,6 +52,7 @@ struct TabSwipe: UIViewRepresentable {
         /// Where between the screens we are: 1.5 is halfway from the second to the third.
         private var page: CGFloat = 0
         private var start: CGFloat = 0
+        private var starting = false
         private var goal: CGFloat = 0
         private var centers: [CGFloat] = []
         private var link: CADisplayLink?
@@ -61,6 +62,16 @@ struct TabSwipe: UIViewRepresentable {
         private var bars: UITabBarController? {
             if found == nil { found = Self.tabController(from: (pan.view as? UIWindow)?.rootViewController) }
             return found
+        }
+
+        /// Each tab's own screen, in order. iOS 27 lists them under the tab
+        /// bar controller's tabs and leaves `viewControllers` empty.
+        private var screens: [UIViewController]? {
+            guard let bars else { return nil }
+            var all = bars.viewControllers ?? []
+            if all.count != count, #available(iOS 18, *) { all = bars.tabs.compactMap(\.viewController) }
+            if all.count != count { all = bars.children }
+            return all.count == count ? all : nil
         }
 
         func attach(to window: UIWindow) {
@@ -98,10 +109,6 @@ struct TabSwipe: UIViewRepresentable {
                 guard let bar = bars?.tabBar, bar.window != nil else { return false }
                 return bar.bounds.contains(touch.location(in: bar))
             }
-            // The very edge belongs to the system.
-            let x = touch.location(in: window).x
-            guard x > 20, x < window.bounds.width - 20 else { return false }
-
             var view = touch.view
             while let v = view {
                 if v is UITabBar || v is UINavigationBar || v is UISlider || v is UISwitch || v is UISegmentedControl
@@ -122,7 +129,8 @@ struct TabSwipe: UIViewRepresentable {
         func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
             if g === barPan { return true }
             let v = pan.velocity(in: pan.view)
-            guard abs(v.x) > abs(v.y) * 2 else { return false }
+            // A thumb swings in an arc, so sideways is only roughly sideways.
+            guard abs(v.x) > abs(v.y) * 1.2 else { return false }
             // Off the front there's nowhere to go, but the swipe is still
             // taken: left alone, it lands as a tap on the card under it. Off
             // the back it isn't, because rows there swipe to delete.
@@ -140,9 +148,19 @@ struct TabSwipe: UIViewRepresentable {
             switch pan.state {
             case .began:
                 begin()
-                start = page
+                start = pages == nil ? CGFloat(tab?.wrappedValue ?? 0) : page
+                // The next page goes in now, which takes a few frames.
+                if pages != nil { move(to: Self.held(start + (speed < 0 ? -0.001 : 0.001), last: count - 1)) }
+                starting = true
             case .changed:
                 guard pages != nil else { return }
+                if starting {
+                    // The finger got ahead meanwhile. Start from here rather
+                    // than jump to it.
+                    starting = false
+                    pan.setTranslation(.zero, in: window)
+                    return
+                }
                 move(to: Self.held(start + min(1, max(-1, moved)), last: count - 1))
             case .ended:
                 let going = Self.landing(moved: moved, speed: speed)
@@ -160,10 +178,11 @@ struct TabSwipe: UIViewRepresentable {
         }
 
         /// Whether letting go turns the page: −1, 0 or 1. Distances and speeds
-        /// are in screens. Far enough, or a flick, and not on the way back.
+        /// are in screens. It goes by where the page would coast to, so a short
+        /// flick turns it and a long pull thrown back doesn't.
         static func landing(moved: CGFloat, speed: CGFloat) -> Int {
-            guard moved * speed >= 0 || abs(speed) < 0.25 else { return 0 }
-            return abs(moved) > 0.4 || (abs(moved) > 0.05 && abs(speed) > 1.1) ? (moved > 0 ? 1 : -1) : 0
+            let coast = moved + speed * 0.25
+            return moved * coast > 0 && abs(coast) > 0.35 ? (moved > 0 ? 1 : -1) : 0
         }
 
         // MARK: Dragging the glass
@@ -234,11 +253,12 @@ struct TabSwipe: UIViewRepresentable {
         /// The tabs' own screens, side by side while something is dragging.
         /// nil the rest of the time, when the tab bar controller is on its own.
         private func begin() {
+            let caught = showing
             if pages != nil { finish() }
-            guard !UIAccessibility.isReduceMotionEnabled, let bars, let all = bars.viewControllers, all.count == count else { return }
+            guard !UIAccessibility.isReduceMotionEnabled, let bars, let all = screens else { return }
             pages = all
-            page = CGFloat(bars.selectedIndex)
-            move(to: page)
+            // Caught part way, it carries on from there.
+            move(to: caught ?? CGFloat(bars.selectedIndex))
         }
 
         private func move(to new: CGFloat) {
@@ -265,33 +285,61 @@ struct TabSwipe: UIViewRepresentable {
             vc.view.layoutIfNeeded()
         }
 
+        /// Let go: slide the rest of the way to a page.
+        ///
+        /// Changing tabs makes SwiftUI do enough work to drop frames, so the
+        /// slide is a Core Animation one. Those run outside the app, and carry
+        /// on through it.
         private func settle(on target: Int, speed: CGFloat) {
-            guard let bars else { return finish() }
+            guard let bars, pages != nil else { return finish() }
+            link?.invalidate()
+            link = nil
             let from = page
-            let turning = target != bars.selectedIndex
-            if turning {
-                select(target)
-                // Left on, the tab bar controller fades from one screen to the
-                // other and takes the old one away halfway through.
-                UIView.setAnimationsEnabled(false)
+            if target != bars.selectedIndex {
+                // Here rather than waiting for SwiftUI to, because it takes
+                // the views away: they're put back before anything is drawn.
+                UIView.performWithoutAnimation { bars.selectedIndex = target }
             }
-            // SwiftUI changes the tab on its next pass, which moves the views;
-            // pick them up where they were and carry on.
-            afterSelection(of: target, tries: turning ? 8 : 0) { [weak self] in
-                if turning { UIView.setAnimationsEnabled(true) }
-                guard let self, self.pages != nil else { return }
-                self.move(to: from)
-                self.settling += 1
-                let run = self.settling
-                let left = abs(CGFloat(target) - from)
-                UIView.animate(withDuration: 0.36, delay: 0, usingSpringWithDamping: 1,
-                               initialSpringVelocity: left > 0.01 ? min(6, speed / left) : 0,
-                               options: [.allowUserInteraction]) {
-                    self.move(to: CGFloat(target))
-                } completion: { _ in
-                    if run == self.settling { self.finish() }
-                }
+            // Whatever was showing slides off too.
+            for (i, vc) in (pages ?? []).enumerated() where abs(CGFloat(i) - from) < 1 { put(vc, in: bars) }
+            settling += 1
+            let run = settling
+            CATransaction.begin()
+            CATransaction.setCompletionBlock { [weak self] in
+                if let self, self.settling == run { self.finish() }
             }
+            move(to: CGFloat(target))
+            slide(from: CGFloat(target) - from, speed: speed)
+            CATransaction.commit()
+            select(target)
+        }
+
+        /// Every page from this many screens to the side back to its place.
+        private func slide(from off: CGFloat, speed: CGFloat) {
+            guard let pages, let bars else { return }
+            let mirror: CGFloat = bars.view.effectiveUserInterfaceLayoutDirection == .rightToLeft ? -1 : 1
+            for vc in pages where vc.isViewLoaded && vc.view.superview != nil {
+                let spring = CASpringAnimation(keyPath: "transform.translation.x")
+                spring.isAdditive = true
+                spring.fromValue = off * bars.view.bounds.width * mirror
+                spring.toValue = 0
+                // Critically damped: it arrives without bouncing past.
+                spring.stiffness = 320
+                spring.damping = 2 * sqrt(320)
+                spring.initialVelocity = abs(off) > 0.01 ? min(12, speed / abs(off)) : 0
+                spring.duration = min(0.5, spring.settlingDuration)
+                vc.view.layer.add(spring, forKey: Self.slideKey)
+            }
+        }
+
+        private static let slideKey = "tabswipe"
+
+        /// Where the pages look to be, part way through sliding into place.
+        private var showing: CGFloat? {
+            guard let pages, let bars, let i = pages.firstIndex(where: { $0.isViewLoaded && $0.view.layer.animation(forKey: Self.slideKey) != nil }),
+                  let layer = pages[i].view.layer.presentation() else { return nil }
+            let mirror: CGFloat = bars.view.effectiveUserInterfaceLayoutDirection == .rightToLeft ? -1 : 1
+            return CGFloat(i) - layer.affineTransform().tx / bars.view.bounds.width * mirror
         }
 
         private func select(_ index: Int) {
@@ -300,14 +348,6 @@ struct TabSwipe: UIViewRepresentable {
             var plain = Transaction()
             plain.disablesAnimations = true
             withTransaction(plain) { tab?.wrappedValue = index }
-        }
-
-        private func afterSelection(of index: Int, tries: Int, then: @escaping () -> Void) {
-            if tries == 0 || bars?.selectedIndex == index { return then() }
-            DispatchQueue.main.async { [weak self] in
-                guard let self else { return UIView.setAnimationsEnabled(true) }
-                self.afterSelection(of: index, tries: tries - 1, then: then)
-            }
         }
 
         /// Everything back to how the tab bar controller expects it.
@@ -334,7 +374,7 @@ struct TabSwipe: UIViewRepresentable {
             warming = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(3.5))
                 for i in 0..<(self?.count ?? 0) {
-                    guard !Task.isCancelled, let self, let bars = self.bars, let all = bars.viewControllers, all.indices.contains(i) else { return }
+                    guard !Task.isCancelled, let self, let bars = self.bars, let all = self.screens else { return }
                     // Not under a finger: it takes long enough to feel.
                     while RunLoop.main.currentMode == .tracking { try? await Task.sleep(for: .seconds(0.5)) }
                     if self.pages == nil, !all[i].isViewLoaded, bars.selectedIndex != i {

@@ -2,7 +2,7 @@ import Charts
 import MapKit
 import SwiftUI
 
-/// A recorded workout: its map, heart rate, climbing and mile splits, as far
+/// A recorded workout: its map, heart rate, climbing and splits, as far
 /// as the app that recorded it shared them with Apple Health.
 struct WorkoutRecordingView: View {
     let log: WorkoutLog
@@ -21,7 +21,7 @@ struct WorkoutRecordingView: View {
                         if r.beats.count > 2 { heart(r) }
                         if r.route.count > 1 {
                             if r.climbs.count > 2 { climb(r) }
-                            if r.splits.count > 1 { splits(r) }
+                            if r.splits(every: Units.milesPerUnit).count > 1 { splits(r) }
                         }
                     }
                     if loading { ProgressView().padding() } else if (recording?.route.count ?? 0) < 2 { noMap }
@@ -63,11 +63,11 @@ struct WorkoutRecordingView: View {
     private var numbers: some View {
         let cells: [(String, String)] = [
             ("Time", length(Double(log.minutes * 60))),
-            log.recordedMiles.map { ("Miles", $0.formatted(.number.precision(.fractionLength(2)))) },
+            log.recordedMiles.map { (Units.distanceName.capitalized, Units.number(Units.shownDistance($0), 2...2)) },
             pace.map { ("Pace", $0) },
             log.recordedHeartRate.map { ("Avg bpm", "\($0)") },
             log.recordedCalories.map { ("Calories", "\($0)") },
-            recording?.ascentFeet.map { ("Feet up", "\(Int($0.rounded()))") }
+            recording?.ascentFeet.map { (Units.climbUnit == "m" ? "Meters up" : "Feet up", "\(Int(Units.shownClimb($0).rounded()))") }
         ].compactMap { $0 }
         return Card(title: recording.map { "Recorded by \($0.source)" } ?? "Recorded", icon: "applewatch", tint: Theme.workoutTint) {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: 3), alignment: .leading, spacing: 14) {
@@ -86,7 +86,7 @@ struct WorkoutRecordingView: View {
     private var pace: String? {
         guard let miles = log.recordedMiles, miles > 0.1, log.minutes > 0 else { return nil }
         let mph = miles / (Double(log.minutes) / 60)
-        return mph > 10 ? "\(mph.formatted(.number.precision(.fractionLength(1)))) mph" : "\(length(Double(log.minutes * 60) / miles)) /mi"
+        return mph > 10 ? Units.speed(mph) : "\(length(Double(log.minutes * 60) / Units.shownDistance(miles))) /\(Units.distanceUnit)"
     }
 
     private func length(_ seconds: Double) -> String {
@@ -110,25 +110,26 @@ struct WorkoutRecordingView: View {
     }
 
     private func climb(_ r: WorkoutRecording) -> some View {
-        let feet = r.climbs.map(\.feet), low = (feet.min() ?? 0) - 15, high = (feet.max() ?? 100) + 15
+        let feet = r.climbs.map { Units.shownClimb($0.feet) }, margin = Units.shownClimb(15)
+        let low = (feet.min() ?? 0) - margin, high = (feet.max() ?? 100) + margin
         return Card(title: "Elevation", icon: "mountain.2.fill", tint: Theme.accent) {
             Chart(r.climbs) { c in
-                AreaMark(x: .value("Mile", c.mile), yStart: .value("Low", low), yEnd: .value("Feet", c.feet))
+                AreaMark(x: .value("Distance", Units.shownDistance(c.mile)), yStart: .value("Low", low), yEnd: .value("Height", Units.shownClimb(c.feet)))
                     .foregroundStyle(LinearGradient(colors: [Theme.accent.opacity(0.45), Theme.accent.opacity(0.05)], startPoint: .top, endPoint: .bottom))
                     .interpolationMethod(.monotone)
             }
             .chartYScale(domain: low...high)
-            .chartXAxisLabel("miles")
+            .chartXAxisLabel(Units.distanceName)
             .frame(height: 110)
         }
     }
 
     private func splits(_ r: WorkoutRecording) -> some View {
-        let all = r.splits, slowest = all.map(\.pace).max() ?? 1
+        let all = r.splits(every: Units.milesPerUnit), slowest = all.map(\.pace).max() ?? 1
         return Card(title: "Splits", icon: "flag.checkered", tint: Theme.accent2) {
             ForEach(all.prefix(60)) { s in
                 HStack(spacing: 10) {
-                    Text(s.miles == 1 ? "\(s.id)" : s.miles.formatted(.number.precision(.fractionLength(2))))
+                    Text(s.isWhole ? "\(s.id)" : Units.number(s.length, 2...2))
                         .font(.caption.monospacedDigit()).foregroundStyle(Theme.textDim)
                         .frame(width: 34, alignment: .leading)
                     GeometryReader { geo in
@@ -138,7 +139,7 @@ struct WorkoutRecordingView: View {
                     Text(length(s.pace)).font(.subheadline.weight(.semibold).monospacedDigit())
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Mile \(s.id), \(length(s.pace)) a mile")
+                .accessibilityLabel("\(Units.distanceUnit == "km" ? "Kilometer" : "Mile") \(s.id), \(length(s.pace)) each")
             }
         }
     }

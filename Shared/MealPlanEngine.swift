@@ -158,7 +158,7 @@ enum MealPlanEngine {
         }
 
         var hydrationLine: String {
-            var line = "\(fuel.fluidOzPerHour) oz/hr"
+            var line = Units.perHour(Double(fuel.fluidOzPerHour))
             if fuel.sodiumMgPerHour > 0 { line += " · \(fuel.sodiumMgPerHour) mg sodium/hr" }
             if fuel.fluidIsMeasured { line += " · from your sweat tests" }
             return line

@@ -18,6 +18,8 @@ struct BackupPayload: Codable {
         var intensityRaw: String? = nil
         var startHour: Int? = nil
         var startMinute: Int? = nil
+        var effort: Int? = nil
+        var effortNote: String? = nil
     }
     struct BFood: Codable {
         let name: String
@@ -124,7 +126,7 @@ enum BackupService {
                 .init(name: $0.name, minutes: $0.minutes, outdoor: $0.outdoor,
                       createdAt: $0.createdAt, categoryRaw: $0.categoryRaw,
                       intensityRaw: $0.intensityRaw, startHour: $0.startHour,
-                      startMinute: $0.startMinute)
+                      startMinute: $0.startMinute, effort: $0.effort, effortNote: $0.effortNote)
             }
             let foods: [BackupPayload.BFood] = d.foods.map {
                 .init(name: $0.name, calories: $0.calories, proteinGrams: $0.proteinGrams,

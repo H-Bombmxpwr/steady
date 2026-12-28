@@ -56,11 +56,13 @@ enum Progression {
     }
 
     /// Bigger jumps for the big lower-body muscles, smaller for everything
-    /// else — the usual 10 lb / 5 lb rule.
+    /// else — the usual 10 lb / 5 lb rule, or 5 kg / 2.5 kg.
     static func defaultIncrement(for exercise: Exercise?) -> Double {
+        let kilos = UnitSettings.shared.weight == .kg
+        let small = kilos ? Units.storedWeight(2.5) : 5, large = kilos ? Units.storedWeight(5) : 10
         let lower: Set<String> = ["quadriceps", "glutes", "hamstrings", "adductors", "abductors"]
-        guard let muscles = exercise?.m, !muscles.isEmpty else { return 5 }
-        return muscles.contains(where: lower.contains) ? 10 : 5
+        guard let muscles = exercise?.m, !muscles.isEmpty else { return small }
+        return muscles.contains(where: lower.contains) ? large : small
     }
 
     /// What to do next time, given the targets and the last session.
@@ -80,7 +82,7 @@ enum Progression {
             return Suggestion(verdict: .noHistory, weight: targetWeight, reps: targetReps,
                               note: "Log this exercise once to get a suggestion.")
         }
-        let atWeight = last.sets.filter { !weighted || ($0.weight ?? 0) >= (targetWeight ?? 0) }
+        let atWeight = last.sets.filter { !weighted || ($0.weight ?? 0) >= (targetWeight ?? 0) - 0.02 }
         let hit = atWeight.filter { $0.reps >= targetReps }.count
 
         if let range, hit >= targetSets {
@@ -92,28 +94,28 @@ enum Progression {
                     return Suggestion(verdict: .ready, weight: targetWeight, reps: range.upperBound,
                                       note: "Every set at the top of \(range.lowerBound)–\(range.upperBound) — time for a harder variation or some added weight.")
                 }
-                let next = w + increment
+                let next = Units.tidyLift(w + increment)
                 let reps = dropToBottom ? range.lowerBound : targetReps
                 let tail = dropToBottom ? ", back to \(range.lowerBound) reps" : ""
                 return Suggestion(verdict: .ready, weight: next, reps: reps,
-                                  note: "Every set hit \(range.upperBound) at \(w.formatted()) lb — go to \(next.formatted()) lb\(tail).")
+                                  note: "Every set hit \(range.upperBound) at \(Units.lift(w)) — go to \(Units.lift(next))\(tail).")
             }
             let nextReps = min(range.upperBound, max(targetReps, achieved) + 1)
-            let at = weighted ? " at \(targetWeight!.formatted()) lb" : ""
+            let at = weighted ? " at \(Units.lift(targetWeight!))" : ""
             return Suggestion(verdict: .ready, weight: targetWeight, reps: nextReps,
                               note: "Every set hit \(achieved)\(at) — aim for \(targetSets)×\(nextReps) next, working up to \(range.upperBound).")
         }
 
         if hit >= targetSets {
             if weighted, let w = targetWeight {
-                let next = w + increment
+                let next = Units.tidyLift(w + increment)
                 return Suggestion(verdict: .ready, weight: next, reps: targetReps,
-                                  note: "Hit all \(targetSets)×\(targetReps) at \(w.formatted()) lb — go to \(next.formatted()) lb.")
+                                  note: "Hit all \(targetSets)×\(targetReps) at \(Units.lift(w)) — go to \(Units.lift(next)).")
             }
             return Suggestion(verdict: .ready, weight: targetWeight, reps: targetReps + 1,
                               note: "Hit all \(targetSets)×\(targetReps) — add a rep: \(targetSets)×\(targetReps + 1).")
         }
-        let at = weighted ? " at \(targetWeight!.formatted()) lb" : ""
+        let at = weighted ? " at \(Units.lift(targetWeight!))" : ""
         return Suggestion(verdict: .notYet(setsHit: hit), weight: targetWeight, reps: targetReps,
                           note: "\(hit) of \(targetSets) sets hit \(targetReps) reps\(at) last time — stay here until they all do.")
     }

@@ -6,7 +6,8 @@ import HealthKit
 struct WorkoutRecording {
     struct Beat: Identifiable { let id: Int; let minute: Double, bpm: Double }
     struct Climb: Identifiable { let id: Int; let mile: Double, feet: Double }
-    struct Split: Identifiable { let id: Int; let miles: Double, seconds: Double; var pace: Double { seconds / miles } }
+    /// `length` is in whole splits: 1, or less for the last part of one.
+    struct Split: Identifiable { let id: Int; let length: Double, seconds: Double; var isWhole = true; var pace: Double { seconds / length } }
 
     /// The app that recorded the route, or the workout if there isn't one.
     var source: String
@@ -47,25 +48,26 @@ struct WorkoutRecording {
         return out
     }
 
-    /// Time for each mile, and the last part of one.
-    var splits: [Split] {
+    /// Time for each mile (or kilometer), and the last part of one.
+    func splits(every miles: Double = 1) -> [Split] {
+        let whole = Self.metersPerMile * miles
         guard let first = route.first else { return [] }
         var out: [Split] = [], meters = 0.0, last = first, from = first.timestamp
         for p in route.dropFirst() {
             let leg = p.distance(from: last), time = p.timestamp.timeIntervalSince(last.timestamp)
             var used = 0.0
-            while leg > 0, meters + leg - used >= Self.metersPerMile {
-                used += Self.metersPerMile - meters
+            while leg > 0, meters + leg - used >= whole {
+                used += whole - meters
                 let at = last.timestamp.addingTimeInterval(time * used / leg)
-                out.append(Split(id: out.count + 1, miles: 1, seconds: at.timeIntervalSince(from)))
+                out.append(Split(id: out.count + 1, length: 1, seconds: at.timeIntervalSince(from)))
                 from = at
                 meters = 0
             }
             meters += leg - used
             last = p
         }
-        let rest = meters / Self.metersPerMile
-        if rest > 0.05 { out.append(Split(id: out.count + 1, miles: rest, seconds: last.timestamp.timeIntervalSince(from))) }
+        let rest = meters / whole
+        if rest > 0.05 { out.append(Split(id: out.count + 1, length: rest, seconds: last.timestamp.timeIntervalSince(from), isWhole: false)) }
         return out
     }
 }

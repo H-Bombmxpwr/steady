@@ -84,6 +84,20 @@ Re-syncing reconciles rather than piles up: moved sessions update in place, and 
 
 An imported plan **overrides your weekly workout days** for any day it covers, so the two can't double-count.
 
+## History from other apps
+
+**Settings → Privacy & Data → Import from Another App** reads files exported from:
+
+| App | What comes in | Where to get the file |
+|---|---|---|
+| **Strong** | Workouts, with sets, reps, and weights | Settings → Export Strong Data |
+| **Hevy** | The same, with supersets and set types | Profile → Settings → Export & Import Data |
+| **MyFitnessPal** | Food by meal, exercise, and weigh-ins | Its export page emails a ZIP. This needs MyFitnessPal Premium. Tap the ZIP in Files to open it, then choose the files inside |
+
+Steady shows what it found before adding anything. If a file doesn't say whether weights are pounds or kilograms, it asks. Anything already in your log is left alone and not added twice. You can undo an import until you leave the page.
+
+The files are read on your phone and aren't sent anywhere.
+
 ## Weather
 
 *Athlete mode.* Heat and humidity drive sweat loss harder than anything except how hard you're going, so Steady scales your fluid and sodium targets to the conditions you're actually training in.
@@ -160,7 +174,7 @@ Four built in:
 - *"What's next in Steady?"* — the next meal or workout on your Day Plan
 - *"Open today in Steady"*
 
-The meal shortcut uses [AI](ai-features.md). With AI off, it matches the foods in public databases.
+The meal shortcut works like [Describe Your Meal](ai-features.md#described-meals): on the phone where it can be, otherwise with Gemini, and without AI if you've turned it off.
 
 ## Live Activity
 
@@ -168,9 +182,11 @@ Optional, off by default. Turn it on in **Settings → Appearance** and your rem
 
 It refreshes whenever the app runs. There's no push server behind it — everything is scheduled locally on your device.
 
+The [rest timer](workouts-and-fueling.md#logging-sets) has its own, which starts and ends with each rest.
+
 ## Notifications
 
-All local. Nothing is sent from any server, because there isn't one.
+These are all local, scheduled on your phone. Messages from [friends](friends.md) arrive through Apple's iCloud.
 
 | Notification | When |
 |---|---|
@@ -178,9 +194,10 @@ All local. Nothing is sent from any server, because there isn't one.
 | **Hydration nudges** | Through the day, with a *log water* action right in the notification |
 | **Workout reminders** | Before each session on your Day Plan, imported ones included; skipped ones stay quiet |
 | **Streak at risk** | Late in the day, only if you haven't logged anything yet |
+| **Rest over** | When your rest between sets ends, if you've left the app |
 | **Supplements** | On your daily or weekly schedule |
 
-Each one is individually switchable in **Settings → Notifications**. The streak reminder is sent only when the streak is at risk.
+The rest timer is set under **Training & Health**, and the others are individually switchable in **Settings → Notifications**. The streak reminder is sent only when the streak is at risk.
 
 ## Calendar sync
 

@@ -5,7 +5,7 @@ summary: Steady collects nothing. Here is exactly what that means, in detail.
 
 # Privacy Policy — Steady
 
-**Effective 26 December 2026**
+**Effective 27 December 2026**
 
 Steady ("the app") is a personal health and fitness tracker for iPhone. It is built to be local-first: your data lives on your device, and there is no Steady account, server, or backend to sign in to.
 
@@ -17,8 +17,8 @@ Steady ("the app") is a personal health and fitness tracker for iPhone. It is bu
 - **No accounts, no analytics, no advertising, no tracking**, and no third-party analytics or ad SDKs are embedded in the app.
 - A handful of features talk to outside services, and **only when you use them** — see [Optional network features](#optional-network-features).
 - Friends is opt-in and runs on **your own iCloud account**; nothing about it reaches us.
-- Your Health data is never used for advertising and is never sold. It leaves your phone only if you choose to send your weight to your own Intervals.icu account, or start or join a workout, steps, or miles challenge with friends.
-- **Cycle tracking never leaves your device at all** — not to us, not to Apple Health, not to any AI feature. See [Cycle tracking](#cycle-tracking).
+- Your Health data is never used for advertising and is never sold. It leaves your phone only if you choose to send your weight to your own Intervals.icu account, start or join a workout, steps, or miles challenge with friends, share finished workouts, accept a friend as your coach, or save a backup somewhere else.
+- **Cycle tracking is never sent anywhere** — not to us, not to Apple Health, not to any AI feature. The one way it leaves your device is inside a backup you make. See [Cycle tracking](#cycle-tracking).
 
 ---
 
@@ -32,9 +32,15 @@ Everything you log — weight, food, water, workouts, fasting windows, supplemen
 
 **Your Gemini API key**, if you choose to add one, is stored in the app's own preferences on the device and is sent only to Google, only as the authentication header for your own requests.
 
-To delete everything, delete the app. That removes the container and all of its contents. There is nothing held anywhere else for us to delete.
+To delete everything, use **Erase All Data** in Settings or delete the app. We hold nothing to delete. Backups you saved elsewhere, and a Friends profile you haven't turned off, stay in your own storage until you remove them.
 
-**Friends (optional).** If you turn on Friends, a small profile is stored in **your own iCloud account** via Apple's CloudKit and shared only with people who accept your invite: your chosen name, an optional profile photo, today's progress as percentages on the goals you track, your streak, and five weeks of daily scores. While you take part in a workout challenge, and for seven days after it ends, the participants also see the workout figures that challenge compares (daily workout minutes, workout count, and weight × reps, or your heaviest sets of one chosen exercise). Daily steps from Apple Health and daily miles from recorded workouts are shared the same way, but only in a challenge on them that you start or tap **Join** on. If you share a badge, send a workout, or invite a friend to train, that is stored there too: the badge's name; the workout's name, length, exercises, sets, and reps (your weights and notes only if you include them); or the session's name, time, and length, with your friends' answers. Steady shows a workout or invite only to the friends you picked, though it sits in the same iCloud space all your friends have access to. Cheers, replies, nudges, and invites you send are stored in the app's CloudKit public database, addressed to an anonymous iCloud identifier. No calories, food, body weight, photos, or cycle data are ever shared, and no Apple Health data beyond the workout, steps, and miles totals described here. Turning Friends off deletes your shared profile and ends all sharing; deleting the app alone does not remove data already in your iCloud account. We (the developer) have no server and no access to any of this.
+**Friends (optional).** If you turn on Friends, a small profile is stored in **your own iCloud account** via Apple's CloudKit and shared only with people who accept your invite: your chosen name, an optional profile photo, today's progress as percentages on the goals you track, your streak, and five weeks of daily scores. While you take part in a workout challenge, and for seven days after it ends, the participants also see the workout figures that challenge compares (daily workout minutes, workout count, and weight × reps, or your heaviest sets of one chosen exercise). Daily steps from Apple Health and daily miles from recorded workouts are shared the same way, but only in a challenge on them that you start or tap **Join** on. If you share a badge, send a workout, or invite a friend to train, that is stored there too: the badge's name; the workout's name, length, exercises, sets, and reps (your weights and notes only if you include them); or the session's name, time, and length, with your friends' answers. Steady shows a workout or invite only to the friends you picked, though it sits in the same iCloud space all your friends have access to. Cheers, replies, nudges, and invites you send are stored in the app's CloudKit public database, addressed to an anonymous iCloud identifier. No calories, food, body weight, progress photos, or cycle data are ever shared, and no Apple Health data beyond the workout, steps, and miles details described here.
+
+Posts, comments, and reactions in the feed are visible to all your friends and kept for 90 days or until you delete them; location and time are removed from a photo before it's sent. If you turn on sharing finished workouts, each one's name, type, and length is shared from then on. If you accept a friend as your coach, they can see your training calendar from four weeks back to six weeks ahead (each workout's name, type, time, length, and whether it was done, and rest days), and for workouts they set, the sets, reps, weights, time, distance, and how hard you said it felt. Coaching data is encrypted so that only the two of you can read it, and stops when either of you ends it.
+
+If you report a post, your mail app opens a message to the developer with the post's text and author, which you can edit or discard.
+
+Turning Friends off deletes your shared profile and ends all sharing; deleting the app alone does not remove data already in your iCloud account. We (the developer) have no server and no access to any of this.
 
 ---
 
@@ -47,7 +53,14 @@ With your permission, Steady:
 - **Workout routes** are read only when a recorded workout is on screen, and Steady keeps no copy. Drawing the map asks Apple Maps for the area on screen, as any map does; the route itself stays on your phone.
 - **Writes** the weight, water, nutrition, and workouts you log, so the rest of your Health ecosystem stays in sync.
 
-Health data is read and written on your device, for the purpose of showing you your own statistics. **It is never used for advertising or marketing, never sold, and never disclosed to any third party**, with two exceptions you control. In a workout challenge, or a steps or miles challenge you start or join, the friends in it see the daily totals it compares, stored in your own iCloud account. And if you connect Intervals.icu and turn on *Send food, water and weight*, weigh-ins, including ones read from Apple Health, go to your own account there. You can revoke access at any time in the Health app under Sources, or in iOS Settings under Privacy & Security → Health.
+Health data is read and written on your device, for the purpose of showing you your own statistics. **It is never used for advertising or marketing, never sold, and never disclosed to any third party**, with exceptions you control:
+
+- In a workout challenge, or a steps or miles challenge you start or join, the friends in it see the daily totals it compares, stored in your own iCloud account.
+- If you share finished workouts or accept a coach, the workouts they can see include ones read from Apple Health.
+- If you connect Intervals.icu and turn on *Send food, water and weight*, weigh-ins, including ones read from Apple Health, go to your own account there.
+- A backup holds everything in the app, including what was read from Apple Health, and goes to the place you save it.
+
+ You can revoke access at any time in the Health app under Sources, or in iOS Settings under Privacy & Security → Health.
 
 ---
 
@@ -57,7 +70,9 @@ Apart from the features below, the app makes no network requests:
 
 ### Optional AI features (Google Gemini)
 
-Steady can be used without AI, and **Use AI** in Settings turns every AI request off. When you use an AI feature — describing a meal, photographing a plate, pasting a recipe link, opening meal ideas, or requesting a review of your eating — the content that feature needs is sent to Google's Gemini API: the meal text, image, or link; for reviews, your calorie and protein targets and the names and nutrition totals of the foods logged over the period reviewed; and, for reviews and restaurant ideas, only if you have enabled blood work, the bare marker values. When a food from the database has no protein value, its name is sent automatically to estimate one. Asking for restaurant ideas sends the names of foods logged that day and a neighbourhood name (for example, "Ballard, Seattle"), never coordinates — or whatever area you type instead.
+Steady can be used without AI, and **Use AI** in Settings turns every AI request off. On a phone with Apple Intelligence, a meal you describe is split into foods by Apple's model on the phone, and the text isn't sent; foods that aren't in your log are looked up by name in the databases below. You can turn that off, or ask for Gemini instead, and phones without Apple Intelligence use Gemini.
+
+When you use a feature that needs Gemini — describing a meal in those cases, photographing a plate, pasting a recipe link, opening meal ideas, or requesting a review of your eating — the content that feature needs is sent to Google's Gemini API: the meal text, image, or link; for reviews, your calorie and protein targets and the names and nutrition totals of the foods logged over the period reviewed; and, for reviews and restaurant ideas, only if you have enabled blood work, the bare marker values. When a food from the database has no protein value, its name is sent automatically to estimate one. Asking for restaurant ideas sends the names of foods logged that day and a neighbourhood name (for example, "Ballard, Seattle"), never coordinates — or whatever area you type instead.
 
 **Meal planning.** When you ask the AI to plan meals or suggest something to cook or buy, it receives each chosen meal's date, label, and calorie and macro target, and any training near it; which mode you use; how often you cook and your work-lunch setup; your store names, exclusions, allergies, and diet; anything you type as a request; dishes you've planned, saved, or rated; and recipes from the bundled catalog. It never receives your weight, food log, Apple Health data, or location. The full text of every request is published in [AI prompts](ai-prompts.md). Importing a recipe sends the recipe text. Estimating grocery prices sends your store names and the items on your list. Planned meals, prepared food, purchases, and your stores' saved names and addresses stay on your device.
 
@@ -71,7 +86,7 @@ Steady can be used without AI, and **Use AI** in Settings turns every AI request
 
 Scanning a barcode sends the numeric barcode, and searching the food database sends the words you search for, to the [Open Food Facts](https://world.openfoodfacts.org/) public database to retrieve nutrition information. No personal information, device identifier, or account is attached to the request.
 
-Food searches, and barcodes Open Food Facts doesn't have, also go to the US Department of Agriculture's [FoodData Central](https://fdc.nal.usda.gov/). When you describe a meal and Gemini is unavailable, the names of the foods in it are looked up in these same two databases instead.
+Food searches, and barcodes Open Food Facts doesn't have, also go to the US Department of Agriculture's [FoodData Central](https://fdc.nal.usda.gov/). When a meal you describe is worked out on the phone, or Gemini is unavailable or turned off, the names of the foods in it are looked up in these same two databases.
 
 Photos of nutrition labels are read on your phone. They aren't sent anywhere or kept.
 
@@ -100,7 +115,7 @@ If you connect an Intervals.icu account, Steady talks to it directly from your d
 - **Read from your account:** planned workouts, finished activities (with heart rate and route when Apple Health has none), fitness and fatigue, sleep, resting heart rate, heart rate variability, and weight.
 - **Sent only if you turn on *Send my workouts*:** the workouts you've planned in Steady for the next seven days, with their notes. If you turn on *Include my other training calendars*, sessions from those are included.
 - **Sent only if you turn on *Send food, water and weight*:** each day's calories, carbohydrates, protein, fat, water, and weight.
-- What it returns is kept on your device to draw your charts and advice. It is not used in AI requests, shared with friends, or sent anywhere else. Workouts imported from it count in your totals and in Friends percentages, like any other workout.
+- What it returns is kept on your device to draw your charts and advice. It is not used in AI requests or sent anywhere else. Workouts imported from it are treated like any other workout: they count in your totals, and in whatever you share with friends or a coach.
 - Steady refreshes at most once an hour while you're using it, when you pull to refresh, and shortly after your plan changes.
 - Disconnecting removes the sign-in and the saved readings from your device, and the upcoming workouts Steady sent from your Intervals.icu calendar. Food, water, and weight already sent stay in your account there, where you can delete them.
 - Intervals.icu handles your account under its own [terms and privacy policy](https://intervals.icu/privacy-policy/).
@@ -120,7 +135,7 @@ In athlete mode, if you leave weather-aware fueling on, Steady looks up the curr
 
 If you turn cycle tracking on, everything it records — the dates, flow, symptoms, and notes — is held to a stricter standard than the rest of the app:
 
-- It is stored **only in the on-device container**. It is never transmitted anywhere, by any feature, for any reason.
+- It is stored **only in the on-device container**. No feature sends it anywhere. A backup includes it, so that restoring brings it back; protect one with a password, and keep it somewhere private.
 - It is **not written to Apple Health**, even when Health sync is switched on.
 - It is **never included** in anything sent to Google Gemini for a nutrition estimate, and never appears in a day summary sent off-device.
 - It is **locked behind Face ID** (with your backup PIN as the fallback), alongside your progress photos, and re-locks every time the app leaves the foreground. Locked means locked: the dashboard card shows nothing but the word "Locked" until you unlock it.
@@ -141,7 +156,7 @@ Steady only offers cycle tracking when your profile makes it relevant, and asks 
 | Photos (add only) | Saving a progress photo to your library when you choose to export one |
 | Calendar (full access) | Keeping a calendar named "Steady" in step with your plan, if you turn that on. iOS requires full access for an app to update its own events; Steady reads and changes only the calendar it created |
 | Location (while using the app) | Looking up local temperature and humidity for athlete-mode hydration targets; finding restaurants or grocery stores near you when you ask. Never in the background, never stored (a store you choose keeps its name and address) |
-| Notifications | Local reminders you schedule yourself; no push notifications are sent from any server |
+| Notifications | Reminders you schedule yourself and the end of a rest between sets, all scheduled on your phone; if you use Friends, messages from friends, delivered by Apple's iCloud |
 
 Every one of these is optional. Denying any of them disables that feature and nothing else.
 
@@ -149,7 +164,13 @@ Every one of these is optional. Denying any of them disables that feature and no
 
 ## Exports and backups
 
-You can export your data as a file from within the app. When you do, iOS hands you the share sheet and **you** choose where it goes — Files, AirDrop, email, or anywhere else. Once the file leaves the app, it is governed by whatever service you sent it to, not by this policy.
+You can back up or export your data as a file, and **you** choose where it goes. A backup holds everything in the app, including photos and the cycle log. With a password it is encrypted before it leaves the app; without one, or as a JSON export, anyone who has the file can read it.
+
+If you turn on daily backups, the app saves an encrypted backup once a day to a folder you choose, and keeps the newest five. The password is stored in the iOS Keychain on this device. If that folder belongs to a cloud service such as iCloud Drive, the encrypted file is uploaded by that service.
+
+Once a file leaves the app, it is governed by whatever service holds it, not by this policy. We never receive it.
+
+Files you import from other apps are read on your device and sent nowhere.
 
 ---
 

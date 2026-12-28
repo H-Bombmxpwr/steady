@@ -24,8 +24,7 @@ struct LogWaterIntent: AppIntent {
 
     func perform() async throws -> some IntentResult {
         let context = ModelContext(PersistenceController.shared.container)
-        var cached = WidgetSnapshot.load() ?? WidgetSnapshot()
-        let step = max(1, cached.waterStep)
+        let cached = WidgetSnapshot.load() ?? WidgetSnapshot()
 
         let day: DayLog
         if let existing = fetchToday(in: context) {
@@ -38,7 +37,7 @@ struct LogWaterIntent: AppIntent {
         } else {
             return .result()
         }
-        day.waterOunces += step
+        day.addWater(cached.waterStepExact ?? Double(max(1, cached.waterStep)))
         try? context.save()
 
         // Keep the render cache in sync so the widget shows the new total
@@ -79,6 +78,7 @@ struct TodayProvider: TimelineProvider {
     /// is genuinely needed, and cover the only unattended change — the date
     /// rolling over — with a future-dated entry instead of a refresh.
     func getTimeline(in context: Context, completion: @escaping (Timeline<TodayTimelineEntry>) -> Void) {
+        UnitSettings.shared.reload()
         let now = Date()
         let cal = Calendar.current
         let midnight = cal.startOfDay(for: cal.date(byAdding: .day, value: 1, to: now) ?? now)
@@ -148,7 +148,7 @@ struct WidgetStage<Content: View>: View {
 /// app where they say.
 struct WidgetButtons: View {
     let actions: [WidgetAction]
-    let waterStep: Int
+    let waterStep: Double
     let palette: WidgetPalette
 
     var body: some View {
@@ -218,7 +218,7 @@ struct TodayWidgetView: View {
             }
             .font(.headline)
             Text(s.caloriesLeft >= 0 ? "\(s.caloriesLeft) cal left" : "\(-s.caloriesLeft) cal over")
-            Text("\(s.waterOz)/\(s.waterGoal) oz water")
+            Text("\(Units.waterTotalAmount(s.water))/\(Units.waterGoal(s.waterGoal)) water")
                 .foregroundStyle(.secondary)
         }
         .font(.caption)
@@ -262,7 +262,7 @@ struct FitnessLiveActivity: Widget {
                          "\(context.state.proteinGrams)/\(context.state.proteinTarget)g",
                          context.state.proteinGrams >= context.state.proteinTarget ? accent : .primary)
                 liveStat("drop.fill",
-                         "\(context.state.waterOz)/\(context.state.waterGoal)oz",
+                         "\(Units.waterTotalAmount(context.state.water ?? Double(context.state.waterOz)))/\(Units.waterGoalAmount(context.state.waterGoal))\(Units.waterUnit)",
                          context.state.waterOz >= context.state.waterGoal ? accent : .primary)
             }
             .padding(14)
@@ -284,7 +284,8 @@ struct FitnessLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack(spacing: 10) {
                         liveBar("bolt.fill", "Protein", context.state.proteinGrams, context.state.proteinTarget)
-                        liveBar("drop.fill", "Water", context.state.waterOz, context.state.waterGoal)
+                        liveBar("drop.fill", "Water", context.state.waterOz, context.state.waterGoal,
+                                text: "\(Units.waterTotalAmount(context.state.water ?? Double(context.state.waterOz)))/\(Units.waterGoal(context.state.waterGoal))")
                     }
                 }
             } compactLeading: {
@@ -304,13 +305,13 @@ struct FitnessLiveActivity: Widget {
 
 private let over = Color(hex: 0xE11D48)
 
-private func liveBar(_ icon: String, _ label: String, _ value: Int, _ total: Int) -> some View {
+private func liveBar(_ icon: String, _ label: String, _ value: Int, _ total: Int, text: String? = nil) -> some View {
     VStack(alignment: .leading, spacing: 3) {
         HStack(spacing: 4) {
             Image(systemName: icon).font(.caption2)
             Text(label).font(.caption)
             Spacer()
-            Text("\(value)/\(total)").font(readoutFont(14))
+            Text(text ?? "\(value)/\(total)").font(readoutFont(14))
         }
         ProgressView(value: min(1, Double(value) / Double(max(1, total)))).tint(accent)
     }
@@ -333,6 +334,7 @@ struct FitnessWidgetsBundle: WidgetBundle {
         TodayWidget()
         ProteinWidget()
         FitnessLiveActivity()
+        RestLiveActivity()
         ShoppingListWidget()
         ShoppingLiveActivity()
     }

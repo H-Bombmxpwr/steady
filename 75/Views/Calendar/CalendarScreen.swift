@@ -1,97 +1,58 @@
+import SwiftData
 import SwiftUI
 
-/// Day-by-day history: a custom month grid (the system picker can't mark
-/// days) where every logged day carries a small accent dot — today is the
-/// outlined ring, the selected day is the filled pill. No endless list;
-/// pick a day, see its score, open it.
+/// The calendar, by month or by week. Past days show how much of their goals
+/// was met; training shows by type of workout. Sessions can be dragged to
+/// another day, and each day can take a new one.
 struct CalendarScreen: View {
     var plan: Plan
     var profile: UserProfile
-    @State private var selectedDate = Date().startOfDay()
+    @State private var selected = Date().startOfDay()
+    @AppStorage("calendar.byWeek") private var byWeek = false
+    @State private var adding: Adding?
+    @State private var moving: Moving?
+    @State private var drag = SessionDrag()
     @Environment(\.openDay) private var openDay
+    @Environment(\.modelContext) private var context
 
-    private func fraction(for day: DayLog) -> Double {
-        CalorieEngine.completionFraction(day: day, plan: plan,
-                                         targets: CalorieEngine.targets(profile: profile, plan: plan, on: day.date))
+    private struct Adding: Identifiable { let id = UUID(); let date: Date; let weekly: Bool }
+    private struct Moving: Identifiable { let id = UUID(); let session: TrainingSession; let date: Date }
+
+    private let cal = Calendar.current
+    private var today: Date { cal.startOfDay(for: Date()) }
+    /// How far ahead can be opened.
+    private var horizon: Date { cal.date(byAdding: .day, value: 120, to: today) ?? today }
+    /// Back to the earlier of your history or `Plan.backfillYears` ago.
+    private var earliest: Date {
+        min(plan.historyStart, cal.date(byAdding: .year, value: -Plan.backfillYears, to: today) ?? today)
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    MonthGrid(plan: plan, selected: $selectedDate)
-                        .padding(.horizontal)
-
-                    // Not created just by looking: only logging makes a day.
-                    let day = plan.dayLog(on: selectedDate) ?? DayLog(date: selectedDate)
-                    let isAhead = selectedDate > Date()
-                    let sessions = plan.sessions(on: selectedDate)
-                    let f = isAhead ? 0 : fraction(for: day)
-                    Card {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(selectedDate.formatted(.dateTime.weekday(.wide).month().day()))
-                                    .font(.headline)
-                                Text(formattedDayNumber(for: selectedDate) + (isAhead ? "" : " · \(Int(f * 100))% of goals"))
-                                    .font(.caption)
-                                    .foregroundStyle(Theme.textDim)
-                            }
-                            Spacer()
-                            if let w = day.weight {
-                                Text("\(w.formatted(.number.precision(.fractionLength(0...1)))) lb")
-                                    .font(.subheadline)
-                                    .foregroundStyle(Theme.textDim)
-                            }
-                        }
-                        if !isAhead { GradientBar(value: f) }
-                        ForEach(sessions) { s in
-                            Button {
-                                openDay(DayRequest(date: selectedDate, focus: .session(s.skipKey)))
-                            } label: {
-                                HStack(spacing: 8) {
-                                    Image(systemName: s.completed ? "checkmark.circle.fill" : s.category.icon)
-                                        .foregroundStyle(Theme.workoutTint).frame(width: 20)
-                                    Text(s.name).lineLimit(1)
-                                    Spacer()
-                                    Text("\(s.minutes) min").foregroundStyle(Theme.textDim)
-                                }
-                                .font(.subheadline)
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        Button { openDay(DayRequest(date: selectedDate)) } label: {
-                            Label("Open Day", systemImage: "list.bullet.clipboard")
-                                .font(.subheadline.bold())
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 10)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .tint(Theme.accent)
+                    Picker("View", selection: $byWeek) {
+                        Text("Month").tag(false)
+                        Text("Week").tag(true)
                     }
-                    .padding(.horizontal)
-
-                    HStack(spacing: 14) {
-                        legendItem(label: "today") {
-                            Circle().strokeBorder(Theme.accent, lineWidth: 1.5)
-                        }
-                        legendItem(label: "logged") {
-                            Circle().fill(Theme.accent)
-                        }
-                        legendItem(label: "workout planned") {
-                            Circle().strokeBorder(Theme.workoutTint, lineWidth: 1.5)
-                        }
-                    }
-                    .padding(.horizontal)
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("calendar.mode")
+                    if byWeek { week } else { month }
+                    legend
                 }
-                .padding(.vertical)
+                .padding()
+                .sessionDragArea(drag)
             }
             .brandBackground()
             .navigationTitle("Calendar")
             .toolbar {
+                if !cal.isDate(selected, inSameDayAs: today) {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Today") { withAnimation { selected = today } }
+                    }
+                }
                 // Progress photos are browsed by date, so the calendar is
-                // where they belong — and it keeps them one tap away without
-                // spending a tab on them.
+                // where they belong.
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink {
                         PhotosGalleryView(plan: plan, isRoot: false)
@@ -102,19 +63,233 @@ struct CalendarScreen: View {
                     .accessibilityIdentifier("calendar.photos")
                 }
             }
+            .sheet(item: $adding) { a in
+                let undo = plan.trainingRestore(for: [a.date])
+                AddToDaySheet(plan: plan, date: a.date, weekly: a.weekly) { name in
+                    selected = a.date
+                    saved("Added \(name)", undo: undo)
+                }
+            }
+            .sheet(item: $moving) { m in
+                MoveSessionSheet(name: m.session.name, from: m.date) { move(m.session, from: m.date, to: $0) }
+            }
         }
     }
 
-    private func legendItem<S: View>(label: String, @ViewBuilder swatch: () -> S) -> some View {
-        HStack(spacing: 5) {
-            swatch().frame(width: 8, height: 8)
-            Text(label).font(.caption2).foregroundStyle(Theme.textDim)
+    // MARK: Month
+
+    @ViewBuilder
+    private var month: some View {
+        let start = cal.dateInterval(of: .month, for: selected)?.start ?? selected
+        MonthGrid(month: start, days: CalendarDay.build(dates(in: .month, of: selected), plan: plan, profile: profile),
+                  selected: $selected, horizon: horizon, canGoBack: start > earliest,
+                  canGoForward: (cal.date(byAdding: .month, value: 1, to: start) ?? start) <= horizon,
+                  step: { step(.month, $0) }, drag: drag)
+        dayCard
+    }
+
+    private var dayCard: some View {
+        // Not created just by looking: only logging makes a day.
+        let day = plan.dayLog(on: selected) ?? DayLog(date: selected)
+        let ahead = selected > Date()
+        let info = CalendarDay.build([selected], plan: plan, profile: profile)[0]
+        let f = info.fraction ?? 0
+        return Card {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(selected.formatted(.dateTime.weekday(.wide).month().day())).font(.headline)
+                    Text(dayNumber(selected) + (ahead ? "" : " · \(Int(f * 100))% of goals"))
+                        .font(.caption).foregroundStyle(Theme.textDim)
+                }
+                Spacer()
+                if let w = day.weight {
+                    Text(Units.weight(w))
+                        .font(.subheadline).foregroundStyle(Theme.textDim)
+                }
+                Menu { addMenu(selected) } label: {
+                    Image(systemName: "plus.circle.fill").font(.title2).foregroundStyle(Theme.accent)
+                }
+                .accessibilityLabel("Add to this day")
+                .accessibilityIdentifier("calendar.add")
+            }
+            if !ahead { GradientBar(value: f) }
+            ForEach(items(info)) { item in
+                TrainingRow(item: item, drag: drag, onOpen: { open(item, on: selected) }, onDrop: { drop(item, on: $0) },
+                            menu: { itemMenu(item, on: selected) })
+            }
+            if info.sessions.isEmpty, info.extras.isEmpty, info.isRest {
+                Label("Rest day", systemImage: "moon.zzz").font(.subheadline).foregroundStyle(Theme.textDim)
+            }
+            Button { openDay(DayRequest(date: selected)) } label: {
+                Label("Open Day", systemImage: "list.bullet.clipboard")
+                    .font(.subheadline.bold())
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(Theme.accent)
         }
+    }
+
+    // MARK: Week
+
+    @ViewBuilder
+    private var week: some View {
+        let days = CalendarDay.build(dates(in: .weekOfYear, of: selected), plan: plan, profile: profile)
+        let first = days.first?.date ?? selected, last = days.last?.date ?? selected
+        let totals = TrainingTotals(days)
+        PeriodHeader(title: "\(first.formatted(.dateTime.month(.abbreviated).day())) – \(last.formatted(.dateTime.month(.abbreviated).day()))",
+                     canGoBack: first > earliest, canGoForward: last < horizon) { step(.weekOfYear, $0) }
+        HStack(spacing: 0) {
+            total("\(totals.workouts)", totals.workouts == 1 ? "workout" : "workouts")
+            total(TrainingTotals.text(totals.minutesDone), "done")
+            total(TrainingTotals.text(totals.minutesAhead), "to go")
+        }
+        .accessibilityIdentifier("calendar.totals")
+        VStack(spacing: 8) {
+            ForEach(days) { day in
+                TrainingDayRow(date: day.date, fraction: day.fraction, isRest: day.isRest, items: items(day), drag: drag,
+                               onOpenDay: { openDay(DayRequest(date: day.date)) },
+                               onOpen: { open($0, on: day.date) },
+                               onDrop: { drop($0, on: $1) },
+                               addMenu: { addMenu(day.date) },
+                               itemMenu: { itemMenu($0, on: day.date) })
+            }
+        }
+    }
+
+    private func total(_ value: String, _ label: String) -> some View {
+        VStack(spacing: 1) {
+            Text(value).font(Theme.readout(19))
+            Text(label).font(.caption).foregroundStyle(Theme.textDim)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var legend: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 14) {
+                ForEach(WorkoutCategory.allCases) { c in
+                    HStack(spacing: 5) {
+                        Circle().fill(c.tint).frame(width: 7, height: 7)
+                        Text(c.label)
+                    }
+                }
+            }
+            Text(byWeek ? "The ring is how much of the day's goals you met. Hold a workout and drag it to another day."
+                 : "The ring is how much of the day's goals you met. A hollow dot is planned, a filled one is done. Hold a workout and drag it to another date.")
+        }
+        .font(.caption2)
+        .foregroundStyle(Theme.textDim)
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: Pieces
+
+    private func items(_ day: CalendarDay) -> [TrainingRowItem] {
+        day.sessions.map { s in
+            TrainingRowItem(id: "\(DayKey.string(day.date))|\(s.id)", name: s.name, detail: s.subtitle, category: s.category,
+                            done: s.completed, movable: plan.canMove(s),
+                            from: s.withFriend ? "with a friend" : s.fromCoach ? s.sourceName.map { "from \($0)" } : nil)
+        } + day.extras.map { log in
+            TrainingRowItem(id: "\(DayKey.string(day.date))|log\(log.persistentModelID.hashValue)", name: log.name,
+                            detail: "\(log.minutes) min · \(log.timeString)", category: log.category, done: true)
+        }
+    }
+
+    /// The session a dragged or tapped row stands for.
+    private func session(_ id: String) -> (session: TrainingSession, date: Date)? {
+        guard let bar = id.firstIndex(of: "|"), let date = DayKey.date(String(id[..<bar])) else { return nil }
+        let key = String(id[id.index(after: bar)...])
+        return plan.sessions(on: date).first { $0.id == key }.map { ($0, date) }
+    }
+
+    @ViewBuilder
+    private func addMenu(_ date: Date) -> some View {
+        let weekday = date.formatted(.dateTime.weekday(.wide))
+        if date >= today {
+            Button { adding = Adding(date: date, weekly: false) } label: { Label("Workout on this day", systemImage: "plus") }
+        }
+        Button { adding = Adding(date: date, weekly: true) } label: { Label("Workout every \(weekday)", systemImage: "repeat") }
+        if date >= today {
+            if plan.plannedWorkouts(on: date).contains(where: \.isRest) {
+                Button {
+                    let undo = plan.trainingRestore(for: [date])
+                    plan.clearRestDay(date)
+                    saved("Rest day removed", undo: undo)
+                } label: { Label("Remove rest day", systemImage: "moon.zzz") }
+            } else {
+                Button {
+                    let undo = plan.trainingRestore(for: [date])
+                    plan.makeRestDay(date)
+                    saved("\(weekday) is a rest day", undo: undo)
+                } label: { Label("Make it a rest day", systemImage: "moon.zzz") }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func itemMenu(_ item: TrainingRowItem, on date: Date) -> some View {
+        if let found = session(item.id) {
+            Button { open(item, on: date) } label: { Label("Open", systemImage: "list.bullet.clipboard") }
+            if plan.canMove(found.session) {
+                Button { moving = Moving(session: found.session, date: date) } label: { Label("Move to another day", systemImage: "calendar") }
+            }
+            if !found.session.completed {
+                Button {
+                    let undo = plan.trainingRestore(for: [date])
+                    ensureDay(plan: plan, date: date).setWorkoutSkipped(found.session.skipKey, true)
+                    saved("Skipped \(item.name)", undo: undo)
+                } label: { Label("Skip it", systemImage: "xmark.circle") }
+            }
+        }
+    }
+
+    private func open(_ item: TrainingRowItem, on date: Date) {
+        openDay(DayRequest(date: date, focus: session(item.id).map { .session($0.session.skipKey) }))
+    }
+
+    private func drop(_ item: TrainingRowItem, on date: Date) {
+        if let found = session(item.id) { move(found.session, from: found.date, to: date) }
+    }
+
+    private func move(_ session: TrainingSession, from: Date, to: Date) {
+        let undo = plan.trainingRestore(for: [from, to])
+        guard plan.move(session, from: from, to: to) else { return }
+        withAnimation(.snappy) { selected = cal.startOfDay(for: to) }
+        saved("\(session.name) moved to \(to.formatted(.dateTime.weekday(.wide)))", undo: undo)
+    }
+
+    /// Everything that copies the plan (reminders, widgets, the iPhone
+    /// calendar) hears about it, and again if it's undone.
+    private func saved(_ text: String?, undo: (() -> Void)?) {
+        func save() {
+            try? context.save()
+            PlanCopies.updateSoon(plan: plan, profile: profile)
+        }
+        save()
+        Haptics.success()
+        guard let text, let undo else { return }
+        UndoCenter.shared.add(.plan, name: text) { undo(); save() }
+    }
+
+    private func dates(in unit: Calendar.Component, of date: Date) -> [Date] {
+        guard let span = cal.dateInterval(of: unit, for: date) else { return [date] }
+        let count = cal.dateComponents([.day], from: span.start, to: span.end).day ?? 0
+        return (0..<count).compactMap { cal.date(byAdding: .day, value: $0, to: span.start) }
+    }
+
+    private func step(_ unit: Calendar.Component, _ by: Int) {
+        guard let start = cal.dateInterval(of: unit, for: selected)?.start,
+              let next = cal.date(byAdding: unit, value: by, to: start) else { return }
+        // Landing on today's month or week lands on today.
+        selected = cal.isDate(next, equalTo: today, toGranularity: unit == .month ? .month : .weekOfYear) ? today : next
     }
 
     /// "Day N" from the start date; days backfilled from before it are
     /// just "Before you started".
-    func formattedDayNumber(for date: Date) -> String {
+    private func dayNumber(_ date: Date) -> String {
         let n = plan.startDate.days(to: date)
         return n < 0 ? "Before you started" : "Day \(n + 1)"
     }
@@ -122,53 +297,25 @@ struct CalendarScreen: View {
 
 // MARK: - Month grid
 
-/// One month of tappable day cells. Logged days show a small accent dot
-/// under the number; today wears an outlined ring; the selected day is a
-/// filled gradient circle. Any past day can be opened — including ones
-/// from before the app was installed, to backfill. So can the next few
-/// months, with a hollow dot where a workout is planned.
+/// One month of day cells, with each week's training time at the end of its row.
 private struct MonthGrid: View {
-    var plan: Plan
+    let month: Date
+    let days: [CalendarDay]
     @Binding var selected: Date
-
-    /// First day of the displayed month.
-    @State private var month: Date
+    let horizon: Date
+    let canGoBack: Bool
+    let canGoForward: Bool
+    let step: (Int) -> Void
+    let drag: SessionDrag
 
     private let cal = Calendar.current
 
-    init(plan: Plan, selected: Binding<Date>) {
-        self.plan = plan
-        _selected = selected
-        let comps = Calendar.current.dateComponents([.year, .month], from: selected.wrappedValue)
-        _month = State(initialValue: Calendar.current.date(from: comps)!)
-    }
-
-    private var today: Date { cal.startOfDay(for: Date()) }
-    private var horizon: Date { cal.date(byAdding: .day, value: 120, to: today)! }
-
-    /// Back to the earlier of your history or `Plan.backfillYears` ago.
-    private var canGoBack: Bool {
-        let limit = min(plan.historyStart,
-                        cal.date(byAdding: .year, value: -Plan.backfillYears, to: today)!)
-        return month > cal.date(from: cal.dateComponents([.year, .month], from: limit))!
-    }
-    private var canGoForward: Bool {
-        cal.date(byAdding: .month, value: 1, to: month)! <= horizon
-    }
-
-    /// Start-of-day for each logged (has-activity) day, for the dots.
-    private var loggedDays: Set<Date> {
-        Set(plan.days.filter(\.hasActivity).map { cal.startOfDay(for: $0.date) })
-    }
-
-    /// Leading blanks (nil) + every day of the month.
-    private var cells: [Date?] {
-        guard let range = cal.range(of: .day, in: .month, for: month) else { return [] }
-        let firstWeekday = cal.component(.weekday, from: month)
-        let leading = (firstWeekday - cal.firstWeekday + 7) % 7
-        return Array(repeating: nil, count: leading) + range.map {
-            cal.date(byAdding: .day, value: $0 - 1, to: month)!
-        }
+    /// The month cut into weeks, padded with nils at either end.
+    private var weeks: [[CalendarDay?]] {
+        let leading = (cal.component(.weekday, from: month) - cal.firstWeekday + 7) % 7
+        var cells: [CalendarDay?] = Array(repeating: nil, count: leading) + days.map { $0 }
+        while cells.count % 7 != 0 { cells.append(nil) }
+        return stride(from: 0, to: cells.count, by: 7).map { Array(cells[$0..<$0 + 7]) }
     }
 
     /// Weekday symbols rotated to the calendar's first weekday.
@@ -179,37 +326,31 @@ private struct MonthGrid: View {
     }
 
     var body: some View {
-        VStack(spacing: 10) {
-            HStack {
-                Button {
-                    month = cal.date(byAdding: .month, value: -1, to: month)!
-                } label: { Image(systemName: "chevron.left") }
-                .disabled(!canGoBack)
-                Spacer()
-                Text(month.formatted(.dateTime.month(.wide).year()))
-                    .font(.headline)
-                Spacer()
-                Button {
-                    month = cal.date(byAdding: .month, value: 1, to: month)!
-                } label: { Image(systemName: "chevron.right") }
-                .disabled(!canGoForward)
-            }
-            .font(.body.bold())
-            .padding(.horizontal, 4)
-
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 7), spacing: 6) {
+        VStack(spacing: 8) {
+            PeriodHeader(title: month.formatted(.dateTime.month(.wide).year()), canGoBack: canGoBack, canGoForward: canGoForward, step: step)
+            HStack(spacing: 2) {
                 // Index-keyed: weekday initials repeat (S, T…), so \.self collides.
-                ForEach(Array(weekdaySymbols.enumerated()), id: \.offset) { _, s in
-                    Text(s)
-                        .font(.caption2.bold())
-                        .foregroundStyle(Theme.textDim)
-                }
-                ForEach(Array(cells.enumerated()), id: \.offset) { _, date in
-                    if let date {
-                        dayCell(date)
-                    } else {
-                        Color.clear.frame(height: 40)
+                ForEach(Array(weekdaySymbols.enumerated()), id: \.offset) { _, s in Text(s).frame(maxWidth: .infinity) }
+                Image(systemName: "clock").frame(width: 34).accessibilityLabel("Training time each week")
+            }
+            .font(.caption2.bold())
+            .foregroundStyle(Theme.textDim)
+            ForEach(Array(weeks.enumerated()), id: \.offset) { _, week in
+                HStack(spacing: 2) {
+                    ForEach(Array(week.enumerated()), id: \.offset) { _, day in
+                        if let day {
+                            DayCell(day: day, isSelected: cal.isDate(day.date, inSameDayAs: selected), enabled: day.date <= horizon,
+                                    drag: drag, onTap: { selected = day.date })
+                        } else {
+                            Color.clear.frame(maxWidth: .infinity).frame(height: 48)
+                        }
                     }
+                    let total = TrainingTotals(week.compactMap { $0 })
+                    Text(total.minutes == 0 ? "" : "\(total.minutes / 60):\(String(format: "%02d", total.minutes % 60))")
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(Theme.textDim)
+                        .frame(width: 34)
+                        .accessibilityLabel(total.minutes == 0 ? "" : "\(TrainingTotals.text(total.minutes)) of training this week")
                 }
             }
         }
@@ -217,48 +358,54 @@ private struct MonthGrid: View {
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .fill(Theme.surface)
-                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .strokeBorder(Theme.hairline))
+                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.hairline))
         )
     }
+}
 
-    @ViewBuilder
-    private func dayCell(_ date: Date) -> some View {
-        let inRange = date <= horizon
-        let isPlanned = date > today && inRange && !plan.sessions(on: date).isEmpty
-        let isSelected = cal.isDate(date, inSameDayAs: selected)
-        let isToday = cal.isDate(date, inSameDayAs: today)
-        let isLogged = loggedDays.contains(date)
+private struct DayCell: View {
+    let day: CalendarDay
+    let isSelected: Bool
+    let enabled: Bool
+    let drag: SessionDrag
+    let onTap: () -> Void
 
-        Button {
-            selected = date
-        } label: {
+    var body: some View {
+        let isToday = Calendar.current.isDateInToday(day.date)
+        Button(action: onTap) {
             VStack(spacing: 3) {
-                Text("\(cal.component(.day, from: date))")
-                    .font(.system(.subheadline).weight(isSelected ? .bold : .medium))
-                    .foregroundStyle(isSelected ? .white : (inRange ? .primary : Theme.textDim.opacity(0.5)))
-                // The logged marker — a dot, so it can't be confused with
-                // today's ring or the selection pill.
-                Circle()
-                    .fill(isLogged ? (isSelected ? Color.white : Theme.accent) : Color.clear)
-                    .overlay {
-                        if isPlanned { Circle().strokeBorder(isSelected ? .white : Theme.workoutTint, lineWidth: 1.2) }
+                Text("\(Calendar.current.component(.day, from: day.date))")
+                    .font(.system(.subheadline).weight(isSelected || isToday ? .bold : .medium))
+                    .foregroundStyle(isSelected ? .white : !enabled ? Theme.textDim.opacity(0.5) : isToday ? Theme.accent : .primary)
+                    .frame(width: 34, height: 34)
+                    .background { if isSelected { Circle().fill(Theme.gradient).padding(day.fraction == nil ? 0 : 4) } }
+                    .overlay { if let f = day.fraction { DayRing(fraction: f) } }
+                HStack(spacing: 2) {
+                    ForEach(Array(day.marks.prefix(4).enumerated()), id: \.offset) { _, mark in
+                        Circle().strokeBorder(mark.category.tint, lineWidth: mark.done ? 3 : 1.2).frame(width: 5.5, height: 5.5)
                     }
-                    .frame(width: 5, height: 5)
+                    if day.isRest { Image(systemName: "moon.fill").font(.system(size: 6)).foregroundStyle(Theme.textDim) }
+                }
+                .frame(height: 6)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 40)
-            .background {
-                if isSelected {
-                    Circle().fill(Theme.gradient).frame(width: 38, height: 38)
-                } else if isToday {
-                    Circle().strokeBorder(Theme.accent, lineWidth: 1.5)
-                        .frame(width: 38, height: 38)
-                }
-            }
+            .frame(height: 48)
+            .background { if drag.target == day.date { RoundedRectangle(cornerRadius: 10).fill(Theme.accent.opacity(0.22)) } }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(!inRange)
+        .disabled(!enabled)
+        .sessionDropDay(day.date, drag)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("cell.\(DayKey.string(day.date))")
+    }
+
+    private var label: String {
+        var parts = [day.date.formatted(.dateTime.weekday(.wide).month().day())]
+        if let f = day.fraction { parts.append("\(Int(f * 100)) percent of goals") }
+        parts += day.sessions.map { "\($0.name), \($0.completed ? "done" : "planned")" } + day.extras.map { "\($0.name), done" }
+        if day.isRest { parts.append("rest day") }
+        return parts.joined(separator: ", ")
     }
 }

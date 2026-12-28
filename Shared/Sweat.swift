@@ -89,7 +89,7 @@ final class SweatTest {
 
     var conditionsText: String? {
         guard let tempF else { return nil }
-        var text = "\(Int(tempF.rounded()))°F"
+        var text = Units.temperature(tempF)
         if let humidityPercent { text += " · \(Int(humidityPercent.rounded()))% RH" }
         return text
     }

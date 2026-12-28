@@ -224,7 +224,7 @@ struct CycleLogView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             } footer: {
-                Text("Cycle data never leaves this phone, never goes to Apple Health, and is never part of anything sent for a nutrition estimate. It's locked behind Face ID with the rest of your private data, and you can switch tracking off — and erase all of it — in Settings.")
+                Text("No feature sends cycle data anywhere. A backup you make includes it, so give yours a password. It never goes to Apple Health, and is never part of anything sent for a nutrition estimate. It's locked behind Face ID with the rest of your private data, and you can switch tracking off — and erase all of it — in Settings.")
             }
         }
         .themedForm()

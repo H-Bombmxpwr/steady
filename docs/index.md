@@ -20,7 +20,9 @@ Steady is a nutrition and fitness tracker for iPhone. It logs food, workouts, we
 
 **Adjusts for training.** A scheduled workout adds to that day's calorie and water targets and comes with guidance on eating before, during, and after. Athlete mode can also import a training plan, set carbs by the day's load, and use your measured sweat rate and the local heat index. See [Workouts & fueling](workouts-and-fueling.md).
 
-**Can use AI, optionally.** You can describe or photograph a meal and have Google Gemini estimate it. Each request carries only what that feature needs, [every prompt is published in full](ai-prompts.md), and one switch turns AI off. See [AI features](ai-features.md).
+**Tracks lifting and plans training.** Log sets with a rest timer, chart each lift, and plan workouts on a calendar. A friend can coach you. See [Workouts & fueling](workouts-and-fueling.md) and [Friends](friends.md).
+
+**Can use AI, optionally.** You can describe a meal, which is worked out on the phone where it can be, or have Google Gemini estimate one from a description or photo. Each request carries only what that feature needs, [every prompt is published in full](ai-prompts.md), and one switch turns AI off. See [AI features](ai-features.md).
 
 ## Where to start
 
@@ -34,6 +36,8 @@ Steady is a nutrition and fitness tracker for iPhone. It logs food, workouts, we
 | Build workouts and eat around training | [Workouts & fueling](workouts-and-fueling.md) |
 | Track water, weight, fasting, blood work | [Tracking & stats](tracking-and-stats.md) |
 | Connect Apple Health, widgets, Siri | [Integrations](integrations.md) |
+| Bring your history from Strong, Hevy, or MyFitnessPal | [History from other apps](integrations.md#history-from-other-apps) |
+| Make or restore a backup | [Backup and restore](your-data.md#backup-and-restore) |
 | See everything Steady does | [Features](features.md) |
 | See what leaves your phone | [Your data & privacy](your-data.md) |
 | Fix something that isn't working | [Support & FAQ](support.md) |

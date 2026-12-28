@@ -29,10 +29,12 @@ enum FoodDataCentral {
     private static var cache: [String: [FoodItem]] = [:]
 
     /// One page of foods for what was typed — empty on any failure.
-    static func search(_ query: String, page: Int = 1, pageSize: Int = 25) async -> [FoodItem] {
+    /// `asEaten` leaves out brands and lab samples: foods as people describe
+    /// them, where "NFS" is USDA's entry for when no more was said.
+    static func search(_ query: String, page: Int = 1, pageSize: Int = 25, asEaten: Bool = false) async -> [FoodItem] {
         let text = FoodSearch.words(query).joined(separator: " ")
         guard !text.isEmpty else { return [] }
-        let cacheKey = "\(text)#\(page)#\(pageSize)"
+        let cacheKey = "\(text)#\(page)#\(pageSize)#\(asEaten)"
         if let hit = lock.withLock({ cache[cacheKey] }) { return hit }
         if let until = lock.withLock({ pausedUntil }), until > Date() { return [] }
 
@@ -46,7 +48,7 @@ enum FoodDataCentral {
             "query": text,
             "pageSize": pageSize,
             "pageNumber": page,
-            "dataType": ["Survey (FNDDS)", "Foundation", "SR Legacy", "Branded"]
+            "dataType": asEaten ? ["Survey (FNDDS)"] : ["Survey (FNDDS)", "Foundation", "SR Legacy", "Branded"]
         ]
         request.httpBody = try? JSONSerialization.data(withJSONObject: body)
 
@@ -58,7 +60,7 @@ enum FoodDataCentral {
                 }
                 return []
             }
-            let items = foods(from: data)
+            let items = foods(from: data, portions: asEaten)
             if !items.isEmpty { lock.withLock { cache[cacheKey] = items } }
             return items
         } catch {
@@ -128,9 +130,18 @@ enum FoodDataCentral {
 
     /// Foods with a name and calories. All search nutrients are per 100 g;
     /// minerals and cholesterol are already in mg.
-    static func foods(from data: Data) -> [FoodItem] {
+    static func foods(from data: Data, portions: Bool = false) -> [FoodItem] {
         guard let decoded = try? JSONDecoder().decode(Response.self, from: data) else { return [] }
-        return (decoded.foods ?? []).compactMap(item)
+        return (decoded.foods ?? []).compactMap { food in
+            var made = item(food)
+            if portions {
+                made?.portions = (food.foodMeasures ?? []).compactMap { m in
+                    guard let text = m.disseminationText, let grams = m.gramWeight, grams > 0 else { return nil }
+                    return .init(t: text, g: grams)
+                }
+            }
+            return made
+        }
     }
 
     static func item(_ food: Food) -> FoodItem? {

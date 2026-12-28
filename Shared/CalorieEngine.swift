@@ -439,9 +439,12 @@ enum CalorieEngine {
     static func fuelingPlans(plan: Plan,
                              on date: Date,
                              weather: WeatherContext? = nil,
-                             cyclePhase: CyclePhase? = nil) -> [FuelingPlan] {
-        let weight = plan.currentWeight
-        return plan.sessions(on: date).map {
+                             cyclePhase: CyclePhase? = nil,
+                             bodyweight: @autoclosure () -> Double? = nil) -> [FuelingPlan] {
+        let sessions = plan.sessions(on: date)
+        guard !sessions.isEmpty else { return [] }
+        let weight = bodyweight() ?? plan.currentWeight
+        return sessions.map {
             FuelingEngine.plan(for: $0,
                                bodyweightLbs: weight,
                                sweat: plan.sweatProfile(matching: $0.category, intensity: $0.intensity),
@@ -500,6 +503,8 @@ final class TargetBook {
     private lazy var base = CalorieEngine.targets(profile: profile, plan: plan)
     private lazy var maintenance = CalorieEngine.maintenanceTDEE(profile: profile, plan: plan)
     private lazy var goals = plan.macroGoals
+    /// Finding it reads every day logged, so once per book, not per date.
+    private lazy var weight = plan.currentWeight
     private var known: [Date: DailyTargets] = [:]
 
     /// The person's own goals for this day of the week, over what was worked out.
@@ -534,7 +539,7 @@ final class TargetBook {
 
         guard plan.fuelTrainingDays else { return personal(base, on: date) }
         let c = conditions(date, weather, cyclePhase)
-        let plans = CalorieEngine.fuelingPlans(plan: plan, on: date, weather: c.weather, cyclePhase: c.phase)
+        let plans = CalorieEngine.fuelingPlans(plan: plan, on: date, weather: c.weather, cyclePhase: c.phase, bodyweight: weight)
         let bump = plans.reduce(0) { $0 + $1.burnCalories }
         guard bump > 0 else { return personal(base, on: date) }
         return personal(DailyTargets(calories: base.calories + bump,
@@ -548,7 +553,7 @@ final class TargetBook {
                                      // An unplanned ride burns the same as a planned one.
                                      sessions: plan.sessions(on: date)
                                          + plan.bonusWorkouts(on: date).filter { $0.minutes > 0 }.map(TrainingSession.init),
-                                     weather: c.weather, cyclePhase: c.phase)
+                                     weather: c.weather, cyclePhase: c.phase, bodyweight: weight)
         // A manual override wins over the calorie total only; carbs and fat
         // stay keyed to the day's training unless they've been set by hand.
         let t = personal(DailyTargets(calories: plan.calorieBudgetOverride ?? a.calories, proteinGrams: a.proteinGrams,

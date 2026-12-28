@@ -114,18 +114,58 @@ final class FoodPlumbingTests: XCTestCase {
         let egg = food("Egg, whole, raw", 143), branded = food("Egg — Acme", 999, src: nil)
         let meal = try await LocalMealEstimator.breakdown(description: "two eggs, zorbfruit", useModel: false) {
             $0 == "eggs" ? [branded, egg] : []
-        }
+        } everyday: { _ in [] }
         XCTAssertEqual(meal.items.map(\.name), ["Egg, whole, raw"])
         XCTAssertEqual(meal.items[0].calories, 143)      // 2 × 50 g
         XCTAssertEqual(meal.missing, ["zorbfruit"])
         XCTAssertEqual(meal.origin, .databases)
     }
 
+    /// Text goes to Google only without Apple's model, or when asked to.
+    func testDescribedMealsStartOnThePhone() {
+        XCTAssertTrue(MealEstimates.startsOnPhone(ai: true, model: true, preferred: true))
+        XCTAssertFalse(MealEstimates.startsOnPhone(ai: true, model: false, preferred: true))
+        XCTAssertFalse(MealEstimates.startsOnPhone(ai: true, model: true, preferred: false))
+        XCTAssertFalse(MealEstimates.startsOnPhone(ai: false, model: true, preferred: true), "off is off, on the phone too")
+        XCTAssertTrue(MealEstimates.prefersPhone, "the default")
+        XCTAssertEqual(AIFoodEstimator.promptCatalog.filter(\.onPhone).map(\.id), ["describe-on-phone"])
+        XCTAssertTrue(AIFoodEstimator.promptCatalog[0].template.hasPrefix(LocalMealEstimator.modelInstructions))
+    }
+
+    /// Names and order as USDA returns them.
+    func testOrdinaryNamesMeanTheOrdinaryFood() {
+        func pick(_ typed: String, _ names: String...) -> String? {
+            EverydayFoods.best(for: EverydayFoods.searchText(typed), in: names.map { food($0, 100) })?.food.n
+        }
+        XCTAssertEqual(pick("apple", "Apple, candied", "Apple, raw", "Apple, dried", "Apple cider"), "Apple, raw")
+        XCTAssertEqual(pick("salmon", "Lomi salmon", "Salmon salad", "Fish, salmon, raw", "Fish, salmon, NFS"), "Fish, salmon, NFS")
+        XCTAssertEqual(pick("white rice", "Beans and white rice", "Rice, white, cooked, as ingredient", "Rice, white, cooked, NS as to fat"), "Rice, white, cooked, NS as to fat")
+        XCTAssertEqual(pick("almonds", "Almond butter", "Almonds, flavored", "Almonds, NFS"), "Almonds, NFS")
+        XCTAssertEqual(pick("sourdough toast", "Melba toast", "Bread, sourdough", "Bread, French or Vienna, toasted", "Bread, sourdough, toasted"), "Bread, sourdough, toasted")
+        XCTAssertEqual(pick("steak", "Pepper steak", "Steak sauce", "Beef, steak, chuck", "Beef, steak, NFS"), "Beef, steak, NFS")
+        XCTAssertEqual(pick("strawberries", "Strawberry milk, NFS", "Strawberries, raw", "Pie, strawberry"), "Strawberries, raw")
+        XCTAssertEqual(pick("coke", "Whiskey and cola", "Soft drink, cola, diet", "Soft drink, cola"), "Soft drink, cola")
+        XCTAssertGreaterThanOrEqual(EverydayFoods.distance("tomato sauce", "Ravioli, NS as to filling, with tomato sauce")!, 1)
+        XCTAssertNil(pick("chipotle bowl", "Burrito bowl, chicken"))
+        XCTAssertGreaterThanOrEqual(EverydayFoods.distance("pizza", "Mexican pizza")!, 1, "a different dish looks further afield first")
+    }
+
+    func testPortionsComeFromUSDA() {
+        let portions: [FoodItem.Portion] = [.init(t: "1 cubic inch", g: 4), .init(t: "1 thin slice", g: 20), .init(t: "1 medium or regular slice", g: 28),
+                                            .init(t: "1 cup, whole", g: 144), .init(t: "1 fruit", g: 18), .init(t: "Quantity not specified", g: 150)]
+        func grams(_ q: Double, _ unit: String?) -> Double? { EverydayFoods.portion(quantity: q, unit: unit, of: "strawberries", in: portions)?.grams }
+        XCTAssertEqual(grams(1, nil), 150)
+        XCTAssertEqual(grams(3, nil), 54)
+        XCTAssertEqual(grams(2, "slice"), 56)
+        XCTAssertEqual(grams(0.5, "cup"), 72)
+        XCTAssertNil(grams(1, "can"), "no such portion, so the usual rules apply")
+    }
+
     func testYourOwnFoodWins() async throws {
         let mine = food("Protein oats", 200, src: nil, pd: "Your usual", pg: 250)
         let meal = try await LocalMealEstimator.breakdown(description: "protein oats", history: [mine], useModel: false) { _ in
             XCTFail("no lookup needed"); return []
-        }
+        } everyday: { _ in XCTFail("no lookup needed"); return [] }
         XCTAssertEqual(meal.items[0].calories, 500)
     }
 }

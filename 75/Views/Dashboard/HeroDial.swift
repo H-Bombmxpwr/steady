@@ -9,6 +9,11 @@ struct HeroDial: View {
         let goal: Int
         let unit: String
         let tint: Color
+        /// When the amounts aren't shown as they're counted: liters of water.
+        var haveText: String? = nil
+        var goalText: String? = nil
+        var haveShown: String { haveText ?? "\(have)" }
+        var goalShown: String { goalText ?? "\(goal)" }
         var id: String { label }
         var share: Double { Double(have) / Double(max(1, goal)) }
     }
@@ -76,12 +81,12 @@ struct HeroDial: View {
                         }
                     }
                     HStack(alignment: .firstTextBaseline, spacing: 3) {
-                        Text("\(arc.have)").font(Theme.readout(20)).contentTransition(.numericText())
-                        Text("/ \(arc.goal) \(arc.unit)").font(.caption).foregroundStyle(Theme.textDim)
+                        Text(arc.haveShown).font(Theme.readout(20)).contentTransition(.numericText())
+                        Text("/ \(arc.goalShown) \(arc.unit)").font(.caption).foregroundStyle(Theme.textDim)
                     }
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(arc.label), \(arc.have) of \(arc.goal) \(arc.unit)")
+                .accessibilityLabel("\(arc.label), \(arc.haveShown) of \(arc.goalShown) \(arc.unit)")
             }
         }
         .fixedSize()

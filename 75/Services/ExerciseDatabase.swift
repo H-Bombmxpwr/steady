@@ -131,7 +131,7 @@ enum WorkoutTemplates {
 
     static let programs: [Program] = [
         Program(name: "StrongLifts 5×5",
-                summary: "Two alternating full-body barbell days, 3×/week. Add 5 lb when you complete all sets.",
+                summary: "Two alternating full-body barbell days, 3×/week. Add 5 lb (2.5 kg) when you complete all sets.",
                 workouts: [
                     Template(name: "5×5 Workout A",
                              summary: "Squat · Bench · Row",

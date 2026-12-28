@@ -63,8 +63,7 @@ struct OnboardingView: View {
     // Profile
     @State private var birthDate = Calendar.current.date(byAdding: .year, value: -30, to: Date())!
     @State private var sex: BiologicalSex = .male
-    @State private var heightFeet = 5
-    @State private var heightInches = 10
+    @State private var totalHeightInches = 70.0
     @State private var activity: ActivityLevel = .moderate
 
     // Goals
@@ -89,9 +88,8 @@ struct OnboardingView: View {
 
     private let paces: [Double] = [0.5, 1.0, 1.5, 2.0]
 
-    private var currentWeight: Double? { Double(currentWeightText.trimmingCharacters(in: .whitespaces)) }
-    private var goalWeight: Double? { Double(goalWeightText.trimmingCharacters(in: .whitespaces)) }
-    private var totalHeightInches: Double { Double(heightFeet * 12 + heightInches) }
+    private var currentWeight: Double? { NumberBoxText.parse(currentWeightText).map(Units.storedWeight) }
+    private var goalWeight: Double? { NumberBoxText.parse(goalWeightText).map(Units.storedWeight) }
 
     private var steps: [Step] {
         let start: [Step] = HealthKitService.isAvailable ? [.mode, .health, .profile] : [.mode, .profile]
@@ -168,6 +166,14 @@ struct OnboardingView: View {
     }
 
     private func advance() { move(1) }
+
+    /// Anything already typed changes with the units.
+    private func switchUnits(metric: Bool) {
+        let current = currentWeight, goal = goalWeight
+        UnitSettings.shared.use(metric: metric)
+        if let current { currentWeightText = Units.weightField(current) }
+        if let goal { goalWeightText = Units.weightField(goal) }
+    }
 
     private func move(_ by: Int) {
         weightFocused = false
@@ -286,6 +292,12 @@ struct OnboardingView: View {
                     Text("Adds fiber, sodium, and added sugar to your day, and turns on blood-work tracking. Useful if you care about more than the number on the scale or the stopwatch.")
                 }
             }
+
+            Section {
+                RestoreButton()
+            } footer: {
+                Text("Used Steady before? A backup file brings everything back and skips setup.")
+            }
         }
     }
 
@@ -331,13 +343,11 @@ struct OnboardingView: View {
             let me = await HealthKitService.shared.aboutMe()
             var found: [String] = []
             if let height = me.heightInches, (36...95).contains(height) {
-                let inches = Int(height.rounded())
-                heightFeet = inches / 12
-                heightInches = inches % 12
+                totalHeightInches = height
                 found.append("height")
             }
             if let weight = me.weightLbs, (51..<800).contains(weight) {
-                currentWeightText = weight.formatted(.number.precision(.fractionLength(0...1)).grouping(.never).locale(Locale(identifier: "en_US")))
+                currentWeightText = Units.weightField(weight)
                 found.append("weight")
             }
             if let birth = me.birthDate { birthDate = birth; found.append("birth date") }
@@ -355,18 +365,12 @@ struct OnboardingView: View {
                 Picker("Sex", selection: $sex) {
                     ForEach(BiologicalSex.allCases) { Text($0.label).tag($0) }
                 }
-                HStack {
-                    Text("Height")
-                    Spacer()
-                    Picker("Feet", selection: $heightFeet) {
-                        ForEach(3...7, id: \.self) { Text("\($0) ft") }
-                    }
-                    .pickerStyle(.menu)
-                    Picker("Inches", selection: $heightInches) {
-                        ForEach(0...11, id: \.self) { Text("\($0) in") }
-                    }
-                    .pickerStyle(.menu)
+                HeightPicker(inches: $totalHeightInches)
+                Picker("Units", selection: Binding(get: { UnitSettings.shared.weight == .kg }, set: { switchUnits(metric: $0) })) {
+                    Text("lb, ft, oz").tag(false)
+                    Text("kg, cm, ml").tag(true)
                 }
+                .accessibilityIdentifier("setup.units")
             }
             Section {
                 Picker("Activity", selection: $activity) {
@@ -392,17 +396,17 @@ struct OnboardingView: View {
     private var goalsStep: some View {
         PanelForm {
             Section("Weight") {
-                TextField("Current weight (lb)", text: $currentWeightText)
+                TextField("Current weight (\(Units.weightUnit))", text: $currentWeightText)
                     .keyboardType(.decimalPad)
                     .focused($weightFocused)
-                TextField("Goal weight (lb)", text: $goalWeightText)
+                TextField("Goal weight (\(Units.weightUnit))", text: $goalWeightText)
                     .keyboardType(.decimalPad)
                     .focused($weightFocused)
             }
-            Section(footer: Text("1–2 lb per week is the widely recommended sustainable range.")) {
+            Section(footer: Text("\(Units.weightUnit == "kg" ? "0.5–1 kg" : "1–2 lb") per week is the widely recommended sustainable range.")) {
                 Picker("Pace", selection: $pace) {
                     ForEach(paces, id: \.self) { p in
-                        Text(String(format: "%.1f lb / week", p)).tag(p)
+                        Text(Units.pace(p)).tag(p)
                     }
                 }
                 .pickerStyle(.inline)
@@ -433,7 +437,7 @@ struct OnboardingView: View {
                     if let projected, g < c {
                         row("Est. goal date", projected.formatted(date: .abbreviated, time: .omitted))
                     }
-                    row("Total to lose", String(format: "%.1f lb", c - g))
+                    row("Total to lose", Units.weight(c - g, 1...1))
                 }
             }
         }
@@ -444,7 +448,7 @@ struct OnboardingView: View {
     private var baselineStep: some View {
         PanelForm {
             Section {
-                TextField("Current weight (lb)", text: $currentWeightText)
+                TextField("Current weight (\(Units.weightUnit))", text: $currentWeightText)
                     .keyboardType(.decimalPad)
                     .focused($weightFocused)
             } header: {
@@ -472,7 +476,7 @@ struct OnboardingView: View {
     private var trainingStep: some View {
         PanelForm {
             Section("Weight") {
-                TextField("Current weight (lb)", text: $currentWeightText)
+                TextField("Current weight (\(Units.weightUnit))", text: $currentWeightText)
                     .keyboardType(.decimalPad)
                     .focused($weightFocused)
             }
@@ -480,12 +484,12 @@ struct OnboardingView: View {
             Section {
                 Toggle("Eat at maintenance", isOn: $eatAtMaintenance.animation())
                 if !eatAtMaintenance {
-                    TextField("Goal weight (lb)", text: $goalWeightText)
+                    TextField("Goal weight (\(Units.weightUnit))", text: $goalWeightText)
                         .keyboardType(.decimalPad)
                         .focused($weightFocused)
                     Picker("Pace", selection: $pace) {
                         ForEach([0.5, 1.0], id: \.self) { p in
-                            Text(String(format: "%.1f lb / week", p)).tag(p)
+                            Text(Units.pace(p)).tag(p)
                         }
                     }
                 }
@@ -494,7 +498,7 @@ struct OnboardingView: View {
             } footer: {
                 Text(eatAtMaintenance
                      ? "Your budget will be maintenance plus whatever the day's training costs. Under-fuelling is the most common way athletes lose a season, so this is the default."
-                     : "A body-composition block. Steady caps the deficit at 1 lb/week no matter what — beyond that, performance and lean mass go before fat does.")
+                     : "A body-composition block. Steady caps the deficit at \(Units.weight(1)) a week no matter what — beyond that, performance and lean mass go before fat does.")
             }
 
         }

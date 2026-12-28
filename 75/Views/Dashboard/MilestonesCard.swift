@@ -21,12 +21,13 @@ struct Milestone: Identifiable {
                                  tint: Color(hex: 0xF97316),
                                  earned: streak >= days))
         }
-        for lb in [5, 10, 15, 20, 25] {
-            out.append(Milestone(id: "lost\(lb)",
+        let kilos = UnitSettings.shared.weight == .kg
+        for amount in kilos ? [2, 4, 6, 8, 10, 12] : [5, 10, 15, 20, 25] {
+            out.append(Milestone(id: kilos ? "lostkg\(amount)" : "lost\(amount)",
                                  icon: "arrow.down.circle.fill",
-                                 label: "\(lb) lb down",
+                                 label: "\(amount) \(Units.weightUnit) down",
                                  tint: Theme.weightTint,
-                                 earned: lost >= Double(lb)))
+                                 earned: lost >= Units.storedWeight(Double(amount))))
         }
         for days in [7, 30, 75, 100] {
             out.append(Milestone(id: "tracked\(days)",

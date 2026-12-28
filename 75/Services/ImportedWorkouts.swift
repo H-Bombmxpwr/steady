@@ -58,6 +58,17 @@ extension Plan {
         }
     }
 
+    /// The exercises a coach sent with a session, as a workout to open and
+    /// log. The coach's changes carry over until you've edited it yourself,
+    /// and a workout of your own with that name is left alone.
+    func takeCoachWorkout(_ workout: SharedWorkout) {
+        let existing = preset(named: workout.name)
+        guard existing?.isUneditedImport ?? true else { return }
+        let target = existing ?? WorkoutPreset(name: workout.name)
+        if existing == nil { presets.append(target) }
+        target.fill(from: workout)
+    }
+
     private static func workoutKey(_ name: String) -> String {
         name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
@@ -65,14 +76,40 @@ extension Plan {
 
 extension WorkoutPreset {
     var isImported: Bool { importFingerprint != nil }
-    var isUneditedImport: Bool { importFingerprint == fingerprint }
+    var isUneditedImport: Bool { importFingerprint == fingerprint || importFingerprint == oldFingerprint }
+
+    /// How 2.0 and before wrote it, which workouts imported then still carry.
+    private var oldFingerprint: String? {
+        let ordered = orderedExercises
+        guard ordered.allSatisfy({ $0.superset == nil && $0.restSeconds == nil }) else { return nil }
+        let lines = ordered.map { e -> String in
+            var text = "\(e.sets)×\(e.reps)"
+            if let range = e.repRange { text += " (\(range.lowerBound)–\(range.upperBound))" }
+            if let w = e.weightLbs, w > 0 { text += " @ \(w.formatted()) lb" }
+            return "\(e.name)|\(text)|\(e.incrementLbs ?? 0)|\(e.dropToBottomOnIncrease)"
+        }
+        return ([name, "\(defaultMinutes)", "\(outdoor)", categoryRaw, notes ?? ""] + lines).joined(separator: "\n")
+    }
 
     private var fingerprint: String {
         let lines = orderedExercises.map {
-            "\($0.name)|\($0.targetText)|\($0.incrementLbs ?? 0)|\($0.dropToBottomOnIncrease)"
+            "\($0.name)|\($0.sets)|\($0.reps)|\($0.repRangeLow ?? 0)|\($0.repRangeHigh ?? 0)|\($0.weightLbs ?? 0)|\($0.incrementLbs ?? 0)|\($0.dropToBottomOnIncrease)|\($0.superset ?? "")|\($0.restSeconds ?? 0)"
         }
         return ([name, "\(defaultMinutes)", "\(outdoor)", categoryRaw, notes ?? ""] + lines)
             .joined(separator: "\n")
+    }
+
+    fileprivate func fill(from workout: SharedWorkout) {
+        let made = workout.makePreset()
+        let new = made.exercises, old = exercises
+        defaultMinutes = made.defaultMinutes
+        outdoor = made.outdoor
+        category = made.category
+        notes = made.notes
+        made.exercises = []
+        exercises = new
+        old.forEach { $0.modelContext?.delete($0) }
+        importFingerprint = fingerprint
     }
 
     fileprivate func fill(from session: TrainingSession) {

@@ -92,3 +92,39 @@ enum NumberBoxText {
         return cleaned.isEmpty ? nil : Double(cleaned)
     }
 }
+
+extension Binding where Value == Double? {
+    /// Stored in pounds, shown and typed in whichever unit is picked.
+    var inLiftUnits: Binding<Double?> {
+        Binding(get: { wrappedValue.map { (Units.shownWeight($0) * 100).rounded() / 100 } },
+                set: { wrappedValue = $0.map(Units.storedWeight) })
+    }
+}
+
+/// Feet and inches, or centimeters.
+struct HeightPicker: View {
+    @Binding var inches: Double
+
+    var body: some View {
+        if Units.lengthUnit == "cm" {
+            Picker("Height", selection: Binding(get: { Int(Units.shownLength(inches).rounded()) }, set: { inches = Units.storedLength(Double($0)) })) {
+                ForEach(91...243, id: \.self) { Text("\($0) cm") }
+            }
+            .pickerStyle(.menu)
+        } else {
+            let whole = Int(inches.rounded())
+            HStack {
+                Text("Height")
+                Spacer()
+                Picker("Feet", selection: Binding(get: { whole / 12 }, set: { inches = Double($0 * 12 + whole % 12) })) {
+                    ForEach(3...7, id: \.self) { Text("\($0) ft") }
+                }
+                .pickerStyle(.menu).labelsHidden()
+                Picker("Inches", selection: Binding(get: { whole % 12 }, set: { inches = Double(whole / 12 * 12 + $0) })) {
+                    ForEach(0...11, id: \.self) { Text("\($0) in") }
+                }
+                .pickerStyle(.menu).labelsHidden()
+            }
+        }
+    }
+}

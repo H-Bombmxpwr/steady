@@ -269,12 +269,12 @@ struct ProgressionSection: View {
                     .foregroundStyle(suggestion.verdict == .ready ? Theme.accent : Theme.textDim)
             }
             if (exercise.weightLbs ?? 0) > 0 {
-                Stepper(value: Binding(get: { increment }, set: { exercise.incrementLbs = $0 }),
-                        in: 1...50, step: increment < 5 ? 1.25 : 2.5) {
+                Stepper(value: Binding(get: { Units.shownWeight(Units.tidyLift(increment)) }, set: { exercise.incrementLbs = Units.storedWeight($0) }),
+                        in: 1...50, step: Units.shownWeight(increment) < 4.99 ? 1.25 : 2.5) {
                     HStack {
                         Text("Increase by")
                         Spacer()
-                        Text("\(increment.formatted()) lb").foregroundStyle(.secondary)
+                        Text(Units.lift(increment)).foregroundStyle(.secondary)
                     }
                 }
             }

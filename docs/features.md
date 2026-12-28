@@ -29,7 +29,7 @@ You can switch modes at any time without losing anything you've logged.
 
 See [Food logging](food-logging.md) and [AI features](ai-features.md).
 
-- **Six ways to log** — scan a barcode, search a 3-million-product database, or re-log a saved meal; or, with [optional AI](ai-features.md), describe a meal, photograph it, or paste a recipe link.
+- **Six ways to log** — scan a barcode, search a 3-million-product database, or re-log a saved meal; or, with [optional AI](ai-features.md), describe a meal, photograph it, or paste a recipe link. On a phone with Apple Intelligence, a described meal is split up on the phone.
 - **Label scanning** — when a barcode isn't in Open Food Facts or USDA's list, photograph the label. It's read on your phone, and Steady knows that barcode next time.
 - **Your own carb and fat goals**, net carbs if you like, and different goals by day of the week.
 - **Copy meals** to several days at once.
@@ -43,7 +43,10 @@ See [Food logging](food-logging.md) and [AI features](ai-features.md).
 See [Workouts & fueling](workouts-and-fueling.md).
 
 - **873 exercises** with step-by-step instructions and start/finish photos — or **build your own** when yours isn't there, with your own photo and steps.
-- **A workout builder** with sets, reps, and weight, and set-by-set logging.
+- **A workout builder** with sets, reps, weight, rest, and supersets, and set-by-set logging.
+- **A rest timer** on the Lock Screen and in the Dynamic Island.
+- **Charts for each lift** — estimated one-rep max, top set, and volume.
+- **A month and week calendar** for planning ahead, where you can drag workouts between days.
 - **Progressive overload** — each exercise suggests the next step from your last session. Set a **rep range** (say 8–12) for double progression: add reps until every set hits the top, then add weight and drop back to the bottom. Log Workout pre-fills each exercise with today's stepped-up numbers, and if what you actually did differs, one tap saves it back to the workout so next time starts there.
 - **A weekly schedule**, including a built-in **Rest Day** you can put on any day.
 - **Day-of changes** — check off a scheduled workout, call one off, delete a series, mark *I'm skipping today*, or **push everything back a day** (just today, the rest of the week, or every week from now on).
@@ -62,6 +65,8 @@ See [Workouts & fueling](workouts-and-fueling.md).
 See [Friends](friends.md). Opt-in, over your own iCloud, only with people you invite.
 
 - **Invite by link** — friendships are mutual, and work across all three modes.
+- **A feed** of closed goals, streaks, badges, challenge wins, and posts, with reactions and comments.
+- **Coaching** — a friend you accept can plan workouts on your calendar and see how they went.
 - **See each other's rings** for the goals you each track, and your streaks.
 - **Cheers and nudges** — write your own message or pick a suggestion; they arrive as notifications, or as a banner if you're in the app.
 - **A weekly leaderboard** scored on the share of your *own* goals you hit, so different targets compete fairly.
@@ -76,7 +81,8 @@ See [Tracking & stats](tracking-and-stats.md).
 - **Weight, water, fasting, supplements, measurements, blood work**, and **cycle tracking** (on-device only, locked behind Face ID).
 - **Sleep** on the dashboard and the Day Plan, against a nightly goal you set, with a bedtime worked out from what tomorrow starts with. Athlete mode adds resting heart rate and heart rate variability.
 - **Charts** for everything you track, over today, 7 days, 30 days, 90 days, the year so far, all time, or a custom range.
-- **A shareable review** of whichever range you pick — pounds, streaks, workouts, wins.
+- **A shareable review** of whichever range you pick — weight, streaks, workouts, wins.
+- **Metric or US units**, set separately for weight, water, distance, height, and temperature.
 - **Face ID-protected progress photos**, side-by-side compare, and an on-device timelapse.
 
 ## iPhone features
@@ -86,7 +92,7 @@ See [Integrations](integrations.md).
 - **Apple Health** both ways — including workouts and weigh-ins from Apple Watch, Garmin, and Strava, and your sleep. The same workout from two apps counts once.
 - **Workout maps** — the route, heart rate, elevation, and mile splits for workouts whose app shares them with Apple Health or Intervals.icu.
 - **Undo** — a few seconds to take back food, water, or a workout you just logged.
-- **Swipe between screens**, from the dashboard to the Day Plan, Stats, Calendar, and Workouts.
+- **Swipe between screens**, or drag along the tab bar, from the dashboard to the Day Plan, Stats, Calendar, and Workouts.
 - **Your plan in the iPhone calendar**, kept up to date as you move and skip things.
 - **Quick log** at the top of the dashboard: a glass of water in one tap (hold for other sizes), plus food, weight, and workouts.
 - **Arrange cards** at the bottom of the dashboard to reorder cards or hide ones you don't use.
@@ -95,6 +101,11 @@ See [Integrations](integrations.md).
 - **Lock Screen widgets, a Live Activity, and Siri shortcuts** for logging without opening the app.
 - **Calendar sync** for your workout schedule, and reminders for weigh-ins, water, workouts, and supplements.
 - **Five themes** — sunset (the default), emerald, ocean, violet, rose — in light and dark, with matching app icons in light and dark.
+
+## Your data
+
+- **Backups** — one file with everything, encrypted if you set a password, and an optional daily backup to a folder you choose. See [Backup and restore](your-data.md#backup-and-restore).
+- **Import** your history from [Strong, Hevy, or MyFitnessPal](integrations.md#history-from-other-apps).
 
 ## Privacy
 

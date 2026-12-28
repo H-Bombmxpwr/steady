@@ -14,11 +14,29 @@ Build workouts first, then put them on your week.
 
 **Create a workout** with a name, type (strength, cardio, sports, mobility, other), default duration, and whether it's outdoors. Then open it and add exercises from the built-in database — **873 exercises with instructions**, searchable by name, muscle group, and equipment.
 
-Each exercise carries **target sets × reps × weight**. When you train, you log **set by set**, and Steady keeps the history — so the next time you open that exercise you can see what you lifted last time.
+Each exercise carries **target sets × reps × weight**, and can have its own rest time.
 
 **Starter templates** are there if you don't want to build from scratch — StrongLifts 5×5, Push/Pull/Legs, and Couch-to-5K. Start from one and edit it into whatever you actually do.
 
 As your collection grows, **All Workouts** keeps everything searchable and alphabetized.
+
+## Logging sets
+
+Log a workout and its exercises are filled in from your targets, with last time's numbers beside each set.
+
+- **Tick a set** when it's done. That starts your rest.
+- **Rest timer.** The countdown shows in the workout, on the Lock Screen, and in the Dynamic Island, with buttons to add 15 seconds or skip. A notification says when it's over. Set your usual rest, or turn off starting it by itself, under **Settings → Training & Health → Lifting**.
+- **Supersets.** In an exercise's **⋯** menu, choose **Superset with…** to join it to the next one. They're labelled A1, A2, and so on, and the rest comes after the last of them. You can set them up in a saved workout too.
+- **Leave and come back.** A workout you've started is kept if you close it or the app. Opening it again picks up where you left off, and **Start Over** clears it.
+- **Unticked sets.** If you've ticked some and not others, Steady asks whether to log all of them or only the ticked ones.
+
+## Progress on each lift
+
+**Workouts → Lifts** lists every exercise you've logged sets of. Open one for charts of its estimated one-rep max, top set, and volume, with every past session below.
+
+The estimate is weight × (1 + reps ÷ 30), known as the Epley formula, from sets of 12 reps or fewer. It's for comparing sessions, not a weight to try.
+
+Coming from Strong or Hevy? [Bring your history](integrations.md#history-from-other-apps).
 
 ## The weekly schedule
 
@@ -28,6 +46,16 @@ Put any workout on a day and time and it becomes part of your week. The schedule
 - **Your calorie and water targets** for that day (below).
 - **Workout reminders**, if you've enabled notifications.
 - **Calendar sync.** One tap writes your schedule into your iPhone calendar as weekly repeating events, using EventKit — locally, no server. Re-run it after you change the schedule.
+
+## The calendar
+
+The **Calendar** tab shows a month or a week, with each day's workouts, how much of your goals you met, and training time for each week. The week view adds up workouts, time done, and time to go.
+
+- Tap **+** on a day to add a workout to that day only, add one that repeats every week, or make it a rest day.
+- Hold and drag a workout to another day, or use its menu to move or skip it.
+- Tap a day to see what's on it, and **Open Day** for its full log.
+
+You can plan up to four months ahead. Workouts from [Intervals.icu](integrations.md#intervalsicu), a training calendar, or a [coach](friends.md#coaching) show here too.
 
 ## The fueling engine
 

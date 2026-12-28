@@ -68,7 +68,7 @@ struct PlannedWorkoutFormView: View {
                     HStack {
                         Text("Fluid")
                         Spacer()
-                        Text("\(fuelingPreview.fluidOzPerHour) oz/hr")
+                        Text(Units.perHour(Double(fuelingPreview.fluidOzPerHour)))
                             .foregroundStyle(.secondary)
                     }
                     HStack {

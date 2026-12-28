@@ -12,5 +12,7 @@ struct FitnessActivityAttributes: ActivityAttributes {
         var waterOz: Int
         var waterGoal: Int
         var streak: Int
+        /// With its fraction, for liters.
+        var water: Double? = nil
     }
 }

@@ -32,14 +32,16 @@ You can switch modes at any time without losing history. The [Modes](https://h-b
 - **Food logging.** Barcode and nutrition label scanning, search of about three million products, recent foods, and saved meals. See [Food logging](https://h-bombmxpwr.github.io/steady/food-logging.html).
 - **Calorie budget.** Starts from a standard formula. After two weeks of food and weight logs, it's adjusted using your own results. See [Your calorie budget](https://h-bombmxpwr.github.io/steady/calorie-budget.html).
 - **Meal planning and prep.** Planned meals, batch cooking, leftovers, and a grocery list. See [Meal planning](https://h-bombmxpwr.github.io/steady/meal-planning.html).
-- **Workouts and fueling.** A workout builder with 873 exercises, progression from your last session, and guidance on eating before, during, and after training. See [Workouts and fueling](https://h-bombmxpwr.github.io/steady/workouts-and-fueling.html).
+- **Workouts and fueling.** A workout builder with 873 exercises, supersets, a rest timer, charts for each lift, a training calendar, and guidance on eating before, during, and after training. See [Workouts and fueling](https://h-bombmxpwr.github.io/steady/workouts-and-fueling.html).
 - **Other tracking.** Water, weight, fasting, supplements, measurements, blood work, and optional cycle tracking, with charts. See [Tracking and stats](https://h-bombmxpwr.github.io/steady/tracking-and-stats.html).
-- **Friends (optional).** Share goal progress and streaks, send messages, and take part in challenges. See [Friends](https://h-bombmxpwr.github.io/steady/friends.html).
+- **Friends (optional).** A feed, messages, challenges, and coaching, with people you invite. See [Friends](https://h-bombmxpwr.github.io/steady/friends.html).
+- **Backup and import.** One backup file, encrypted if you set a password, an optional daily backup, and import from Strong, Hevy, and MyFitnessPal. See [Backup and restore](https://h-bombmxpwr.github.io/steady/your-data.html#backup-and-restore).
+- **Units.** Metric or US.
 - **iOS integrations.** Two-way Apple Health sync, Home and Lock Screen widgets, Siri shortcuts, and a Live Activity. See [Integrations](https://h-bombmxpwr.github.io/steady/integrations.html).
 
 ## Privacy
 
-Your log is stored in an on-device container. Progress photos and the cycle log sit behind Face ID and never reach the Photos app or HealthKit. The only data that leaves the device is what a feature you choose needs. AI estimates are optional, and [every prompt is published in full](https://h-bombmxpwr.github.io/steady/ai-prompts.html). [Your data and privacy](https://h-bombmxpwr.github.io/steady/your-data.html) lists everything.
+Your log is stored in an on-device container. Progress photos and the cycle log sit behind Face ID and never reach the Photos app or HealthKit. The only data that leaves the device is what a feature you choose needs. AI estimates are optional, described meals are worked out on the phone where it can be, and [every prompt is published in full](https://h-bombmxpwr.github.io/steady/ai-prompts.html). [Your data and privacy](https://h-bombmxpwr.github.io/steady/your-data.html) lists everything.
 
 ## Building from source
 

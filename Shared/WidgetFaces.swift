@@ -15,7 +15,9 @@ struct TodaySnapshot {
     var proteinTarget = 120
     var waterOz = 0
     var waterGoal = 96
-    var waterStep = 8
+    var waterStep = 8.0
+    var waterExact: Double? = nil
+    var water: Double { waterExact ?? Double(waterOz) }
     var streak = 0
     var goalDate: Date?
     var hasPlan = false
@@ -59,7 +61,7 @@ struct TodaySnapshot {
         snapshot.calorieBudget = cached.calorieBudget
         snapshot.proteinTarget = cached.proteinTarget
         snapshot.waterGoal = cached.waterGoal
-        snapshot.waterStep = max(1, cached.waterStep)
+        snapshot.waterStep = cached.waterStepExact ?? Double(max(1, cached.waterStep))
         snapshot.streak = cached.streak
         snapshot.goalDate = cached.goalDate
         snapshot.currentWeight = cached.currentWeight
@@ -91,6 +93,7 @@ struct TodaySnapshot {
             snapshot.caloriesEaten = cached.caloriesEaten
             snapshot.protein = cached.protein
             snapshot.waterOz = cached.waterOz
+            snapshot.waterExact = cached.waterExact
             snapshot.carbs = cached.carbs
             snapshot.workoutMinutes = cached.workoutMinutes
             snapshot.workoutCount = cached.workoutCount
@@ -179,7 +182,7 @@ extension TodaySnapshot {
             return MetricReading("\(abs(caloriesLeft))", caloriesLeft >= 0 ? "cal left" : "cal over",
                                  share(caloriesEaten, calorieBudget), over: caloriesLeft < 0)
         case .protein: return MetricReading("\(protein)", "of \(proteinTarget) g", share(protein, proteinTarget))
-        case .water: return MetricReading("\(waterOz)", "of \(waterGoal) oz", share(waterOz, waterGoal))
+        case .water: return MetricReading(Units.waterTotalAmount(water), "of \(Units.waterGoal(waterGoal))", share(waterOz, waterGoal))
         case .carbs: return MetricReading("\(carbs)", "g carbs")
         case .workout:
             // Mirrors the app's Today card: done, planned (by name), or rest.
@@ -194,8 +197,8 @@ extension TodaySnapshot {
             guard let sleepHours else { return MetricReading("—", "no sleep yet", 0) }
             return MetricReading(SleepNote.text(sleepHours), "last night", sleepHours / max(1, sleepGoal))
         case .weight:
-            return MetricReading(currentWeight > 0 ? currentWeight.formatted(.number.precision(.fractionLength(0...1))) : "—",
-                                 weightLost >= 0.1 ? "lb, down \(weightLost.formatted(.number.precision(.fractionLength(1))))" : "lb")
+            return MetricReading(currentWeight > 0 ? Units.weightValue(currentWeight) : "—",
+                                 weightLost >= 0.1 ? "\(Units.weightUnit), down \(Units.weightValue(weightLost, 1...1))" : Units.weightUnit)
         }
     }
 
@@ -369,13 +372,13 @@ struct MediumProteinFace<Buttons: View>: View {
 
 struct WidgetButtonFace: View {
     let action: WidgetAction
-    let waterStep: Int
+    let waterStep: Double
     let palette: WidgetPalette
 
     var body: some View {
         HStack(spacing: 5) {
             Image(systemName: action.icon).font(.caption.weight(.semibold)).foregroundStyle(tint)
-            Text(action == .logWater ? "+\(waterStep) oz" : action.shortLabel)
+            Text(action == .logWater ? "+\(Units.water(waterStep))" : action.shortLabel)
                 .font(.caption.weight(.medium))
                 .foregroundStyle(Color.primary)
                 .lineLimit(1)
@@ -385,7 +388,7 @@ struct WidgetButtonFace: View {
         .frame(height: 34)
         .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(palette.tile))
         .contentShape(Rectangle())
-        .accessibilityLabel(action == .logWater ? "Add \(waterStep) ounces of water" : action.label)
+        .accessibilityLabel(action == .logWater ? "Add \(Units.waterAmount(waterStep)) \(Units.waterName) of water" : action.label)
     }
 
     private var tint: Color {

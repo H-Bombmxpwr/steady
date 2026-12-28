@@ -307,8 +307,8 @@ struct DashboardView: View {
 
         var lines: [String] = []
         if trendDelta <= -1 && !hideWeight {
-            lines.append("Down \(abs(trendDelta).formatted(.number.precision(.fractionLength(1)))) lb from day one. That didn't happen by accident.")
-            lines.append("The trend is \(abs(trendDelta).formatted(.number.precision(.fractionLength(1)))) lb lighter than when you started. Keep feeding it.")
+            lines.append("Down \(Units.weight(abs(trendDelta), 1...1)) from day one. That didn't happen by accident.")
+            lines.append("The trend is \(Units.weight(abs(trendDelta), 1...1)) lighter than when you started. Keep feeding it.")
         }
         if stats.current >= 3 {
             lines.append("\(stats.current) days straight of showing up. Streaks are just proof you're someone who does this.")
@@ -363,10 +363,10 @@ private struct WeightCard: View {
                 HStack(alignment: .center, spacing: 16) {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
-                            Text(String(format: "%.1f", now)).font(Theme.readout(36))
-                            Text("lb").font(.subheadline).foregroundStyle(Theme.textDim)
+                            Text(Units.weightValue(now, 1...1)).font(Theme.readout(36))
+                            Text(Units.weightUnit).font(.subheadline).foregroundStyle(Theme.textDim)
                         }
-                        Text(String(format: "%@%.1f lb since day one", delta > 0 ? "+" : "", delta))
+                        Text("\(Units.weightChange(delta)) \(Units.weightUnit) since day one")
                             .font(.caption)
                             .foregroundStyle(delta <= 0 ? Theme.accent : Theme.danger)
                     }
@@ -382,7 +382,7 @@ private struct WeightCard: View {
                     VStack(spacing: 6) {
                         GradientBar(value: max(0, gone))
                         HStack {
-                            Text("Goal \(plan.goalWeight.formatted(.number.precision(.fractionLength(0...1)))) lb")
+                            Text("Goal \(Units.weight(plan.goalWeight))")
                             Spacer()
                             if let date = plan.projectedGoalDate {
                                 Text("Est. \(date.formatted(.dateTime.month(.abbreviated).day()))")
@@ -445,7 +445,7 @@ struct TodayCard: View {
             } else if !arcs.isEmpty {
                 HStack {
                     ForEach(arcs) { arc in
-                        StatRing(value: arc.share, label: arc.label, detail: "\(arc.have)/\(arc.goal)\(arc.unit)", tint: arc.tint)
+                        StatRing(value: arc.share, label: arc.label, detail: "\(arc.haveShown)/\(arc.goalShown)\(arc.unit)", tint: arc.tint)
                             .frame(maxWidth: .infinity)
                     }
                 }
@@ -478,7 +478,8 @@ struct TodayCard: View {
             out.append(.init(label: "Protein", have: day.totalProtein, goal: targets.proteinGrams, unit: "g", tint: Theme.workoutTint))
         }
         if plan.tracks(.water) {
-            out.append(.init(label: "Water", have: day.waterOunces, goal: targets.waterOunces, unit: "oz", tint: Theme.waterTint))
+            out.append(.init(label: "Water", have: day.waterOunces, goal: targets.waterOunces, unit: Units.waterUnit, tint: Theme.waterTint,
+                             haveText: Units.waterTotalAmount(day.water), goalText: Units.waterGoalAmount(targets.waterOunces)))
         }
         return out
     }

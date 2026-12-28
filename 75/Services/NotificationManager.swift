@@ -21,6 +21,15 @@ enum NotificationManager {
         static let streakMinute = "notify.streak.minute"
     }
 
+    /// Asked the first time a rest starts, which is when it makes sense.
+    static func askForRestTimer() async {
+        #if DEBUG
+        if CommandLine.arguments.contains(where: { $0.hasPrefix("-seed") }) { return }
+        #endif
+        guard await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined else { return }
+        _ = await requestAuthorization()
+    }
+
     static func requestAuthorization() async -> Bool {
         let center = UNUserNotificationCenter.current()
         registerCategories()
@@ -98,7 +107,7 @@ enum NotificationManager {
             for (i, t) in hydrationTimes().enumerated() {
                 schedule(id: "hydration\(i)",
                          title: "Hydration check",
-                         body: "Behind on water? Tap to log \(plan.waterStepOunces) oz.",
+                         body: "Behind on water? Tap to log \(Units.water(plan.waterStep)).",
                          hour: t.hour, minute: t.minute,
                          category: hydrationCategory)
             }

@@ -78,6 +78,12 @@ struct WorkoutsView: View {
                     } label: {
                         libraryRow("Start from a Template", "Ready-made programs to add", "square.stack.3d.up.fill", Theme.weightTint)
                     }
+                    NavigationLink {
+                        LiftsView(plan: plan)
+                    } label: {
+                        libraryRow("Lifts", "Every exercise you've logged, with its progress", "chart.line.uptrend.xyaxis", Theme.workoutTint)
+                    }
+                    .accessibilityIdentifier("workouts.lifts")
                 } header: {
                     Text("Library")
                 }
@@ -466,11 +472,14 @@ struct WorkoutDetailView: View {
             }
 
             Section {
-                ForEach(preset.orderedExercises) { ex in
+                let ordered = preset.orderedExercises
+                let labels = Superset.labels(ordered.map(\.superset))
+                ForEach(Array(ordered.enumerated()), id: \.element.id) { index, ex in
                     NavigationLink {
-                        PresetExerciseEditor(plan: plan, exercise: ex)
+                        PresetExerciseEditor(plan: plan, exercise: ex, preset: preset)
                     } label: {
                         HStack {
+                            if let label = labels[index] { SupersetBadge(label: label) }
                             Text(ex.name).lineLimit(2)
                             Spacer()
                             Text(ex.targetText)
@@ -482,6 +491,7 @@ struct WorkoutDetailView: View {
                 .onDelete { idx in
                     let ordered = preset.orderedExercises
                     preset.removeExercises(idx.map { ordered[$0] })
+                    preset.setSupersets(Superset.tidy(preset.orderedExercises.map(\.superset)))
                     try? context.save()
                 }
                 Button {
@@ -675,6 +685,9 @@ struct PresetExerciseEditor: View {
     var plan: Plan
     @Bindable var exercise: PresetExercise
 
+    /// The workout it's in.
+    var preset: WorkoutPreset? = nil
+
     private var dbEntry: Exercise? { plan.exercise(named: exercise.name) }
     private var custom: CustomExercise? { plan.customExercise(named: exercise.name) }
 
@@ -717,9 +730,9 @@ struct PresetExerciseEditor: View {
                 HStack {
                     Text("Weight")
                     Spacer()
-                    StandaloneNumberBox(value: $exercise.weightLbs, placeholder: "Bodyweight")
+                    StandaloneNumberBox(value: $exercise.weightLbs.inLiftUnits, placeholder: "Bodyweight")
                         .frame(width: 130)
-                    Text("lb").foregroundStyle(.secondary)
+                    Text(Units.weightUnit).foregroundStyle(.secondary)
                 }
             } header: {
                 Text("Targets")
@@ -729,6 +742,29 @@ struct PresetExerciseEditor: View {
                          ? "Add reps each session until every set hits \(range.upperBound), then add weight and start back at \(range.lowerBound)."
                          : "Add reps each session until every set hits \(range.upperBound), then add weight and keep the reps.")
                 }
+            }
+
+            Section {
+                Picker("Rest after a set", selection: $exercise.restSeconds) {
+                    Text("Usual (\(RestBar.clock(TimeInterval(RestTimer.usualSeconds))))").tag(Int?.none)
+                    ForEach(RestTimer.choices, id: \.self) { Text(RestBar.clock(TimeInterval($0))).tag(Int?.some($0)) }
+                }
+                if let preset, let index = preset.orderedExercises.firstIndex(where: { $0 === exercise }) {
+                    let ids = preset.orderedExercises.map(\.superset)
+                    if index + 1 < ids.count, ids[index] == nil || ids[index] != ids[index + 1] {
+                        Button("Superset with \(preset.orderedExercises[index + 1].name)", systemImage: "link") {
+                            preset.setSupersets(Superset.link(ids, at: index))
+                        }
+                        .accessibilityIdentifier("exercise.superset")
+                    }
+                    if ids[index] != nil {
+                        Button("Take out of superset", systemImage: "minus.circle") { preset.setSupersets(Superset.unlink(ids, at: index)) }
+                    }
+                }
+            } header: {
+                Text("Between sets")
+            } footer: {
+                Text("Exercises in a superset are done back to back, and the rest comes after the last of them.")
             }
 
             ProgressionSection(plan: plan, exercise: exercise)
@@ -769,5 +805,25 @@ struct PresetExerciseEditor: View {
         .navigationTitle(exercise.name)
         .navigationBarTitleDisplayMode(.inline)
         .onDisappear { try? context.save() }
+    }
+}
+
+extension WorkoutPreset {
+    /// One ID (or nil) for each exercise, in order.
+    func setSupersets(_ ids: [String?]) {
+        for (exercise, id) in zip(orderedExercises, ids) where exercise.superset != id { exercise.superset = id }
+    }
+}
+
+/// "A1" beside an exercise that's part of a superset.
+struct SupersetBadge: View {
+    let label: String
+    var body: some View {
+        Text(label)
+            .font(.caption2.bold().monospacedDigit())
+            .padding(.horizontal, 6).padding(.vertical, 3)
+            .background(Capsule().fill(Theme.accent2.opacity(0.2)))
+            .foregroundStyle(Theme.accent2)
+            .accessibilityLabel("Superset \(label)")
     }
 }

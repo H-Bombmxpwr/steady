@@ -32,6 +32,14 @@ struct WorkoutFormView: View {
     @State private var showPresetPicker = false
     /// Asked on Log when today's numbers differ from the saved workout.
     @State private var confirmSaveToPreset = false
+    /// Asked on Log when some sets are ticked and others aren't.
+    @State private var confirmUnticked = false
+    /// The draft as it stood when nothing had been changed yet.
+    @State private var untouched: WorkoutDraft?
+    @State private var resumed = false
+    /// Best estimated one-rep max before today, by lowercased name.
+    @State private var bests: [String: Double] = [:]
+    @State private var rest = RestTimer.shared
     /// Only the first appearance pre-loads today's scheduled workout.
     @State private var didPreload = false
 
@@ -59,6 +67,8 @@ struct WorkoutFormView: View {
         var reps: Int
         var weight: Double?
         var type: SetType = .normal
+        /// Ticked off as it was done.
+        var done = false
     }
 
     struct ExerciseEntry: Identifiable {
@@ -74,6 +84,11 @@ struct WorkoutFormView: View {
         /// The last session of this exercise before today — what the
         /// PREVIOUS column and the hints show.
         var last: Progression.Session? = nil
+        var superset: String? = nil
+        /// Seconds; nil is the usual rest.
+        var rest: Int? = nil
+        /// The best estimated one-rep max before today.
+        var best: Double? = nil
     }
 
     struct PresetTarget: Equatable {
@@ -84,6 +99,17 @@ struct WorkoutFormView: View {
 
     var body: some View {
         PanelForm {
+            if resumed {
+                Section {
+                    HStack {
+                        Text("Picked up where you left off.").font(.subheadline)
+                        Spacer()
+                        Button("Start Over") { startOver() }
+                            .buttonStyle(.borderless)
+                            .accessibilityIdentifier("workout.startOver")
+                    }
+                }
+            }
             if plan.presets.contains(where: { !$0.isRestDay }) {
                 Section("Presets") {
                     // A button into the searchable alphabetized picker — the
@@ -152,8 +178,9 @@ struct WorkoutFormView: View {
                     HStack(spacing: 10) {
                         Text("SET").frame(width: 34)
                         Text("PREVIOUS").frame(width: 76, alignment: .leading)
-                        Text("LB").frame(maxWidth: .infinity)
+                        Text(Units.weightUnit.uppercased()).frame(maxWidth: .infinity)
                         Text("REPS").frame(maxWidth: .infinity)
+                        Image(systemName: "checkmark").frame(width: 34)
                     }
                     .font(.caption2.bold())
                     .foregroundStyle(.secondary)
@@ -182,12 +209,13 @@ struct WorkoutFormView: View {
                             .buttonStyle(.borderless)
                             .disabled(prev == nil)
                             .accessibilityLabel(prev.map { "Copy last time: \(SetSlots.describe($0))" } ?? "No previous set")
-                            NumberBox(value: $set.weight,
-                                      placeholder: prev.flatMap { ($0.weight ?? 0) > 0 ? NumberBoxText.format($0.weight) : nil } ?? "BW",
+                            NumberBox(value: $set.weight.inLiftUnits,
+                                      placeholder: prev.flatMap { ($0.weight ?? 0) > 0 ? NumberBoxText.format($0.weight.map(Units.shownWeight)) : nil } ?? "BW",
                                       focus: $focusedField, field: .weight(set.id))
                             NumberBox(int: $set.reps,
                                       placeholder: prev.map { "\($0.reps)" } ?? "Reps",
                                       focus: $focusedField, field: .reps(set.id))
+                            doneButton(set, in: entry, previous: prev)
                         }
                         .padding(.vertical, 2)
                     }
@@ -201,21 +229,20 @@ struct WorkoutFormView: View {
                         }
                         .buttonStyle(.borderless)
                         Spacer()
-                        Button(role: .destructive) {
-                            entries.removeAll { $0.id == entry.id }
-                        } label: {
-                            Image(systemName: "trash")
-                        }
-                        .buttonStyle(.borderless)
+                        exerciseMenu(entry)
                     }
                 } header: {
                     HStack {
+                        if let label = supersetLabel(entry) { SupersetBadge(label: label).textCase(nil) }
                         Text(entry.name)
                         Spacer()
                         if let s = entry.suggestion { badge(s.verdict) }
                     }
                 } footer: {
-                    if let s = entry.suggestion, s.verdict != .noHistory {
+                    if let line = newBest(entry) {
+                        Label(line, systemImage: "trophy.fill").foregroundStyle(Theme.accent)
+                            .accessibilityIdentifier("workout.newBest")
+                    } else if let s = entry.suggestion, s.verdict != .noHistory {
                         Text(s.note)
                     }
                 }
@@ -230,7 +257,7 @@ struct WorkoutFormView: View {
             } footer: {
                 entries.isEmpty
                     ? Text("Optional: add exercises to log sets, reps, and weight.")
-                    : Text("Tap a set's badge to mark it warm-up, drop set or to failure, or to remove it. Tap PREVIOUS to copy last time's numbers. Leave weight empty for bodyweight.")
+                    : Text("Tick a set when it's done to start your rest. Tap a set's badge to mark it warm-up, drop set or to failure, or to remove it. Tap PREVIOUS to copy last time's numbers. Leave weight empty for bodyweight.")
             }
 
             if let preset = selectedPreset, !presetChanges(for: preset).isEmpty {
@@ -246,16 +273,30 @@ struct WorkoutFormView: View {
             }
 
             Button("Log Workout") {
-                if let preset = selectedPreset, !presetChanges(for: preset).isEmpty {
-                    confirmSaveToPreset = true
-                } else {
-                    logWorkout()
-                }
+                let sets = entries.flatMap(\.sets).filter { $0.reps > 0 }
+                if sets.contains(where: \.done), sets.contains(where: { !$0.done }) { confirmUnticked = true } else { finish() }
             }
                 .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("workout.finish")
+                .confirmationDialog("\(untickedCount) set\(untickedCount == 1 ? " isn\'t" : "s aren\'t") ticked", isPresented: $confirmUnticked, titleVisibility: .visible) {
+                    Button("Log Only the Ticked Ones") {
+                        for i in entries.indices { entries[i].sets.removeAll { !$0.done } }
+                        // Once this dialog is out of the way of the next.
+                        Task { try? await Task.sleep(for: .seconds(0.4)); finish() }
+                    }
+                    Button("Log Them All") { Task { try? await Task.sleep(for: .seconds(0.4)); finish() } }
+                    Button("Cancel", role: .cancel) {}
+                }
                 .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
         .themedForm()
+        .safeAreaInset(edge: .bottom, spacing: 0) { if focusedField == nil { RestBar() } }
+        .animation(.snappy, value: rest.current == nil)
+        .onChange(of: draft) { _, new in
+            // Only once something's been changed: just looking leaves nothing.
+            guard let untouched, new != untouched else { return }
+            new.save()
+        }
         .toolbar {
             // Replaces the shared Done-only bar here: number pads have no
             // return key, so this is the only way to step through the sets.
@@ -287,7 +328,7 @@ struct WorkoutFormView: View {
                 let last = Progression.lastSession(of: exercise.name, in: plan, before: day.date)
                 entries.append(ExerciseEntry(name: exercise.name,
                                              sets: Self.freshSets(after: last),
-                                             last: last))
+                                             last: last, best: best(exercise.name)))
             }
             .themedRoot()
         }
@@ -307,10 +348,20 @@ struct WorkoutFormView: View {
         } message: {
             Text("Today's numbers differ from the saved workout. Update it so next time pre-fills from what you did today?")
         }
-        .onAppear(perform: preloadScheduled)
+        .onAppear(perform: open)
     }
 
     // MARK: Presets + progressive overload
+
+    private func open() {
+        guard !didPreload else { return }
+        for lift in LiftHistory.all(in: plan, before: Calendar.current.startOfDay(for: day.date)) {
+            bests[lift.id] = lift.best?.oneRepMax
+        }
+        preloadScheduled()
+        untouched = draft
+        if let saved = WorkoutDraft.load(day: DayKey.string(day.date), preset: startWith?.name) { resume(saved) }
+    }
 
     /// On a day a built workout is scheduled and not yet done, open with it
     /// already loaded — the common case is "log today's Push Day".
@@ -365,7 +416,7 @@ struct WorkoutFormView: View {
                                  sets: Self.carriedWarmups(from: last) + working,
                                  target: PresetTarget(sets: ex.sets, reps: ex.reps, weight: ex.weightLbs),
                                  suggestion: s,
-                                 last: last)
+                                 last: last, superset: ex.superset, rest: ex.restSeconds, best: best(ex.name))
         }
     }
 
@@ -398,13 +449,17 @@ struct WorkoutFormView: View {
 
     private static func describe(_ t: PresetTarget) -> String {
         var text = "\(t.sets)×\(t.reps)"
-        if let w = t.weight, w > 0 { text += " @ \(w.formatted()) lb" }
+        if let w = t.weight, w > 0 { text += " @ \(Units.lift(w))" }
         return text
     }
 
     /// One line per exercise whose numbers differ from the saved workout.
     private func presetChanges(for preset: WorkoutPreset) -> [String] {
         entries.compactMap { entry in
+            if let ex = preset.exercises.first(where: { $0.name.caseInsensitiveCompare(entry.name) == .orderedSame }),
+               (ex.superset == nil) != (entry.superset == nil), Self.performedTarget(entry.sets) != nil {
+                return "\(entry.name): \(entry.superset == nil ? "out of its superset" : "in a superset")"
+            }
             guard let now = Self.performedTarget(entry.sets) else { return nil }
             guard let was = entry.target else { return "\(entry.name): new · \(Self.describe(now))" }
             let normalized = PresetTarget(sets: was.sets, reps: was.reps,
@@ -426,16 +481,20 @@ struct WorkoutFormView: View {
                 ex.sets = now.sets
                 ex.reps = now.reps
                 ex.weightLbs = now.weight
+                ex.superset = entry.superset
+                ex.restSeconds = entry.rest
                 // Keep a rep range honest if today went outside it.
                 if let lo = ex.repRangeLow, now.reps < lo { ex.repRangeLow = now.reps }
                 if let hi = ex.repRangeHigh, now.reps > hi { ex.repRangeHigh = now.reps }
             } else {
-                preset.exercises.append(PresetExercise(name: entry.name, orderIndex: nextIndex,
-                                                       sets: now.sets, reps: now.reps,
-                                                       weightLbs: now.weight))
+                let made = PresetExercise(name: entry.name, orderIndex: nextIndex, sets: now.sets, reps: now.reps, weightLbs: now.weight)
+                made.superset = entry.superset
+                made.restSeconds = entry.rest
+                preset.exercises.append(made)
                 nextIndex += 1
             }
         }
+        preset.setSupersets(Superset.tidy(preset.orderedExercises.map(\.superset)))
     }
 
     /// The set's badge: its number or letter, and a menu to change its type
@@ -469,6 +528,142 @@ struct WorkoutFormView: View {
         .accessibilityLabel("Set \(label), \(type.wrappedValue.label). Change type or remove.")
     }
 
+    // MARK: Doing it set by set
+
+    private var untickedCount: Int { entries.flatMap(\.sets).filter { $0.reps > 0 && !$0.done }.count }
+
+    private func finish() {
+        if let preset = selectedPreset, !presetChanges(for: preset).isEmpty { confirmSaveToPreset = true } else { logWorkout() }
+    }
+
+    private func doneButton(_ set: SetEntry, in entry: ExerciseEntry, previous: Progression.LoggedSet?) -> some View {
+        Button { tick(set.id, in: entry.id, previous: previous) } label: {
+            Image(systemName: set.done ? "checkmark.circle.fill" : "circle")
+                .font(.title2)
+                .foregroundStyle(set.done ? Theme.accent : Theme.textDim)
+                .frame(width: 34, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(set.done ? "Set done" : "Mark set done")
+        .accessibilityIdentifier("set.done")
+    }
+
+    private func tick(_ id: UUID, in entryID: UUID, previous: Progression.LoggedSet?) {
+        guard let e = entries.firstIndex(where: { $0.id == entryID }), let s = entries[e].sets.firstIndex(where: { $0.id == id }) else { return }
+        if entries[e].sets[s].done {
+            entries[e].sets[s].done = false
+            return
+        }
+        // An empty box shows last time's number, so ticking it means that.
+        if entries[e].sets[s].reps == 0 {
+            guard let previous else { focusedField = .reps(id); return }
+            entries[e].sets[s].reps = previous.reps
+            if entries[e].sets[s].weight == nil { entries[e].sets[s].weight = previous.weight }
+        }
+        focusedField = nil
+        entries[e].sets[s].done = true
+        Haptics.success()
+        let next = RestRules.after(set: s, of: e, in: entries.map { x in .init(superset: x.superset, sets: x.sets.map { ($0.type, $0.done) }) })
+        guard next.rest, RestTimer.startsItself, Calendar.current.isDateInToday(day.date) else { rest.stop(); return }
+        let label = next.exercise.map { i in
+            entries[i].name + (next.set.map { " · set \($0 + 1)" } ?? "")
+        } ?? ""
+        rest.start(seconds: entries[e].rest ?? RestTimer.usualSeconds, next: label)
+        Task { await NotificationManager.askForRestTimer() }
+    }
+
+    private func best(_ name: String) -> Double? { bests[name.lowercased()] }
+
+    /// "New best: est. 1RM 262 lb, was 250 lb", once a ticked set earns it.
+    private func newBest(_ entry: ExerciseEntry) -> String? {
+        guard let was = entry.best,
+              let now = entry.sets.filter({ $0.done && $0.type != .warmup }).compactMap({ OneRepMax.estimate(weight: $0.weight, reps: $0.reps) }).max(),
+              now > was + 0.5 else { return nil }
+        return "New best: est. 1RM \(Units.weight(now, 0...0)), was \(Units.weight(was, 0...0))"
+    }
+
+    private func supersetLabel(_ entry: ExerciseEntry) -> String? {
+        guard let i = entries.firstIndex(where: { $0.id == entry.id }) else { return nil }
+        return Superset.labels(entries.map(\.superset))[i]
+    }
+
+    private func setSupersets(_ ids: [String?]) {
+        withAnimation { for i in entries.indices { entries[i].superset = ids[i] } }
+    }
+
+    private func exerciseMenu(_ entry: ExerciseEntry) -> some View {
+        let index = entries.firstIndex { $0.id == entry.id }
+        return Menu {
+            if let index {
+                let ids = entries.map(\.superset)
+                if index + 1 < entries.count, ids[index] == nil || ids[index] != ids[index + 1] {
+                    Button("Superset with \(entries[index + 1].name)", systemImage: "link") { setSupersets(Superset.link(ids, at: index)) }
+                }
+                if ids[index] != nil {
+                    Button("Take out of superset", systemImage: "minus.circle") { setSupersets(Superset.unlink(ids, at: index)) }
+                }
+                Picker(selection: Binding(get: { entry.rest }, set: { new in if entries.indices.contains(index) { entries[index].rest = new } })) {
+                    Text("Usual (\(RestBar.clock(TimeInterval(RestTimer.usualSeconds))))").tag(Int?.none)
+                    ForEach(RestTimer.choices, id: \.self) { Text(RestBar.clock(TimeInterval($0))).tag(Int?.some($0)) }
+                } label: { Label("Rest", systemImage: "timer") }
+                .pickerStyle(.menu)
+            }
+            Button("Remove Exercise", systemImage: "trash", role: .destructive) {
+                entries.removeAll { $0.id == entry.id }
+                setSupersets(Superset.tidy(entries.map(\.superset)))
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle").frame(width: 40, height: 32).contentShape(Rectangle())
+        }
+        .accessibilityLabel("Options for \(entry.name)")
+        .accessibilityIdentifier("exercise.options")
+    }
+
+    // MARK: Draft
+
+    private var draft: WorkoutDraft {
+        WorkoutDraft(day: DayKey.string(day.date), preset: selectedPreset?.name, name: name, minutes: minutes, outdoor: outdoor,
+                     category: category, intensity: intensity, startTime: startTime,
+                     entries: entries.map { e in
+                         .init(name: e.name, superset: e.superset, sets: e.sets.map { .init(reps: $0.reps, weight: $0.weight, type: $0.type, done: $0.done) })
+                     })
+    }
+
+    private func resume(_ saved: WorkoutDraft) {
+        selectedPreset = nil
+        if let preset = saved.preset.flatMap({ plan.preset(named: $0) }) { applyPreset(preset) } else { entries = [] }
+        let known = entries
+        name = saved.name
+        minutes = saved.minutes
+        outdoor = saved.outdoor
+        category = saved.category
+        intensity = saved.intensity
+        startTime = saved.startTime
+        entries = saved.entries.map { e in
+            var entry = known.first { $0.name == e.name }
+                ?? ExerciseEntry(name: e.name, sets: [], last: Progression.lastSession(of: e.name, in: plan, before: day.date), best: best(e.name))
+            entry.superset = e.superset
+            entry.sets = e.sets.map { SetEntry(reps: $0.reps, weight: $0.weight, type: $0.type, done: $0.done) }
+            return entry
+        }
+        resumed = true
+    }
+
+    private func startOver() {
+        WorkoutDraft.clear()
+        rest.stop()
+        untouched = nil
+        withAnimation {
+            resumed = false
+            (selectedPreset, entries, name) = (nil, [], "")
+            startTime = Date()
+            didPreload = false
+            preloadScheduled()
+        }
+        untouched = draft
+    }
+
     private func badge(_ verdict: Progression.Verdict) -> some View {
         let (text, tint): (String, Color) = switch verdict {
         case .ready: ("Level up", Theme.accent)
@@ -491,10 +686,15 @@ struct WorkoutFormView: View {
                              startHour: comps.hour, startMinute: comps.minute)
         for entry in entries {
             for (index, set) in entry.sets.enumerated() where set.reps > 0 {
-                log.sets.append(SetLog(exerciseName: entry.name, setIndex: index,
-                                       reps: set.reps, weightLbs: set.weight, type: set.type))
+                let made = SetLog(exerciseName: entry.name, setIndex: index,
+                                  reps: set.reps, weightLbs: set.weight, type: set.type)
+                made.superset = entry.superset
+                log.sets.append(made)
             }
         }
+        rest.stop()
+        WorkoutDraft.clear()
+        untouched = nil
         day.workouts.append(log)
         try? day.modelContext?.save()
         WidgetSnapshot.refreshTotals(from: day)

@@ -10,7 +10,7 @@ What Steady tracks besides food and workouts, and the charts, patterns, and revi
 
 ## Daily tracking
 
-**Water** — logged in whatever bottle or glass size you set during onboarding, so it's one tap rather than typing ounces. On training days the goal rises to cover the session's fluid needs.
+**Water** — logged in whatever bottle or glass size you set during onboarding, so it's one tap rather than typing an amount. On training days the goal rises to cover the session's fluid needs.
 
 **Weight** — one number a day, ideally at the same time each morning. Steady charts a smoothed trend rather than reacting to any single reading; see [Your calorie budget](calorie-budget.md). Weigh-ins from a smart scale, Apple Watch, or Garmin flow in automatically through Apple Health.
 
@@ -19,6 +19,8 @@ What Steady tracks besides food and workouts, and the charts, patterns, and revi
 **Supplements** — set up a daily or weekly list with reminders, and check them off from the day view.
 
 **Body measurements** — waist, hips, chest, arm, and thigh. Useful when your shape is changing but your weight isn't.
+
+Every amount can be shown in metric or US units; see [Getting started](getting-started.md#onboarding).
 
 ## Fasting window
 
@@ -46,6 +48,8 @@ Every tracked series charts across **Today · 7 days · 30 days · 90 days · Ye
 Each chart opens with its answer in large type, such as your nightly average or how often you hit the goal.
 
 **Body** — weight with trend and goal, water, workout minutes broken out by type, steps and sleep from Health, fitness and form in athlete mode, and body measurements.
+
+**Lifts** — estimated one-rep max, top set, and volume for each exercise are in [Workouts → Lifts](workouts-and-fueling.md#progress-on-each-lift).
 
 **Food** — calories against budget, protein, calorie-density mix, fiber against 28 g, sodium against 2,300 mg, alcohol, and your eating window.
 

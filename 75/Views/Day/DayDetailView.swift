@@ -69,7 +69,7 @@ struct DayPage: View {
         let d = ensureDay(plan: plan, date: date)
         _day = State(initialValue: d)
         _weightText = State(initialValue: d.weight.map {
-            $0.formatted(.number.precision(.fractionLength(0...1)).grouping(.never))
+            Units.weightField($0)
         } ?? "")
     }
 
@@ -152,9 +152,9 @@ struct DayPage: View {
                 if plan.tracks(.water) {
                     HStack {
                         statusDot(day.waterOunces >= targets.waterOunces)
-                        Text("Water ≥ \(targets.waterOunces) oz")
+                        Text("Water ≥ \(Units.waterGoal(targets.waterOunces))")
                         Spacer()
-                        Text("\(day.waterOunces) oz").foregroundStyle(.secondary)
+                        Text(Units.waterTotal(day.water)).foregroundStyle(.secondary)
                     }
                 }
                 if workoutScheduled && plan.tracks(.workout) {
@@ -331,7 +331,7 @@ struct DayPage: View {
                         .multilineTextAlignment(.trailing)
                         .font(Theme.readout(20))
                         .frame(width: 90)
-                        .accessibilityLabel("Weight in pounds")
+                        .accessibilityLabel("Weight in \(Units.weightName)")
                         .focused($fieldFocused)
                         .onChange(of: weightText) { _, newValue in
                             let cleaned = Self.sanitizeWeight(newValue)
@@ -339,9 +339,9 @@ struct DayPage: View {
                                 weightText = cleaned
                                 return
                             }
-                            day.weight = Double(cleaned)
+                            day.weight = Double(cleaned).map(Units.storedWeight)
                         }
-                    Text("lb").foregroundStyle(.secondary)
+                    Text(Units.weightUnit).foregroundStyle(.secondary)
                 }
                 HStack(spacing: 10) {
                     SectionIcon(systemImage: "wineglass.fill", tint: Theme.alcoholTint)
@@ -353,7 +353,8 @@ struct DayPage: View {
                                 Text(day.standardDrinks.formatted()).font(Theme.readout(20))
                             }
                             if day.standardDrinks > 0 {
-                                Text("One is 12 oz beer, 5 oz wine or 1.5 oz spirits, about 98 cal")
+                                Text(Units.isMetricWater ? "One is 355 ml beer, 150 ml wine or 45 ml spirits, about 98 cal"
+                                     : "One is 12 oz beer, 5 oz wine or 1.5 oz spirits, about 98 cal")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                         }
@@ -601,32 +602,32 @@ struct DayPage: View {
     // MARK: Quick log
 
     private var waterRow: some View {
-        let step = max(1, plan.waterStepOunces)
+        let step = plan.waterStep
         return VStack(spacing: 10) {
             HStack(spacing: 10) {
                 SectionIcon(systemImage: "drop.fill", tint: Theme.waterTint)
                 Text("Water")
                 Spacer()
-                Text("\(day.waterOunces)").font(Theme.readout(20)).contentTransition(.numericText())
-                Text("/ \(targets.waterOunces) oz").foregroundStyle(.secondary)
+                Text(Units.waterTotalAmount(day.water)).font(Theme.readout(20)).contentTransition(.numericText())
+                Text("/ \(Units.waterGoal(targets.waterOunces))").foregroundStyle(.secondary)
             }
             GradientBar(value: Double(day.waterOunces) / Double(max(1, targets.waterOunces)), tint: Theme.waterTint)
             HStack(spacing: 8) {
-                waterButton(-step).disabled(day.waterOunces == 0)
-                ForEach(Array(Set([step, step * 2, 16])).sorted(), id: \.self) { waterButton($0) }
+                waterButton(-step).disabled(day.water == 0)
+                ForEach(Array(Set([step, step * 2, Units.isMetricWater ? Units.storedWater(ml: 500) : 16].map { ($0 * 100).rounded() / 100 })).sorted(), id: \.self) { waterButton($0) }
             }
         }
         .padding(.vertical, 4)
     }
 
-    private func waterButton(_ ounces: Int) -> some View {
+    private func waterButton(_ ounces: Double) -> some View {
         Button {
-            withAnimation(.snappy) { day.waterOunces = max(0, day.waterOunces + ounces) }
+            withAnimation(.snappy) { day.addWater(ounces) }
             Haptics.soft()
             try? context.save()
             WidgetSnapshot.refreshTotals(from: day)
         } label: {
-            Text(ounces > 0 ? "+\(ounces)" : "−\(-ounces)")
+            Text(ounces > 0 ? "+\(Units.waterAmount(ounces))" : "−\(Units.waterAmount(-ounces))")
                 .font(.subheadline.weight(.semibold).monospacedDigit())
                 .foregroundStyle(ounces > 0 ? Theme.waterTint : Theme.textDim)
                 .frame(maxWidth: .infinity)
@@ -635,13 +636,13 @@ struct DayPage: View {
                     .fill(ounces > 0 ? Theme.waterTint.opacity(0.14) : Theme.surface2))
         }
         .buttonStyle(.borderless)
-        .accessibilityLabel(ounces > 0 ? "Add \(ounces) ounces of water" : "Take back \(-ounces) ounces")
+        .accessibilityLabel(ounces > 0 ? "Add \(Units.waterAmount(ounces)) \(Units.waterName) of water" : "Take back \(Units.waterAmount(-ounces)) \(Units.waterName)")
     }
 
     /// The last weigh-in before this day, as a hint in the empty field.
     private var lastWeight: String? {
         plan.days.filter { $0.weight != nil && $0.date < date }.max { $0.date < $1.date }?.weight
-            .map { $0.formatted(.number.precision(.fractionLength(0...1)).grouping(.never)) }
+            .map(Units.weightField)
     }
 
     // MARK: Select mode

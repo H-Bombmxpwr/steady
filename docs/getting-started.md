@@ -20,17 +20,23 @@ You need **iOS 18 or later** on an iPhone. TestFlight builds expire after 90 day
 
 ## Onboarding
 
+Used Steady before? **Restore from a Backup…** on the first screen [brings everything back](your-data.md#backup-and-restore) and skips the rest.
+
 The first launch walks through a short setup. Every value can be changed later in **Settings**, and changing a goal doesn't change what you've logged.
 
 **1 · How you'll use it.** Weight loss, athlete, or general health. This is the first question because it decides your dashboard, how your targets are worked out, and which of the questions below you're asked. See [Modes](modes.md).
 
 **2 · Watch and Apple Health** *(optional)*. Say which watch you wear, if any, so a refresh offers to sync the right app. Allow Apple Health and Steady fills in your height, age, sex, and latest weight on the next step, then keeps importing workouts, weigh-ins, and sleep. Tap **Not Now** to type them instead.
 
-**3 · About you.** Age, height, biological sex, and how much you move outside of workouts. These feed the Mifflin-St Jeor equation that estimates your starting daily burn. Choosing *Prefer not to say* uses the midpoint between the male and female formulas. A rough activity level is fine; the estimate is adjusted after about two weeks of logs.
+**3 · About you.** Pounds or kilograms, age, height, biological sex, and how much you move outside of workouts. These feed the Mifflin-St Jeor equation that estimates your starting daily burn. Choosing *Prefer not to say* uses the midpoint between the male and female formulas. A rough activity level is fine; the estimate is adjusted after about two weeks of logs.
 
 **4 and 5 · Your goal.** *Weight loss* asks for your target weight and pace, then shows the daily calorie budget that follows. *Athlete mode* asks how you eat around training. *General health* asks only for your current weight.
 
 That's all that's needed to start. A **Finish setting up** card on the dashboard holds the rest: your training plan (athlete mode), water, sleep, and streak goals, blood work, your own key for the optional AI features, a backup PIN, and, where they apply, sweat rate and cycle tracking. Do them in any order, or close the card.
+
+**Units** are under **Settings → Goals & Targets**: weight, water, distance, height, and temperature can each be metric or US. Changing them doesn't change what you've logged.
+
+Coming from Strong, Hevy, or MyFitnessPal? You can [import your history](integrations.md#history-from-other-apps).
 
 Your week starts empty. When you're ready, build your workouts in the [Workouts tab](workouts-and-fueling.md) and add them to your weekly schedule — the Day Plan only ever shows workouts you've put there, with the same name and time.
 
@@ -46,7 +52,7 @@ Steady asks for these as you first use the feature that needs them, not all at o
 | **Face ID** | Unlocking your private progress photos |
 | **Photos (add only)** | Saving a progress photo to your library when you explicitly export one |
 | **Calendar** | Keeping a calendar named Steady in step with your plan, if you turn that on |
-| **Notifications** | Reminders you schedule yourself — weigh-in, hydration, workouts, supplements |
+| **Notifications** | Reminders you schedule yourself, such as weigh-ins, water, workouts, and supplements; the end of a rest between sets; and messages from friends |
 
 Steady never asks for permission to *read* your photo library, and it can't see photos you haven't handed it.
 

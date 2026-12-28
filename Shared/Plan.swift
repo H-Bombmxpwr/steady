@@ -10,6 +10,7 @@ final class Plan {
     var paceLbsPerWeek: Double        // target loss rate
     var waterGoalOunces: Int
     var waterStepOunces: Int
+    var waterStepExtra: Double = 0
     var proteinTargetGrams: Int
     var calorieBudgetOverride: Int?   // nil = use computed budget
     /// Strict = the streak needs the day's goals met (75% of checks);
@@ -209,9 +210,13 @@ final class Plan {
     /// the calorie budget, the carb target, the fueling, the widgets — reads
     /// this, so calling a session off here makes the whole day follow without
     /// a single other call site changing.
-    func sessions(on date: Date) -> [TrainingSession] {
-        let all = allSessions(on: date)
-        guard let day = dayLog(on: date), !day.skippedWorkoutsRaw.isEmpty else { return all }
+    func sessions(on date: Date) -> [TrainingSession] { sessions(on: date, log: dayLog(on: date)) }
+
+    /// With the date's log already found: a month of dates would otherwise
+    /// look through every day ever logged, several times each.
+    func sessions(on date: Date, log: DayLog?) -> [TrainingSession] {
+        let all = allSessions(on: date, log: log)
+        guard let day = log, !day.skippedWorkoutsRaw.isEmpty else { return all }
         // Something you did can't be called off — the calories were spent.
         return all.filter { $0.completed || !day.isWorkoutSkipped($0.skipKey) }
     }
@@ -219,34 +224,41 @@ final class Plan {
     /// Everything on the books for a date, called off or not. Only the day
     /// plan wants this — it still draws a skipped session, greyed out, so
     /// there's something to tap to put it back.
-    func allSessions(on date: Date) -> [TrainingSession] {
+    func allSessions(on date: Date) -> [TrainingSession] { allSessions(on: date, log: dayLog(on: date)) }
+
+    func allSessions(on date: Date, log: DayLog?) -> [TrainingSession] {
         // A Rest Day is never a session. Dated entries (even just a rest
         // marker) override the weekly schedule for that date.
-        let sessions = bookedSessions(on: date)
+        let sessions = bookedSessions(on: date, log: log)
         // Logged — checked off, or logged in full at whatever time it really
         // happened: the session takes the log's time and length.
-        guard let day = dayLog(on: date), !day.workouts.isEmpty else { return sessions }
+        guard let day = log, !day.workouts.isEmpty else { return sessions }
         return TrainingSession.reconciled(sessions, with: day.workouts).sessions
     }
 
     /// Logged workouts that don't answer to anything planned that day.
-    func bonusWorkouts(on date: Date) -> [WorkoutLog] {
-        guard let day = dayLog(on: date), !day.workouts.isEmpty else { return [] }
-        return TrainingSession.reconciled(bookedSessions(on: date), with: day.workouts).unmatched
+    func bonusWorkouts(on date: Date) -> [WorkoutLog] { bonusWorkouts(on: date, log: dayLog(on: date)) }
+
+    func bonusWorkouts(on date: Date, log: DayLog?) -> [WorkoutLog] {
+        guard let day = log, !day.workouts.isEmpty else { return [] }
+        return TrainingSession.reconciled(bookedSessions(on: date, log: log), with: day.workouts).unmatched
     }
 
     /// What's on the calendar for a date — before any log moves it. A dated plan wins outright over the weekly slot, and a
     /// Rest Day is never a session.
-    func bookedSessions(on date: Date) -> [TrainingSession] {
+    func bookedSessions(on date: Date) -> [TrainingSession] { bookedSessions(on: date, log: dayLog(on: date)) }
+
+    func bookedSessions(on date: Date, log: DayLog?) -> [TrainingSession] {
         let dated = plannedWorkouts(on: date)
-        // Training with a friend is on top of the day, not instead of it.
-        let own = dated.filter { !$0.isFromFriend }
+        // Training with a friend, or from a coach on Steady, is on top of the
+        // day, not instead of it.
+        let own = dated.filter { !$0.joinsDay }
         let booked = (own.isEmpty
             ? scheduledWorkouts(on: date).filter { !$0.isRest }.map(TrainingSession.init)
             : Self.withoutTwins(own.filter { !$0.isRest }).map(TrainingSession.init))
-            + dated.filter(\.isFromFriend).map(TrainingSession.init)
+            + dated.filter { $0.joinsDay && !$0.isRest }.map(TrainingSession.init)
         // Dragged to another time, for this day.
-        guard let day = dayLog(on: date), !day.movedTimesRaw.isEmpty else { return booked }
+        guard let day = log, !day.movedTimesRaw.isEmpty else { return booked }
         return booked.map { session in
             guard let to = day.movedTime(DayLog.moveKey(session: session.skipKey)) else { return session }
             var moved = session.moved(toMinutesOfDay: to)
@@ -480,6 +492,10 @@ final class PresetExercise {
     /// At the top of the range, when the weight goes up: drop the reps back
     /// to the bottom (on) or keep them where they are (off).
     var dropToBottomOnIncrease: Bool = true
+    /// Shared by neighbours done back to back (`Superset`).
+    var superset: String? = nil
+    /// Rest after each set; nil is the usual one from Settings.
+    var restSeconds: Int? = nil
 
     init(name: String, orderIndex: Int = 0, sets: Int = 3, reps: Int = 10, weightLbs: Double? = nil) {
         self.name = name
@@ -497,7 +513,7 @@ final class PresetExercise {
     var targetText: String {
         var text = "\(sets)×\(reps)"
         if let range = repRange { text += " (\(range.lowerBound)–\(range.upperBound))" }
-        if let w = weightLbs, w > 0 { text += " @ \(w.formatted()) lb" }
+        if let w = weightLbs, w > 0 { text += " @ \(Units.lift(w))" }
         return text
     }
 }

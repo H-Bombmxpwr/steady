@@ -1,4 +1,5 @@
 import CloudKit
+import CryptoKit
 import Foundation
 import Observation
 import SwiftData
@@ -49,6 +50,8 @@ final class SocialService {
         static let name = "social.name"
         static let shareGoals = "social.shareGoals"
         static let shareStreak = "social.shareStreak"
+        /// When sharing finished workouts was turned on; 0 while it's off.
+        static let shareWorkoutsSince = "social.shareWorkouts.since"
         static let notifyClosed = "social.notify.closed"
         static let notifyStreak = "social.notify.streak"
         static let notifyCheers = "social.notify.cheers"
@@ -238,6 +241,12 @@ final class SocialService {
         pairStreaks = ["f0": PairStreak(start: DayKey.string(cal.date(byAdding: .day, value: -4, to: Date())!),
                                         through: DayKey.string(Date()))]
         seenInboxAt = .distantPast
+        for i in friends.indices { friends[i].status.coachKey = Data([UInt8(i)]) }
+        friends[0].status.moments = [
+            FeedMoment(id: "workout-1", kind: FeedMoment.workout, at: Date().addingTimeInterval(-5400), name: "Push Day", number: 52, category: "strength"),
+            FeedMoment(id: "streak-21", kind: FeedMoment.streak, at: Date().addingTimeInterval(-90000), number: 21)]
+        friends[2].status.moments = [
+            FeedMoment(id: "workout-2", kind: FeedMoment.workout, at: Date().addingTimeInterval(-100_000), name: "Easy Ride", number: 65, category: "cardio")]
     }
     #else
     static let demo = false
@@ -296,6 +305,8 @@ final class SocialService {
                     print("[Friends] iCloud identity changed — clearing cached friends")
                     friends = []; challenges = []; inbox = []
                     offers = []; answers = [:]; pairStreaks = [:]; results = []
+                    CoachDesk.shared.reset()
+                    FriendFeed.shared.reset()
                     lastPublished = nil
                     setUpDone = false
                     shareURL = nil
@@ -485,12 +496,15 @@ final class SocialService {
         if !setUpDone { await setUp() }
         guard setUpDone, let myID else { return }   // can't host (e.g. storage full)
         await loadSteps()
-        let status = FriendStatus.build(plan: plan, profile: profile, name: name,
+        var status = FriendStatus.build(plan: plan, profile: profile, name: name,
                                         shareGoals: defaults.bool(forKey: Keys.shareGoals),
                                         shareStreak: defaults.bool(forKey: Keys.shareStreak),
                                         challenges: joinedChallenges, myID: myID,
-                                        steps: steps, milestones: sharedMilestones)
+                                        steps: steps, milestones: sharedMilestones,
+                                        coachKey: CoachKey.mine.publicKey.rawRepresentation, workoutsSince: workoutsSince)
+        status.photoTag = myPhoto.map { SHA256.hash(data: $0).prefix(8).map { String(format: "%02x", $0) }.joined() }
         myStatus = status
+        await CoachDesk.shared.publishReport(plan: plan)
         guard !status.sameContent(as: lastPublished) || photoDirty else { return }
         let photo = myPhoto
 
@@ -518,6 +532,12 @@ final class SocialService {
         } catch {
             lastError = Self.describe(error)
         }
+    }
+
+    /// Finished workouts friends may see are the ones from here on.
+    var workoutsSince: Date? {
+        let since = defaults.double(forKey: Keys.shareWorkoutsSince)
+        return since > 0 ? Date(timeIntervalSince1970: since) : nil
     }
 
     /// Challenges my numbers may go into: a steps or miles one someone else
@@ -632,6 +652,8 @@ final class SocialService {
             var allChallenges: [Challenge] = []
             var allOffers: [FriendOffer] = []
             var allAnswers: [String: [String: FriendReply.Answer]] = [:]
+            var coaching = CoachDesk.Fetched()
+            var feed = FriendFeed.Fetched()
             let previous = Dictionary(friends.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
             let zones = try await sharedDB.allRecordZones().filter { $0.zoneID.ownerName != myID }
             // All at once: ten friends take as long as the slowest one.
@@ -657,6 +679,8 @@ final class SocialService {
                     let owner = zone.zoneID.ownerName
                     if let kept = previous[owner] { fetched.append(kept) }
                     allOffers += offers.filter { $0.fromID == owner }
+                    coaching.failed.insert(owner)
+                    feed.failed.insert(owner)
                     for (id, given) in answers { if let a = given[owner] { allAnswers[id, default: [:]][owner] = a } }
                     continue
                 }
@@ -685,9 +709,16 @@ final class SocialService {
                 for record in records {
                     switch record.recordType {
                     case RecordType.status:
-                        guard let data = record["payload"] as? Data,
-                              let status = try? JSONDecoder().decode(FriendStatus.self, from: data) else { continue }
-                        let photo = (record["photo"] as? CKAsset)?.fileURL.flatMap { try? Data(contentsOf: $0) }
+                        guard let data = record["payload"] as? Data else { continue }
+                        guard let status = try? JSONDecoder().decode(FriendStatus.self, from: data) else {
+                            feed.readPost(data, from: zone.zoneID.ownerName)
+                            continue
+                        }
+                        let before = previous[zone.zoneID.ownerName]
+                        var photo = before?.photo
+                        if status.photoTag == nil || photo == nil || status.photoTag != before?.status.photoTag {
+                            photo = await self.photo(of: record.recordID, in: sharedDB) ?? (status.photoTag == nil ? nil : photo)
+                        }
                         fetched.append(Friend(id: zone.zoneID.ownerName, status: status,
                                               photo: photo, zoneName: zone.zoneID.zoneName))
                     case RecordType.challenge:
@@ -698,6 +729,9 @@ final class SocialService {
                             allOffers.append(offer)
                         } else if let reply: FriendReply = Self.payload(record) {
                             allAnswers[reply.about, default: [:]][zone.zoneID.ownerName] = reply.answer
+                        } else {
+                            coaching.read(record, from: zone.zoneID.ownerName)
+                            feed.readAnswers(record["payload"] as? Data, from: zone.zoneID.ownerName)
                         }
                     default: break
                     }
@@ -706,13 +740,19 @@ final class SocialService {
             var mine: [(CKRecord.ID, FriendReply)] = []
             // With no zone of my own yet there are no challenges in it, and
             // that must not stop friends from showing.
-            for record in setUpDone ? try await allRecords(in: Self.zoneID, of: privateDB) : []
-            where record.recordType == RecordType.challenge {
+            for record in setUpDone ? try await allRecords(in: Self.zoneID, of: privateDB) : [] {
+                guard record.recordType == RecordType.challenge else {
+                    if record.recordType == RecordType.status, let data = record["payload"] as? Data { feed.readPost(data, from: myID) }
+                    continue
+                }
                 if let c = Self.decodeChallenge(record) { allChallenges.append(c) }
                 else if let offer: FriendOffer = Self.payload(record) { allOffers.append(offer) }
                 else if let reply: FriendReply = Self.payload(record) {
                     allAnswers[reply.about, default: [:]][myID] = reply.answer
                     mine.append((record.recordID, reply))
+                } else {
+                    coaching.readMine(record)
+                    feed.readAnswers(record["payload"] as? Data, from: myID)
                 }
             }
             if setUpDone { await tidy(offers: allOffers.filter { $0.fromID == myID }, replies: mine, challenges: allChallenges) }
@@ -743,6 +783,10 @@ final class SocialService {
             answers = allAnswers
             updateTogether(myID: myID)
             applyAcceptedSessions(myID: myID)
+            coaching.hasMine = setUpDone
+            await CoachDesk.shared.take(coaching, myID: myID)
+            feed.hasMine = setUpDone
+            await FriendFeed.shared.take(feed, myID: myID)
             let before = Set(inbox.map(\.id))
             inbox = try await fetchInbox(myID: myID)
             // Something new while the app is open: banner it in the app.
@@ -794,7 +838,8 @@ final class SocialService {
         var token: CKServerChangeToken?
         var more = true
         while more {
-            let changes = try await db.recordZoneChanges(inZoneWith: zoneID, since: token)
+            // Without the photos, which are fetched when they're needed.
+            let changes = try await db.recordZoneChanges(inZoneWith: zoneID, since: token, desiredKeys: ["payload", "ownerID"])
             for (_, result) in changes.modificationResultsByID {
                 if case .success(let mod) = result { records.append(mod.record) }
             }
@@ -802,6 +847,38 @@ final class SocialService {
             more = changes.moreComing
         }
         return records
+    }
+
+    /// The photo on a record, on its own.
+    private func photo(of id: CKRecord.ID, in db: CKDatabase) async -> Data? {
+        guard case .success(let record)? = try? await db.records(for: [id], desiredKeys: ["photo"])[id] else { return nil }
+        return (record["photo"] as? CKAsset)?.fileURL.flatMap { try? Data(contentsOf: $0) }
+    }
+
+    /// The photo on someone's post, or mine.
+    func postPhoto(_ post: FeedPost, from owner: String) async -> Data? {
+        let mine = owner == myID
+        guard mine || friends.contains(where: { $0.id == owner }) else { return nil }
+        let zone = mine ? Self.zoneID
+            : CKRecordZone.ID(zoneName: friends.first { $0.id == owner }?.zoneName ?? "Social", ownerName: owner)
+        return await photo(of: CKRecord.ID(recordName: "post-\(post.id)", zoneID: zone), in: mine ? privateDB : sharedDB)
+    }
+
+    /// A post is a `Status` record under its own name, the one type here
+    /// that can hold a photo. Older versions skip what isn't a status.
+    func save(_ post: FeedPost, photo: Data?) async throws {
+        let record = CKRecord(recordType: RecordType.status, recordID: CKRecord.ID(recordName: "post-\(post.id)", zoneID: Self.zoneID))
+        record["ownerID"] = (myID ?? "") as CKRecordValue
+        record["payload"] = try JSONEncoder().encode(post) as CKRecordValue
+        var file: URL?
+        if let photo {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("post-\(post.id).jpg")
+            try photo.write(to: url)
+            file = url
+            record["photo"] = CKAsset(fileURL: url)
+        }
+        defer { if let file { try? FileManager.default.removeItem(at: file) } }
+        try await Self.save([record], in: privateDB, savePolicy: .allKeys)
     }
 
     private func fetchInbox(myID: String) async throws -> [CheerMessage] {
@@ -1055,11 +1132,24 @@ final class SocialService {
 
     /// Put something in my zone for friends to read. See the note at the top
     /// on why everything here shares one record type.
-    private func savePayload(_ value: some Encodable, named name: String) async throws {
+    func savePayload(_ value: some Encodable, named name: String) async throws {
         let record = CKRecord(recordType: RecordType.challenge, recordID: CKRecord.ID(recordName: name, zoneID: Self.zoneID))
         record["payload"] = try JSONEncoder().encode(value) as CKRecordValue
         try await Self.save([record], in: privateDB, savePolicy: .allKeys)
     }
+
+    func deletePayload(named name: String) async throws {
+        try await Self.save([], deleting: [CKRecord.ID(recordName: name, zoneID: Self.zoneID)], in: privateDB)
+    }
+
+    /// My iCloud identity, once my zone is ready to write to; otherwise what's wrong.
+    func readyToShare() async -> Result<String, Unready> {
+        if Self.demo { return .success("me") }
+        if !setUpDone { await setUp(retry: true) }
+        guard let myID, setUpDone else { return .failure(Unready(reason: problem ?? "Couldn't reach iCloud. Try again in a moment.")) }
+        return .success(myID)
+    }
+    struct Unready: Error { let reason: String }
 
     // MARK: Workouts and training together
 
@@ -1247,6 +1337,8 @@ final class SocialService {
             }
             try await Self.deleteZones([theirZone], in: sharedDB)
             pendingHandshakes.remove(friend.id)
+            await CoachDesk.shared.forget(friend.id)
+            FriendFeed.shared.forget(friend.id)
             friends.removeAll { $0.id == friend.id }
             saveCache()
             return nil
@@ -1278,6 +1370,8 @@ final class SocialService {
         defaults.removeObject(forKey: Keys.subscriptionsVersion)
         friends = []; challenges = []; inbox = []
         offers = []; answers = [:]; pairStreaks = [:]; results = []
+        CoachDesk.shared.reset()
+        FriendFeed.shared.reset()
         shareURL = nil; myStatus = nil; lastPublished = nil
         waitingOn = []; lastError = nil; setupProblem = nil
         setUpDone = false
@@ -1362,7 +1456,7 @@ final class SocialService {
 
     /// A readable message, plus the full error in the Xcode console — the
     /// bare "CKErrorDomain error N" is useless for figuring out what broke.
-    private static func describe(_ error: Error, during step: String? = nil) -> String {
+    static func describe(_ error: Error, during step: String? = nil) -> String {
         print("[Friends] \(step ?? "error"): \(error)")
         guard let ck = error as? CKError else { return error.localizedDescription }
         switch ck.code {

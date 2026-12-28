@@ -26,7 +26,8 @@ enum LiveActivityManager {
             proteinTarget: targets.proteinGrams,
             waterOz: day.waterOunces,
             waterGoal: targets.waterOunces,
-            streak: CalorieEngine.streakStats(plan: plan, targets: TargetBook(profile: profile, plan: plan)).current)
+            streak: CalorieEngine.streakStats(plan: plan, targets: TargetBook(profile: profile, plan: plan)).current,
+            water: day.water)
         // Stale after the day rolls over so yesterday's numbers don't linger.
         let content = ActivityContent(state: state,
                                       staleDate: Calendar.current.startOfDay(

@@ -15,6 +15,8 @@ struct SharedWorkout: Codable, Equatable {
         var repHigh: Int?
         /// Only when the sender chose to include their weights.
         var weightLbs: Double?
+        var superset: String?
+        var rest: Int?
     }
 
     var name: String
@@ -32,7 +34,7 @@ struct SharedWorkout: Codable, Equatable {
         self.notes = notes ? preset.notes : nil
         exercises = preset.orderedExercises.map {
             Exercise(name: $0.name, sets: $0.sets, reps: $0.reps, repLow: $0.repRangeLow, repHigh: $0.repRangeHigh,
-                     weightLbs: weights ? $0.weightLbs : nil)
+                     weightLbs: weights ? $0.weightLbs : nil, superset: $0.superset, rest: $0.restSeconds)
         }
     }
 
@@ -43,6 +45,8 @@ struct SharedWorkout: Codable, Equatable {
             let made = PresetExercise(name: e.name, orderIndex: i, sets: e.sets, reps: e.reps, weightLbs: e.weightLbs)
             made.repRangeLow = e.repLow
             made.repRangeHigh = e.repHigh
+            made.superset = e.superset
+            made.restSeconds = e.rest
             return made
         }
         return preset
@@ -210,6 +214,13 @@ extension PlannedWorkout {
     /// Came from a friend. It joins the day's other training instead of
     /// replacing the weekly schedule the way a coach's plan does.
     var isFromFriend: Bool { source == Self.friendsSource }
+
+    static let coachPrefix = "coach:"
+    var isFromCoach: Bool { source.hasPrefix(Self.coachPrefix) }
+    var coachName: String? { isFromCoach ? String(source.dropFirst(Self.coachPrefix.count)) : nil }
+
+    /// On top of whatever else the day holds, rather than in place of it.
+    var joinsDay: Bool { isFromFriend || isFromCoach }
 }
 
 extension Plan {

@@ -21,7 +21,7 @@ final class PlannedWorkout {
     var intensityRaw: String = WorkoutIntensity.moderate.rawValue
     /// The coach's notes / workout description, kept verbatim.
     var details: String?
-    /// "trainingpeaks" | "intervals" | "calendar:<name>" | "manual"
+    /// "trainingpeaks" | "intervals" | "calendar:<name>" | "manual" | "friends" | "coach:<name>"
     var source: String = "manual"
     /// The iCalendar UID for imported sessions — the dedupe key, so re-syncing
     /// updates a session in place instead of stacking duplicates.
@@ -74,7 +74,7 @@ final class PlannedWorkout {
     }
 
     /// From a connected calendar: TrainingPeaks, or "calendar:<name>".
-    var isImported: Bool { source != "manual" && !isFromFriend }
+    var isImported: Bool { source != "manual" && !joinsDay }
 
     var timeString: String {
         let comps = DateComponents(hour: hour, minute: minute)
@@ -128,6 +128,8 @@ struct TrainingSession: Identifiable, Hashable {
     var sourceName: String? = nil
     /// Agreed with a friend, so it doesn't move when the plan is pushed back.
     var withFriend = false
+    /// Put there by the person's coach on Steady.
+    var fromCoach = false
 
     var timeString: String {
         let comps = DateComponents(hour: hour, minute: minute)
@@ -221,6 +223,7 @@ struct TrainingSession: Identifiable, Hashable {
 
     init(_ planned: PlannedWorkout) {
         self.withFriend = planned.isFromFriend
+        self.fromCoach = planned.isFromCoach
         self.id = "planned-\(planned.persistentModelID.hashValue)"
         self.name = planned.name
         self.minutes = planned.minutes
@@ -233,7 +236,7 @@ struct TrainingSession: Identifiable, Hashable {
         self.distanceMiles = planned.distanceMiles
         self.origin = planned.isImported ? .trainingPeaks : .planned
         self.completed = planned.completedAt != nil
-        self.sourceName = !planned.isImported ? nil
+        self.sourceName = !planned.isImported ? planned.coachName
             : planned.source.hasPrefix("calendar:") ? String(planned.source.dropFirst("calendar:".count))
             : planned.source == "intervals" ? "Intervals.icu" : "TrainingPeaks"
         // An imported session already has a stable identifier of its own.
@@ -258,6 +261,8 @@ struct TrainingSession: Identifiable, Hashable {
                                    skipKey: skipKey)
         copy.rescheduledFrom = rescheduledFrom
         copy.sourceName = sourceName
+        copy.withFriend = withFriend
+        copy.fromCoach = fromCoach
         copy.movedByHand = movedByHand
         copy.recorded = recorded
         return copy
@@ -276,6 +281,8 @@ struct TrainingSession: Identifiable, Hashable {
         let from = rescheduledFrom ?? original
         copy.rescheduledFrom = from == start ? nil : from
         copy.sourceName = sourceName
+        copy.withFriend = withFriend
+        copy.fromCoach = fromCoach
         copy.recorded = recorded
         return copy
     }
@@ -342,7 +349,7 @@ struct TrainingSession: Identifiable, Hashable {
             guard log.scheduledKey == nil else { return false }
             // A watch records the dog walk too. It shouldn't tick off the
             // coach's long run just because both are cardio.
-            if log.healthKitID != nil, session.origin == .trainingPeaks {
+            if log.healthKitID != nil, session.origin == .trainingPeaks || session.fromCoach {
                 return session.isAnswered(by: log.name, category: log.category, minutes: log.minutes)
             }
             return log.category == session.category

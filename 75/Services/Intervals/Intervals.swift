@@ -336,7 +336,7 @@ final class Intervals {
                    "carbohydrates": Int(facts.carbsGrams.rounded()), "fatTotal": Int(facts.fatGrams.rounded())]
         }
         // Litres.
-        if day.waterOunces > 0 { out["hydrationVolume"] = (Double(day.waterOunces) * 0.0295735 * 100).rounded() / 100 }
+        if day.water > 0 { out["hydrationVolume"] = (day.water * 0.0295735 * 100).rounded() / 100 }
         if let lbs = day.weight, lbs != borrowedWeight { out["weight"] = (lbs / 2.2046226 * 10).rounded() / 10 }
         return out
     }
