@@ -5,14 +5,11 @@ summary: Water, weight, alcohol, supplements, measurements, fasting, blood work,
 
 # Tracking & stats
 
-{.lede}
-What Steady tracks besides food and workouts, and the charts, patterns, and reviews it makes from it.
-
 ## Daily tracking
 
-**Water** — logged in whatever bottle or glass size you set during onboarding, so it's one tap rather than typing an amount. On training days the goal rises to cover the session's fluid needs.
+**Water** — logged in whatever bottle or glass size you set during onboarding, in one tap. On training days the goal rises to cover the session's fluid needs.
 
-**Weight** — one number a day, ideally at the same time each morning. Steady charts a smoothed trend rather than reacting to any single reading; see [Your calorie budget](calorie-budget.md). Weigh-ins from a smart scale, Apple Watch, or Garmin flow in automatically through Apple Health.
+**Weight** — one number a day, ideally at the same time each morning. Steady charts a smoothed trend; see [Your calorie budget](calorie-budget.md). Weigh-ins from a smart scale, Apple Watch, or Garmin flow in automatically through Apple Health.
 
 **Alcohol** — logged in standard drinks, counted at roughly 98 calories each. It counts toward the day's calories.
 
@@ -26,18 +23,16 @@ Every amount can be shown in metric or US units; see [Getting started](getting-s
 
 Opt in from Settings and Steady tracks your eating window from the food you log. Your last food of the day starts the clock; the first food of the next day ends it. You get a dashboard card with the live timer and a history of your eating windows.
 
-There's nothing to start or stop.
-
 ## Blood work
 
-An opt-in section for logging **LDL, HDL, triglycerides, fasting glucose, and A1C**. Each charts over time so you can see whether the direction is right between doctor visits.
+An opt-in section for logging **LDL, HDL, triglycerides, fasting glucose, and A1C**. Each is charted over time.
 
 With it enabled, two things change:
 
 - **Day summaries** weight their food suggestions toward improving those specific markers.
 - **The nutrition report** tightens the relevant limits — saturated fat and fiber targets for cholesterol, added sugar for glucose markers.
 
-Only the bare numbers ever inform a request; nothing identifying goes with them.
+The numbers are included in AI reviews and Eat out searches, without your name or age.
 
 > **This is not medical advice.** Talk to your doctor about your results.
 
@@ -57,7 +52,7 @@ Longer ranges, such as 90 days, are less affected by one unusual week.
 
 ## Patterns
 
-Steady looks for correlations in your last 90 days. This runs on your phone, and nothing is sent anywhere:
+Steady looks for correlations in your last 90 days. This runs on your phone:
 
 - Drinks last night versus the scale this morning
 - Short sleep versus how much you ate the next day

@@ -81,7 +81,7 @@ struct WorkoutsView: View {
                     NavigationLink {
                         LiftsView(plan: plan)
                     } label: {
-                        libraryRow("Lifts", "Every exercise you've logged, with its progress", "chart.line.uptrend.xyaxis", Theme.workoutTint)
+                        libraryRow("Lifts", "1RM, top set, and volume charts", "chart.line.uptrend.xyaxis", Theme.workoutTint)
                     }
                     .accessibilityIdentifier("workouts.lifts")
                 } header: {
@@ -98,7 +98,7 @@ struct WorkoutsView: View {
                         HStack {
                             VStack(alignment: .leading) {
                                 Text("\(entry.weekdayName) — \(entry.name)")
-                                Text(entry.isRest ? "No training — a planned day off"
+                                Text(entry.isRest ? "No training"
                                                   : "\(entry.minutes) min · \(entry.intensity.label) at \(entry.timeString)")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
@@ -316,7 +316,7 @@ private struct ScheduleWorkoutSheet: View {
                 }
                 DatePicker("Time", selection: $newTime, displayedComponents: .hourAndMinute)
             } footer: {
-                Text("Type and intensity size the fueling plan — carbs per hour during, plus what to eat before and after. Cardio and sports longer than an hour are where mid-workout carbs start to matter.")
+                Text("Type and intensity size the fueling plan. Mid-workout carbs matter mostly for cardio and sports over an hour.")
             }
         }
         .themedForm()
@@ -439,7 +439,7 @@ struct WorkoutDetailView: View {
         PanelForm {
             if preset.isRestDay {
                 Section {
-                    Label("A built-in workout for planned days off. Put it on your weekly schedule and that day is a rest day: no workout goal, no training burn.",
+                    Label("Put it on your weekly schedule to make that day a rest day.",
                           systemImage: "bed.double.fill")
                         .font(.footnote)
                 }
@@ -504,7 +504,7 @@ struct WorkoutDetailView: View {
             } footer: {
                 Text(preset.exercises.isEmpty
                      ? "Search 870+ exercises by name or muscle. Sets, reps, and weight become the pre-fill when you log this workout."
-                     : "Tap an exercise for targets, instructions, and your progress history. Log Workout pre-fills these — stepped up where your last session earned it — and can save today's numbers back here.")
+                     : "Tap an exercise for targets, instructions, and your progress history. Log Workout pre-fills these, and can save today's numbers back here.")
             }
 
             }   // end non-rest sections
@@ -617,7 +617,7 @@ struct ExercisePickerView: View {
                     .accessibilityIdentifier("exercise.create")
                 } footer: {
                     if results.isEmpty && custom.isEmpty && !query.isEmpty {
-                        Text("No matches in the 870+ exercise database. Build it yourself — it'll work everywhere the others do, history included.")
+                        Text("No matches in the 870+ exercise database. You can add your own.")
                     }
                 }
                 if !custom.isEmpty {

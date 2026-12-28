@@ -247,7 +247,7 @@ struct ConnectionsView: View {
         } header: {
             Text("iPhone Calendar")
         } footer: {
-            Text("Keeps the next three weeks of workouts, and a week of meals if you like, in a calendar called Steady. It follows the day plan, so moved and skipped sessions move and disappear there too. Turning this off removes that calendar and nothing else.")
+            Text("Keeps the next three weeks of workouts, and a week of meals if you like, in a calendar called Steady. It follows the day plan, so moved and skipped sessions move and disappear there too. Turning this off removes that calendar.")
         }
     }
 }

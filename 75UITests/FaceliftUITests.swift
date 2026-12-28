@@ -398,7 +398,7 @@ final class FaceliftUITests: XCTestCase {
         app.buttons["import.choose"].tap()
         reveal(app.buttons["import.add"])
         app.buttons["import.add"].tap()
-        XCTAssertTrue(app.staticTexts["Nothing new: all of it was already here."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Nothing new to add."].waitForExistence(timeout: 5))
     }
 
     /// Ticking sets rests, a superset doesn't, leaving loses nothing, and

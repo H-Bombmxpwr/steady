@@ -35,7 +35,7 @@ struct FinishSetupCard: View {
             out.append(Item(id: "ai", title: "Your own estimate key", detail: "Free, for when the shared one is busy", icon: "key.horizontal.fill", tint: Theme.foodTint, page: .food))
         }
         if !PinStore.isSet {
-            out.append(Item(id: "pin", title: "Backup PIN", detail: "For when Face ID can't see you", icon: "lock.fill", tint: Theme.sleepTint, page: .data))
+            out.append(Item(id: "pin", title: "Backup PIN", detail: "For when Face ID fails", icon: "lock.fill", tint: Theme.sleepTint, page: .data))
         }
         let seen = Set(seenRaw.split(separator: ",").map(String.init))
         return out.filter { !seen.contains($0.id) }

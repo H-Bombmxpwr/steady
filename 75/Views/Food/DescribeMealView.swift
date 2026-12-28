@@ -103,7 +103,7 @@ struct DescribeMealView: View {
                 } footer: {
                     Text(photo == nil
                          ? "e.g. “two scrambled eggs, sourdough toast with butter, and an orange juice” — or “Chipotle chicken bowl with white rice, black beans, and guac”. \(MealEstimates.startsOnPhone ? "It's split into foods on this phone; only the food names are looked up online." : "Named restaurants and brands are looked up against their published nutrition.")"
-                         : "Notes are optional — the photo is read on its own, but a brand name or a hidden ingredient sharpens the numbers.")
+                         : "Notes are optional. A brand name or a hidden ingredient improves the estimate.")
                 }
 
                 Section {
@@ -215,8 +215,8 @@ struct DescribeMealView: View {
                         }
                     } footer: {
                         Text(assumed.isEmpty
-                             ? "Step a portion up or down and every stat follows · tap an item to edit its numbers · swipe to remove it."
-                             : "Assumed: \(assumed)\nStep a portion up or down and every stat follows · tap an item to edit its numbers · swipe to remove it.")
+                             ? "Tap an item to edit its numbers · swipe to remove it."
+                             : "Assumed: \(assumed)\nTap an item to edit its numbers · swipe to remove it.")
                     }
                 }
             }

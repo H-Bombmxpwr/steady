@@ -301,7 +301,7 @@ struct SettingsView: View {
                             Text(Units.pace(p)).tag(p)
                         }
                     }
-                    Text("Capped at \(Units.weight(1)) a week in athlete mode — steeper than that and performance goes before fat does.")
+                    Text("Capped at \(Units.weight(1)) a week in athlete mode to protect performance and muscle.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -348,7 +348,7 @@ struct SettingsView: View {
         } header: {
             Text("Daily Goals")
         } footer: {
-            Text("Pick the goals that matter to you. Your daily score, streak, and what friends see only count the ones that are on.")
+            Text("Your daily score, streak, and what friends see count only the goals that are on.")
         }
 
         // --- Daily targets
@@ -370,7 +370,7 @@ struct SettingsView: View {
                     }
                     .padding(.vertical, 2)
                 } else {
-                    Text("Learning… needs about two weeks of food logs and weigh-ins, then the budget tunes itself to your real burn rate.")
+                    Text("Learning. Needs about two weeks of food logs and weigh-ins.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -429,7 +429,7 @@ struct SettingsView: View {
         } header: {
             Text("Daily Targets")
         } footer: {
-            Text("Adaptive budget compares what you logged eating against how your weight trend actually moved, and quietly corrects the textbook formula — the longer you log, the more it trusts your own data. Fuel training days adds a scheduled workout's estimated burn back to that day's calorie budget.")
+            Text("Adaptive budget compares what you logged with how your weight trend moved, and corrects the formula. Fuel training days adds a scheduled workout's estimated burn back to that day's calorie budget.")
         }
 
         // --- Profile
@@ -497,11 +497,11 @@ struct SettingsView: View {
             Text("Meals & Food")
         } footer: {
             VStack(alignment: .leading, spacing: 8) {
-                Text("The meal schedule decides how each day's targets are split across sittings — it's what the Day Plan tab is built from. Food preferences bound every meal suggestion to what you can actually buy and will actually eat.")
-                Text("How long before training you want to be done eating is personal — two hours is the usual advice, but plenty of people train fine on one. Meals that would land inside that window get moved. Snacks need less than a full meal, so they scale from this.")
-                Text("Eating *after* a session isn't adjustable: following a hard effort the window that matters is the first 30–60 minutes, so the plan always puts something there.")
+                Text("The meal schedule splits each day's targets across meals in the Day Plan. Food preferences limit what meal ideas suggest.")
+                Text("How long before training you want to be done eating. Two hours is the usual advice. Meals inside that window get moved, and snacks need less time.")
+                Text("The plan always puts food in the first 30–60 minutes after a session.")
                 if profile.mode == .athlete {
-                    Text("Protein at 1 g per pound is the convention most athletes train on; switching it off falls back to the load-based 1.6–2.0 g/kg bands, which leaves more room for carbs on the biggest days.")
+                    Text("1 g of protein per pound is a common convention for athletes. Off uses 1.6–2.0 g/kg by training load, which leaves more room for carbs on big days.")
                 }
             }
         }
@@ -576,7 +576,7 @@ struct SettingsView: View {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("AI & Estimates")
-                        Text("How it's used, your key, accuracy, and the exact prompts")
+                        Text("Your key, accuracy, and prompts")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 } icon: {
@@ -586,7 +586,7 @@ struct SettingsView: View {
         } header: {
             Text("About Estimates")
         } footer: {
-            Text("Optional. What each feature sends, and the exact prompts, are listed inside.")
+            Text("Optional.")
         }
     }
 
@@ -625,7 +625,7 @@ struct SettingsView: View {
         } header: {
             Text("Blood Work")
         } footer: {
-            Text("Not medical advice — think of it as prep for your next doctor visit. Log a few numbers from a recent panel and day summaries and nutrition targets lean toward improving them. Values stay on this device; while this is on, only the bare numbers (never your name, age, or anything identifying) are included when a day summary is generated.")
+            Text("Not medical advice. Numbers from a recent panel adjust your nutrition targets and AI reviews. While this is on, the values, without your name or age, are sent with AI reviews and restaurant searches.")
         }
     }
 
@@ -662,7 +662,7 @@ struct SettingsView: View {
         } header: {
             Text("Appearance")
         } footer: {
-            Text("App icon: pick any palette in light (color background, white line) or dark (black background, color line). Sunset in dark is Steady's own. Live Activity keeps today's remaining calories, protein, and water on the Lock Screen and Dynamic Island — it refreshes whenever the app runs.")
+            Text("Live Activity keeps today's remaining calories, protein, and water on the Lock Screen and Dynamic Island. It refreshes when the app runs.")
         }
 
         // --- What the home-screen widgets show
@@ -876,7 +876,7 @@ struct SettingsView: View {
         } header: {
             Text("Sweat & Weather")
         } footer: {
-            Text("Heat and humidity drive sweat loss harder than anything but intensity, so your fluid and sodium targets scale with the conditions. Location is used for the weather lookup through Apple's WeatherKit and never stored or sent anywhere else.")
+            Text("Scales your fluid and sodium targets with heat and humidity. Your location is used for Apple's WeatherKit lookup and isn't stored.")
         }
     }
 
@@ -948,7 +948,7 @@ struct SettingsView: View {
         } header: {
             Text("Cycle Tracking")
         } footer: {
-            Text("Logs your period and shows which phase you're in, with the context behind scale jumps and a small hydration bump in the luteal phase. It's locked behind Face ID with your progress photos, kept on this device and in any backup you make, never written to Apple Health, and never part of anything sent for a nutrition estimate. Switching it off hides it; erasing removes it for good.")
+            Text("Logs your period and shows which phase you're in. It's locked behind Face ID, and isn't sent to Apple Health, AI, or friends. A backup you make includes it. Switching it off hides it; erasing deletes it.")
         }
     }
 
@@ -1193,7 +1193,7 @@ struct LabEntrySheet: View {
                 } header: {
                     Text("From your lab report (leave blank to skip)")
                 } footer: {
-                    Text("Copy the numbers straight off the report. They stay on this device and only the bare values steer summaries — nothing identifying.")
+                    Text("Copy the numbers from the report.")
                 }
 
                 Section {
@@ -1203,7 +1203,7 @@ struct LabEntrySheet: View {
                 } header: {
                     Text("Iron")
                 } footer: {
-                    Text("Ferritin is the one worth finding on the report. It measures iron stores, and it falls long before a blood count does — which is why training can feel flat for months while everything reads \"normal.\" Enter it and the app steers meals toward iron and explains what actually helps it absorb. It will never suggest a supplement; that's a doctor's call, and getting it wrong does real harm.")
+                    Text("Ferritin measures iron stores, which fall before a blood count does. If you enter it, the app steers meals toward iron. Talk to a doctor before taking a supplement.")
                 }
                 Button("Save") {
                     let labs = LabResult(date: date)

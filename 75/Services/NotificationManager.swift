@@ -98,7 +98,7 @@ enum NotificationManager {
             let hour = d.object(forKey: Keys.weighInHour) as? Int ?? 8
             schedule(id: "weighin",
                      title: "Morning weigh-in",
-                     body: "Step on the scale before breakfast — trend weight works best with daily data.",
+                     body: "Step on the scale before breakfast.",
                      hour: hour, minute: 0)
         }
 
@@ -147,7 +147,7 @@ enum NotificationManager {
                 guard at > now else { return nil }
                 return (id: "workout-\(DayKey.string(date))-\(s.skipKey)",
                         title: lead == 0 ? "\(s.name) now" : "\(s.name) in \(lead) minutes",
-                        body: "\(s.minutes) min planned. Get changed now and it's already half done.", at: at)
+                        body: "\(s.minutes) min planned.", at: at)
             }
         }
         return Array(all.sorted { $0.at < $1.at }.prefix(20))

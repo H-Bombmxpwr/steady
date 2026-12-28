@@ -64,7 +64,7 @@ struct IronCard: View {
                             }
                         }
                         .frame(height: 5)
-                        Text("Counts only what the app knows the iron content of — plenty of logged foods don't carry one, so treat this as a floor.")
+                        Text("Counts only foods with an iron value, so your real total may be higher.")
                             .font(.caption2)
                             .foregroundStyle(Theme.textDim)
                     }

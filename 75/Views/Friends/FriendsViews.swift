@@ -198,7 +198,7 @@ struct FriendsCard: View {
             Card(title: "Friends", icon: "person.2.fill", tint: Theme.accent, opens: true) {
                 if !social.enabled {
                     HStack(spacing: 10) {
-                        Text("Add friends and keep each other honest — see who's closed their goals today.")
+                        Text("Add friends to see who's closed their goals today.")
                             .font(.subheadline)
                             .foregroundStyle(Theme.textDim)
                             .multilineTextAlignment(.leading)
@@ -972,7 +972,7 @@ private struct PointsExplainer: View {
                     rule("calendar", "Up to 100 a day",
                          "Each day's score is the share of your goals you met that day. Meet 3 of 4 and you earn 75; meet them all and you earn 100.")
                     rule("checkmark.circle", "Met or not — no partial credit",
-                         "A goal counts only once it's fully met. Drinking most of your water still scores zero for water.")
+                         "A goal counts only once it's fully met.")
                     rule("person.2", "Your goals, your targets",
                          "Everyone is scored against the goals they track and their own targets, so someone tracking two goals can tie someone tracking five.")
                     rule("moon.zzz", "Unlogged days score 0",
@@ -1097,7 +1097,7 @@ private struct ChallengesSection: View {
         joining = challenge.id
         Task {
             if challenge.kind == .steps, !HealthKitService.shared.isEnabled {
-                onProblem("Turn on Apple Health in Settings first. That's where steps come from.")
+                onProblem("Steps come from Apple Health. Turn it on in Settings first.")
             } else if let problem = await social.reply(.yes, about: challenge.id) {
                 onProblem(problem)
             } else {
@@ -1270,7 +1270,7 @@ struct NewChallengeView: View {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Start") {
                     if kind == .steps, !HealthKitService.shared.isEnabled {
-                        problem = "Turn on Apple Health in Settings first. That's where steps come from."
+                        problem = "Steps come from Apple Health. Turn it on in Settings first."
                         return
                     }
                     let cal = Calendar.current

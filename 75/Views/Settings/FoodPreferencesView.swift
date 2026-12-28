@@ -67,7 +67,7 @@ struct FoodPreferencesView: View {
             } header: {
                 Text("Where you shop")
             } footer: {
-                Text("Meal ideas stick to things you can actually buy at these stores, and name the store when it's relevant. Leave it empty and suggestions stay generic.")
+                Text("Meal ideas use things sold at these stores. Leave it empty for general suggestions.")
             }
 
             if !storeSuggestions.isEmpty {
@@ -113,7 +113,7 @@ struct FoodPreferencesView: View {
             } header: {
                 Text("Never suggest")
             } footer: {
-                Text("Dislikes, allergies, anything you're simply not eating — the app doesn't need to know which. Nothing on this list will be suggested, including as a minor ingredient. This only filters suggestions; you can still log whatever you like.")
+                Text("Dislikes, allergies, or anything else you're not eating. These are filtered out of suggestions, including as minor ingredients. You can still log them.")
             }
 
             if !dislikeSuggestions.isEmpty {

@@ -55,13 +55,13 @@ enum TrainingLoad: String, CaseIterable, Identifiable {
         case .rest:
             return "Little or no training. Carbs come down, protein stays put."
         case .light:
-            return "Low demand. Don't over-fuel an easy day."
+            return "An easy day. You don't need much extra."
         case .moderate:
             return "A solid, ordinary day of work. Carbs up a little, protein steady."
         case .heavy:
-            return "A demanding day. Carbs matter, and timing them around the session matters more."
+            return "A demanding day. Eat most of your carbs around the session."
         case .extreme:
-            return "A very big day. Eating enough is the hardest part of it."
+            return "A very big day. Spread carbs across every meal."
         }
     }
 
@@ -208,15 +208,15 @@ enum AthleteEngine {
     static func summary(_ targets: AthleteTargets) -> String {
         switch targets.load {
         case .rest:
-            return "Rest day. Protein holds at \(targets.proteinGrams) g — that's what recovery is built from."
+            return "Rest day. Protein holds at \(targets.proteinGrams) g."
         case .light:
-            return "Light day. \(targets.carbGrams) g carbs is plenty; don't over-fuel an easy session."
+            return "Light day. \(targets.carbGrams) g carbs is plenty."
         case .moderate:
             return "\(targets.trainingMinutes) min planned. \(targets.carbGrams) g carbs across the day, most of it around the session."
         case .heavy:
-            return "Big day — \(targets.trainingMinutes) min. \(targets.carbGrams) g carbs, and start topping up before you're empty."
+            return "Big day — \(targets.trainingMinutes) min. \(targets.carbGrams) g carbs, starting before the session."
         case .extreme:
-            return "\(targets.trainingMinutes) min of training. Eating \(targets.carbGrams) g carbs takes planning — spread it, don't stack it."
+            return "\(targets.trainingMinutes) min of training. Spread \(targets.carbGrams) g carbs across the day."
         }
     }
 }

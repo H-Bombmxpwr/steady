@@ -57,7 +57,7 @@ struct PlannedWorkoutFormView: View {
                 } header: {
                     Text("How hard")
                 } footer: {
-                    Text("Type and intensity are what the fueling math runs on — they decide whether you need carbs during the session or only around it.")
+                    Text("Type and intensity decide whether you need carbs during the session or only around it.")
                 }
 
                 Section {

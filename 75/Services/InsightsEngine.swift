@@ -47,8 +47,7 @@ enum InsightsEngine {
                 out.append(Pattern(
                     id: "alcohol-weight", icon: "wineglass.fill", tint: Theme.alcoholTint,
                     title: "Drinks show up on the scale",
-                    detail: String(format: "Mornings after alcohol run %+.1f lb vs %+.1f lb after dry days (%d nights compared). Some is water weight — but it stalls the trend.",
-                                   avg(drinkDeltas), avg(dryDeltas), drinkDeltas.count)))
+                    detail: "Mornings after alcohol run \(change(drinkDeltas)) vs \(change(dryDeltas)) after dry days (\(drinkDeltas.count) nights compared). Some of that is water."))
             }
         }
 
@@ -63,7 +62,7 @@ enum InsightsEngine {
                 out.append(Pattern(
                     id: "sleep-calories", icon: "moon.zzz.fill", tint: Theme.sleepTint,
                     title: "Short sleep, bigger appetite",
-                    detail: "You eat about \(Int(diff.rounded())) more calories on days after less than 6½ hours of sleep (\(shortSleep.count) short nights vs \(restedSleep.count) rested). Protecting sleep protects the budget."))
+                    detail: "You eat about \(Int(diff.rounded())) more calories on days after less than 6½ hours of sleep (\(shortSleep.count) short nights vs \(restedSleep.count) rested)."))
             }
         }
 
@@ -77,8 +76,7 @@ enum InsightsEngine {
                 out.append(Pattern(
                     id: "sodium-weight", icon: "drop.triangle.fill", tint: Theme.weightTint,
                     title: "Salty days spike the scale",
-                    detail: String(format: "The morning after 2,300+ mg sodium the scale moves %+.1f lb vs %+.1f lb after lighter days. It's water, not fat — don't let it rattle you.",
-                                   avg(salty), avg(mild))))
+                    detail: "The morning after 2,300+ mg sodium the scale moves \(change(salty)) vs \(change(mild)) after lighter days. Most of that is water."))
             }
         }
 
@@ -91,13 +89,13 @@ enum InsightsEngine {
             if diff >= 150 {
                 out.append(Pattern(
                     id: "workout-calories", icon: "figure.run", tint: Theme.workoutTint,
-                    title: "Training days eat bigger",
-                    detail: "You average \(Int(diff.rounded())) more calories on workout days. Fine if it's fueling sessions — just know the 'I earned it' meals can outrun the burn."))
+                    title: "You eat more on workout days",
+                    detail: "You average \(Int(diff.rounded())) more calories on workout days."))
             } else if diff <= -150 {
                 out.append(Pattern(
                     id: "workout-calories", icon: "figure.run", tint: Theme.workoutTint,
-                    title: "Workouts keep the kitchen honest",
-                    detail: "On workout days you eat about \(Int(-diff.rounded())) fewer calories — training days are your best eating days too."))
+                    title: "You eat less on workout days",
+                    detail: "On workout days you eat about \(Int(-diff.rounded())) fewer calories."))
             }
         }
 
@@ -110,12 +108,17 @@ enum InsightsEngine {
             if diff >= 150 {
                 out.append(Pattern(
                     id: "weekend-calories", icon: "calendar.badge.exclamationmark", tint: Theme.foodTint,
-                    title: "Weekends run hot",
-                    detail: "Saturdays and Sundays average \(Int(diff.rounded())) calories over your weekdays — roughly \(Int((diff * 2 / 7).rounded())) a day spread across the week. Worth planning weekend meals first."))
+                    title: "You eat more on weekends",
+                    detail: "Saturdays and Sundays average \(Int(diff.rounded())) calories over your weekdays — roughly \(Int((diff * 2 / 7).rounded())) a day spread across the week."))
             }
         }
 
         return out
+    }
+
+    /// The average change, in the units you use: "+0.4 kg".
+    private static func change(_ pounds: [Double]) -> String {
+        "\(Units.weightChange(avg(pounds))) \(Units.weightUnit)"
     }
 
     private static func avg(_ values: [Double]) -> Double {

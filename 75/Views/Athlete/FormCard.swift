@@ -7,7 +7,7 @@ struct FormCard: View {
     let profile: UserProfile
     @State private var recovery = Recovery()
 
-    static let info = "Fitness is your training averaged over six weeks, fatigue over one. Form is the gap: below zero means you're carrying fatigue, which is how fitness gets built. The dashed part is where your plan takes you. Worked out on this phone from how long and how hard your workouts were."
+    static let info = "Fitness is your training averaged over six weeks, fatigue over one. Form is the gap: below zero means you're carrying fatigue. The dashed part is where your plan takes you. Worked out on this phone from how long and how hard your workouts were."
     static let intervalsInfo = info + " While Intervals.icu is connected, fitness and fatigue are its numbers."
 
     var body: some View {

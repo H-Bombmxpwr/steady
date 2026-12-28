@@ -407,17 +407,17 @@ enum CalorieEngine {
 
         let suggestion: String
         if loggedDays.count < 4 {
-            suggestion = "Log food more consistently — the budget only works when it sees what you eat."
+            suggestion = "Log food more often so the budget can adjust."
         } else if avgCal > budget {
             suggestion = "You averaged \(avgCal - budget) cal over budget. Try front-loading protein to stay full."
         } else if let d = delta, d > 0 {
-            suggestion = "Trend ticked up despite logging — water weight is normal; hold the plan for another week."
+            suggestion = "The trend ticked up, which is often water. Hold the plan for another week."
         } else if daysMet * 2 < window.count {
             // Calories fine, days still not closing: say so, rather than
             // "on track" beside a 0/7.
             suggestion = "Calories are in hand. The other goals are what's keeping days from closing."
         } else {
-            suggestion = "On track. Keep the streak alive this week."
+            suggestion = "On track this week."
         }
 
         return WeeklyInsight(avgCalories: avgCal,

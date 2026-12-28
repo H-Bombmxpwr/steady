@@ -192,7 +192,7 @@ struct FoodNutritionSheet: View {
                     Text("Nutrition — tap a value to fix it")
                 } footer: {
                     if food.source == "ai" || food.source == "custom" {
-                        Text("Estimated values — adjust anything that looks off; changes save automatically.")
+                        Text("Estimated values. Adjust anything that looks off.")
                     }
                 }
                 Section("Detail") {
@@ -275,7 +275,7 @@ struct NutrientGoals {
             reasons.append("blood sugar")
         }
         if !reasons.isEmpty {
-            goals.note = "Some targets are tightened because of the \(reasons.joined(separator: " and ")) numbers you logged. These are general guardrails, not medical advice — bring them to your doctor."
+            goals.note = "Some targets are tightened because of the \(reasons.joined(separator: " and ")) numbers you logged. This is general guidance, not medical advice."
         }
         return goals
     }
@@ -317,7 +317,7 @@ struct DayNutritionView: View {
 
             if day.foods.contains(where: \.partialNutrition) {
                 Section {
-                    Label("Some of today's food only lists calories and macros, so sodium, sugar, iron and the rest are incomplete totals — not zeros.",
+                    Label("Some of today's food only lists calories and macros, so sodium, sugar, iron and the rest are incomplete.",
                           systemImage: "info.circle")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -391,7 +391,7 @@ struct DayNutritionView: View {
                 } header: {
                     SectionHeader(icon: "circle.hexagongrid.fill", title: "Calorie Density Mix")
                 } footer: {
-                    Text("Noom-style: aim for most of your calories from green (under 1 cal/g) foods, and keep red (over 2.4 cal/g) portions small.")
+                    Text("Aim for most of your calories from green (under 1 cal/g) foods, and keep red (over 2.4 cal/g) portions small.")
                 }
 
                 Section {

@@ -23,7 +23,7 @@ struct AISettingsView: View {
                 Toggle("Use AI", isOn: $aiOn)
                     .accessibilityIdentifier("ai.enabled")
             } footer: {
-                Text("Off means Steady sends no AI requests at all. Described meals are matched against your own foods, USDA and Open Food Facts, and everything else works as usual.")
+                Text("Off means Steady sends no AI requests at all. Described meals are matched against your own foods, USDA and Open Food Facts.")
             }
 
             if LocalMealEstimator.hasOnDeviceModel {
@@ -39,7 +39,7 @@ struct AISettingsView: View {
             // --- What it powers / what leaves the device
             Section {
                 Text("""
-                Only these features use Google's Gemini, and only when you use them:
+                These features use Google's Gemini:
 
                 • Describe Your Meal: \(MealEstimates.startsOnPhone ? "only if you choose “Estimate with Gemini Instead”" : "splitting what you type or dictate into foods")
                 • Photo of Food: reading a plate into separate items
@@ -106,7 +106,7 @@ struct AISettingsView: View {
             } header: {
                 Text("Model")
             } footer: {
-                Text("A key is already bundled with the app, so estimates work out of the box — paste your own to use your own private quota. Gemini keys don't expire on their own: when estimates suddenly stop being web-checked, it's the free tier's daily lookup quota, and “Test it now” says which it is. Higher accuracy switches estimates to the full Gemini Flash model: noticeably better numbers on complex meals, but a response takes several seconds instead of about one.")
+                Text("The app includes a shared key. Paste your own to use your own quota. If estimates stop being web-checked, the free tier's daily lookups may have run out; “Test it now” shows which. Higher accuracy uses the full Gemini Flash model. It does better on complex meals and takes several seconds instead of about one.")
             }
 
             // --- The exact prompts
@@ -133,7 +133,7 @@ struct AISettingsView: View {
             } header: {
                 Text("Prompts")
             } footer: {
-                Text("The exact instructions sent for each feature. Anything you enter is shown as a ‹placeholder›. Nothing is sent until you actually use the feature.")
+                Text("What you enter is shown as a ‹placeholder›.")
             }
         }
         .themedForm()
@@ -184,7 +184,7 @@ struct GeminiKeyGuideView: View {
     var body: some View {
         PanelForm {
             Section {
-                Text("The app already includes a shared key, so nothing is required. Add your own free key to use your own private quota — it's free, and no credit card is needed.")
+                Text("The app includes a shared key. Add your own free key to use your own quota. No credit card is needed.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Link(destination: studioURL) {
@@ -203,7 +203,7 @@ struct GeminiKeyGuideView: View {
                 step(2, "Sign in with Google", "Use any Google account and accept the terms if you're asked.")
                 step(3, "Create the key", "Tap “Create API key,” then “Create API key in a new project” (or pick an existing project).")
                 step(4, "Copy it", "Your new key appears — tap it to copy the whole string.")
-                step(5, "Paste it back here", "Return to AI & Estimates and paste it into the “Gemini API key” field. That's it.")
+                step(5, "Paste it back here", "Return to AI & Estimates and paste it into the “Gemini API key” field.")
             } header: {
                 Text("Step by step")
             }
@@ -227,7 +227,7 @@ struct GeminiKeyGuideView: View {
             }
 
             Section {
-                Text("The free tier is generous — plenty for everyday logging — and needs no card. If an estimate ever fails with a rate-limit error, wait a minute, or turn off “Higher accuracy” (the lighter model has a higher free limit).")
+                Text("The free tier covers everyday logging. If an estimate fails with a rate-limit error, wait a minute, or turn off “Higher accuracy” (the lighter model has a higher free limit).")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             } header: {
@@ -235,7 +235,7 @@ struct GeminiKeyGuideView: View {
             }
 
             Section {
-                Text("Your key is stored only on this device and treated like a password — it's never shared. You can delete or regenerate it anytime in Google AI Studio; if it ever leaks, regenerate it there and paste the new one here.")
+                Text("Your key is stored only on this device. You can delete or regenerate it in Google AI Studio.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             } header: {

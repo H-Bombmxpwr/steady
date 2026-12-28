@@ -50,7 +50,7 @@ struct MealScheduleView: View {
             } header: {
                 Text("Start Over")
             } footer: {
-                Text("Breakfast, lunch, and dinner, with snacks off. Switch a meal off and it disappears from the plan; its food is shared out across the rest. The size dial is relative — a lunch set to \"Large\" next to two \"Regular\" meals just means lunch gets more, not that it hits a particular number.")
+                Text("Breakfast, lunch, and dinner, with snacks off. Switch a meal off and it disappears from the plan; its food is shared out across the rest. Sizes are relative to each other.")
             }
         }
         .themedForm()

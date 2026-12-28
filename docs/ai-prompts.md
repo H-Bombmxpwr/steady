@@ -1,12 +1,12 @@
 ---
 title: AI prompts
-summary: The full text of every request Steady can send to an AI model, with the parts it fills in marked.
+summary: The prompts used by Steady's AI features.
 ---
 
 # AI prompts
 
 {.lede}
-The instructions for every AI feature in Steady, copied from the app's source code. All but the first are requests to Google Gemini. All of these features are optional. [AI features](ai-features.md) covers what they do and how to avoid them.
+The first prompt runs on your phone. The others are sent to Google Gemini. See [AI features](ai-features.md) for what they do and how to turn them off.
 
 **How to read them**
 

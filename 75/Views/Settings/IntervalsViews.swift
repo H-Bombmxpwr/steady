@@ -33,7 +33,7 @@ struct IntervalsSection: View {
         } footer: {
             Text(connected
                  ? "Its fitness and fatigue replace Steady's own estimate while it's connected. A workout that Apple Health has too is counted once, and sleep and recovery only fill days Health missed."
-                 : "Optional; Steady works fully without it. A free training site that connects to Garmin, Wahoo, Polar and more. It can add planned workouts, workout maps, and more exact fitness numbers. Connecting only reads. You choose whether to send anything there.")
+                 : "Optional. A free training site that connects to Garmin, Wahoo, Polar and more. It can add planned workouts, workout maps, and more exact fitness numbers. Connecting only reads. You choose whether to send anything there.")
         }
         .sheet(isPresented: $enteringKey) {
             IntervalsKeyView { await connect($0) }.themedRoot()

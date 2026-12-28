@@ -300,11 +300,11 @@ struct RecipeDetailView: View {
                 Text("Per portion · makes \(QuantityFormatter.servings(recipe.servings))")
                     .font(.caption).foregroundStyle(.secondary)
                 if recipe.elapsedMinutes > recipe.activeMinutesValue + 15 {
-                    Label("Ready in \(FoodPlanningStore.duration(recipe.elapsedMinutes)) — only \(recipe.activeMinutesValue) min of that is you.",
+                    Label("Ready in \(FoodPlanningStore.duration(recipe.elapsedMinutes)), \(recipe.activeMinutesValue) min hands-on.",
                           systemImage: "clock").font(.caption).foregroundStyle(.secondary)
                 }
                 if recipe.partialNutrition {
-                    Label("Only calories and macros are known; other nutrients show as not provided, not zero.",
+                    Label("Only calories and macros are known.",
                           systemImage: "info.circle").font(.caption2).foregroundStyle(Theme.textDim)
                 }
                 HStack(spacing: 8) {
@@ -438,7 +438,7 @@ struct RecipeDetailView: View {
                         }
                         TextField("Anything else (optional)", text: $note)
                     } footer: {
-                        Text("It won't be suggested again. This is about this dish — it doesn't ban its ingredients.")
+                        Text("It won't be suggested again. Its ingredients still can be.")
                     }
                 }
                 .themedForm()
@@ -478,7 +478,7 @@ struct RecipeDetailView: View {
         if verdict == .loved { recipe.inLibrary = true }
         try? context.save()
         Haptics.success()
-        message = verdict == .notAgain ? "Got it — it won't be suggested again." : "Saved. Plans lean toward what you like."
+        message = verdict == .notAgain ? "It won't be suggested again." : "Saved. Plans lean toward what you like."
     }
 }
 

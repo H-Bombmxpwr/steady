@@ -1,13 +1,13 @@
 ---
 title: Privacy policy
-summary: Steady collects nothing. Here is exactly what that means, in detail.
+summary: What Steady stores, what leaves your phone, and when.
 ---
 
 # Privacy Policy — Steady
 
 **Effective 27 December 2026**
 
-Steady ("the app") is a personal health and fitness tracker for iPhone. It is built to be local-first: your data lives on your device, and there is no Steady account, server, or backend to sign in to.
+Steady ("the app") is a personal health and fitness tracker for iPhone. Your data is stored on your device. There is no Steady account or server.
 
 ---
 
@@ -96,7 +96,7 @@ Opening an exercise's instructions loads its demonstration photos from the publi
 
 ### Recipe pages
 
-Choosing or refreshing recipe ideas opens the source recipe's own web page or feed, and shows its picture, so the ingredients are the real ones. The site receives that request like any visit from a browser. Nothing about you or what you log is included.
+Choosing or refreshing recipe ideas opens the source recipe's own web page or feed, and shows its picture, to read the ingredients. The site receives that request like any visit from a browser. Nothing about you or what you log is included.
 
 ### Training calendars
 
@@ -122,24 +122,24 @@ If you connect an Intervals.icu account, Steady talks to it directly from your d
 
 ### Weather (Apple WeatherKit)
 
-In athlete mode, if you leave weather-aware fueling on, Steady looks up the current temperature and humidity so your fluid and sodium targets match the conditions you're actually training in.
+In athlete mode, if you leave weather-aware fueling on, Steady looks up the current temperature and humidity so your fluid and sodium targets match the conditions.
 
 - The lookup goes to **Apple's** WeatherKit using a coarse (kilometre-accuracy) coordinate. Apple's handling of it is governed by the [Apple Privacy Policy](https://www.apple.com/legal/privacy/).
-- Your location is used for that request and nothing else. It is **not stored** by the app, not attached to anything you log, and never sent to us or to any other party.
-- Steady never asks for location in the background, and never asks at all until you switch weather on.
-- Turn it off and you can type the temperature and humidity yourself — the sweat and hydration maths is identical.
+- Your location is used for that request. It is **not stored** by the app or sent to us.
+- Steady asks for location when you switch weather on, and doesn't use it in the background.
+- Turn it off and you can type the temperature and humidity yourself.
 
 ---
 
 ## Cycle tracking
 
-If you turn cycle tracking on, everything it records — the dates, flow, symptoms, and notes — is held to a stricter standard than the rest of the app:
+If you turn cycle tracking on, it records dates, flow, symptoms, and notes:
 
 - It is stored **only in the on-device container**. No feature sends it anywhere. A backup includes it, so that restoring brings it back; protect one with a password, and keep it somewhere private.
 - It is **not written to Apple Health**, even when Health sync is switched on.
-- It is **never included** in anything sent to Google Gemini for a nutrition estimate, and never appears in a day summary sent off-device.
-- It is **locked behind Face ID** (with your backup PIN as the fallback), alongside your progress photos, and re-locks every time the app leaves the foreground. Locked means locked: the dashboard card shows nothing but the word "Locked" until you unlock it.
-- You can switch tracking off at any time in Settings, and erase every logged cycle permanently with one action.
+- It is **not included** in anything sent to Google Gemini.
+- It is **locked behind Face ID** (with your backup PIN as the fallback), alongside your progress photos, and locks again when you leave the app. The dashboard card shows only "Locked" until you unlock it.
+- You can switch tracking off at any time in Settings, and erase every logged cycle.
 
 Steady only offers cycle tracking when your profile makes it relevant, and asks rather than assumes when your profile says "prefer not to say".
 
@@ -158,7 +158,7 @@ Steady only offers cycle tracking when your profile makes it relevant, and asks 
 | Location (while using the app) | Looking up local temperature and humidity for athlete-mode hydration targets; finding restaurants or grocery stores near you when you ask. Never in the background, never stored (a store you choose keeps its name and address) |
 | Notifications | Reminders you schedule yourself and the end of a rest between sets, all scheduled on your phone; if you use Friends, messages from friends, delivered by Apple's iCloud |
 
-Every one of these is optional. Denying any of them disables that feature and nothing else.
+Each of these is optional. Denying one turns off only that feature.
 
 ---
 
@@ -176,13 +176,13 @@ Files you import from other apps are read on your device and sent nowhere.
 
 ## Children
 
-Steady is not directed to children under 13, and we do not knowingly collect information from them. Since the app collects nothing at all, there is nothing held about any user of any age.
+Steady is not directed to children under 13, and we do not knowingly collect information from them.
 
 ---
 
 ## Changes to this policy
 
-If this policy changes, the revised version will be posted at this URL with an updated effective date. Because the app collects no data, changes will generally reflect new optional features rather than new data practices.
+If this policy changes, the revised version will be posted at this URL with an updated effective date.
 
 ---
 

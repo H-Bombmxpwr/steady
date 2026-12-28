@@ -1,12 +1,9 @@
 ---
 title: Features
-summary: Everything Steady does, in one place — logging, goals, training, friends, stats, and integrations.
+summary: A list of what Steady does, including logging, goals, training, friends, stats, and integrations.
 ---
 
 # Features
-
-{.lede}
-A list of what Steady does. Each section links to the page with the details.
 
 ## Three modes
 

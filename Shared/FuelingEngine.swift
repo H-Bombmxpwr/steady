@@ -62,11 +62,11 @@ struct FuelingPlan: Identifiable {
         switch category {
         case .cardio, .sports:
             if needsInWorkoutFuel {
-                return "Endurance work past an hour outruns stored glycogen, so carbs go in during the session — not just around it."
+                return "Endurance work past an hour outruns stored glycogen, so eat carbs during the session too."
             }
-            return "Under an hour, stored glycogen covers it. Eating during would be fuel you don't need."
+            return "Under an hour, stored glycogen covers it, so you don't need to eat during."
         case .strength:
-            return "Lifting is powered by glycogen but spends it slowly. Carbs before to train hard, carbs and protein after to rebuild."
+            return "Lifting uses glycogen slowly. Have carbs before, and carbs and protein after."
         case .mobility:
             return "Low demand — no special fueling. Normal meals cover this."
         case .other:
@@ -173,7 +173,7 @@ enum FuelingEngine {
                 sodiumMgPerHour *= weather.sodiumMultiplier
             }
             if hours >= 1.0 && isEndurance(category) {
-                advisories.append("These fluid numbers are population averages. One sweat test replaces them with yours — sweat rates vary several-fold between people.")
+                advisories.append("These fluid numbers are population averages. A sweat test gives your own.")
             }
         }
 

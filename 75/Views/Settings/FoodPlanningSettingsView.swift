@@ -34,7 +34,7 @@ struct FoodPlanningSettingsView: View {
                 Stepper(value: $prefs.householdPortions, in: 0...8, step: 1) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(prefs.householdPortions == 0 ? "Cooking for just me" : "Cooking for me + \(Int(prefs.householdPortions))")
-                        Text("Groceries and batches scale; your own portion and logs never do.")
+                        Text("Groceries and batches scale. Your own portion and logs don't.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
@@ -101,7 +101,7 @@ struct FoodPlanningSettingsView: View {
             } header: {
                 SectionHeader(icon: "cart.fill", title: "Shopping", tint: Theme.accent)
             } footer: {
-                Text("Prices are optional estimates. A missing price is shown as unknown, never as free.")
+                Text("Prices are optional estimates. A missing price is shown as unknown.")
             }
 
             Section {
@@ -154,7 +154,7 @@ struct FoodPlanningSettingsView: View {
             } header: {
                 SectionHeader(icon: "bell.fill", title: "Reminders", tint: Theme.supplementTint)
             } footer: {
-                Text("A morning note on cooking days and an evening one to thaw or pack. Turning these off doesn't affect water, workout or other reminders, and nothing here touches your streak.")
+                Text("A morning note on cooking days and an evening one to thaw or pack. Turning these off doesn't affect other reminders.")
             }
         }
         .themedForm()

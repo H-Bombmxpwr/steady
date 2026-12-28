@@ -314,11 +314,11 @@ struct WeatherContext: Equatable {
     var advisory: String? {
         switch severity {
         case .extreme:
-            return "Dangerous heat. Move the session earlier, cut the intensity, or take it indoors — no fueling plan makes this safe."
+            return "Dangerous heat. Move the session earlier, cut the intensity, or take it indoors."
         case .hot:
-            return "Hot. Start fully hydrated, drink to the higher end, and don't chase your usual paces."
+            return "Hot. Start fully hydrated, drink to the higher end, and expect to be slower."
         case .cold:
-            return "Cold. Thirst drops in the cold but you're still losing fluid — drink on schedule, not on thirst."
+            return "Cold. Thirst drops in the cold but you're still losing fluid, so drink on a schedule."
         default:
             return nil
         }

@@ -264,7 +264,7 @@ struct StatsView: View {
                     .foregroundStyle(Theme.accent)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(range.reviewTitle).font(.headline)
-                    Text("Eating patterns from \(range.periodPhrase), and the swaps that matter most")
+                    Text("Eating patterns from \(range.periodPhrase), with suggested swaps")
                         .font(.caption)
                         .opacity(0.9)
                 }
@@ -322,7 +322,7 @@ struct StatsView: View {
         let patterns = InsightsEngine.patterns(plan: plan, sleep: sleep)
         return Card(title: "Patterns", icon: "sparkle.magnifyingglass", tint: Theme.sleepTint) {
             if patterns.isEmpty {
-                Text("Your data hasn't shown a repeating pattern yet — alcohol vs the scale, sleep vs appetite, weekends vs weekdays all get checked as history builds.")
+                Text("No patterns yet. Steady compares alcohol and weight, sleep and appetite, and weekends and weekdays as you log more.")
                     .font(.footnote)
                     .foregroundStyle(Theme.textDim)
             } else {
@@ -337,7 +337,7 @@ struct StatsView: View {
                     }
                     .padding(.vertical, 2)
                 }
-                Text("Found in your last 90 days — computed on-device.")
+                Text("From your last 90 days.")
                     .font(.caption2)
                     .foregroundStyle(Theme.textDim)
             }
@@ -622,7 +622,7 @@ struct StatsView: View {
         return Card(title: "When You Eat (avg day)", icon: "clock.badge.checkmark",
                     tint: Theme.foodTint) {
             if !hasFood {
-                Text("Log a few meals and this fills in — it reads the time each food was eaten, so fixing a late log fixes this too.")
+                Text("Log a few meals to see this. It uses the time each food was eaten.")
                     .font(.footnote)
                     .foregroundStyle(Theme.textDim)
             } else {
@@ -824,7 +824,7 @@ struct StatsView: View {
         }
         return Card(title: "Measurements", icon: "ruler.fill", tint: Theme.weightTint) {
             if points.isEmpty {
-                Text("Track waist, hips, chest, arm, and thigh — these often move before the scale does.")
+                Text("Track waist, hips, chest, arm, and thigh.")
                     .font(.footnote).foregroundStyle(Theme.textDim)
             } else {
                 Chart(points) { p in

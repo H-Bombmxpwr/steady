@@ -5,9 +5,6 @@ summary: Installing Steady, setting up your plan, and what each permission is fo
 
 # Getting started
 
-{.lede}
-Installing Steady, walking through onboarding, and what each permission is used for.
-
 ## Installing
 
 Steady is currently in **TestFlight** beta. You'll get an email invite or a public link; either way:
@@ -32,7 +29,7 @@ The first launch walks through a short setup. Every value can be changed later i
 
 **4 and 5 · Your goal.** *Weight loss* asks for your target weight and pace, then shows the daily calorie budget that follows. *Athlete mode* asks how you eat around training. *General health* asks only for your current weight.
 
-That's all that's needed to start. A **Finish setting up** card on the dashboard holds the rest: your training plan (athlete mode), water, sleep, and streak goals, blood work, your own key for the optional AI features, a backup PIN, and, where they apply, sweat rate and cycle tracking. Do them in any order, or close the card.
+A **Finish setting up** card on the dashboard holds the rest: your training plan (athlete mode), water, sleep, and streak goals, blood work, your own key for the optional AI features, a backup PIN, and, where they apply, sweat rate and cycle tracking. Do them in any order, or close the card.
 
 **Units** are under **Settings → Goals & Targets**: weight, water, distance, height, and temperature can each be metric or US. Changing them doesn't change what you've logged.
 
@@ -42,7 +39,7 @@ Your week starts empty. When you're ready, build your workouts in the [Workouts 
 
 ## Permissions
 
-Steady asks for these as you first use the feature that needs them, not all at once on launch. Every one is optional; declining disables that feature and nothing else.
+Steady asks for these when you first use the feature that needs them. Each one is optional, and declining turns off only that feature.
 
 | Permission | What it's for |
 |---|---|
@@ -54,7 +51,7 @@ Steady asks for these as you first use the feature that needs them, not all at o
 | **Calendar** | Keeping a calendar named Steady in step with your plan, if you turn that on |
 | **Notifications** | Reminders you schedule yourself, such as weigh-ins, water, workouts, and supplements; the end of a rest between sets; and messages from friends |
 
-Steady never asks for permission to *read* your photo library, and it can't see photos you haven't handed it.
+Steady doesn't ask to read your photo library. It only sees photos you pick.
 
 ## Your first few days
 

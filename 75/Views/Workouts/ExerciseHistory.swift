@@ -43,7 +43,7 @@ struct ExerciseHistorySection: View {
                 Text("Progress")
             } footer: {
                 if history.best != nil {
-                    Text("Estimated one-rep max: weight × (1 + reps ÷ 30), from sets of \(OneRepMax.mostReps) reps or fewer. It's a guide for comparing sessions, not a weight to try.")
+                    Text("Estimated one-rep max: weight × (1 + reps ÷ 30), from sets of \(OneRepMax.mostReps) reps or fewer. Use it to compare sessions.")
                 }
             }
             Section(full ? "Every session" : "Latest") {

@@ -5,10 +5,7 @@ summary: Build, run, and test Steady from the command line, and build these docs
 
 # Development
 
-{.lede}
-Every command for working on Steady locally. Run them from the top of the repository.
-
-You need Xcode 16 or later. There are no third-party packages to install. The project and scheme are both called `75`.
+Run these commands from the top of the repository. You need Xcode 16 or later. There are no third-party packages to install. The project and scheme are both called `75`.
 
 ## Set up
 

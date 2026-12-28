@@ -66,14 +66,15 @@ struct GeneralHealthDashboardView: View {
         let stats = CalorieEngine.streakStats(plan: plan, targets: targets)
         var lines: [String] = []
         if stats.current >= 3 {
-            lines.append("\(stats.current) days of paying attention in a row. That's the whole thing.")
+            lines.append("\(stats.current) days in a row.")
         }
         if stats.consistency >= 0.7, stats.daysTracked >= 14 {
-            lines.append("You've logged \(Int(stats.consistency * 100))% of days. Consistency beats intensity here.")
+            lines.append("You've logged \(Int(stats.consistency * 100))% of days.")
         }
-        lines.append("Maintenance isn't standing still — it's the hardest number to hold on purpose.")
-        lines.append("Eat enough, move a bit, drink water. The unglamorous stuff is the stuff.")
-        lines.append("No scale to beat today. Just a day to log honestly.")
+        if lines.isEmpty {
+            lines.append(stats.daysTracked == 0 ? "Log a meal to get started."
+                         : "\(stats.daysTracked) day\(stats.daysTracked == 1 ? "" : "s") logged so far.")
+        }
 
         let dayOfYear = Calendar.current.ordinality(of: .day, in: .year, for: Date()) ?? 1
         return lines[dayOfYear % lines.count]

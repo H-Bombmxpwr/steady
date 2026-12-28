@@ -878,7 +878,7 @@ enum AIFoodEstimator {
             case .quotaExhausted(let grounded):
                 return grounded
                     ? "The free tier's quota for web-checked lookups is used up for now. Plain estimates still work — this only affects reading links and checking numbers against published data. It resets on Google's clock (usually within the day), or paste your own key in Settings → Food → AI & Estimates."
-                    : "The free tier's request quota is used up for now. It resets on Google's clock — usually within a day — or paste your own key in Settings → Food → AI & Estimates to use your own."
+                    : "The free tier's request quota is used up for now. It resets on Google's clock — usually within a day. You can also add your own key in Settings → Food → AI & Estimates."
             case .overloaded:
                 return "Gemini is over capacity right now — that's on Google's end, not your key. Try again in a minute."
             case .offline:
@@ -1266,7 +1266,7 @@ enum AIFoodEstimator {
         }
 
         if plainWorks && !mine {
-            notes.append("This is the key bundled with the app, shared by everyone using it — paste your own above for a private quota of your own.")
+            notes.append("This is the shared key. Paste your own above to use your own quota.")
         }
         return KeyCheck(plainWorks: plainWorks, groundedWorks: groundedWorks,
                         usingUserKey: mine, notes: notes)
@@ -1436,8 +1436,8 @@ extension AIFoodEstimator {
             PromptInfo(
                 id: "restaurants",
                 title: "Feeling Restaurants?",
-                whenUsed: "When you tap Restaurants in What Should I Eat — and only then.",
-                sends: "The neighbourhood name your location resolves to (never coordinates, and nothing is stored), plus the same meal target, logged foods and preferences as the ideas above. Runs with web search so the places and menu items are real ones.",
+                whenUsed: "When you tap Restaurants in What Should I Eat.",
+                sends: "The neighbourhood name your location resolves to (never coordinates, and nothing is stored), plus the same meal target, logged foods and preferences as the ideas above. Runs with web search.",
                 grounded: true,
                 template: """
                 Find 3 genuinely good ‹meal› options on the menus of real \

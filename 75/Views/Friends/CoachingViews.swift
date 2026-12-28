@@ -183,7 +183,7 @@ struct ApproveCoachView: View {
             }
             Section("What \(name) can do") {
                 row("calendar.badge.plus", "Add, change, move, and remove the workouts they plan for you. They show on your calendar with \(name)'s name.")
-                row("lock", "Nothing else. They can't change workouts you or anyone else put there, or anything you've logged.")
+                row("lock", "They can't change workouts you or anyone else put there, or anything you've logged.")
             }
             Section {
                 row("list.bullet", "Your training calendar: every workout's name, type, time, and length, whether it was done or skipped, and your rest days, from four weeks back to six weeks ahead.")

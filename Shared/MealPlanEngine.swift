@@ -121,7 +121,7 @@ enum MealPlanEngine {
             let date = Calendar.current.date(from: comps) ?? Date()
             let was = date.formatted(date: .omitted, time: .shortened)
             if movedByHand && !isLocked { return "Moved from \(was)." }
-            if isLocked { return "Planned for \(was) — this is when you actually ate." }
+            if isLocked { return "Planned for \(was) — this is when you ate." }
             if role == .recovery && movedFrom > minutesOfDay {
                 return "Moved up from \(was) to land in the window after you train."
             }
@@ -400,9 +400,9 @@ enum MealPlanEngine {
                                           fat: macros.fat - lockedFacts.fatGrams))
 
         if openIndices.isEmpty {
-            advisories.append("Every meal today is either eaten or skipped. Nothing left to plan — the numbers below are what actually went in.")
+            advisories.append("Every meal today is eaten or skipped. The numbers below are what you ate.")
         } else if remaining.calories <= 0 {
-            advisories.append("Today's budget is already spent. What's left of the plan is protein and vegetables — it isn't a failed day, it's just a full one.")
+            advisories.append("Today's budget is already spent. What's left of the plan is protein and vegetables.")
         }
 
         // --- Allocate
@@ -571,7 +571,7 @@ enum MealPlanEngine {
                     : "Normally \(date.formatted(date: .omitted, time: .shortened)) — moved because you're training then.")
             }
             if role == .preWorkout {
-                notes.append("Keep the fat and fiber low here — both slow the stomach down, and that's the last thing you want at the start line.")
+                notes.append("Keep the fat and fiber low here, because both slow digestion.")
             }
             return MealTarget(id: id,
                               meal: meal,
@@ -1129,7 +1129,7 @@ enum MealPlanEngine {
         if floorTotal > floorCeiling, floorTotal > 0 {
             let factor = floorCeiling / floorTotal
             carbFloors = carbFloors.map { $0 * factor }
-            advisories.append("Today's carb target doesn't quite cover what the session itself asks for. The fuel around training has been scaled to fit — if this is a regular thing, the day's target is the number to raise, not the meals.")
+            advisories.append("Today's carb target doesn't cover what the session needs, so the fuel around it was scaled down. If this happens often, raise the day's target.")
         }
         let carbCeilings = openIndices.enumerated().map { n, i -> Double in
             max(carbFloors[n], dayTotal.carbs * ceilingShare(i))
@@ -1160,7 +1160,7 @@ enum MealPlanEngine {
         // than one that admits the day got away.
         let overflowCalories = carbResult.overflow * 4 + proteinResult.overflow * 4 + fatResult.overflow * 9
         if overflowCalories > 150 {
-            advisories.append("About \(Int(overflowCalories.rounded())) calories more than fits sensibly in the meals you have left. Don't force it into one sitting — eat what you can, and let the day be a little short. Adding a snack slot would give it somewhere to go.")
+            advisories.append("About \(Int(overflowCalories.rounded())) calories more than fits sensibly in the meals you have left. Eat what you can. Adding a snack would make room for the rest.")
         }
     }
 
@@ -1226,7 +1226,7 @@ enum MealPlanEngine {
             return "Skipped. Its share went to the meals still ahead of you."
         }
         if entry.isLocked {
-            return "Already eaten — the rest of the day is planned around what actually went in."
+            return "Already eaten. The rest of the day is planned around it."
         }
         switch entry.role {
         case .preWorkout:
@@ -1237,10 +1237,10 @@ enum MealPlanEngine {
                 : "\(gap) min before"
             return "This one sits \(when) your session — carbs are the priority, and they need time to land."
         case .recovery:
-            return "Straight after the session, while the muscle is still primed for it. Carbs to refill, protein to repair."
+            return "Straight after the session. Carbs to refill, protein to repair."
         case .normal:
             if entry.isBig {
-                return "The meal you're planning around. Everything else today shrank to make room for it."
+                return "The meal you're planning around. The others are smaller to make room for it."
             }
             if entry.isSynthetic {
                 return "Added because the training needed fuel here and no scheduled meal was close enough."
@@ -1268,12 +1268,12 @@ enum MealPlanEngine {
             return "\(names.prefix(1).uppercased())\(names.dropFirst()) skipped — spread across what's left."
         }
         if day.wakeMinutesOfDay != nil {
-            return "Late start — the day's food is packed into the hours you've actually got."
+            return "Late start, so the day's food is spread over the hours left."
         }
         if let first = blocks.first, first.fuel.needsInWorkoutFuel {
             return "Fuel is built around \(first.session.name.lowercased()) — eat before it, refill after."
         }
-        return "Targets are aims, not quotas. Close enough is the goal."
+        return "Close to these targets is fine."
     }
 }
 

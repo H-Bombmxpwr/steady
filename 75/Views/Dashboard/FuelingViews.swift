@@ -200,7 +200,7 @@ struct WeekFuelView: View {
 
         Section {
             if entries.isEmpty {
-                Text("Rest day — base budget, protein still the priority.")
+                Text("Rest day, at your base budget.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             } else {
@@ -301,7 +301,7 @@ struct FuelPlanBreakdown: View {
         Section {
             row(plan.burnIsMeasured ? "Recorded burn" : "Estimated burn", "\(plan.burnCalories) cal")
         } footer: {
-            Text("Guidance, not a prescription — dial it to how you feel. Numbers follow mainstream endurance nutrition (≈30–60 g carb/hr for 1–2.5 h, up to ~90 beyond that; 1 g/kg carb + ~0.3 g/kg protein to recover) and scale with your weight, the duration, and how hard the session is.")
+            Text("General guidance. Numbers follow mainstream endurance nutrition (≈30–60 g carb/hr for 1–2.5 h, up to ~90 beyond that; 1 g/kg carb + ~0.3 g/kg protein to recover) and scale with your weight, the duration, and how hard the session is.")
         }
     }
 
@@ -355,7 +355,7 @@ struct FuelCalculatorView: View {
             } header: {
                 Text("Workout")
             } footer: {
-                Text("Sized to your current weight (\(Units.weight(plan.currentWeight, 0...0))). Carbs mid-workout mainly matter for cardio and sports longer than an hour; strength and short sessions are all about before and after.")
+                Text("Sized to your current weight (\(Units.weight(plan.currentWeight, 0...0))). Carbs mid-workout mainly matter for cardio and sports longer than an hour.")
             }
 
             FuelPlanBreakdown(plan: fuelingPlan)

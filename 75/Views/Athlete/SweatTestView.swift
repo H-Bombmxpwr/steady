@@ -44,7 +44,7 @@ struct SweatTestView: View {
                 }
             } else {
                 Section {
-                    Text("No tests yet. Until there's one, hydration advice falls back to population averages — and those are wrong for most people by a lot.")
+                    Text("No tests yet. Until there's one, hydration advice uses population averages.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 } header: {
@@ -62,7 +62,7 @@ struct SweatTestView: View {
             } header: {
                 SectionHeader(icon: "bolt.horizontal.fill", title: "Salt", tint: Theme.supplementTint)
             } footer: {
-                Text("Sweat sodium runs anywhere from 200 to 2000 mg per litre and a lab test is the only way to know exactly. The white-crust tell tracks it well enough to be worth asking. Currently assuming \(Int(salt.sodiumMgPerLiter)) mg/L.")
+                Text("Sweat sodium runs from about 200 to 2000 mg per litre. White crust is a rough guide; a lab test is exact. Currently assuming \(Int(salt.sodiumMgPerLiter)) mg/L.")
             }
 
             Section {
@@ -85,7 +85,7 @@ struct SweatTestView: View {
                 } header: {
                     SectionHeader(icon: "clock.arrow.circlepath", title: "History", tint: Theme.waterTint)
                 } footer: {
-                    Text("Tests in different conditions make the estimate better — a cool morning and a hot afternoon tell you more than three identical sessions.")
+                    Text("Tests in different conditions make the estimate better.")
                 }
             }
         }
@@ -142,19 +142,19 @@ struct SweatProtocolView: View {
             Section {
                 step(1, "Weigh yourself right before", "Nude or in minimal dry kit, after using the bathroom. Write it down to a tenth.")
                 step(2, "Train as normal", "Twenty minutes minimum, an hour is better. Any session works, but pick one you do often.")
-                step(3, "Track everything you drink", "Every bottle, every sip. This is the number people forget, and it's half the calculation.")
-                step(4, "Towel off and weigh again", "Dry skin and hair, same clothes as the first weigh-in. Sweat still on you hasn't left your body's ledger.")
+                step(3, "Track everything you drink", "Count everything, including sips.")
+                step(4, "Towel off and weigh again", "Dry skin and hair, same clothes as the first weigh-in.")
             } header: {
                 SectionHeader(icon: "list.number", title: "The protocol", tint: Theme.waterTint)
             } footer: {
-                Text("Steady works out the rest: the weight you're missing plus everything you drank is what you sweated, divided by how long you were out.")
+                Text("Steady works out your rate from the weight you lost, what you drank, and how long you were out.")
             }
 
             Section {
-                Text("Don't eat during the test if you can avoid it — food adds mass the scale can't tell from retained fluid. A bathroom stop mid-session does the same thing in reverse, so note it if it happens.")
+                Text("Avoid eating during the test, because food adds weight. A bathroom stop takes weight off, so note that too.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                Text("Repeat it in genuinely different weather. Sweat rate in February and in August are different numbers, and knowing both is what makes the summer advice trustworthy.")
+                Text("Repeat it in different weather. Sweat rate changes between winter and summer.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             } header: {
@@ -229,7 +229,7 @@ struct SweatTestSheet: View {
                 } header: {
                     SectionHeader(icon: "scalemass.fill", title: "The measurements", tint: Theme.waterTint)
                 } footer: {
-                    Text("Weigh dry both times, in the same clothes. Everything you drank counts — that's what makes this a sweat rate rather than a weight loss.")
+                    Text("Weigh dry both times, in the same clothes. Include everything you drank.")
                 }
 
                 Section("The session") {
@@ -276,7 +276,7 @@ struct SweatTestSheet: View {
                                 .font(.caption)
                                 .foregroundStyle(Theme.danger)
                         } else if preview.dehydrationPercent >= 2 {
-                            Text("Over 2% down is where endurance performance measurably suffers. Worth drinking more during sessions like this one.")
+                            Text("Endurance performance drops beyond about 2%. Drink more during sessions like this one.")
                                 .font(.caption)
                                 .foregroundStyle(Theme.warn)
                         }

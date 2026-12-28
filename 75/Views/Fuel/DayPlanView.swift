@@ -791,7 +791,6 @@ struct DayPlanView: View {
     private func footerNote(_ p: MealPlanEngine.DayPlan) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Meals add up to \(p.plannedCalories) cal\(p.duringSessionCarbs > 0 && showsFueling ? " — the other \(p.duringSessionCarbs * 4) goes in during training" : "").")
-            Text("Every number here is an aim. Landing near them beats hitting one exactly and missing the rest of the day.")
         }
         .font(.caption)
         .foregroundStyle(.secondary)
@@ -1109,9 +1108,9 @@ private struct DayWeightCard: View {
             let days = max(0, last.date.days(to: date))
             let ago = days == 0 ? "earlier today"
                 : (days == 1 ? "yesterday" : "\(days) days ago")
-            return "Nothing on the scale for \(dayName) — last weigh-in was \(ago). Same scale, same time of day, is what makes the trend readable."
+            return "Nothing on the scale for \(dayName) — last weigh-in was \(ago). Weigh in at the same time each day if you can."
         }
-        return "First weigh-in goes here. Same scale, same time of day — the trend is what matters, not any single morning."
+        return "First weigh-in goes here. Use the same scale, at the same time of day."
     }
 
     private var dayName: String {
@@ -1554,7 +1553,7 @@ private struct SessionPlanRow: View {
             Button("Delete this series", role: .destructive) { onDeleteSeries?() }
             Button("Just not today") { if !block.isSkipped { onToggleSkip() } }
         } message: {
-            Text("It comes off your weekly schedule for good. Past workouts you logged stay.")
+            Text("It comes off your weekly schedule. Past workouts you logged stay.")
         }
         .confirmationDialog("Delete \(block.session.name)?",
                             isPresented: $confirmDelete, titleVisibility: .visible) {

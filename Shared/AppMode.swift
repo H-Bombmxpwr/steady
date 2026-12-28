@@ -38,11 +38,11 @@ enum AppMode: String, Codable, CaseIterable, Identifiable {
     var pitch: String {
         switch self {
         case .weightLoss:
-            return "A calorie budget, a weight trend, and a streak. Everything points at the goal weight."
+            return "A calorie budget, a weight trend, and a streak."
         case .athlete:
             return "Today's session up top, fuel built around it. Carbs by workout type, hydration by your own sweat rate."
         case .generalHealth:
-            return "Eat at maintenance and keep an eye on the rest — fiber, sodium, movement, cycle, blood work. No deficit, no training plan."
+            return "Eat at maintenance, and track fiber, sodium, movement, cycle, and blood work."
         }
     }
 
@@ -53,7 +53,7 @@ enum AppMode: String, Codable, CaseIterable, Identifiable {
         case .athlete:
             return "Best if you're training for something. Imports your training plan, eats at maintenance plus training, and fuels each session by type, length, and intensity."
         case .generalHealth:
-            return "Best if you're not chasing a number in either direction. Targets sit at maintenance, and the day is scored on what you actually did — food quality, water, movement, and whatever else you've switched on."
+            return "Best if you don't have a weight goal. Targets sit at maintenance, and the day is scored on food quality, water, movement, and whatever else you've switched on."
         }
     }
 

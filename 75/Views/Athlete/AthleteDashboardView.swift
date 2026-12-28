@@ -203,7 +203,7 @@ struct TodaysSessionCard: View {
             Text("Rest day")
                 .font(.system(.title3).bold())
             Text(plan.hasTrainingFeed
-                 ? "Nothing on the plan. Recovery is training too — eat enough protein and sleep."
+                 ? "Nothing planned today."
                  : "Nothing planned. Add a session, or connect your training calendar in Settings → Connections to pull your week in automatically.")
                 .font(.footnote)
                 .foregroundStyle(Theme.textDim)
@@ -348,7 +348,7 @@ struct FuelTodayCard: View {
                 .foregroundStyle(Theme.textDim)
 
             if targets.trainingBurn > 0 {
-                Text("Includes ~\(targets.trainingBurn) cal for today's training — that's fuel, not a bonus.")
+                Text("Includes ~\(targets.trainingBurn) cal for today's training.")
                     .font(.caption2)
                     .foregroundStyle(Theme.textDim)
             }
@@ -408,7 +408,7 @@ struct HydrationCard: View {
                             Text("Run a sweat test")
                                 .font(.subheadline.weight(.medium))
                                 .foregroundStyle(.primary)
-                            Text("Sweat rates vary several-fold. Twenty minutes and a scale replaces the guess.")
+                            Text("Based on averages. A 20-minute test with a scale gives your own rate.")
                                 .font(.caption2)
                                 .foregroundStyle(Theme.textDim)
                         }
@@ -531,7 +531,7 @@ struct WeightTrendCard: View {
             }
 
             if let delta = sevenDayDelta(trend), delta < -2 {
-                Text("Dropping fast for a training block. Sustained loss during hard training usually means under-fuelling before it means progress.")
+                Text("Dropping fast for a training block. During hard training this often means you're not eating enough.")
                     .font(.caption)
                     .foregroundStyle(Theme.warn)
             }

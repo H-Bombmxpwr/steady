@@ -33,13 +33,13 @@ The default: an adaptive calorie budget, a smoothed weight trend, a streak, and 
 
 **Today's session leads.** Imported from a [training calendar](integrations.md#training-calendars), or entered by hand, with carbs-per-hour, fluid, sodium, and estimated burn on the card itself. Tap it to see it on the Day Plan with the meals around it, or hold it for the full before/during/after breakdown.
 
-**Fitness and form.** The **Fitness & Form** card weighs six weeks of your training against the last one and says what that means today: go hard, hold steady, or take it easy. It looks at the week you've planned, and at your resting heart rate and heart rate variability when a watch records them. It's worked out on your phone from the workouts in your log, needs about three weeks of them, and never changes your plan.
+**Fitness and form.** The **Fitness & Form** card weighs six weeks of your training against the last one and says what that means today: go hard, hold steady, or take it easy. It looks at the week you've planned, and at your resting heart rate and heart rate variability when a watch records them. It's worked out on your phone from the workouts in your log, and needs about three weeks of them. It doesn't change your plan.
 
 **Calories start at maintenance and add the training on top.** A rest day and a five-hour day need different amounts. To avoid counting training twice, the maintenance figure has training stripped out of it, so each day's sessions can be added back individually.
 
-**Carbs are periodized to the day's load.** Not a fixed macro split — the ISSN and ACSM bands run from about 3.5 g/kg on a rest day to 9 g/kg on a very big one, and the day's classification comes from its TSS when your plan publishes one, or its duration and intensity when it doesn't.
+**Carbs are periodized to the day's load.** The ISSN and ACSM bands run from about 3.5 g/kg on a rest day to 9 g/kg on a very big one, and the day's classification comes from its TSS when your plan publishes one, or its duration and intensity when it doesn't.
 
-**Protein holds steady** at 1.6–2.0 g/kg, higher on hard days and higher again if you're running a deliberate deficit. **Fat has a floor** — going too low costs hormones and fat-soluble vitamin absorption, so calories give way before fat does.
+**Protein holds steady** at 1.6–2.0 g/kg, higher on hard days and higher again if you're running a deliberate deficit. **Fat has a minimum**, because hormones and vitamin absorption need it.
 
 **Hydration comes from your own sweat rate** once you've run a test, scaled to the local heat index. See [Workouts & fueling](workouts-and-fueling.md#your-own-sweat-rate).
 
@@ -47,21 +47,21 @@ The default: an adaptive calorie budget, a smoothed weight trend, a streak, and 
 
 Athlete mode defaults to **eat at maintenance**, because a deficit makes under-fuelling during training more likely.
 
-If you want a body-composition block, turn it off and set a pace — but Steady caps the deficit at **1 lb/week** whatever you ask for, and raises your protein target to 2.0 g/kg. Steeper than that and performance and lean mass go before fat does.
+If you want a body-composition block, turn it off and set a pace — but Steady caps the deficit at **1 lb/week**, to protect performance and muscle, and raises your protein target to 2.0 g/kg.
 
-The weight card also watches for this: a sustained drop during a hard training block gets called out, because it usually means under-fuelling before it means progress.
+The weight card also watches for this: a sustained drop during a hard training block is pointed out, because it often means you're not eating enough.
 
 ## General health mode
 
 For tracking what you eat and how you move without a weight goal or a training plan.
 
-**No deficit.** Your calorie target sits at maintenance, worked out the same adaptive way as everywhere else, with training-day fuel added on top if you log a session. There is no goal weight, and setup never asks for one.
+**No deficit.** Your calorie target sits at maintenance, worked out the same adaptive way as everywhere else, with training-day fuel added on top if you log a session. There is no goal weight.
 
-**The day is the dashboard.** Calories, protein, and water up top; then **fiber, sodium, and added sugar** against sensible daily marks, with your latest blood panel underneath.
+**Today.** Calories, protein, and water up top; then **fiber, sodium, and added sugar** against daily guidelines, with your latest blood panel underneath.
 
-**Movement without a training plan.** Minutes today, minutes across the last seven days, and how many of those days you moved at all — shown against the usual 150-minutes-a-week guideline for context. It isn't a goal.
+**Movement without a training plan.** Minutes today, minutes across the last seven days, and how many of those days you moved at all — shown against the usual 150-minutes-a-week guideline.
 
-**Weight is still there**, as a smoothed trend near the bottom of the dashboard.
+**Weight** is a smoothed trend near the bottom of the dashboard.
 
 Cycle tracking and fasting sit on this dashboard too, if you've switched them on.
 
@@ -80,18 +80,15 @@ Log the first day of a period and Steady works out where you are: **menstrual, f
 It adds:
 
 - **Context for your weight.** A rise in the luteal week is usually water, and the app says so.
-- **A small hydration nudge.** Core temperature runs a touch higher in the luteal phase, so you sweat sooner. This is the only phase effect that changes a target.
-- **Phase notes.** Research on cycle phase and performance is mixed, and people vary more than the average effect, so these are context and not advice.
+- **A small hydration nudge.** Core temperature runs a touch higher in the luteal phase, so you sweat sooner. No other phase changes a target.
+- **Phase notes.** Research on cycle phase and performance is mixed, and people vary more than the average effect, so these are for context.
 
 ### Privacy
 
-Cycle data is held to a stricter standard than anything else in the app:
-
-- **Locked behind Face ID**, with your backup PIN as the fallback, alongside your progress photos. It re-locks every time the app leaves the foreground, and the dashboard card shows nothing but the word "Locked" until you unlock it .
-- **Stored only on this device.** No feature sends it anywhere. A [backup](your-data.md#backup-and-restore) you make includes it.
-- **Never written to Apple Health**, even with Health sync switched on.
-- **Never included in an AI request.**
-- **Switchable off, and erasable for good**, in Settings.
+- **Locked behind Face ID**, with your backup PIN as the fallback, alongside your progress photos. It locks again when you leave the app, and the dashboard card shows only "Locked" until you unlock it.
+- **Stored on this device.** A [backup](your-data.md#backup-and-restore) you make includes it.
+- **Not sent** to Apple Health or in AI requests.
+- **Turn it off or erase it** in Settings.
 
 {.next}
 Next: [Getting started →](getting-started.md)

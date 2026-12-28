@@ -5,9 +5,6 @@ summary: Building workouts, scheduling your week, and eating around training.
 
 # Workouts & fueling
 
-{.lede}
-Building workouts, putting them on a weekly schedule, and how that schedule changes your targets.
-
 ## Building workouts
 
 Build workouts first, then put them on your week.
@@ -16,9 +13,9 @@ Build workouts first, then put them on your week.
 
 Each exercise carries **target sets × reps × weight**, and can have its own rest time.
 
-**Starter templates** are there if you don't want to build from scratch — StrongLifts 5×5, Push/Pull/Legs, and Couch-to-5K. Start from one and edit it into whatever you actually do.
+**Starter templates**: StrongLifts 5×5, Push/Pull/Legs, and Couch-to-5K. You can edit them.
 
-As your collection grows, **All Workouts** keeps everything searchable and alphabetized.
+**All Workouts** lists your workouts alphabetically, with search.
 
 ## Logging sets
 
@@ -34,7 +31,7 @@ Log a workout and its exercises are filled in from your targets, with last time'
 
 **Workouts → Lifts** lists every exercise you've logged sets of. Open one for charts of its estimated one-rep max, top set, and volume, with every past session below.
 
-The estimate is weight × (1 + reps ÷ 30), known as the Epley formula, from sets of 12 reps or fewer. It's for comparing sessions, not a weight to try.
+The estimate is weight × (1 + reps ÷ 30), known as the Epley formula, from sets of 12 reps or fewer. Use it to compare sessions.
 
 Coming from Strong or Hevy? [Bring your history](integrations.md#history-from-other-apps).
 
@@ -42,7 +39,7 @@ Coming from Strong or Hevy? [Bring your history](integrations.md#history-from-ot
 
 Put any workout on a day and time and it becomes part of your week. The schedule drives several things at once:
 
-- **Rest days vs. training days.** Workouts only count toward your daily goals on scheduled days; everything else is a rest day and Steady doesn't remind you about it.
+- **Rest days vs. training days.** Workouts only count toward your daily goals on scheduled days. Other days are rest days, with no workout reminder.
 - **Your calorie and water targets** for that day (below).
 - **Workout reminders**, if you've enabled notifications.
 - **Calendar sync.** One tap writes your schedule into your iPhone calendar as weekly repeating events, using EventKit — locally, no server. Re-run it after you change the schedule.
@@ -65,7 +62,7 @@ The guidance follows mainstream endurance nutrition (ACSM and ISSN ranges):
 
 | What | Guidance |
 |---|---|
-| **Carbs during** | Roughly 30–60 g/hr for sessions of 1–2.5 hours, scaling up toward ~90 g/hr beyond that. Zero under an hour — you're running on what's already stored. |
+| **Carbs during** | Roughly 30–60 g/hr for sessions of 1–2.5 hours, scaling up toward ~90 g/hr beyond that. None under an hour. |
 | **Fluids** | 16–24 oz/hr depending on intensity |
 | **Sodium** | 300–700 mg/hr on long or hard endurance days |
 | **Before** | A light carb top-up ahead of endurance work; a smaller one before lifting |
@@ -86,7 +83,7 @@ The guidance follows mainstream endurance nutrition (ACSM and ISSN ranges):
 3. Track everything you drink.
 4. Towel off and weigh again, in the same clothes.
 
-The mass you're missing, plus everything you drank, is what you sweated. Steady divides by the duration and that's your rate.
+Your rate is the weight you lost, plus what you drank, divided by the time.
 
 Log it under **Hydration → Sweat rate**. From then on your fluid and sodium targets come from your own numbers instead of a table. Steady weights recent tests more heavily, scales between session types (a rate measured on a hard ride isn't applied whole to a stretching session), and ignores a test with an impossible result, such as one from a mistyped weight.
 
@@ -118,8 +115,8 @@ Fluid advice is capped at about what a person can absorb, 34 oz an hour. If you 
 
 A scheduled workout changes that day's targets automatically:
 
-- **Calories go up** by the session's estimated burn, so eating the fuel your training requires doesn't read as going over budget.
-- **Water goes up** by the session's fluid guidance, for the same reason.
+- **Calories go up** by the session's estimated burn.
+- **Water goes up** by the session's fluid guidance.
 
 Both adjustments show on the day, labeled — *"+450 cal · +20 oz water added to today's budget for training"* .
 

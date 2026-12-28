@@ -75,7 +75,7 @@ struct CycleCard: View {
                         .font(.footnote)
                         .foregroundStyle(Theme.textDim)
                     if status.isEstimate {
-                        Text("Based on a 28-day default — a couple more logged cycles and this gets personal.")
+                        Text("Based on a 28-day default until you've logged a couple more cycles.")
                             .font(.caption2)
                             .foregroundStyle(Theme.textDim)
                     }
@@ -176,7 +176,7 @@ struct CycleLogView: View {
                 } footer: {
                     Text(status.isEstimate
                          ? "Predictions use a 28-day default until there are two or three logged cycles to learn from."
-                         : "Learned from your last \(min(6, max(1, status.loggedCycles - 1))) cycles. Predictions are estimates — bodies aren't calendars.")
+                         : "Learned from your last \(min(6, max(1, status.loggedCycles - 1))) cycles. Predictions are estimates.")
                 }
             }
 
@@ -224,7 +224,7 @@ struct CycleLogView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             } footer: {
-                Text("No feature sends cycle data anywhere. A backup you make includes it, so give yours a password. It never goes to Apple Health, and is never part of anything sent for a nutrition estimate. It's locked behind Face ID with the rest of your private data, and you can switch tracking off — and erase all of it — in Settings.")
+                Text("Cycle data isn't sent to Apple Health, AI, or friends. A backup you make includes it, so give yours a password. You can switch tracking off or erase it in Settings.")
             }
         }
         .themedForm()

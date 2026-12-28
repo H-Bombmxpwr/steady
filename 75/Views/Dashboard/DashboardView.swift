@@ -307,18 +307,19 @@ struct DashboardView: View {
 
         var lines: [String] = []
         if trendDelta <= -1 && !hideWeight {
-            lines.append("Down \(Units.weight(abs(trendDelta), 1...1)) from day one. That didn't happen by accident.")
-            lines.append("The trend is \(Units.weight(abs(trendDelta), 1...1)) lighter than when you started. Keep feeding it.")
+            lines.append("Down \(Units.weight(abs(trendDelta), 1...1)) from day one.")
+            lines.append("The trend is \(Units.weight(abs(trendDelta), 1...1)) lighter than when you started.")
         }
         if stats.current >= 3 {
-            lines.append("\(stats.current) days straight of showing up. Streaks are just proof you're someone who does this.")
+            lines.append("\(stats.current) days in a row.")
         }
         if stats.consistency >= 0.7, stats.daysTracked >= 14 {
-            lines.append("You've shown up \(Int(stats.consistency * 100))% of days. That's the whole secret, honestly.")
+            lines.append("You've logged \(Int(stats.consistency * 100))% of days.")
         }
-        lines.append("Log the day you actually had, not the one you planned. The math works either way.")
-        lines.append("Nobody's watching. Show up anyway.")
-        lines.append("A boring day on plan beats a heroic Monday.")
+        if stats.daysTracked < 14 {
+            lines.append("After two weeks of food and weight logs, your budget adjusts to your results.")
+        }
+        if lines.isEmpty { lines.append("\(stats.daysTracked) days logged so far.") }
 
         let dayOfYear = Calendar.current.ordinality(of: .day, in: .year, for: Date()) ?? 1
         return lines[dayOfYear % lines.count]

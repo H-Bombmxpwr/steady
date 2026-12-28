@@ -1,23 +1,20 @@
 ---
 title: Your data & privacy
-summary: Where everything you log lives, exactly what leaves your phone and when, and how to back up or erase it.
+summary: Where your log is stored, what leaves your phone and when, and how to back it up or erase it.
 ---
 
 # Your data & privacy
-
-{.lede}
-Where everything you log lives, exactly what leaves your phone and when, how your most personal data is protected, and how to back it up or erase it.
 
 ## The short version
 
 - **Everything you log stays on your iPhone.** There is no Steady account and no Steady server.
 - **No analytics, no advertising, no tracking.** No analytics or ad SDKs, and no third-party crash reporter.
-- **Some features talk to outside services** — every one is listed below, with what it sends and when. The AI ones are optional.
+- **Some features talk to outside services**, listed below. The AI ones are optional.
 - **Your progress photos and cycle log are never sent anywhere.** Neither is your weight, unless you connect Intervals.icu and turn on sending it. The only other Health numbers that leave are the daily totals in a challenge with friends, and the time and distance of workouts a coach you accepted has set. A backup holds everything, and goes only where you save it.
 
 ## Where it lives
 
-Everything — weight, food, water, workouts, sets, fasting, supplements, notes, sleep goal, photos, and settings — is stored in a **private container on your iPhone** that only Steady and its widgets can read. That's how the widgets show live numbers without a server.
+Everything — weight, food, water, workouts, sets, fasting, supplements, notes, sleep goal, photos, and settings — is stored in a **private container on your iPhone** that only Steady and its widgets can read.
 
 It's included in your **normal iPhone backup** (iCloud or Finder) if you have that turned on, under Apple's control and Apple's privacy terms. Steady doesn't sync your log to iCloud. It puts something there only if you turn on [Friends](#friends-and-icloud), or choose an iCloud Drive folder for your [backups](#backup-and-restore).
 
@@ -43,15 +40,15 @@ It's included in your **normal iPhone backup** (iCloud or Finder) if you have th
 | Backups and exports | Whatever you back up or export | Wherever you save or send it | When you make one, or once a day if you turn on daily backups |
 | Import from another app | Nothing; the file is read on your phone | Nowhere | – |
 
-**AI requests** can be turned off with one switch, **Settings → Food → AI & Estimates → Use AI**. They go straight from your phone to Google, using a built-in key or your own. If you turn on *Lab-aware coaching*, Eat out ideas and reviews include the values you entered. Under the terms of Google's free service, it may use what's submitted to improve its products, and people may review it. [AI features](ai-features.md) covers when each request is sent, and [AI prompts](ai-prompts.md) has the full text of all of them.
+**AI requests** can be turned off in **Settings → Food → AI & Estimates → Use AI**. They go straight from your phone to Google, using a built-in key or your own. If you turn on *Lab-aware coaching*, Eat out ideas and reviews include the values you entered. Under the terms of Google's free service, it may use what's submitted to improve its products, and people may review it. [AI features](ai-features.md) covers when each request is sent, and [AI prompts](ai-prompts.md) has the full text of all of them.
 
-**Never sent anywhere, by any feature:** progress photos, your sleep, your precise location, or your cycle log. **Steps and recorded workouts** from Apple Health stay on your phone except for the daily totals in a challenge, finished workouts you choose to share, and what a coach you accept can see. All three are under [Friends](#friends-and-icloud). **Your weight** goes only to Intervals.icu, and only if you turn on *Send food, water and weight*; that includes weigh-ins that came from Apple Health.
+**Not sent by any feature:** progress photos, your sleep, your precise location, or your cycle log. **Steps and recorded workouts** from Apple Health stay on your phone except for the daily totals in a challenge, finished workouts you choose to share, and what a coach you accept can see. All three are under [Friends](#friends-and-icloud). **Your weight** goes only to Intervals.icu, and only if you turn on *Send food, water and weight*; that includes weigh-ins that came from Apple Health.
 
 **What Intervals.icu sends back** (fitness, activities, sleep, and recovery) is kept on your phone, isn't used in AI requests, and is removed when you disconnect, apart from workouts and weigh-ins already in your log.
 
 ## Apple Health
 
-With your permission, Steady **reads** steps, sleep, resting heart rate, heart rate variability, weigh-ins, and workouts with their calories, distance, heart rate, and route maps (including from Apple Watch and Garmin), and during setup your height, birth date, and sex, and **writes** the weight, water, nutrition, and workouts you log. Health data is never sent to us and never used for advertising. It leaves your phone in four ways, all up to you: a weigh-in going to your own Intervals.icu account, if you turn that on; the daily totals in a workout, steps, or miles challenge; the name, type, length, and distance of workouts, if you share finished ones or accept a coach; and any backup you save somewhere else. Revoke access any time in the Health app under **Sources**.
+With your permission, Steady **reads** steps, sleep, resting heart rate, heart rate variability, weigh-ins, and workouts with their calories, distance, heart rate, and route maps (including from Apple Watch and Garmin), and during setup your height, birth date, and sex, and **writes** the weight, water, nutrition, and workouts you log. Health data isn't sent to us or used for advertising. It leaves your phone in four ways, all up to you: a weigh-in going to your own Intervals.icu account, if you turn that on; the daily totals in a workout, steps, or miles challenge; the name, type, length, and distance of workouts, if you share finished ones or accept a coach; and any backup you save somewhere else. Revoke access any time in the Health app under **Sources**.
 
 ## Friends and iCloud
 
@@ -71,7 +68,7 @@ Friends is off until you turn it on. When it's on:
 
 **A coach** sees nothing until you accept their offer. Then they see your training calendar, from four weeks back to six weeks ahead: each workout's name, type, time, and length, whether it was done, and your rest days. For workouts they set, they also see sets, reps, weights, time, distance, and how hard it felt if you say. This is encrypted so only the two of you can read it. It ends when either of you ends the coaching.
 
-**Workout challenges share numbers, not percentages.** While you're in one, and for a week after it ends, the people in it see exactly the numbers it compares — daily workout minutes, workout count, and weight × reps for the totals challenges, or only your heaviest sets of the chosen exercise for a lift PR. Nothing else.
+**Workout challenges share numbers.** While you're in one, and for a week after it ends, the people in it see the numbers it compares — daily workout minutes, workout count, and weight × reps for the totals challenges, or only your heaviest sets of the chosen exercise for a lift PR.
 
 **Steps and miles challenges ask first.** Your daily steps (from Apple Health) or miles (from recorded workouts) are shared only if you start the challenge or tap **Join**, and only for its days. A challenge that repeats keeps sharing each round until you leave it.
 
@@ -87,7 +84,7 @@ Friends is off until you turn it on. When it's on:
 
 Photos you take in Steady are stored **inside the app's own container** — not your Photos library. They don't appear in your camera roll, don't sync to iCloud Photos, and aren't visible to any other app. One only leaves if you export it.
 
-**Face ID protects them.** With photo privacy on (recommended, and offered during setup), the gallery needs Face ID. An optional **backup PIN** covers when Face ID fails — stored as a salted hash in the iOS Keychain, never as the PIN itself. The lock is on the gallery, not the whole app, so logging lunch never needs a Face ID prompt.
+**Face ID protects them.** With photo privacy on (recommended, and offered during setup), the gallery needs Face ID. An optional **backup PIN** covers when Face ID fails. It's stored as a salted hash in the iOS Keychain. The lock covers the gallery and not the rest of the app.
 
 **Compare** puts any two photos side by side, and **Timelapse** builds a video from your photos **entirely on your phone** — no upload, no processing service.
 
@@ -95,7 +92,7 @@ Photos you take in Steady are stored **inside the app's own container** — not 
 
 ## Cycle tracking
 
-Stored on your phone, never sent anywhere by any feature, **not written to Apple Health**, never included in anything sent for an AI estimate, and **locked behind Face ID** — it re-locks every time you leave the app. A [backup](#backup-and-restore) includes it, so give yours a password.
+Stored on your phone and **locked behind Face ID**, which locks again when you leave the app. It isn't sent to Apple Health or in AI requests. A [backup](#backup-and-restore) includes it, so give yours a password.
 
 ## Backup and restore
 

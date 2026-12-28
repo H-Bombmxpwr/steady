@@ -57,7 +57,7 @@ struct PrepAgendaView: View {
                 SectionHeader(icon: "frying.pan.fill", title: "Cooking", tint: Theme.foodTint)
             } footer: {
                 if !open.isEmpty {
-                    Text("Hands-on time and when it's actually ready are shown separately — a slow cooker can be ten minutes of work and six hours away.")
+                    Text("Hands-on time and total time are shown separately.")
                 }
             }
 
@@ -70,7 +70,7 @@ struct PrepAgendaView: View {
             } header: {
                 SectionHeader(icon: "refrigerator.fill", title: "Prepared food", tint: Theme.supplementTint)
             } footer: {
-                Text("Leftovers are best within 3–4 days in the fridge, or frozen for longer (USDA guidance). Treat these as reminders, not a safety guarantee — if in doubt, throw it out.")
+                Text("Leftovers are best within 3–4 days in the fridge, or frozen for longer (USDA guidance). If in doubt, throw it out.")
             }
 
             let finished = batches.filter { $0.finishedAt != nil || $0.isEmpty }.prefix(10)
@@ -442,7 +442,7 @@ struct PlannedMealDetailView: View {
                         set: { try? store.setServings($0, for: assignment) }),
                                    perServingCalories: assignment.perServing.calories)
                     if assignment.householdPortions > 0 {
-                        Text("Plus \(QuantityFormatter.servings(assignment.householdPortions)) for others — cooked and shopped for, not counted as yours.")
+                        Text("Plus \(QuantityFormatter.servings(assignment.householdPortions)) for others, not counted as yours.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Toggle("Keep this when replanning", isOn: Binding(get: { assignment.pinned },

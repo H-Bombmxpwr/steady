@@ -127,7 +127,7 @@ struct MealDetailView: View {
                     }
                     .disabled(savedToast)
                 } footer: {
-                    Text("Eat this combo often? Save it once and re-log the whole thing with one tap next time. Cooked a batch? Say how many servings it makes and logging a portion of it is a stepper from then on.")
+                    Text("Save this to log it again in one tap. For a batch, set how many servings it makes.")
                 }
             }
         }
@@ -260,7 +260,7 @@ struct SaveAsMealSheet: View {
                 } header: {
                     Text("Name")
                 } footer: {
-                    Text("Saves these \(itemCount) item\(itemCount == 1 ? "" : "s") — \(calories) cal in total — for one-tap logging from Add Food.")
+                    Text("Saves these \(itemCount) item\(itemCount == 1 ? "" : "s") (\(calories) cal in total) to log again from Add Food.")
                 }
 
                 Section {
@@ -283,8 +283,8 @@ struct SaveAsMealSheet: View {
                     Text("Batch Size")
                 } footer: {
                     Text(servings > 1
-                         ? "Stored as the whole batch. Next time, logging a portion is a stepper — servings or a percentage of the batch — and every number, micronutrients included, scales with it."
-                         : "One serving — the usual case for a meal you just ate. Cooked a batch? Step this up to what it makes.")
+                         ? "Stored as the whole batch. Next time, choose how many servings or what percentage you had."
+                         : "For a batch, set this to the number of servings it makes.")
                 }
 
                 Section {

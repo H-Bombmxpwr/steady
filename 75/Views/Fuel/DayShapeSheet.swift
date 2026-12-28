@@ -66,7 +66,7 @@ struct DayShapeSheet: View {
                 } footer: {
                     Text(plan.allSessions(on: day.date).isEmpty
                          ? "Nothing's scheduled today. Pushing back still moves what's coming up one day later."
-                         : "Skipping calls off today's training — it won't count against your workout goal. Pushing back moves it to tomorrow instead, and everything after it by one day, for as long as you choose.")
+                         : "Skipping calls off today's training, and it won't count against your workout goal. Pushing back moves it to tomorrow, and everything after it by one day, for as long as you choose.")
                 }
                 .confirmationDialog("Push everything back one day — for how long?",
                                     isPresented: $choosingPush, titleVisibility: .visible) {
@@ -86,7 +86,7 @@ struct DayShapeSheet: View {
                 } header: {
                     Text("When today began")
                 } footer: {
-                    Text("Meals before this time come out of the plan entirely — they aren't meals you skipped, they're meals that were never going to happen. Their food gets spread across the hours you've actually got, rather than sitting there as a deficit you're supposed to make up.")
+                    Text("Meals before this time come out of the plan, and their food is spread across the rest of the day.")
                 }
 
                 // --- The meal you're planning around
@@ -114,7 +114,7 @@ struct DayShapeSheet: View {
                 } header: {
                     Text("Planning around a big meal")
                 } footer: {
-                    Text("A dinner out doesn't blow the day — it just means the meals around it should be smaller. Pick one and everything else shrinks to make room. Tap it again to clear it.")
+                    Text("Pick a meal and the others shrink to make room. Tap it again to clear it.")
                 }
 
                 // --- Skipped meals
@@ -136,7 +136,7 @@ struct DayShapeSheet: View {
                 } header: {
                     Text("Skipped today")
                 } footer: {
-                    Text("Marking a meal skipped hands its calories and macros to the meals still ahead of you. If it genuinely won't fit in what's left, the plan says so instead of printing a dinner nobody could eat.")
+                    Text("A skipped meal's calories and macros move to the meals still ahead. If they won't fit, the plan says so.")
                 }
 
                 // --- Training
@@ -160,7 +160,7 @@ struct DayShapeSheet: View {
                     } header: {
                         Text("Not training today")
                     } footer: {
-                        Text("Switching a session off takes its calories back out of the day and steps the carbs down with it — a rest day's food isn't a training day's food. The fuel around it stops being pre-session and recovery too.")
+                        Text("Switching a session off takes its calories and extra carbs out of the day.")
                     }
                 }
 

@@ -135,7 +135,7 @@ struct RecipeImportView: View {
                     } header: {
                         Text("Servings")
                     } footer: {
-                        Text("“Makes” is read off the recipe and is a guess — fix it and every serving below re-divides. The item numbers are for what you're eating now; save the meal and the whole batch is stored with its yield, so next time it's a stepper.")
+                        Text("“Makes” is a guess from the recipe. Changing it updates each serving. The item numbers are for what you're eating now.")
                     }
 
                     // --- Keep it
@@ -157,7 +157,7 @@ struct RecipeImportView: View {
                     } header: {
                         Text("Save as a Meal")
                     } footer: {
-                        Text("Stores the whole batch as \(recipeServings) serving\(recipeServings == 1 ? "" : "s"), so next time it's one tap and a servings-or-percentage stepper instead of reading the link again. Saving doesn't log it — that's the button below.")
+                        Text("Stores the whole batch as \(recipeServings) serving\(recipeServings == 1 ? "" : "s"). Saving doesn't log it.")
                     }
 
                     // --- Items (whole recipe, scaled to servingsToLog)

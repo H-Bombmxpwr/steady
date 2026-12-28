@@ -74,7 +74,7 @@ Either of you can end it under **Friends → Train**. Workouts you've done stay,
 
 What's shared: your name, your photo if you add one, today's progress (as percentages) on the goals you track, your streak, five weeks of daily scores, and what you post in the feed. You can hide today's progress and your streak; your daily score still counts toward the leaderboard and challenges.
 
-Workout challenges share numbers rather than percentages. While you're in one, the people in it see the numbers it compares — daily workout minutes, workout count, and weight × reps for the totals challenges, or just your heaviest sets of the chosen exercise for a lift PR. Nothing else, and only until a week after it ends. Steps and miles are shared only in a challenge on them that you started or joined.
+In a workout challenge, the people in it see the numbers it compares — daily workout minutes, workout count, and weight × reps for the totals challenges, or just your heaviest sets of the chosen exercise for a lift PR. That stops a week after it ends. Steps and miles are shared only in a challenge on them that you started or joined.
 
 Workouts and invites you send are shown only to the friends you picked, but they're kept in the same iCloud space all your friends can read, so keep anything private out of the name.
 

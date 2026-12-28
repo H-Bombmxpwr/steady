@@ -81,13 +81,13 @@ enum CyclePhase: String, CaseIterable, Identifiable {
     var note: String {
         switch self {
         case .menstrual:
-            return "Iron losses are real this week — keep red meat, beans, or lentils in the rotation. Train as you feel; plenty of personal bests happen on day 2."
+            return "Iron losses are real this week — keep red meat, beans, or lentils in the rotation. Train as you feel."
         case .follicular:
             return "Rising oestrogen, generally good tolerance for hard work. A reasonable window to put the harder sessions if you get to choose."
         case .ovulatory:
             return "Peak oestrogen. Some people notice joints feeling looser — worth a longer warm-up before anything explosive."
         case .luteal:
-            return "Core temperature runs a touch higher, so hot sessions feel harder and you'll sweat sooner. Appetite and fluid retention often rise — a scale jump this week is usually water, not fat."
+            return "Core temperature runs a touch higher, so hot sessions feel harder and you'll sweat sooner. Appetite and fluid retention often rise — a scale jump this week is usually water."
         }
     }
 

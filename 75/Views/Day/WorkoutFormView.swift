@@ -164,7 +164,7 @@ struct WorkoutFormView: View {
             } header: {
                 Text("How hard")
             } footer: {
-                Text("Drives the calorie estimate and the fueling around it — carbs, fluid, and sodium all scale with effort, not just with time.")
+                Text("Used for the calorie estimate and the fueling around it.")
             }
 
             ForEach($entries) { $entry in

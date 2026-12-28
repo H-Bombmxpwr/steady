@@ -22,7 +22,7 @@ Steady is a nutrition and fitness tracker for iPhone. It logs food, workouts, we
 
 **Tracks lifting and plans training.** Log sets with a rest timer, chart each lift, and plan workouts on a calendar. A friend can coach you. See [Workouts & fueling](workouts-and-fueling.md) and [Friends](friends.md).
 
-**Can use AI, optionally.** You can describe a meal, which is worked out on the phone where it can be, or have Google Gemini estimate one from a description or photo. Each request carries only what that feature needs, [every prompt is published in full](ai-prompts.md), and one switch turns AI off. See [AI features](ai-features.md).
+**Can use AI, optionally.** You can describe a meal, which is worked out on the phone where it can be, or have Google Gemini estimate one from a description or photo. The [prompts](ai-prompts.md) are published here, and you can turn AI off in Settings. See [AI features](ai-features.md).
 
 ## Where to start
 
@@ -31,21 +31,17 @@ Steady is a nutrition and fitness tracker for iPhone. It logs food, workouts, we
 | Pick between weight loss, athlete, and general health | [Modes](modes.md) |
 | Install it and set up your plan | [Getting started](getting-started.md) |
 | Understand where your calorie number comes from | [Your calorie budget](calorie-budget.md) |
-| Learn every way to log a meal | [Food logging](food-logging.md) |
+| Log a meal | [Food logging](food-logging.md) |
 | See what the optional AI features do and send | [AI features](ai-features.md) and [AI prompts](ai-prompts.md) |
 | Build workouts and eat around training | [Workouts & fueling](workouts-and-fueling.md) |
 | Track water, weight, fasting, blood work | [Tracking & stats](tracking-and-stats.md) |
 | Connect Apple Health, widgets, Siri | [Integrations](integrations.md) |
 | Bring your history from Strong, Hevy, or MyFitnessPal | [History from other apps](integrations.md#history-from-other-apps) |
 | Make or restore a backup | [Backup and restore](your-data.md#backup-and-restore) |
-| See everything Steady does | [Features](features.md) |
+| See the full feature list | [Features](features.md) |
 | See what leaves your phone | [Your data & privacy](your-data.md) |
 | Fix something that isn't working | [Support & FAQ](support.md) |
 | Build and test Steady yourself | [Development](development.md) |
-
-## Everything it does
-
-[Features](features.md) has the full list.
 
 Requires **iOS 18 or later**. iPhone only.
 

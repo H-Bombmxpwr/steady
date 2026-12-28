@@ -105,7 +105,7 @@ enum TrainingCoach {
                        losingWeight: Bool, now: Date = Date()) -> Advice? {
         guard let last = days.last, last.date.days(to: Calendar.current.startOfDay(for: now)) <= 2 else { return nil }
         guard last.fitness >= enoughFitness, days.count >= enoughDays else {
-            return Advice(mood: .learning, title: "Getting a baseline", line: "A few more weeks of training and this can tell fresh from tired.")
+            return Advice(mood: .learning, title: "Getting a baseline", line: "This needs a few more weeks of training.")
         }
         let hard = sessions.first { !$0.completed && $0.intensity == .hard }
         let food = losingWeight ? " Eat closer to maintenance until it eases." : " Eat to your full target and protect your sleep."
@@ -136,9 +136,9 @@ enum TrainingCoach {
                           line: hard.map { "You're rested, so \($0.name) should land well. Eat for it beforehand." } ?? "Rested and ready for something harder.")
         }
         if last.share < -0.1 {
-            return Advice(mood: .building, title: "Building well", line: "Tired enough to be getting fitter, not so tired that it stops working. Keep fueling the work.")
+            return Advice(mood: .building, title: "Building well", line: "This much fatigue is usual while fitness builds. Eat to your target.")
         }
-        return Advice(mood: .steady, title: "Holding steady", line: "Training and rest are about even. Fitness stays where it is.")
+        return Advice(mood: .steady, title: "Holding steady", line: "Training and rest are about even, so fitness is holding.")
     }
 
     /// Everything the card and the Day Plan show, for this plan today.

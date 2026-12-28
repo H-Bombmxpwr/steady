@@ -290,7 +290,7 @@ struct GroceryListView: View {
                 .swipeActions { Button("Need it") { act { try store.clearHave(line) } }.tint(Theme.warn) }
             }
         } footer: {
-            Text("No need to keep a full pantry — just correct what the list gets wrong.")
+            Text("Correct only what the list gets wrong.")
         }
     }
 
@@ -313,7 +313,7 @@ struct GroceryListView: View {
                 }
             }
         } footer: {
-            Text("Purchases are kept as a record even if the plan changes, so the list shows the difference rather than forgetting.")
+            Text("Purchases stay here even if the plan changes.")
         }
     }
 

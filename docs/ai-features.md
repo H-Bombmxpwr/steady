@@ -6,7 +6,7 @@ summary: Which optional features use AI, what each one sends, and how to do with
 # AI features
 
 {.lede}
-Steady is a local app. Your log, your budget, and your stats live on your phone and are worked out there. A few optional features use an AI model to save typing. One can run on the phone itself, using Apple's model; the others send a request to Google Gemini. This page lists all of them.
+These features are optional. Describing a meal can use Apple's model on your phone; the others send a request to Google Gemini.
 
 ## What uses AI
 
@@ -27,7 +27,7 @@ The calorie budget, weight trend, streaks, fueling, and stats don't use AI.
 
 ## When a request is sent
 
-**Settings → Food → AI & Estimates → Use AI** turns all of this off with one switch. It's on by default. While it's off, no AI model is used, on the phone or off it. A described meal is split up by simple rules and matched against your own log, USDA, and Open Food Facts.
+**Settings → Food → AI & Estimates → Use AI** turns these off. It's on by default. While it's off, a described meal is split up by simple rules and matched against your own log, USDA, and Open Food Facts.
 
 While it's on, most requests are sent when you tap the button for that feature. Three are sent without a separate tap:
 
@@ -49,7 +49,7 @@ On other phones, the text goes to Gemini when you tap **Build My Meal**. To alwa
 
 This is what goes to Google. Nothing here is sent by a meal described on the phone.
 
-Each request holds a fixed set of instructions and the few details that feature needs. **[AI prompts](ai-prompts.md)** has the full text of every one, with the parts Steady fills in marked `{like_this}`.
+See [AI prompts](ai-prompts.md) for the text of each request.
 
 | Feature | Details filled in |
 |---|---|
@@ -68,11 +68,11 @@ Each request holds a fixed set of instructions and the few details that feature 
 
 **Never sent to an AI:** your weight or measurements, progress photos, cycle log, Apple Health data, precise location, or name. Your calorie target is worked out from your weight, and Plan with AI says whether you're in weight loss, athlete, or general health mode.
 
-The app also lists its AI prompts under **Settings → Food → AI & Estimates**. Some of the longer ones are shortened there; the [AI prompts](ai-prompts.md) page has them in full.
+The prompts are also in the app, under **Settings → Food → AI & Estimates**, with some of the longer ones shortened.
 
 ## Who receives it
 
-Requests go from your phone to Google. Steady has no server, so nothing passes through one, and the developer doesn't see them.
+Requests go from your phone to Google. Steady has no server, and the developer doesn't see them.
 
 Google's terms for its free service allow it to use what's submitted to improve its products, and allow people to review it after it's been separated from the account and key. They ask you not to submit sensitive or personal information. Paid keys have different terms. See the [Gemini API terms](https://ai.google.dev/gemini-api/terms) and Google's [Privacy Policy](https://policies.google.com/privacy).
 

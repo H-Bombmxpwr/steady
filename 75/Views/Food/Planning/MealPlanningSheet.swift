@@ -213,7 +213,7 @@ struct MealPlanningSheet: View {
                 .disabled(slotCount == 0)
                 .listRowBackground(Color.clear)
             } footer: {
-                Text("Nothing is saved until you review it. Planning never counts as eating.")
+                Text("Nothing is saved until you review it.")
             }
         }
         .themedForm()
@@ -351,7 +351,7 @@ struct MealPlanningSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.surface))
 
-                Text("The bar is an estimate — the AI doesn't report its own progress. Nothing is saved until you review it.")
+                Text("Progress is estimated. Nothing is saved until you review it.")
                     .font(.caption2).foregroundStyle(Theme.textDim)
 
                 Button("Cancel") {
@@ -398,7 +398,7 @@ struct MealPlanningSheet: View {
         progress.note("\(slots.count) meal\(slots.count == 1 ? "" : "s") across \(Set(slots.map(\.date)).count) day\(Set(slots.map(\.date)).count == 1 ? "" : "s")", on: "targets")
         progress.start("taste")
         let taste = TasteProfile(ratings: prefs.ratings, rejectedIdeas: prefs.rejectedIdeas)
-        progress.note(taste.summary ?? "Nothing rated yet — rate meals after you make them and plans get better.", on: "taste")
+        progress.note(taste.summary ?? "Nothing rated yet. Ratings are used in your next plan.", on: "taste")
         let restrictions = FoodRestrictions(plan: plan)
         let library = ((try? context.fetch(FetchDescriptor<SavedMeal>())) ?? [])
             .filter { $0.inLibrary && $0.hasRecipeDetails && !taste.rejects($0.name, uid: $0.uidRaw) }

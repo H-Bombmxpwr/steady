@@ -5,9 +5,6 @@ summary: Common questions, troubleshooting, and how to send feedback.
 
 # Support & FAQ
 
-{.lede}
-Common questions, fixes for the things that go wrong most often, and how to get in touch.
-
 **Email:** [hunter.baisden@gmail.com](mailto:hunter.baisden@gmail.com)
 
 If you're on the TestFlight beta, the fastest route is the TestFlight app itself — or take a screenshot, tap **Share → TestFlight**, and annotate what went wrong. That sends the screenshot along with your device model and iOS version, which usually saves a round trip.
@@ -47,7 +44,7 @@ Tap the item to change it, or tap **Estimate with Gemini Instead** if you're hap
 **The calories look wrong.**
 Usually portion size. Tap the item and check its assumption — it'll say something like "assumed 2 cups, ~250 g." Edit the portion and every number rescales. Also check the grounding badge: *Best guess* deserves more scrutiny than *Looked up*.
 
-Consistent logging matters more than exact logging. The [adaptive budget](calorie-budget.md) learns from the relationship between your intake and your weight trend, so a steady 10% under-estimate gets absorbed into your learned burn rate.
+The [adaptive budget](calorie-budget.md) compares what you log with your weight trend, so small errors in the same direction even out.
 
 **A recipe link didn't work.**
 Recipe websites and YouTube work best. Short-form video — TikTok, Instagram Reels — often can't be read, because the ingredients often only exist in a caption or in speech. Paste the ingredients into **Describe Your Meal** instead; it handles a pasted list well.
@@ -61,7 +58,7 @@ Steady only reads inside the crosshair frame, so line the barcode up within it. 
 Look at **Settings → Connections** first: it lists what arrived and from which app. Then check **iOS Settings → Privacy & Security → Health → Steady** and confirm the categories you want are switched on. It's easy to tap through that permission screen too quickly on first launch.
 
 **My Garmin/Fitbit/Withings data isn't appearing.**
-Steady reads from Apple Health rather than connecting to each service directly. Confirm your device's own app is syncing into Apple Health first — once it's in Health, Steady picks it up. Garmin sends new data when Garmin Connect runs, so open that app if something is late. Check that **Settings → Devices** has the right watch.
+Steady reads these through Apple Health. Confirm your device's own app is syncing into Apple Health first — once it's in Health, Steady picks it up. Garmin sends new data when Garmin Connect runs, so open that app if something is late. Check that **Settings → Devices** has the right watch.
 
 **My training calendar says I need TrainingPeaks Premium.**
 TrainingPeaks only sends planned workouts through its calendar link for Premium accounts. Steady keeps that notice off your plan. [Intervals.icu](integrations.md#intervalsicu) is a free way to bring one in. If you have a link from a Premium account, use **Settings → Connections → TrainingPeaks → Replace the link**.
@@ -73,7 +70,7 @@ The app that recorded it didn't share the route with Apple Health. Connecting [I
 It goes by way of [Intervals.icu](integrations.md#sending-workouts-to-a-garmin). Check that **Send my workouts** is on in Steady, that **Upload planned workouts** is on in Intervals.icu's settings, and that it's within the next seven days. Then sync the watch.
 
 **My workouts import twice.**
-They shouldn't; each import is remembered by its identifier. If you see duplicates, please report it.
+Please report it, and say which apps recorded the workout.
 
 ## Widgets and notifications
 
@@ -95,13 +92,13 @@ Check that **Live Activities** is on under **iOS Settings → Apps → Steady**.
 ## Progress and streaks
 
 **I missed a day — is my streak gone?**
-Not necessarily. The streak is recomputed from your data every time rather than stored as a counter, so **backfilling works**: open the Calendar tab, tap the day you missed, log anything, and the streak reconnects.
+You can fill it in: open the Calendar tab, tap the day you missed, and log something.
 
 **My weight went up but I stuck to my budget.**
-Almost always water. Sodium, carbohydrates, hormones, and hydration move the scale several pounds in either direction, independent of fat. The smoothed trend line is less affected by this than single weigh-ins.
+Usually water. Sodium, carbohydrates, hormones, and hydration move the scale several pounds in either direction, independent of fat. The smoothed trend line is less affected by this than single weigh-ins.
 
 **The scale hasn't moved in two weeks.**
-Check the trend line rather than individual readings, and check your measurements — weight can hold flat while your shape changes. If the trend is flat over 2–3 weeks and you're logging consistently, the adaptive budget will already be adjusting your burn rate. You can also lower your target pace in Settings.
+Check the trend line, and your measurements; weight can hold flat while your shape changes. If the trend is flat over 2–3 weeks and you're logging consistently, the adaptive budget will already be adjusting your burn rate. You can also lower your target pace in Settings.
 
 ## Privacy
 
@@ -109,10 +106,10 @@ Check the trend line rather than individual readings, and check your measurement
 Your log stays on your phone. Some features contact an outside service and send only what they need: barcodes and food searches to Open Food Facts and USDA; food photos, recipe links, meal text, or food names to Google if you use the [optional AI features](ai-features.md) that need it; exercise photos when you open an exercise; and, if you turn on Friends, your Friends profile in your own iCloud. Never your progress photos, cycle log, or precise location. Your weight goes only to your own Intervals.icu account, and only if you turn that on. The full list, feature by feature, is on [Your data & privacy](your-data.md); the legal version is the [privacy policy](privacy-policy.md).
 
 **Can anyone see my progress photos?**
-They're stored inside the app's private container, gated behind Face ID, and never written to your Photos library unless you export one yourself.
+They're stored inside the app, behind Face ID, and aren't in your Photos library unless you export one.
 
 **How do I delete everything?**
-Erase from Settings, or delete the app — which removes the container and everything in it. There's nothing held anywhere else.
+Use **Erase All Data** in Settings, or delete the app. Turn Friends off first if you use it, and delete any backups you saved elsewhere.
 
 ## Reporting a bug
 

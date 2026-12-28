@@ -41,7 +41,7 @@ You can switch modes at any time without losing history. The [Modes](https://h-b
 
 ## Privacy
 
-Your log is stored in an on-device container. Progress photos and the cycle log sit behind Face ID and never reach the Photos app or HealthKit. The only data that leaves the device is what a feature you choose needs. AI estimates are optional, described meals are worked out on the phone where it can be, and [every prompt is published in full](https://h-bombmxpwr.github.io/steady/ai-prompts.html). [Your data and privacy](https://h-bombmxpwr.github.io/steady/your-data.html) lists everything.
+Your log is stored in an on-device container. Progress photos and the cycle log sit behind Face ID and never reach the Photos app or HealthKit. Some features contact an outside service. AI estimates are optional, described meals are worked out on the phone where it can be, and the [prompts are published](https://h-bombmxpwr.github.io/steady/ai-prompts.html). [Your data and privacy](https://h-bombmxpwr.github.io/steady/your-data.html) has the details.
 
 ## Building from source
 

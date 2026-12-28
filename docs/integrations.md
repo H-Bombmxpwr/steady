@@ -5,20 +5,17 @@ summary: Apple Health, Intervals.icu, Strava, Garmin, training calendars, weathe
 
 # Integrations
 
-{.lede}
-How Steady connects to the rest of your phone — Apple Health, your training plan, the home screen, Siri, and your calendar.
-
-Everything here is in **Settings → Connections**, and everything that comes in lands on the [Day Plan](meal-planning.md).
+These are set up in **Settings → Connections**, unless a section says otherwise. What comes in shows on the [Day Plan](meal-planning.md).
 
 ## Intervals.icu
 
-[Intervals.icu](https://intervals.icu) is a free training site that collects workouts from Garmin, Wahoo, Polar, and others, plans new ones, and works out how fit and how tired you are. It's an optional extra: everything in Steady works without it. Connect it in **Settings → Connections**. Connecting only reads; nothing is sent there unless you turn it on. It works alongside training calendars: a session that's in both shows and counts once.
+[Intervals.icu](https://intervals.icu) is a free training site that collects workouts from Garmin, Wahoo, Polar, and others, plans new ones, and works out how fit and how tired you are. It's optional. Connect it in **Settings → Connections**. Connecting only reads; nothing is sent there unless you turn it on. It works alongside training calendars: a session that's in both shows and counts once.
 
 > The connection appears in Connections once Intervals.icu has approved Steady's sign-in.
 
 ### Planned workouts
 
-The next six weeks of its calendar land on your Day Plan with their real length, load, distance, and steps, so fueling is worked out from numbers rather than guesses. Sessions you move or delete there follow here.
+The next six weeks of its calendar land on your Day Plan with their length, load, distance, and steps, which fueling is worked out from. Sessions you move or delete there follow here.
 
 **Getting your training plan in:**
 
@@ -72,15 +69,15 @@ Each planned session brings its name, date, start time, duration, and TSS when y
 - **Type** — bike, run, swim, and rows map to cardio; gym and lifting to strength; yoga and mobility work to mobility. Type is what decides whether you need carbs *during* the session or only around it.
 - **Intensity** — from TSS per hour where it exists (100 TSS is an hour at threshold, by definition), and from the coach's own vocabulary otherwise: *recovery* and *z2* read as easy, *threshold* and *intervals* read as hard.
 
-Rest days are recognised and skipped rather than imported as empty sessions.
+Rest days are skipped.
 
 Each upcoming session also becomes a workout under **Workouts → All Workouts**, with its length, type, and your coach's notes, ready to log. Sessions that share a name share one workout. For strength sessions, lines in the notes such as *Back Squat 3x8 @ 185 lb* become exercises. Edit one and it's yours: syncing won't change or remove it.
 
 ### How it syncs
 
-Steady refreshes at most once an hour while you're using it, plus whenever you tap **Sync** or pull down to refresh on the dashboard or Day Plan. It's a **read in one direction only** — nothing you log is ever sent through a calendar link.
+Steady refreshes at most once an hour while you're using it, plus whenever you tap **Sync** or pull down to refresh on the dashboard or Day Plan. It only reads; nothing you log is sent through a calendar link.
 
-Re-syncing reconciles rather than piles up: moved sessions update in place, and sessions your coach deleted are removed, so a cancelled Thursday stops adding calories to Thursday's budget. Sessions you added by hand are never touched. A calendar link usually covers only the last few days and the next couple of weeks, so sessions that have scrolled off the back of it stay in your history. Disconnecting a calendar removes its upcoming sessions and keeps the past ones.
+When it syncs again, moved sessions are updated and deleted ones are removed. Sessions you added by hand stay as they are. A calendar link usually covers only the last few days and the next couple of weeks, so sessions that have scrolled off the back of it stay in your history. Disconnecting a calendar removes its upcoming sessions and keeps the past ones.
 
 An imported plan **overrides your weekly workout days** for any day it covers, so the two can't double-count.
 
@@ -100,27 +97,25 @@ The files are read on your phone and aren't sent anywhere.
 
 ## Weather
 
-*Athlete mode.* Heat and humidity drive sweat loss harder than anything except how hard you're going, so Steady scales your fluid and sodium targets to the conditions you're actually training in.
+*Athlete mode.* Steady scales your fluid and sodium targets to the heat and humidity.
 
-It uses **Apple's WeatherKit** — no API key ships in the app, and the only thing that leaves your phone is a coarse coordinate, only while athlete mode is asking. Your location is never stored, never attached to anything you log, and never sent to us.
+It uses **Apple's WeatherKit**, which gets an approximate location. Steady doesn't store it.
 
-Steady doesn't ask for location until you switch weather on, and never asks for background access. Prefer not to share it at all? Turn it off and type the temperature and humidity yourself — the maths is identical.
+Steady asks for location only when you switch weather on, and only while the app is open. You can turn it off and type the temperature and humidity yourself.
 
 ## Apple Health
 
-The connection runs **both directions**.
+**Steady writes** the weight, water, nutrition, and workouts you log, so the rest of your Health ecosystem stays current. Nutrition is calories, protein, carbs, fat, saturated fat, fiber, sugar, cholesterol, sodium, potassium, calcium, and iron. Nutrients your foods don't list are left out.
 
-**Steady writes** the weight, water, nutrition, and workouts you log, so the rest of your Health ecosystem stays current. Nutrition is calories, protein, carbs, fat, saturated fat, fiber, sugar, cholesterol, sodium, potassium, calcium, and iron. A nutrient your foods don't list is left out, not written as zero.
+**Steady reads** workouts, steps, sleep, body-weight entries, resting heart rate, heart rate variability, and, to fill in setup, your height, birth date, and sex. A **Garmin**, an **Apple Watch**, a **Withings scale**, or anything else that syncs into Apple Health shows up in Steady too.
 
-**Steady reads** workouts, steps, sleep, body-weight entries, resting heart rate, heart rate variability, and, to fill in setup, your height, birth date, and sex — which is what makes third-party hardware work without any special integration. A **Garmin**, an **Apple Watch**, a **Withings scale**, or anything else that syncs into Apple Health shows up in Steady automatically.
-
-You control every category individually in **iOS Settings → Privacy & Security → Health → Steady**, and you can revoke any of it at any time. Health data is used only to show you your own statistics — never for advertising, never sold, never shared.
+Choose what to share in **iOS Settings → Privacy & Security → Health → Steady**. [Your data & privacy](your-data.md#apple-health) says when Health data leaves your phone.
 
 ### Workout import
 
-Any workout written to Health imports into your day log — Apple Watch sessions, Garmin activities, Strava rides, whatever writes there.
+Any workout written to Health imports into your day log, such as Apple Watch sessions, Garmin activities, and Strava rides.
 
-Each one imports **exactly once** (Steady remembers the identifier), gets mapped to one of its workout categories, and counts toward your minutes and your streak.
+Each one imports once, gets one of Steady's workout categories, and counts toward your minutes and your streak.
 
 **Planned sessions check themselves off.** When an imported workout matches what your training plan had for that day (the same sport, at least half the planned length), that session is marked done, and the day switches to what you actually did: the real start time, length, calories, distance, and heart rate in place of the planned numbers. If you'd already checked it off, or both Garmin and Strava sent it, it still counts once. Delete an imported workout and it stays deleted. New workouts and weigh-ins come in as soon as Health has them, and Steady looks again whenever you open it or pull down to refresh on the dashboard or Day Plan.
 
@@ -130,7 +125,7 @@ Setup asks which watch you wear, and **Settings → Devices** changes it. Every 
 
 | Watch | How its data arrives |
 |---|---|
-| **Apple Watch** | By itself. There's nothing to open |
+| **Apple Watch** | By itself |
 | **Garmin** | When Garmin Connect runs. A refresh offers **Sync Garmin**, which opens it |
 | **Samsung Galaxy Watch** | Through Samsung Health, and only for watches Samsung supports on iPhone: up to Galaxy Watch3 and Active2. Newer ones need an Android phone. It may send little more than steps |
 | **Another watch** | If its app can share with Apple Health |
@@ -153,7 +148,7 @@ Tap a recorded workout on the Day Plan or in the day's log for its route on a ma
 
 Sleep from Health shows on the dashboard and at the top of the Day Plan, against the nightly goal you set. The Day Plan ends with when to be in bed for a full night before the next day's first meal or session, and that works without a watch too.
 
-In athlete mode, resting heart rate and heart rate variability sit beside it, each against your own average for the past month. Steady points out a reading that's clearly off your usual. It never changes your plan because of one.
+In athlete mode, resting heart rate and heart rate variability sit beside it, each against your own average for the past month. Steady points out a reading that's off your usual, but doesn't change your plan.
 
 ## Widgets
 
@@ -163,7 +158,7 @@ In **Settings → Appearance → Widgets** you pick what each size shows (calori
 
 Widgets follow your accent palette and light or dark setting, and **Add water** logs without opening Steady.
 
-Widgets refresh on a schedule iOS controls, not one Steady picks. Opening the app always forces an update. If a widget goes stale or blank, remove it and add it back.
+iOS decides when widgets refresh. Opening the app updates them. If a widget goes stale or blank, remove it and add it back.
 
 ## Siri shortcuts
 
@@ -180,7 +175,7 @@ The meal shortcut works like [Describe Your Meal](ai-features.md#described-meals
 
 Optional, off by default. Turn it on in **Settings → Appearance** and your remaining calories, protein, and water live on the **Lock Screen and Dynamic Island**.
 
-It refreshes whenever the app runs. There's no push server behind it — everything is scheduled locally on your device.
+It refreshes when the app runs.
 
 The [rest timer](workouts-and-fueling.md#logging-sets) has its own, which starts and ends with each rest.
 
@@ -197,13 +192,13 @@ These are all local, scheduled on your phone. Messages from [friends](friends.md
 | **Rest over** | When your rest between sets ends, if you've left the app |
 | **Supplements** | On your daily or weekly schedule |
 
-The rest timer is set under **Training & Health**, and the others are individually switchable in **Settings → Notifications**. The streak reminder is sent only when the streak is at risk.
+The rest timer is set under **Training & Health**, and the others are individually switchable in **Settings → Notifications**.
 
 ## Calendar sync
 
 **Settings → Connections → Show my plan in Calendar** keeps your plan in a calendar of its own, called **Steady**: the next three weeks of workouts and, if you like, a week of meals. It follows the Day Plan, so a session you move or skip moves or disappears there too.
 
-iOS asks for full calendar access, because an app can't update its own events without it. Steady only reads and changes the calendar it made. Nothing is uploaded, and turning it off removes that calendar and nothing else.
+iOS asks for full calendar access, because an app can't update its own events without it. Steady only reads and changes the calendar it made. Turning it off removes that calendar.
 
 {.next}
 Next: [Your data & privacy →](your-data.md)

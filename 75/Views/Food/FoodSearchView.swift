@@ -327,7 +327,7 @@ struct FoodSearchView: View {
                     } header: {
                         SectionHeader(icon: "square.and.pencil", title: "My Foods", tint: Theme.foodTint)
                     } footer: {
-                        Text("Every custom food you've made is kept here automatically — and turns up when you search.")
+                        Text("Custom foods you've made. They show up in search too.")
                     }
                 }
 
@@ -418,7 +418,7 @@ struct FoodSearchView: View {
                         lookupOnlineRow
                     }
                 } footer: {
-                    Text("Crowd-sourced data — sanity-check anything that looks off. Missing protein is filled in automatically on the portion screen.")
+                    Text("Crowd-sourced data, so check anything that looks off. Missing protein is filled in automatically on the portion screen.")
                 }
             }
         }
@@ -711,7 +711,7 @@ struct FoodSearchView: View {
         if pickedTime == nil {
             return "Logged at your usual \(meal.label.lowercased()) time. Eating it now? Tap Just now — or set the time you actually ate."
         }
-        return "Everything you add here lands at \(eatenAt.formatted(date: .omitted, time: .shortened)) — the plan reads that time, so logging late doesn't drag the rest of the day with it."
+        return "Everything you add here is logged at \(eatenAt.formatted(date: .omitted, time: .shortened))."
     }
 
     /// Shared look for the three headline buttons.
@@ -1270,7 +1270,7 @@ struct PortionSheet: View {
         switch unit {
         case .serving:
             guard let serving else { return "" }
-            if item.servingOnly { return "Scales the whole entry — ½ is half of what you logged." }
+            if item.servingOnly { return "½ is half of what you logged." }
             return "1 serving = \(serving.label)\(serving.guessed ? " — a typical size; switch to g or oz to be exact." : ".") That's \(g) g."
         case .grams:
             return "\(FoodMeasure.format(effectiveGrams / FoodMeasure.gramsPerOunce)) oz."
@@ -1620,7 +1620,7 @@ struct SavedMealServingsSheet: View {
                                 Text(saved.servings.formatted()).foregroundStyle(Color.secondary)
                             }
                         }
-                        Text("Fixing the yield doesn't change the batch — it changes what one serving is, here and everywhere else this meal is logged.")
+                        Text("This changes the size of one serving, here and wherever this meal is logged.")
                             .font(.caption)
                             .foregroundStyle(Color.secondary)
                     }

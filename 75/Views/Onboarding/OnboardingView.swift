@@ -289,7 +289,7 @@ struct OnboardingView: View {
                 Section {
                     Toggle("Also track general health", isOn: $generalHealth)
                 } footer: {
-                    Text("Adds fiber, sodium, and added sugar to your day, and turns on blood-work tracking. Useful if you care about more than the number on the scale or the stopwatch.")
+                    Text("Adds fiber, sodium, and added sugar to your day, and turns on blood-work tracking.")
                 }
             }
 
@@ -317,7 +317,7 @@ struct OnboardingView: View {
             } header: {
                 Text("Apple Health brings in")
             } footer: {
-                Text("What you log in Steady goes back to Health too. It all stays on this iPhone, and you can change any of this in Settings, under Devices and Connections.")
+                Text("What you log in Steady goes back to Health too. You can change this in Settings, under Devices and Connections.")
             }
             Section {
                 if healthEnabled, !askingHealth {
@@ -360,7 +360,7 @@ struct OnboardingView: View {
 
     private var profileStep: some View {
         PanelForm {
-            Section(footer: Text("Used only to estimate your daily calorie burn. Everything stays on this device.")) {
+            Section(footer: Text("Used to estimate your daily calorie burn.")) {
                 DatePicker("Birth date", selection: $birthDate, in: ...Date(), displayedComponents: .date)
                 Picker("Sex", selection: $sex) {
                     ForEach(BiologicalSex.allCases) { Text($0.label).tag($0) }
@@ -385,7 +385,7 @@ struct OnboardingView: View {
                 Text("Activity Level")
             } footer: {
                 if mode == .athlete {
-                    Text("Describe life outside training — your job and your daily moving around. Your sessions are counted separately, one at a time, so don't count them twice here.")
+                    Text("Your job and daily movement, without your workouts. Those are counted separately.")
                 }
             }
         }
@@ -454,7 +454,7 @@ struct OnboardingView: View {
             } header: {
                 Text("Weight")
             } footer: {
-                Text("Only used to work out what maintenance looks like for you. There's no goal weight in this mode and nothing counts down.")
+                Text("Used to work out your maintenance calories. There's no goal weight in this mode.")
             }
 
             if let c = currentWeight, c > 50, c < 800 {
@@ -497,8 +497,8 @@ struct OnboardingView: View {
                 Text("Body composition")
             } footer: {
                 Text(eatAtMaintenance
-                     ? "Your budget will be maintenance plus whatever the day's training costs. Under-fuelling is the most common way athletes lose a season, so this is the default."
-                     : "A body-composition block. Steady caps the deficit at \(Units.weight(1)) a week no matter what — beyond that, performance and lean mass go before fat does.")
+                     ? "Your budget will be maintenance plus whatever the day's training costs."
+                     : "A body-composition block. Steady caps the deficit at \(Units.weight(1)) a week to protect performance and muscle.")
             }
 
         }
@@ -553,13 +553,13 @@ struct TrainingPeaksGuideView: View {
             } header: {
                 SectionHeader(icon: "list.number", title: "Finding your link", tint: Theme.accent)
             } footer: {
-                Text("This is a private link tied to your account. Anyone with it can read your training calendar, so treat it like a password — and if you ever want to cut Steady off, regenerate it in TrainingPeaks and the old one stops working.")
+                Text("Anyone with this link can read your training calendar, so treat it like a password. To disconnect Steady, regenerate it in TrainingPeaks.")
             }
 
             Section {
                 Text("Steady reads your planned sessions: the name, the day, the duration, and the TSS when your plan includes it. From those it works out the type and intensity, and builds the fueling around them.")
                     .font(.footnote).foregroundStyle(.secondary)
-                Text("Nothing goes the other way. Steady never writes to TrainingPeaks and never uploads anything you log.")
+                Text("Steady doesn't send anything to TrainingPeaks.")
                     .font(.footnote).foregroundStyle(.secondary)
             } header: {
                 SectionHeader(icon: "arrow.down.circle", title: "What comes across", tint: Theme.accent)

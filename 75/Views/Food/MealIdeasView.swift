@@ -301,7 +301,7 @@ struct MealIdeasView: View {
             Section {
                 ForEach(cookIdeas) { recipe in cookRow(recipe) }
             } footer: {
-                Text("Full recipes with ingredients, so adding one builds your grocery list and a prep step. Nutrition is estimated — every number stays editable after logging.")
+                Text("Adding one updates your grocery list and prep. Nutrition is estimated.")
             }
         }
     }

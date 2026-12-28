@@ -96,7 +96,7 @@ struct OtherAppImportView: View {
             .accessibilityIdentifier("import.add")
             Button("Choose Different Files", role: .cancel) { self.found = nil; problem = nil }
         } footer: {
-            Text("What you've already logged stays as it is: a workout, meal or weigh-in that's there already isn't added again.")
+            Text("A workout, meal or weigh-in you've already logged isn't added again.")
         }
     }
 
@@ -106,7 +106,7 @@ struct OtherAppImportView: View {
             if receipt.sets > 0 { LabeledContent("Sets", value: receipt.sets.formatted()) }
             if receipt.foods > 0 { LabeledContent("Food entries", value: receipt.foods.formatted()) }
             if receipt.weights > 0 { LabeledContent("Weigh-ins", value: receipt.weights.formatted()) }
-            if receipt.undo.isEmpty { Text("Nothing new: all of it was already here.") }
+            if receipt.undo.isEmpty { Text("Nothing new to add.") }
             if receipt.alreadyThere > 0 { LabeledContent("Already here", value: receipt.alreadyThere.formatted()) }
         } header: {
             Text("Added").accessibilityIdentifier("import.done")
