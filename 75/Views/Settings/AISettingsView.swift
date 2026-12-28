@@ -43,7 +43,8 @@ struct AISettingsView: View {
 
                 • Describe Your Meal: \(MealEstimates.startsOnPhone ? "only if you choose “Estimate with Gemini Instead”" : "splitting what you type or dictate into foods")
                 • Photo of Food: reading a plate into separate items
-                • Recipe from a Link: reading a web or video recipe
+                • Import recipe: reading a recipe from a link, a caption or a share
+                • Create with AI: writing a recipe from what you describe
                 • Estimate Nutrition on custom foods, and “Look up … online” in search
                 • Filling in protein when a database entry is missing it
                 • What Should I Eat? and Feeling Restaurants?: meal ideas
