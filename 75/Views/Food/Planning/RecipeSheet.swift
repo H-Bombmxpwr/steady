@@ -10,14 +10,18 @@ struct RecipeSheet: View {
     let plan: Plan
     var editing: SavedMeal?
     var saveTitle = "Save"
+    var onDelete: (() -> Void)?
     var onSaved: (SavedMeal) -> Void = { _ in }
+    @Query private var library: [SavedMeal]
 
     var body: some View {
         RecipeIntakeView(start: start, importer: RecipeImporter(restrictions: FoodRestrictions(plan: plan)), system: plan.foodPlanning.unitSystem,
                          picker: RecipeFoodPicker { request, take in
                              AnyView(NavigationStack { FoodSearchView(searchingFor: request.name, onPick: take) }.themedRoot())
                          },
+                         books: plan.recipeBooks(library),
                          saveTitle: saveTitle,
+                         onDelete: onDelete,
                          onSave: { draft in
                              onSaved(try Self.save(draft, to: editing, in: context))
                              dismiss()

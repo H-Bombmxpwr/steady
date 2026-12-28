@@ -51,6 +51,8 @@ struct FoodPlanningPreferences: Codable, Equatable {
     // Taste
     var ratings: [RecipeRating] = []
     var rejectedIdeas: [String] = []
+    /// Recipe books, in the order they were made. One can be empty.
+    var recipeBooks: [String] = []
 
     init() {}
 
@@ -83,6 +85,7 @@ struct FoodPlanningPreferences: Codable, Equatable {
         unitSystem = (try? c.decodeIfPresent(FoodUnitSystem.self, forKey: .unitSystem)) ?? nil ?? d.unitSystem
         ratings = (try? c.decodeIfPresent([RecipeRating].self, forKey: .ratings)) ?? nil ?? d.ratings
         rejectedIdeas = (try? c.decodeIfPresent([String].self, forKey: .rejectedIdeas)) ?? nil ?? d.rejectedIdeas
+        recipeBooks = (try? c.decodeIfPresent([String].self, forKey: .recipeBooks)) ?? nil ?? d.recipeBooks
     }
 
     private static let defaults = FoodPlanningPreferences()

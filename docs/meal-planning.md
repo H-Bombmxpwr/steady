@@ -65,6 +65,17 @@ Amounts are for the whole recipe. Change one and the nutrition follows. **Makes*
 
 If a recipe states its own calories, those are used until you change the ingredients. The two are never added together.
 
+### Recipe books
+
+Books sort your saved meals and recipes. One recipe can be in several.
+
+- **When you save.** The recipe screen has a **Books** row. A recipe from Instagram starts in an *Instagram* book, one you make by hand in *Homemade*. Change it, add a new book, or leave it out of all of them. Meals and ideas you save from other screens ask for a book too.
+- **Moving recipes.** Swipe right on a recipe, or hold it, to change its books. To move several at once, open a book and tap **Add recipes**.
+- **Searching.** The search in Saved meals & recipes looks at book names and at what's in them. Food search finds saved meals the same way.
+- **Renaming and deleting.** Open a book and tap **⋯**. Deleting a book keeps its recipes.
+
+To delete a recipe, swipe left on it, or open it, tap **Edit**, and tap **Delete recipe** at the bottom.
+
 ### Sharing a recipe to Steady
 
 In Instagram, Safari, or any app with a Share button, tap **Share**, then **Steady**. If Steady isn't in the row, tap **More** to add it. The recipe is read right there; check it, change it, and tap **Save**. It joins your recipes the next time you open Steady.

@@ -45,6 +45,8 @@ struct FoodBackup: Codable {
         var tags: [String]
         var revision: Int
         var partialNutrition: Bool
+        /// Missing from backups made before there were books.
+        var books: [String]? = nil
     }
 
     struct Assignment: Codable {
@@ -135,7 +137,8 @@ struct FoodBackup: Codable {
                    activeMinutes: m.activeMinutes, totalMinutes: m.totalMinutes, freezes: m.freezes, packable: m.packable,
                    makeFresh: m.makeFresh, crockPot: m.crockPot, serveRaw: m.serveRaw, storageNotes: m.storageNotes,
                    packNotes: m.packNotes, imageURL: m.imageURL, sourceName: m.sourceName, originRaw: m.originRaw,
-                   tags: m.tags, revision: m.revision, partialNutrition: m.partialNutrition)
+                   tags: m.tags, revision: m.revision, partialNutrition: m.partialNutrition,
+                   books: m.books.isEmpty ? nil : m.books)
         }
         let assignments = all(MealAssignment.self).map { a in
             Assignment(uid: a.uid, mealRaw: a.mealRaw, occurrenceKey: a.occurrenceKey, label: a.label, sourceRaw: a.sourceRaw,
@@ -216,6 +219,7 @@ struct FoodBackup: Codable {
             m.tags = r.tags
             m.revision = r.revision
             m.partialNutrition = r.partialNutrition
+            m.books = r.books ?? []
             context.insert(m)
             added += 1
         }

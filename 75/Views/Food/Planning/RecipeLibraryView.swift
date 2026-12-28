@@ -24,6 +24,10 @@ struct RecipeLibraryView: View {
     @State private var working: String?
     @State private var refreshing = false
     @State private var error: String?
+    @State private var placing: Placing?
+    @State private var naming = false
+    @State private var bookName = ""
+    @State private var opened: OpenedBook?
     @Query(sort: \SavedMeal.createdAt, order: .reverse) private var saved: [SavedMeal]
 
     private struct Adding: Identifiable {
@@ -32,6 +36,14 @@ struct RecipeLibraryView: View {
         /// The shared recipe this came from, taken off the list once saved.
         var inboxID: String?
     }
+
+    private struct Placing: Identifiable {
+        let recipe: SavedMeal
+        var suggested: String?
+        var id: PersistentIdentifier { recipe.persistentModelID }
+    }
+
+    private struct OpenedBook: Hashable { let name: String }
 
     private var taste: TasteProfile {
         TasteProfile(ratings: plan.foodPlanning.ratings, rejectedIdeas: plan.foodPlanning.rejectedIdeas)
@@ -55,6 +67,7 @@ struct RecipeLibraryView: View {
         .navigationTitle("Saved meals & recipes")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(for: SavedMeal.self) { RecipeDetailView(recipe: $0, plan: plan, profile: profile) }
+        .navigationDestination(item: $opened) { book in RecipeBookView(name: book.name, plan: plan) { row($0) } }
         .toolbar {
             ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             ToolbarItem(placement: .topBarLeading) {
@@ -62,6 +75,8 @@ struct RecipeLibraryView: View {
                     Button { adding = .init(start: .paste) } label: { Label("Import recipe", systemImage: "link") }
                     Button { adding = .init(start: .byHand) } label: { Label("Create by hand", systemImage: "square.and.pencil") }
                     Button { adding = .init(start: .create) } label: { Label("Create with AI", systemImage: "sparkles") }
+                    Divider()
+                    Button { bookName = ""; naming = true } label: { Label("New book", systemImage: "books.vertical") }
                 } label: { Image(systemName: "plus") }
                     .accessibilityLabel("Add a recipe")
                     .accessibilityIdentifier("library.add")
@@ -74,7 +89,17 @@ struct RecipeLibraryView: View {
             }
             .themedRoot()
         }
+        .sheet(item: $placing) { BookSheet(recipe: $0.recipe, plan: plan, suggested: $0.suggested).themedRoot() }
+        .alert("New book", isPresented: $naming) {
+            TextField("Name", text: $bookName).textInputAutocapitalization(.words)
+            Button("Create") {
+                plan.addBook(bookName, meals: saved)
+                tab = .saved
+            }
+            Button("Cancel", role: .cancel) {}
+        }
         .onAppear(perform: loadWaiting)
+        .onChange(of: plan.recipeBooks(saved), initial: true) { _, books in plan.keepBooks(books) }
         .onChange(of: scenePhase) { _, phase in if phase == .active { loadWaiting() } }
     }
 
@@ -106,8 +131,11 @@ struct RecipeLibraryView: View {
                 Text("Shared to Steady and not saved yet. Swipe to remove one.")
             }
         }
-        let library = saved.filter { $0.inLibrary && (search.isEmpty || $0.name.localizedCaseInsensitiveContains(search)) }
-        if library.isEmpty {
+        shelf
+        let library = saved.filter { $0.inLibrary && $0.matches(search: search) }
+        if library.isEmpty, !search.isEmpty {
+            Text("No matches.").foregroundStyle(.secondary)
+        } else if library.isEmpty {
             Text("Save meals from Add Food or meal ideas, or tap + to import a recipe, write one yourself, or have AI make one.")
                 .font(.footnote).foregroundStyle(.secondary)
         }
@@ -133,6 +161,33 @@ struct RecipeLibraryView: View {
         }
     }
 
+    /// Books that match the search by name or by what's in them.
+    @ViewBuilder
+    private var shelf: some View {
+        let all = saved.filter(\.inLibrary)
+        let books = plan.recipeBooks(saved).map { name in (name: name, meals: all.filter { $0.isIn(name) }) }
+            .filter { book in search.isEmpty || book.name.localizedStandardContains(search) || book.meals.contains { $0.matches(search: search) } }
+        if !books.isEmpty {
+            Section {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: 14) {
+                        ForEach(books, id: \.name) { book in
+                            Button { opened = OpenedBook(name: book.name) } label: { BookCover(name: book.name, meals: book.meals) }
+                                .buttonStyle(.pressable)
+                                .accessibilityIdentifier("shelf.\(book.name)")
+                        }
+                    }
+                    .padding(.horizontal, 4)
+                }
+                .frame(height: 158)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+            } header: {
+                SectionHeader(icon: "books.vertical.fill", title: "Books", tint: Theme.accent)
+            }
+        }
+    }
+
     private func row(_ recipe: SavedMeal) -> some View {
         NavigationLink(value: recipe) {
             HStack(spacing: 12) {
@@ -146,8 +201,21 @@ struct RecipeLibraryView: View {
                         if let v = taste.rating(uid: recipe.uidRaw, name: recipe.name)?.verdict { Image(systemName: v.symbol) }
                     }
                     .font(.caption2).foregroundStyle(Theme.textDim)
+                    if !recipe.books.isEmpty {
+                        HStack(spacing: 4) {
+                            Image(systemName: "book.closed")
+                            Text(recipe.books.joined(separator: ", ")).lineLimit(1)
+                        }
+                        .font(.caption2).foregroundStyle(Theme.textDim)
+                    }
                 }
             }
+        }
+        .swipeActions(edge: .leading) {
+            Button { placing = Placing(recipe: recipe) } label: { Label("Books", systemImage: "books.vertical") }.tint(Theme.accent)
+        }
+        .contextMenu {
+            Button { placing = Placing(recipe: recipe) } label: { Label("Move to a book", systemImage: "books.vertical") }
         }
     }
 
@@ -249,6 +317,7 @@ struct RecipeLibraryView: View {
             try context.save()
             Haptics.success()
             tab = .saved
+            placing = Placing(recipe: meal, suggested: RecipeBooks.suggestion(origin: meal.origin, link: meal.sourceURL))
         } catch { self.error = error.localizedDescription }
     }
 
@@ -277,6 +346,10 @@ struct RecipeDetailView: View {
     @State private var reasons: Set<String> = []
     @State private var note = ""
     @State private var message: String?
+    /// Deleted from the edit screen, so nothing here reads it again.
+    @State private var gone = false
+    @Environment(\.dismiss) private var dismiss
+    @Query private var library: [SavedMeal]
 
     private var store: FoodPlanningStore { FoodPlanningStore(context: context, plan: plan) }
     private var system: FoodUnitSystem { plan.foodPlanning.unitSystem }
@@ -285,6 +358,22 @@ struct RecipeDetailView: View {
     }
 
     var body: some View {
+        if gone { Color.clear.brandBackground() } else { page }
+    }
+
+    private func delete() {
+        editing = false
+        gone = true
+        // Once the edit screen has closed.
+        Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            dismiss()
+            context.delete(recipe)
+            try? context.save()
+        }
+    }
+
+    private var page: some View {
         PanelForm {
             if recipe.imageURL != nil {
                 Section { FoodImage(url: recipe.imageURL, cornerRadius: 0).frame(height: 230).listRowInsets(EdgeInsets()) }
@@ -331,6 +420,9 @@ struct RecipeDetailView: View {
                 } label: {
                     Label(recipe.inLibrary ? "In Saved Meals" : "Save to Saved Meals",
                           systemImage: recipe.inLibrary ? "bookmark.fill" : "bookmark")
+                }
+                if recipe.inLibrary {
+                    BookRow(chosen: Binding(get: { recipe.books }, set: { recipe.books = $0; try? context.save() }), known: plan.recipeBooks(library))
                 }
             }
 
@@ -425,7 +517,7 @@ struct RecipeDetailView: View {
             NavigationStack { AddRecipeToMealSheet(recipe: recipe, plan: plan, profile: profile) }.themedRoot()
         }
         .sheet(isPresented: $editing) {
-            RecipeSheet(start: .edit(RecipeDraft(meal: recipe)), plan: plan, editing: recipe).themedRoot()
+            RecipeSheet(start: .edit(RecipeDraft(meal: recipe)), plan: plan, editing: recipe, onDelete: delete).themedRoot()
         }
         .sheet(isPresented: $cookedSheet) {
             CookedThisSheet(recipe: recipe, plan: plan).themedRoot()

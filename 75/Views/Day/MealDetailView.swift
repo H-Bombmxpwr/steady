@@ -21,6 +21,7 @@ struct MealDetailView: View {
     /// Set when the save found this exact meal already saved.
     @State private var savedWasDuplicate = false
     @Query(sort: \SavedMeal.createdAt, order: .reverse) private var allSavedMeals: [SavedMeal]
+    @Query(sort: \Plan.createdAt) private var plans: [Plan]
 
     // Moving the whole meal to when it was actually eaten
     @State private var showTimePicker = false
@@ -158,8 +159,9 @@ struct MealDetailView: View {
         .sheet(item: $inspectedFood) { FoodNutritionSheet(food: $0) }
         .sheet(isPresented: $showSavePrompt) {
             SaveAsMealSheet(defaultName: label, itemCount: foods.count,
-                            calories: calories, defaultMeal: meal) { name, servings in
-                saveMeal(name: name, servings: servings)
+                            calories: calories, defaultMeal: meal,
+                            known: plans.first?.recipeBooks(allSavedMeals) ?? []) { name, servings, books in
+                saveMeal(name: name, servings: servings, books: books)
             }
             .themedRoot()
         }
@@ -187,7 +189,7 @@ struct MealDetailView: View {
     /// `servings` is what the snapshot *makes*, not what was eaten: a batch
     /// cooked on Sunday and logged whole is one save that four dinners come
     /// out of, and storing the yield is what turns next time into a stepper.
-    private func saveMeal(name: String, servings: Double) {
+    private func saveMeal(name: String, servings: Double, books: [String]) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         // The same foods saved twice is one meal, not two: update the one
@@ -197,6 +199,7 @@ struct MealDetailView: View {
             existing.name = trimmed
             existing.servings = max(0.25, servings)
             existing.defaultMeal = meal
+            existing.books = RecipeBooks.all(listed: existing.books, used: books)
             try? context.save()
             savedWasDuplicate = true
             savedToast = true
@@ -209,6 +212,7 @@ struct MealDetailView: View {
         for (i, f) in foods.enumerated() {
             saved.items.append(SavedMealItem(food: f, orderIndex: i))
         }
+        saved.books = books
         context.insert(saved)
         try? context.save()
         savedToast = true
@@ -242,7 +246,9 @@ struct SaveAsMealSheet: View {
     let itemCount: Int
     let calories: Int
     let defaultMeal: Meal?
-    let onSave: (String, Double) -> Void
+    var known: [String] = []
+    let onSave: (String, Double, [String]) -> Void
+    @State private var books: [String] = []
 
     @State private var name = ""
     @State private var servings: Double = 1
@@ -262,6 +268,8 @@ struct SaveAsMealSheet: View {
                 } footer: {
                     Text("Saves these \(itemCount) item\(itemCount == 1 ? "" : "s") (\(calories) cal in total) to log again from Add Food.")
                 }
+
+                Section { BookRow(chosen: $books, known: known) }
 
                 Section {
                     Stepper(value: $servings, in: 1...24, step: 1) {
@@ -289,7 +297,7 @@ struct SaveAsMealSheet: View {
 
                 Section {
                     Button {
-                        onSave(name.trimmingCharacters(in: .whitespacesAndNewlines), servings)
+                        onSave(name.trimmingCharacters(in: .whitespacesAndNewlines), servings, books)
                         dismiss()
                     } label: {
                         Text(servings > 1

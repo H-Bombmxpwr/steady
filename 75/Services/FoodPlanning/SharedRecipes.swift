@@ -42,6 +42,7 @@ final class SharedRecipes: ObservableObject {
 
     func publishSettings(from context: ModelContext) {
         let plan = try? context.fetch(FetchDescriptor<Plan>(sortBy: [SortDescriptor(\.createdAt)])).first
+        if let plan { SharedSettings.books = plan.recipeBooks((try? context.fetch(FetchDescriptor<SavedMeal>())) ?? []) }
         SharedSettings.publish(restrictions: plan.map { FoodRestrictions(plan: $0) }, units: plan?.foodPlanning.unitSystem)
     }
 }

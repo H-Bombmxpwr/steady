@@ -60,6 +60,7 @@ private struct ShareRootView: View {
         case .reading(let item, let isNew):
             RecipeIntakeView(start: .shared(item.input), importer: RecipeImporter(restrictions: SharedSettings.restrictions),
                              system: SharedSettings.units,
+                             books: SharedSettings.books,
                              saveTitle: "Save",
                              onLater: { stage = .kept },
                              onSave: { draft in

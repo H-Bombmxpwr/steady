@@ -19,9 +19,12 @@ struct RecipeIntakeView: View {
     var importer: RecipeImporter
     var system: FoodUnitSystem = .metric
     var picker: RecipeFoodPicker?
+    var books: [String] = []
     var saveTitle = "Save"
     /// Offered while reading and when it fails, where there's a later.
     var onLater: (() -> Void)?
+    /// Offered at the end of the form when editing a saved recipe.
+    var onDelete: (() -> Void)?
     let onSave: (RecipeDraft) throws -> Void
     let onCancel: () -> Void
 
@@ -42,12 +45,14 @@ struct RecipeIntakeView: View {
     @ScaledMetric(relativeTo: .body) private var boxHeight: CGFloat = 170
     @Environment(\.openURL) private var openURL
 
-    init(start: Start, importer: RecipeImporter, system: FoodUnitSystem = .metric, picker: RecipeFoodPicker? = nil, saveTitle: String = "Save",
-         onLater: (() -> Void)? = nil, onSave: @escaping (RecipeDraft) throws -> Void, onCancel: @escaping () -> Void) {
+    init(start: Start, importer: RecipeImporter, system: FoodUnitSystem = .metric, picker: RecipeFoodPicker? = nil, books: [String] = [],
+         saveTitle: String = "Save", onLater: (() -> Void)? = nil, onDelete: (() -> Void)? = nil, onSave: @escaping (RecipeDraft) throws -> Void, onCancel: @escaping () -> Void) {
         self.start = start
         self.importer = importer
         self.system = system
         self.picker = picker
+        self.books = books
+        self.onDelete = onDelete
         self.saveTitle = saveTitle
         self.onLater = onLater
         self.onSave = onSave
@@ -55,7 +60,7 @@ struct RecipeIntakeView: View {
         var phase = Phase.entry, mode = RecipeImporter.Mode.keep, input = "", draft = RecipeDraft()
         switch start {
         case .paste: break
-        case .byHand: phase = .review
+        case .byHand: phase = .review; draft.suggestBook(from: books)
         case .create: mode = .create
         case .shared(let text): phase = .working; input = text
         case .edit(let existing): phase = .review; draft = existing
@@ -81,8 +86,8 @@ struct RecipeIntakeView: View {
         NavigationStack {
             Group {
                 if phase == .review {
-                    RecipeDraftEditor(draft: $draft, notices: notices, system: system, picker: picker,
-                                      onAddText: draft.sourceText == nil || isEditing ? nil : addText, error: saveError)
+                    RecipeDraftEditor(draft: $draft, notices: notices, system: system, picker: picker, books: books,
+                                      onAddText: draft.sourceText == nil || isEditing ? nil : addText, onDelete: isEditing ? onDelete : nil, error: saveError)
                 } else {
                     entry
                 }
@@ -241,7 +246,9 @@ struct RecipeIntakeView: View {
                 let source = try await importer.read(text, keeping: link)
                 let result = try await importer.draft(from: source, mode: mode)
                 guard !Task.isCancelled else { return }
-                draft = result.draft
+                var made = result.draft
+                made.suggestBook(from: books)
+                draft = made
                 original = RecipeDraft()
                 notices = result.notices
                 phase = .review
@@ -265,6 +272,7 @@ struct RecipeIntakeView: View {
         blank.sourceURL = keptLink?.absoluteString
         blank.sourceName = keptLink.map(RecipeImporter.siteName)
         blank.sourceText = input.isBlank ? nil : input
+        blank.suggestBook(from: books)
         draft = blank
         original = blank
         notices = []

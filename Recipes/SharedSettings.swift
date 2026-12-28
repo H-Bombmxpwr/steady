@@ -44,6 +44,13 @@ enum SharedSettings {
     private static let unitsKey = "recipes.units"
     static var units: FoodUnitSystem { store.string(forKey: unitsKey).flatMap { FoodUnitSystem(rawValue: $0) } ?? .metric }
 
+    /// The recipe books there are, so the share sheet can offer them.
+    static let booksKey = "recipes.books"
+    static var books: [String] {
+        get { store.stringArray(forKey: booksKey) ?? [] }
+        set { store.set(newValue, forKey: booksKey) }
+    }
+
     /// Called by the app. The key goes to the App Group only while AI is on;
     /// turning AI off takes the copy away.
     static func publish(restrictions r: FoodRestrictions?, units: FoodUnitSystem? = nil) {

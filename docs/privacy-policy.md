@@ -98,7 +98,7 @@ Opening an exercise's instructions loads its demonstration photos from the publi
 
 Choosing or refreshing recipe ideas opens the source recipe's own web page or feed, and shows its picture, to read the ingredients. Importing or sharing a link opens that page the same way. For Instagram, TikTok, and Facebook posts, Steady reads the caption from the public page's link preview, without signing in. The site receives that request like any visit from a browser. Nothing about you or what you log is included.
 
-**Sharing to Steady.** What you share is kept on your device until you save or remove it. The share sheet runs separately from the app, so the app keeps a copy of what it needs in the App Group they share: your Gemini key, whether AI is on, your allergies, diet and exclusions, your units, and your theme. The copy of the key is removed when AI is turned off.
+**Sharing to Steady.** What you share is kept on your device until you save or remove it. The share sheet runs separately from the app, so the app keeps a copy of what it needs in the App Group they share: your Gemini key, whether AI is on, your allergies, diet and exclusions, your units, the names of your recipe books, and your theme. The copy of the key is removed when AI is turned off.
 
 If a caption can't be read, Steady offers to open Snaplytics, a separate website, in your browser. Steady copies the post's link for you to paste and sends the site nothing itself. What you do there is covered by its own privacy policy.
 

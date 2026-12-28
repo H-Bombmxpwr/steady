@@ -19,8 +19,10 @@ struct RecipeDraftEditor: View {
     var notices: [String] = []
     var system: FoodUnitSystem = .metric
     var picker: RecipeFoodPicker?
+    var books: [String] = []
     /// Goes back to the text it was read from, to add to it and read it again.
     var onAddText: (() -> Void)?
+    var onDelete: (() -> Void)?
     var error: String?
 
     enum Field: Hashable { case name, ingredient(UUID), amount(UUID), step(UUID), number(Int) }
@@ -28,6 +30,7 @@ struct RecipeDraftEditor: View {
     @State private var picking: RecipeFoodPicker.Request?
     @State private var typingNumbers = false
     @State private var reveal: UUID?
+    @State private var confirmDelete = false
 
     var body: some View {
         ScrollViewReader { scroll in
@@ -40,7 +43,18 @@ struct RecipeDraftEditor: View {
                 stepSection
                 detailSection
                 sourceSection
+                if onDelete != nil {
+                    Section {
+                        Button(role: .destructive) { leaveField(); confirmDelete = true } label: {
+                            Label("Delete recipe", systemImage: "trash").foregroundStyle(Theme.danger)
+                        }
+                        .accessibilityIdentifier("recipe.delete")
+                    }
+                }
             }
+            .confirmationDialog("Delete \(draft.trimmedName.isEmpty ? "this recipe" : draft.trimmedName)?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button("Delete recipe", role: .destructive) { onDelete?() }
+            } message: { Text("Food you've logged from it stays in your log.") }
             .themedForm()
             .keyboardDoneButton()
             .onChange(of: reveal) { _, id in
@@ -94,6 +108,7 @@ struct RecipeDraftEditor: View {
                 }
             }
             .accessibilityIdentifier("recipe.servings")
+            BookRow(chosen: $draft.books, known: books)
         } footer: {
             Text("Changing what it makes changes each serving. The batch stays the same.")
         }

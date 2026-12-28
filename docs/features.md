@@ -27,6 +27,7 @@ You can switch modes at any time without losing anything you've logged.
 See [Food logging](food-logging.md) and [AI features](ai-features.md).
 
 - **Six ways to log** — scan a barcode, search a 3-million-product database, or re-log a saved meal; or, with [optional AI](ai-features.md), describe a meal, photograph it, or import a recipe. On a phone with Apple Intelligence, a described meal is split up on the phone.
+- **Recipe books** — sort saved meals and recipes into books, with one suggested by where each recipe came from.
 - **Label scanning** — when a barcode isn't in Open Food Facts or USDA's list, photograph the label. It's read on your phone, and Steady knows that barcode next time.
 - **Your own carb and fat goals**, net carbs if you like, and different goals by day of the week.
 - **Copy meals** to several days at once.

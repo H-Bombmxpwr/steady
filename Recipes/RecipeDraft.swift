@@ -40,6 +40,13 @@ struct RecipeDraft: Codable, Hashable, Identifiable {
     var storageNotes = ""
     var packNotes = ""
     var tags: [String] = []
+    /// Books to save it in. Nil until one is suggested or chosen, and in
+    /// drafts written before there were books.
+    var bookNames: [String]?
+    var books: [String] {
+        get { bookNames ?? [] }
+        set { bookNames = newValue }
+    }
 
     var origin: SavedMeal.Origin = .manual
     var sourceName: String?
@@ -220,6 +227,7 @@ struct RecipeDraft: Codable, Hashable, Identifiable {
         meal.storageNotes = storageNotes.isBlank ? nil : storageNotes
         meal.packNotes = packNotes.isBlank ? nil : packNotes
         meal.tags = tags
+        meal.books = books
         meal.origin = origin
         meal.sourceName = sourceName
         meal.sourceURL = sourceURL
@@ -243,6 +251,7 @@ struct RecipeDraft: Codable, Hashable, Identifiable {
         storageNotes = meal.storageNotes ?? ""
         packNotes = meal.packNotes ?? ""
         tags = meal.tags
+        bookNames = meal.books
         origin = meal.origin ?? .manual
         sourceName = meal.sourceName
         sourceURL = meal.sourceURL

@@ -258,43 +258,7 @@ struct FoodSearchView: View {
                 if !savedMeals.isEmpty {
                     Section {
                         ForEach(savedMeals) { saved in
-                            HStack(spacing: 8) {
-                                // Tapping the meal asks how much — half the
-                                // meal is as common as all of it.
-                                Button {
-                                    // In a recipe the amount is changed there.
-                                    if isPicking { logSavedMeal(saved) } else { savedMealToLog = saved }
-                                } label: {
-                                    HStack(spacing: 8) {
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            HStack(spacing: 5) {
-                                                Text(saved.name).lineLimit(1).foregroundStyle(Color.primary)
-                                                if saved.isRecipe {
-                                                    Image(systemName: "book.closed.fill")
-                                                        .font(.caption2)
-                                                        .foregroundStyle(Theme.foodTint)
-                                                }
-                                            }
-                                            Text("\(saved.items.count) item\(saved.items.count == 1 ? "" : "s") · \(saved.servingSummary)")
-                                                .font(.caption)
-                                                .foregroundStyle(Color.secondary)
-                                        }
-                                        Spacer()
-                                    }
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.borderless)
-                                // ⊕ is the one-tap path: one serving, logged.
-                                Button {
-                                    logSavedMeal(saved)
-                                } label: {
-                                    Image(systemName: "plus.circle.fill")
-                                        .font(.title3)
-                                        .foregroundStyle(Theme.accent)
-                                }
-                                .buttonStyle(.borderless)
-                                .accessibilityLabel("\(isPicking ? "Add" : "Log") one serving of \(saved.name)")
-                            }
+                            savedRow(saved)
                             .contextMenu {
                                 if !isPicking {
                                     Button {
@@ -383,6 +347,14 @@ struct FoodSearchView: View {
                     """)
                 }
             } else {
+                let keepers = query.count >= 2 ? Array(savedMeals.filter { $0.matches(search: query) }.prefix(6)) : []
+                if !keepers.isEmpty {
+                    Section {
+                        ForEach(keepers) { savedRow($0) }
+                    } header: {
+                        SectionHeader(icon: "bookmark.fill", title: "Saved Meals", tint: Theme.accent)
+                    }
+                }
                 let mine = localMatches
                 if !mine.isEmpty {
                     Section {
@@ -821,6 +793,48 @@ struct FoodSearchView: View {
         let q = query.trimmingCharacters(in: .whitespaces)
         guard q.count >= 2 else { localMatches = []; return }
         localMatches = Array(FoodSearch.rank(historyFoods, query: q, requireAll: true, name: \.name).prefix(6))
+    }
+
+    /// A saved meal: tap the name to say how much, ⊕ to log one serving.
+    private func savedRow(_ saved: SavedMeal) -> some View {
+        HStack(spacing: 8) {
+            // Tapping the meal asks how much: half the meal is as common as
+            // all of it.
+            Button {
+                // In a recipe the amount is changed there.
+                if isPicking { logSavedMeal(saved) } else { savedMealToLog = saved }
+            } label: {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 5) {
+                            Text(saved.name).lineLimit(1).foregroundStyle(Color.primary)
+                            if saved.isRecipe {
+                                Image(systemName: "book.closed.fill")
+                                    .font(.caption2)
+                                    .foregroundStyle(Theme.foodTint)
+                            }
+                        }
+                        Text(([saved.books.joined(separator: ", ")].filter { !$0.isEmpty } + [saved.servingSummary]).joined(separator: " · "))
+                            .lineLimit(1)
+                            .font(.caption)
+                            .foregroundStyle(Color.secondary)
+                    }
+                    Spacer()
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            // ⊕ is the one-tap path: one serving, logged.
+            Button {
+                logSavedMeal(saved)
+            } label: {
+                Image(systemName: "plus.circle.fill")
+                    .font(.title3)
+                    .foregroundStyle(Theme.accent)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("\(isPicking ? "Add" : "Log") one serving of \(saved.name)")
+        }
     }
 
     /// One food from your log: tap the name to pick an amount, ⊕ to log the

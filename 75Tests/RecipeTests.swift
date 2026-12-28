@@ -412,6 +412,64 @@ final class RecipeTests: XCTestCase {
         XCTAssertEqual(back.ingredients.first?.nutrition?.calories, 260)
     }
 
+    // MARK: Books
+
+    func testBooksAreSuggestedByWhereARecipeCameFrom() {
+        func book(_ origin: SavedMeal.Origin, _ link: String? = nil) -> String? { RecipeBooks.suggestion(origin: origin, link: link) }
+        XCTAssertEqual(book(.imported, "https://www.instagram.com/reel/abc"), "Instagram")
+        XCTAssertEqual(book(.imported, "https://youtu.be/abc"), "YouTube")
+        XCTAssertEqual(book(.adapted, "https://www.budgetbytes.com/chili"), "Web recipes")
+        XCTAssertEqual(book(.manual), "Homemade")
+        XCTAssertNil(book(.imported), "pasted text could be anyone's")
+
+        var draft = RecipeDraft()
+        draft.suggestBook(from: ["homemade"])
+        XCTAssertEqual(draft.books, ["homemade"], "a book that's there is used as it's written")
+        draft.books = []
+        draft.suggestBook(from: [])
+        XCTAssertEqual(draft.books, [], "unticking it sticks")
+    }
+
+    func testARecipeCanBeInSeveralBooks() throws {
+        let plan = Plan(startDate: Date(), startingWeight: 200, goalWeight: 180, paceLbsPerWeek: 1, proteinTargetGrams: 150)
+        context.insert(plan)
+        var d = RecipeDraft()
+        d.name = "Rice Bowl"
+        d.books = ["Instagram", "Dinner"]
+        d.add([food("Rice", 260, grams: 200)])
+        let bowl = try RecipeSheet.save(d, in: context)
+        d.name = "Soup"
+        d.books = ["Dinner"]
+        let soup = try RecipeSheet.save(d, in: context)
+        plan.addBook(" empty   one ", meals: [bowl, soup])
+        plan.addBook("DINNER", meals: [bowl, soup])
+        XCTAssertEqual(plan.recipeBooks([bowl, soup]), ["Dinner", "Instagram", "empty one"])
+
+        XCTAssertTrue(bowl.matches(search: "insta"))
+        XCTAssertTrue(bowl.matches(search: "rice"))
+        XCTAssertFalse(soup.matches(search: "insta"))
+
+        // An edit keeps them, and so does a backup.
+        XCTAssertEqual(RecipeDraft(meal: bowl).books, ["Instagram", "Dinner"])
+        let data = try JSONEncoder().encode(FoodBackup.export(plan: plan, context: context))
+        let decoded = try JSONDecoder().decode(FoodBackup.self, from: data)
+        XCTAssertEqual(decoded.recipes.first { $0.name == "Rice Bowl" }?.books, ["Instagram", "Dinner"])
+        XCTAssertEqual(decoded.preferences.recipeBooks, ["Dinner", "Instagram", "empty one"])
+
+        plan.renameBook("Instagram", to: "dinner", meals: [bowl, soup])
+        XCTAssertEqual(bowl.books, ["Dinner"], "two books with one name become one")
+        plan.deleteBook("Dinner", meals: [bowl, soup])
+        XCTAssertEqual([bowl.books, soup.books], [[], []])
+        XCTAssertEqual(plan.recipeBooks([bowl, soup]), ["empty one"])
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<SavedMeal>()), 2, "the recipes stay")
+    }
+
+    func testADraftFromBeforeBooksStillOpens() throws {
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(RecipeDraft())) as? [String: Any])
+        json["bookNames"] = nil
+        XCTAssertNil(try JSONDecoder().decode(RecipeDraft.self, from: JSONSerialization.data(withJSONObject: json)).bookNames)
+    }
+
     // MARK: Planning can't freeze
 
     private func planRequest() -> PlanRequest {

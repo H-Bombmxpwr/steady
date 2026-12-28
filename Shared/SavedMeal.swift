@@ -57,6 +57,8 @@ final class SavedMeal {
     /// "imported", "ai", "adapted", "manual", "eatright", "saved".
     var originRaw: String?
     var tags: [String] = []
+    /// The books it's in, by name. Read with `RecipeBooks`.
+    var books: [String] = []
     var equipment: [String] = []
     /// Bumped on every edit to the recipe, so a plan can say it changed.
     var revision: Int = 1

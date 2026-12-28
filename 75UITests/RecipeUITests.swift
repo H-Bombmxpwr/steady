@@ -82,6 +82,70 @@ final class RecipeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["3250"].waitForExistence(timeout: 5), "the amount being typed counts")
     }
 
+    /// The suggested book, a new one, the shelf, search, and Delete on the
+    /// edit screen.
+    func testBooksAndDeleting() {
+        openLibrary()
+        add("Create by hand")
+        let name = app.textFields["recipe.name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Test Pie")
+        app.buttons["keyboard.done"].tap()
+        app.buttons["recipe.typeIngredient"].tap()
+        app.typeText("Apples")
+        app.buttons["keyboard.done"].tap()
+        app.swipeDown()
+        let books = app.buttons["recipe.books"]
+        XCTAssertTrue(books.waitForExistence(timeout: 5))
+        XCTAssertTrue(books.label.contains("Homemade"), books.label)
+        books.tap()
+        let new = app.textFields["book.new"]
+        XCTAssertTrue(new.waitForExistence(timeout: 5))
+        new.tap()
+        new.typeText("Desserts")
+        app.buttons["book.add"].tap()
+        XCTAssertTrue(app.buttons["book.Desserts"].isSelected)
+        shot("checklist")
+        app.navigationBars["Books"].buttons.firstMatch.tap()
+        app.buttons["recipe.save"].tap()
+
+        let shelf = app.buttons["shelf.Desserts"]
+        XCTAssertTrue(shelf.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["shelf.Homemade"].exists)
+        shot("shelf")
+        shelf.tap()
+        XCTAssertTrue(app.navigationBars["Desserts"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Test Pie"].waitForExistence(timeout: 5))
+        shot("book")
+        app.buttons["book.addRecipes"].tap()
+        XCTAssertTrue(app.buttons["book.fill.done"].waitForExistence(timeout: 5))
+        shot("fill")
+        app.buttons["book.fill.done"].tap()
+        app.navigationBars["Desserts"].buttons.firstMatch.tap()
+
+        app.swipeDown()
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("dessert")
+        XCTAssertTrue(app.staticTexts["Test Pie"].waitForExistence(timeout: 5), "found by its book")
+        XCTAssertTrue(shelf.exists)
+        shot("search")
+        app.staticTexts["Test Pie"].firstMatch.tap()
+        app.buttons["recipe.edit"].tap()
+        let delete = app.buttons["recipe.delete"]
+        for _ in 0..<8 where !delete.isHittable { app.swipeUp() }
+        delete.tap()
+        shot("delete")
+        let sure = app.sheets.buttons["Delete recipe"].firstMatch
+        XCTAssertTrue(sure.waitForExistence(timeout: 3))
+        sure.tap()
+        XCTAssertTrue(app.navigationBars["Saved meals & recipes"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Test Pie"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+    }
+
     func testCancelAsksOnlyWhenThereIsWork() {
         openLibrary()
         add("Create by hand")

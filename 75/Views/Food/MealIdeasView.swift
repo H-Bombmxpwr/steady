@@ -79,6 +79,9 @@ struct MealIdeasView: View {
     @Query private var assignments: [MealAssignment]
 
     @State private var toast: String?
+    /// Just saved, and offered a book.
+    @State private var placing: SavedMeal?
+    @State private var suggestedBook: String?
     @State private var lastLogged: MealAssignment?
 
     private var remainingCalories: Int { max(0, targets.calories - day.totalCalories) }
@@ -142,6 +145,9 @@ struct MealIdeasView: View {
                         .padding(.bottom, 8)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
+            }
+            .sheet(item: $placing) { meal in
+                if let plan { BookSheet(recipe: meal, plan: plan, suggested: suggestedBook).themedRoot() }
             }
             .confirmationDialog("Find food near you?", isPresented: $showLocationExplainer, titleVisibility: .visible) {
                 Button("Use My Location Once") { Task { await searchNearMe() } }
@@ -636,13 +642,19 @@ struct MealIdeasView: View {
     }
 
     private func saveDraft(_ r: DraftRecipe) {
-        context.insert(r.makeSavedMeal(inLibrary: true))
-        try? context.save()
+        place(r.makeSavedMeal(inLibrary: true), in: nil)
     }
 
     private func saveBuy(_ o: StoreMealOption) {
-        context.insert(buyRecipe(o, inLibrary: true))
+        place(buyRecipe(o, inLibrary: true), in: "Store meals")
+    }
+
+    private func place(_ meal: SavedMeal, in book: String?) {
+        context.insert(meal)
         try? context.save()
+        guard plan != nil else { return }
+        suggestedBook = book ?? RecipeBooks.suggestion(origin: meal.origin, link: meal.sourceURL)
+        placing = meal
     }
 
     private func saveRestaurant(_ s: AIFoodEstimator.MealSuggestion) {
@@ -653,8 +665,7 @@ struct MealIdeasView: View {
         saved.sourceURL = s.menuURL
         saved.items.append(SavedMealItem(name: name, calories: s.calories, proteinGrams: s.proteinGrams,
                                          grams: s.grams, source: "ai", density: s.density, facts: s.facts))
-        context.insert(saved)
-        try? context.save()
+        place(saved, in: "Restaurant orders")
     }
 
     // MARK: - Loading
