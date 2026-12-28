@@ -74,16 +74,29 @@ struct UndoBar: View {
             if let offer = center.offer {
                 HStack(spacing: 12) {
                     Text(offer.text).font(.subheadline.weight(.medium)).lineLimit(1)
-                    Spacer(minLength: 8)
-                    Button("Undo") { center.undo() }
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(Theme.accent)
-                        .accessibilityIdentifier("undo")
+                        .padding(.vertical, 13)
+                    Spacer(minLength: 0)
+                    // The whole end of the bar, not just the word.
+                    Button { center.undo() } label: {
+                        Text("Undo")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(Theme.accent)
+                            .padding(.leading, 14).padding(.trailing, 18)
+                            .frame(maxHeight: .infinity)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("undo")
                 }
-                .padding(.horizontal, 18).padding(.vertical, 13)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.leading, 18)
                 .background(.regularMaterial, in: Capsule())
                 .overlay(Capsule().strokeBorder(Theme.hairline))
                 .shadow(color: .black.opacity(0.25), radius: 14, y: 5)
+                // A tap that misses Undo stops here. It used to go through to
+                // the card behind and open it.
+                .contentShape(Capsule())
+                .onTapGesture {}
                 .padding(.horizontal, 22)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }

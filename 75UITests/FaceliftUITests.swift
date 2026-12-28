@@ -361,6 +361,24 @@ final class FaceliftUITests: XCTestCase {
         XCTAssertEqual(search.value as? String, "half typed")
     }
 
+    /// The bar floats over the dashboard's cards. A tap that just missed
+    /// Undo used to open the one behind it.
+    func testMissingUndoOpensNothing() {
+        launch("-seedDemo")
+        app.buttons["quick.food"].tap()
+        let again = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Log ' AND label ENDSWITH ' again'")).firstMatch
+        XCTAssertTrue(again.waitForExistence(timeout: 5))
+        again.tap()
+        app.buttons["Done (1)"].tap()
+        let undo = app.buttons["undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(undo.frame.height, 43)
+        undo.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.1)).withOffset(CGVector(dx: -20, dy: 0)).tap()
+        XCTAssertFalse(app.navigationBars["Weight History"].waitForExistence(timeout: 2), "the tap went through to the card")
+        undo.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.15)).tap()
+        XCTAssertTrue(undo.waitForNonExistence(timeout: 2), "the edge of Undo doesn't undo")
+    }
+
     func testImportFromAnotherApp() {
         launch("-seedDemo", "-sampleImport")
         app.buttons["Settings"].firstMatch.tap()

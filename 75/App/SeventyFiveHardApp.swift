@@ -89,6 +89,7 @@ struct SeventyFiveHardApp: App {
         let context = ModelContext(PersistenceController.shared.container)
         PersistenceController.eraseEverything(context)
         WorkoutDraft.clear()
+        UserDefaults.standard.removeObject(forKey: "calendar.byWeek")
     }
 
     private static func seedDemoData() {

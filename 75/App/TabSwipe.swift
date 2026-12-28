@@ -53,6 +53,11 @@ struct TabSwipe: UIViewRepresentable {
         private var page: CGFloat = 0
         private var start: CGFloat = 0
         private var starting = false
+        /// How far the finger got before the pages were ready to follow.
+        private var skipped: CGFloat = 0
+        /// The last finger to land anywhere.
+        private weak var touch: UITouch?
+        private var touchedAt = Date.distantPast
         private var goal: CGFloat = 0
         private var centers: [CGFloat] = []
         private var link: CADisplayLink?
@@ -104,6 +109,8 @@ struct TabSwipe: UIViewRepresentable {
         }
 
         func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            self.touch = touch
+            touchedAt = Date()
             guard let window = pan.view as? UIWindow, window.rootViewController?.presentedViewController == nil else { return false }
             if g === barPan {
                 guard let bar = bars?.tabBar, bar.window != nil else { return false }
@@ -134,7 +141,17 @@ struct TabSwipe: UIViewRepresentable {
             // Off the front there's nowhere to go, but the swipe is still
             // taken: left alone, it lands as a tap on the card under it. Off
             // the back it isn't, because rows there swipe to delete.
-            return target(v.x) != nil || tab?.wrappedValue == 0
+            let next = target(v.x)
+            if let next, let window = pan.view, touch?.phase == .ended {
+                // A flick that came and went while the app was busy: it's over
+                // before it begins, so nothing more is heard of it.
+                let width = max(1, window.bounds.width)
+                if Self.landing(moved: pan.translation(in: window).x / width, speed: v.x / width) != 0 {
+                    DispatchQueue.main.async { if self.pages == nil { self.select(next) } }
+                    return false
+                }
+            }
+            return next != nil || tab?.wrappedValue == 0
         }
 
         // MARK: Swiping a screen
@@ -152,18 +169,20 @@ struct TabSwipe: UIViewRepresentable {
                 // The next page goes in now, which takes a few frames.
                 if pages != nil { move(to: Self.held(start + (speed < 0 ? -0.001 : 0.001), last: count - 1)) }
                 starting = true
+                skipped = 0
             case .changed:
                 guard pages != nil else { return }
                 if starting {
                     // The finger got ahead meanwhile. Start from here rather
                     // than jump to it.
                     starting = false
+                    skipped = moved
                     pan.setTranslation(.zero, in: window)
                     return
                 }
                 move(to: Self.held(start + min(1, max(-1, moved)), last: count - 1))
             case .ended:
-                let going = Self.landing(moved: moved, speed: speed)
+                let going = Self.landing(moved: moved + skipped, speed: speed)
                 let next = min(count - 1, max(0, Int(start) + going))
                 if pages != nil { settle(on: next, speed: abs(speed)) } else if going != 0, next != tab?.wrappedValue { select(next) }
             default:
@@ -375,8 +394,9 @@ struct TabSwipe: UIViewRepresentable {
                 try? await Task.sleep(for: .seconds(3.5))
                 for i in 0..<(self?.count ?? 0) {
                     guard !Task.isCancelled, let self, let bars = self.bars, let all = self.screens else { return }
-                    // Not under a finger: it takes long enough to feel.
-                    while RunLoop.main.currentMode == .tracking { try? await Task.sleep(for: .seconds(0.5)) }
+                    // Not under a finger, or right after one: it takes long
+                    // enough to feel, and to lose a swipe.
+                    while self.isTouched { try? await Task.sleep(for: .seconds(0.3)) }
                     if self.pages == nil, !all[i].isViewLoaded, bars.selectedIndex != i {
                         // Most of the work waits until a screen is in the
                         // window, so it goes there for a moment, off to the side.
@@ -388,6 +408,11 @@ struct TabSwipe: UIViewRepresentable {
                     }
                 }
             }
+        }
+
+        private var isTouched: Bool {
+            if let phase = touch?.phase, phase != .ended, phase != .cancelled { return true }
+            return Date().timeIntervalSince(touchedAt) < 1
         }
 
         private static func tabController(from vc: UIViewController?) -> UITabBarController? {
