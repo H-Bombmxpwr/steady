@@ -80,7 +80,7 @@ struct PhotosGalleryView: View {
                         }
                         .disabled(buildingTimelapse)
                         Button { showCamera = true } label: {
-                            Image(systemName: "camera.fill")
+                            Image(icon: "camera.fill")
                         }
                     }
                 }

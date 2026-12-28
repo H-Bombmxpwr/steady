@@ -188,7 +188,7 @@ struct OnboardingView: View {
     /// Over the sky, like the dashboard's greeting.
     private var header: some View {
         HStack(spacing: 14) {
-            Image(systemName: step.icon)
+            Image(icon: step.icon)
                 .font(.title2.weight(.semibold))
                 .foregroundStyle(Theme.accent)
                 .frame(width: 46, height: 46)
@@ -260,11 +260,11 @@ struct OnboardingView: View {
                         Haptics.selection()
                     } label: {
                         HStack(alignment: .top, spacing: 12) {
-                            Image(systemName: mode == option ? "largecircle.fill.circle" : "circle")
+                            Image(icon: mode == option ? "largecircle.fill.circle" : "circle")
                                 .foregroundStyle(mode == option ? Theme.accent : .secondary)
                                 .padding(.top, 2)
                             VStack(alignment: .leading, spacing: 4) {
-                                Label(option.label, systemImage: option.icon)
+                                Label(option.label, icon: option.icon)
                                     .font(.headline)
                                     .foregroundStyle(.primary)
                                 Text(option.pitch)
@@ -311,9 +311,9 @@ struct OnboardingView: View {
                 Text("Do you wear a watch?")
             }
             Section {
-                Label("Workouts from your watch or Strava", systemImage: "figure.run")
-                Label("Sleep, steps and weigh-ins", systemImage: "bed.double.fill")
-                Label("Your height, weight and birth date, so you don't type them", systemImage: "person.fill")
+                Label("Workouts from your watch or Strava", icon: "figure.run")
+                Label("Sleep, steps and weigh-ins", icon: "bed.double.fill")
+                Label("Your height, weight and birth date, so you don't type them", icon: "person.fill")
             } header: {
                 Text("Apple Health brings in")
             } footer: {
@@ -325,7 +325,7 @@ struct OnboardingView: View {
                         .foregroundStyle(Theme.accent)
                 } else {
                     Button { connectHealth() } label: {
-                        Label("Connect Apple Health", systemImage: "heart.fill")
+                        Label("Connect Apple Health", icon: "heart.fill")
                     }
                     .disabled(askingHealth)
                     .accessibilityIdentifier("setup.health")

@@ -54,7 +54,7 @@ struct ProteinWidgetView: View {
 
     private var circular: some View {
         Gauge(value: min(1, progress)) {
-            Image(systemName: WidgetMetric.protein.icon)
+            Image(icon: WidgetMetric.protein.icon)
         } currentValueLabel: {
             Text("\(s.protein)")
         }
@@ -65,7 +65,7 @@ struct ProteinWidgetView: View {
 
     private var rectangular: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Label("Protein", systemImage: WidgetMetric.protein.icon)
+            Label("Protein", icon: WidgetMetric.protein.icon)
                 .font(.headline)
             Text("\(s.protein) / \(s.proteinTarget) g")
             Gauge(value: min(1, progress)) { EmptyView() }

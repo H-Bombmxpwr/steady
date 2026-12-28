@@ -194,7 +194,7 @@ struct FeedCard: View {
             }
             if mine != nil { Button("Remove") { react(nil) } }
         } label: {
-            if let mine { Text(mine) } else { Label("React", systemImage: "heart") }
+            if let mine { Text(mine) } else { Label("React", icon: "heart") }
         } primaryAction: {
             react(mine == nil ? FeedAnswers.emoji[0] : nil)
         }

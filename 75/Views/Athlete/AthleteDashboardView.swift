@@ -108,7 +108,7 @@ struct WeatherChip: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            Image(systemName: context.severity.icon)
+            Image(icon: context.severity.icon)
             Text("\(Int(context.tempF.rounded()))°")
                 .font(.subheadline.weight(.semibold).monospacedDigit())
         }
@@ -189,7 +189,7 @@ struct TodaysSessionCard: View {
 
             if let advisory = weather?.advisory {
                 HStack(alignment: .top, spacing: 6) {
-                    Image(systemName: weather?.severity.icon ?? "thermometer")
+                    Image(icon: weather?.severity.icon ?? "thermometer")
                         .foregroundStyle(Theme.warn)
                     Text(advisory)
                     Spacer()
@@ -222,7 +222,7 @@ struct TodaysSessionCard: View {
         } label: {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Image(systemName: session.completed ? "checkmark.circle.fill" : session.category.icon)
+                    Image(icon: session.completed ? "checkmark.circle.fill" : session.category.icon)
                         .font(.caption)
                         .foregroundStyle(session.completed ? Theme.accent : Theme.workoutTint)
                         .accessibilityLabel(session.completed ? "Done" : "Planned")
@@ -271,13 +271,13 @@ struct TodaysSessionCard: View {
         .buttonStyle(.plain)
         .accessibilityHint("Opens it on the day plan")
         .contextMenu {
-            Button { detail = fp } label: { Label("See the fueling", systemImage: "drop.fill") }
+            Button { detail = fp } label: { Label("See the fueling", icon: "drop.fill") }
         }
     }
 
     private func pill(_ icon: String, _ text: String, _ tint: Color) -> some View {
         HStack(spacing: 4) {
-            Image(systemName: icon).font(.caption2)
+            Image(icon: icon).font(.caption2)
             Text(text).font(.caption2.weight(.medium))
         }
         .foregroundStyle(tint)
@@ -398,7 +398,7 @@ struct HydrationCard: View {
                 SweatTestView(plan: plan)
             } label: {
                 HStack(spacing: 8) {
-                    Image(systemName: profile == nil ? "exclamationmark.circle" : "checkmark.seal.fill")
+                    Image(icon: profile == nil ? "exclamationmark.circle" : "checkmark.seal.fill")
                         .foregroundStyle(profile == nil ? Theme.warn : Theme.accent)
                     VStack(alignment: .leading, spacing: 1) {
                         if let profile {

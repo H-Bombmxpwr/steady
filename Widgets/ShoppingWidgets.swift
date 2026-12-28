@@ -35,7 +35,7 @@ struct ShoppingHeaderView: View {
 
     var body: some View {
         HStack {
-            Label(store.isEmpty ? "Groceries" : store, systemImage: "cart.fill")
+            Label(store.isEmpty ? "Groceries" : store, icon: "cart.fill")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(accent)
                 .lineLimit(1)
@@ -99,7 +99,7 @@ private struct ShoppingWidgetEntryView: View {
         let rows = family == .systemLarge ? 9 : 3
         VStack(alignment: .leading, spacing: 7) {
             if snapshot.items.isEmpty {
-                Label("Groceries", systemImage: "cart.fill").font(.subheadline.weight(.semibold)).foregroundStyle(accent)
+                Label("Groceries", icon: "cart.fill").font(.subheadline.weight(.semibold)).foregroundStyle(accent)
                 Text("Your list shows up here once you've planned meals with recipes.").font(.caption).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
             } else if snapshot.isDone {
@@ -141,7 +141,7 @@ struct ShoppingLiveActivity: Widget {
                     }
                 }
             } compactLeading: {
-                Image(systemName: "cart.fill").foregroundStyle(accent)
+                Image(icon: "cart.fill").foregroundStyle(accent)
             } compactTrailing: {
                 Text("\(context.state.remaining)").foregroundStyle(accent)
             } minimal: {

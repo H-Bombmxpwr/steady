@@ -67,7 +67,7 @@ struct AISettingsView: View {
                     .textInputAutocapitalization(.never)
                     .font(.system(.body, design: .monospaced))
                     .focused($keyFocused)
-                Label(keyStatus.text, systemImage: keyStatus.icon)
+                Label(keyStatus.text, icon: keyStatus.icon)
                     .font(.caption)
                     .foregroundStyle(keyStatus.color)
                 NavigationLink {
@@ -87,7 +87,7 @@ struct AISettingsView: View {
                 if let check {
                     VStack(alignment: .leading, spacing: 6) {
                         Label(check.headline,
-                              systemImage: check.isHealthy
+                              icon: check.isHealthy
                                 ? (check.groundedWorks ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
                                 : "xmark.octagon.fill")
                             .font(.subheadline.bold())

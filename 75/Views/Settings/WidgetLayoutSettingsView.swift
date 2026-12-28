@@ -61,7 +61,7 @@ struct WidgetLayoutSettingsView: View {
             if kind == .protein {
                 Section {
                     Picker("Tapping it opens", selection: $proteinTap) {
-                        ForEach(WidgetLayout.proteinTapChoices) { Label($0.label, systemImage: $0.icon).tag($0) }
+                        ForEach(WidgetLayout.proteinTapChoices) { Label($0.label, icon: $0.icon).tag($0) }
                     }
                 } footer: {
                     Text("For the small, medium and Lock Screen sizes.")
@@ -123,7 +123,7 @@ struct WidgetLayoutSettingsView: View {
                 if current == nil || picked.count > 1 { Text("None").tag(T?.none) }
                 // An empty slot only offers what isn't on the widget yet.
                 ForEach(current == nil ? all.filter { !picked.contains($0) } : all) { item in
-                    Label(item[keyPath: label], systemImage: item[keyPath: icon]).tag(T?.some(item))
+                    Label(item[keyPath: label], icon: item[keyPath: icon]).tag(T?.some(item))
                 }
             }
             // Read out what's chosen, not just which slot this is.

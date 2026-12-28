@@ -172,7 +172,7 @@ struct WeightHistoryView: View {
                 if e.weight != nil {
                     HStack(spacing: 14) {
                         if let t = e.trend {
-                            Label("Trend \(Self.lb(t))", systemImage: "waveform.path.ecg")
+                            Label("Trend \(Self.lb(t))", icon: "waveform.path.ecg")
                         }
                         if let c = e.change {
                             Text("\(Self.signed(c)) vs previous")

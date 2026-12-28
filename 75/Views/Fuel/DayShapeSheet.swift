@@ -50,7 +50,7 @@ struct DayShapeSheet: View {
                         try? context.save()
                     } label: {
                         Label(plan.isSkippingDay(day.date) ? "Put today's workouts back" : "I'm skipping today",
-                              systemImage: plan.isSkippingDay(day.date) ? "arrow.uturn.backward" : "moon.zzz.fill")
+                              icon: plan.isSkippingDay(day.date) ? "arrow.uturn.backward" : "moon.zzz.fill")
                     }
                     .disabled(plan.allSessions(on: day.date).isEmpty)
                     Button {
@@ -97,7 +97,7 @@ struct DayShapeSheet: View {
                             day.setBigMeal(day.bigMeal == slot.meal ? nil : slot.meal)
                         } label: {
                             HStack {
-                                Label(slot.label, systemImage: slot.meal.icon)
+                                Label(slot.label, icon: slot.meal.icon)
                                     .foregroundStyle(.primary)
                                 Spacer()
                                 Text(slot.timeString)
@@ -125,7 +125,7 @@ struct DayShapeSheet: View {
                             set: { day.setSkipped(slot.meal, $0); Haptics.tap() }
                         )) {
                             HStack {
-                                Label(slot.label, systemImage: slot.meal.icon)
+                                Label(slot.label, icon: slot.meal.icon)
                                 Spacer()
                                 Text(slot.timeString)
                                     .font(.caption)
@@ -148,7 +148,7 @@ struct DayShapeSheet: View {
                                 set: { day.setWorkoutSkipped(session.skipKey, $0); Haptics.tap() }
                             )) {
                                 HStack {
-                                    Label(session.name, systemImage: session.category.icon)
+                                    Label(session.name, icon: session.category.icon)
                                         .lineLimit(1)
                                     Spacer()
                                     Text(session.timeString)

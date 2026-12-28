@@ -95,12 +95,12 @@ struct PlannedMealLine: View {
                 Menu {
                     if assignment.status == .planned {
                         if assignment.storage == .fridge || assignment.storage == .thawing {
-                            Button { onPack() } label: { Label("Packed it", systemImage: "bag") }
+                            Button { onPack() } label: { Label("Packed it", icon: "bag") }
                         }
-                        Button { onMoveTomorrow() } label: { Label("Move to tomorrow", systemImage: "calendar") }
-                        Button { onRelease(.ateElse, false) } label: { Label("Ate something else", systemImage: "fork.knife") }
+                        Button { onMoveTomorrow() } label: { Label("Move to tomorrow", icon: "calendar") }
+                        Button { onRelease(.ateElse, false) } label: { Label("Ate something else", icon: "fork.knife") }
                         if assignment.batchID != nil {
-                            Button { onRelease(.ateElse, true) } label: { Label("Someone else ate this", systemImage: "person.2") }
+                            Button { onRelease(.ateElse, true) } label: { Label("Someone else ate this", icon: "person.2") }
                         }
                         Button { onRelease(.skipped, false) } label: { Label("Skipped the meal", systemImage: "xmark") }
                         Button(role: .destructive) { onRemove() } label: { Label("Remove from plan", systemImage: "trash") }
@@ -123,7 +123,7 @@ struct PlannedMealLine: View {
     private func smallButton(_ title: String, icon: String?, filled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                if let icon { Image(systemName: icon).font(.caption2.weight(.bold)) }
+                if let icon { Image(icon: icon).font(.caption2.weight(.bold)) }
                 Text(title).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
             }
             .padding(.horizontal, 10)
@@ -146,7 +146,7 @@ struct FoodTasksCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Label("Food prep", systemImage: "frying.pan.fill")
+                Label("Food prep", icon: "frying.pan.fill")
                     .font(.caption.bold())
                     .foregroundStyle(Theme.textDim)
                 Spacer()
@@ -154,7 +154,7 @@ struct FoodTasksCard: View {
             }
             ForEach(items.prefix(3)) { item in
                 HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: item.icon)
+                    Image(icon: item.icon)
                         .font(.caption)
                         .foregroundStyle(item.kind == .attention ? Theme.danger : Theme.foodTint)
                         .frame(width: 18)

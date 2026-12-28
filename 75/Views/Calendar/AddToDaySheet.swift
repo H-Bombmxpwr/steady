@@ -28,7 +28,7 @@ struct AddToDaySheet: View {
                     if plan.presets.contains(where: { !$0.isRestDay }) {
                         Button { picking = true } label: {
                             HStack {
-                                Label(preset?.name ?? "Choose one of my workouts", systemImage: preset?.category.icon ?? "list.bullet")
+                                Label(preset?.name ?? "Choose one of my workouts", icon: preset?.category.icon ?? "list.bullet")
                                 Spacer()
                                 Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(.secondary)
                             }
@@ -42,7 +42,7 @@ struct AddToDaySheet: View {
                 }
                 Section {
                     Picker("Type", selection: $category) {
-                        ForEach(WorkoutCategory.allCases) { Label($0.label, systemImage: $0.icon).tag($0) }
+                        ForEach(WorkoutCategory.allCases) { Label($0.label, icon: $0.icon).tag($0) }
                     }
                     Picker("Intensity", selection: $intensity) {
                         ForEach(WorkoutIntensity.allCases) { Text($0.label).tag($0) }

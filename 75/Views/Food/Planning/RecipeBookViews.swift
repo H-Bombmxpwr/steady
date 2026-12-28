@@ -227,7 +227,7 @@ private struct FillBookSheet: View {
                                     if !meal.books.isEmpty { Text(meal.books.joined(separator: ", ")).font(.caption).foregroundStyle(Color.secondary) }
                                 }
                                 Spacer()
-                                Image(systemName: isOn ? "checkmark.circle.fill" : "circle").foregroundStyle(isOn ? Theme.accent : Theme.textDim)
+                                Image(icon: isOn ? "checkmark.circle.fill" : "circle").foregroundStyle(isOn ? Theme.accent : Theme.textDim)
                             }
                             .contentShape(Rectangle())
                         }

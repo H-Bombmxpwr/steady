@@ -295,7 +295,7 @@ struct FoodSearchView: View {
                             NavigationLink {
                                 RecipeLibraryView(plan: plan, profile: profile)
                             } label: {
-                                Label("All saved meals & recipes", systemImage: "book.closed")
+                                Label("All saved meals & recipes", icon: "book.closed")
                                     .font(.subheadline)
                             }
                         }
@@ -329,7 +329,7 @@ struct FoodSearchView: View {
                 Section {
                     if !isPicking {
                         Button { showRecipeLink = true } label: {
-                            Label("Recipe from a Link", systemImage: "link")
+                            Label("Recipe from a Link", icon: "link")
                         }
                     }
                     Button { searchActive = true } label: {
@@ -607,7 +607,7 @@ struct FoodSearchView: View {
                                 withAnimation(.snappy(duration: 0.2)) { meal = m }
                                 Haptics.selection()
                             } label: {
-                                Label(m.label, systemImage: m.icon)
+                                Label(m.label, icon: m.icon)
                                     .font(.subheadline.weight(meal == m ? .semibold : .regular))
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 9)
@@ -638,7 +638,7 @@ struct FoodSearchView: View {
                     HStack(spacing: 8) {
                         Image(systemName: "clock").foregroundStyle(Theme.foodTint)
                         Text(timeLabel).foregroundStyle(Color.primary)
-                        Image(systemName: showTimePicker ? "chevron.up" : "chevron.down")
+                        Image(icon: showTimePicker ? "chevron.up" : "chevron.down")
                             .font(.caption2)
                             .foregroundStyle(Theme.textDim)
                         Spacer(minLength: 0)
@@ -742,7 +742,7 @@ struct FoodSearchView: View {
     /// Shared look for the three headline buttons.
     private func quickTile(icon: String, title: String, tint: Color) -> some View {
         VStack(spacing: 4) {
-            Image(systemName: icon)
+            Image(icon: icon)
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(tint)
             Text(title)
@@ -812,7 +812,7 @@ struct FoodSearchView: View {
                         HStack(spacing: 5) {
                             Text(saved.name).lineLimit(1).foregroundStyle(Color.primary)
                             if saved.isRecipe {
-                                Image(systemName: "book.closed.fill")
+                                Image(icon: "book.closed.fill")
                                     .font(.caption2)
                                     .foregroundStyle(Theme.foodTint)
                             }
@@ -849,7 +849,7 @@ struct FoodSearchView: View {
                 Button {
                     toggleFavorite(f)
                 } label: {
-                    Image(systemName: f.favorite ? "star.fill" : "star")
+                    Image(icon: f.favorite ? "star.fill" : "star")
                         .foregroundStyle(f.favorite ? Theme.warn : Color.secondary)
                 }
                 .buttonStyle(.borderless)
@@ -1670,7 +1670,7 @@ struct SavedMealServingsSheet: View {
                             Spacer()
                             Text("\(saved.servings.formatted()) serving\(saved.servings == 1 ? "" : "s") · \(saved.caloriesPerServing) cal each")
                                 .foregroundStyle(Color.secondary)
-                            Image(systemName: editingYield ? "chevron.up" : "chevron.down")
+                            Image(icon: editingYield ? "chevron.up" : "chevron.down")
                                 .font(.caption2)
                                 .foregroundStyle(Theme.textDim)
                         }
@@ -1788,7 +1788,7 @@ struct SavedMealServingsSheet: View {
                 if let source = saved.sourceURL, let link = URL(string: source), !source.isEmpty {
                     Section {
                         Link(destination: link) {
-                            Label("Open the recipe", systemImage: "link")
+                            Label("Open the recipe", icon: "link")
                         }
                     }
                 }

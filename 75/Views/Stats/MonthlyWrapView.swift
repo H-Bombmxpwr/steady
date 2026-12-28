@@ -138,7 +138,7 @@ struct MonthlyWrapView: View {
         let s = MonthSummary(plan: plan, profile: profile, start: period.start, end: period.end)
         return VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 10) {
-                Image(systemName: "chart.line.downtrend.xyaxis")
+                Image(icon: "chart.line.downtrend.xyaxis")
                     .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(Theme.onAccent)
                     .frame(width: 38, height: 38)

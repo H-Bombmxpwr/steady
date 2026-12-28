@@ -30,7 +30,7 @@ struct FoodImage: View {
     private var placeholder: some View {
         ZStack {
             tint.opacity(0.14)
-            Image(systemName: "fork.knife").foregroundStyle(tint.opacity(0.55))
+            Image(icon: "fork.knife").foregroundStyle(tint.opacity(0.55))
         }
     }
 }
@@ -40,7 +40,7 @@ struct ReadinessLabel: View {
     let readiness: Readiness
 
     var body: some View {
-        Label(readiness.line, systemImage: readiness.icon)
+        Label(readiness.line, icon: readiness.icon)
             .font(.caption.weight(.medium))
             .foregroundStyle(color)
             .accessibilityLabel("Status: \(readiness.line)")
@@ -61,7 +61,7 @@ struct SourceBadge: View {
     let source: MealSourceKind
 
     var body: some View {
-        Label(source.label, systemImage: source.icon)
+        Label(source.label, icon: source.icon)
             .font(.system(size: 10, weight: .bold))
             .labelStyle(.titleAndIcon)
             .foregroundStyle(Theme.foodTint)

@@ -59,7 +59,7 @@ struct IntervalsSection: View {
 
     @ViewBuilder private var on: some View {
         HStack {
-            Label("Connected", systemImage: intervals.problem == nil ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+            Label("Connected", icon: intervals.problem == nil ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
             Spacer()
             if busy { ProgressView().controlSize(.small) } else {
                 Text(intervals.lastSync.map { $0.formatted(.relative(presentation: .named)) } ?? "Not synced yet")
@@ -81,12 +81,12 @@ struct IntervalsSection: View {
             .onChange(of: sendDay) { _, _ in PlanCopies.updateSoon(plan: plan, profile: profile) }
             .accessibilityIdentifier("intervals.sendDay")
         NavigationLink { ConnectionSteps.intervalsPlan } label: { Label("Get Your Training Plan In", systemImage: "calendar.badge.plus") }
-        NavigationLink { ConnectionSteps.intervalsGarmin } label: { Label("Put Workouts on a Garmin", systemImage: "applewatch.side.right") }
+        NavigationLink { ConnectionSteps.intervalsGarmin } label: { Label("Put Workouts on a Garmin", icon: "applewatch.side.right") }
     }
 
     private func row(_ title: String, _ icon: String) -> some View {
         HStack {
-            Label(title, systemImage: icon)
+            Label(title, icon: icon)
             if busy { Spacer(); ProgressView().controlSize(.small) }
         }
     }

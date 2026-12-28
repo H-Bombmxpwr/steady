@@ -95,7 +95,7 @@ private struct StreakBadge: View {
     let days: Int
     var body: some View {
         // Not a Label: a list spaces those out like row icons.
-        HStack(spacing: 3) { Image(systemName: "flame.fill"); Text("\(days)") }
+        HStack(spacing: 3) { Image(icon: "flame.fill"); Text("\(days)") }
             .accessibilityElement(children: .ignore)
             .font(.caption.bold())
             .foregroundStyle(Theme.warn)
@@ -130,7 +130,7 @@ struct FriendMessageBanner: View {
     var body: some View {
         Button(action: onDismiss) {
             HStack(spacing: 12) {
-                Image(systemName: message.icon)
+                Image(icon: message.icon)
                     .font(.title3)
                     .foregroundStyle(Theme.onAccent)
                     .frame(width: 38, height: 38)
@@ -237,7 +237,7 @@ struct FriendsCard: View {
                 // The newest cheer or nudge you haven't opened Friends to see.
                 if social.enabled, let message = social.latestUnread {
                     HStack(spacing: 8) {
-                        Image(systemName: message.icon).foregroundStyle(Theme.accent)
+                        Image(icon: message.icon).foregroundStyle(Theme.accent)
                         Text("\(message.fromName): ").font(.footnote.bold())
                             + Text(message.text).font(.footnote)
                         Spacer(minLength: 0)
@@ -455,7 +455,7 @@ struct FriendsView: View {
             Section("Cheers") {
                 ForEach(social.inbox.prefix(showAllMessages ? 50 : 2)) { message in
                     HStack(alignment: .top, spacing: 12) {
-                        Image(systemName: message.icon).foregroundStyle(Theme.accent).frame(width: 22)
+                        Image(icon: message.icon).foregroundStyle(Theme.accent).frame(width: 22)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(message.text).font(.subheadline)
                             Text("\(message.fromName) · \(message.sentAt.formatted(.relative(presentation: .named)))")
@@ -601,7 +601,7 @@ private struct FriendRow: View {
                     }
                     if let streak = status.streak, streak > 0 { StreakBadge(days: streak) }
                     if let together = social.pairStreaks[friend.id]?.days, together > 1 {
-                        HStack(spacing: 3) { Image(systemName: "person.2.fill"); Text("\(together)") }
+                        HStack(spacing: 3) { Image(icon: "person.2.fill"); Text("\(together)") }
                             .accessibilityElement(children: .ignore)
                             .font(.caption.bold())
                             .foregroundStyle(Theme.accent)
@@ -616,7 +616,7 @@ private struct FriendRow: View {
             }
             Spacer(minLength: 0)
             Button(action: send) {
-                Image(systemName: cheer == .sent ? "checkmark" : "hands.clap.fill")
+                Image(icon: cheer == .sent ? "checkmark" : "hands.clap.fill")
                     .font(.body.weight(.semibold))
                     .foregroundStyle(cheer == .sent ? Theme.onAccent : Theme.accent)
                     .contentTransition(.symbolEffect(.replace))
@@ -716,7 +716,7 @@ private struct FriendDetailContent: View {
                 } else {
                     ForEach(status.goals, id: \.goal) { g in
                         HStack {
-                            Image(systemName: g.goal.icon).foregroundStyle(g.goal.tint).frame(width: 24)
+                            Image(icon: g.goal.icon).foregroundStyle(g.goal.tint).frame(width: 24)
                             Text(g.goal.label)
                             Spacer()
                             if g.met {
@@ -758,7 +758,7 @@ private struct FriendDetailContent: View {
             if !badges.isEmpty {
                 Section("Badges") {
                     ForEach(badges) { badge in
-                        Label { Text(badge.label) } icon: { Image(systemName: badge.icon).foregroundStyle(badge.tint) }
+                        Label { Text(badge.label) } icon: { Image(icon: badge.icon).foregroundStyle(badge.tint) }
                     }
                 }
             }
@@ -945,7 +945,7 @@ private struct RaceBar: View {
             HStack(spacing: 6) {
                 Text(name).font(.subheadline.weight(isMe ? .semibold : .regular)).lineLimit(1)
                 if leads {
-                    Image(systemName: leadIcon).font(.caption2).foregroundStyle(Theme.warn)
+                    Image(icon: leadIcon).font(.caption2).foregroundStyle(Theme.warn)
                         .accessibilityLabel("Leading")
                 }
                 Spacer()
@@ -994,7 +994,7 @@ private struct PointsExplainer: View {
                                 Text(metRule(goal)).font(.caption).foregroundStyle(Theme.textDim)
                             }
                         } icon: {
-                            Image(systemName: goal.icon).foregroundStyle(Theme.accent)
+                            Image(icon: goal.icon).foregroundStyle(Theme.accent)
                         }
                     }
                 }
@@ -1021,7 +1021,7 @@ private struct PointsExplainer: View {
                 Text(detail).font(.caption).foregroundStyle(Theme.textDim)
             }
         } icon: {
-            Image(systemName: icon).foregroundStyle(Theme.accent)
+            Image(icon: icon).foregroundStyle(Theme.accent)
         }
     }
 
@@ -1087,7 +1087,7 @@ private struct ChallengesSection: View {
             Button {
                 onNew()
             } label: {
-                Label("New challenge", systemImage: "trophy")
+                Label("New challenge", icon: "trophy")
             }
         } header: {
             Text("Challenges")

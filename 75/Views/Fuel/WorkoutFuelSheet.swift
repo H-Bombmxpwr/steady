@@ -19,7 +19,7 @@ struct FuelButton: View {
     var body: some View {
         let foods = day.map { $0.workoutFuel.isEmpty ? [] : $0.fuel(for: session, among: plan.trainedSessions(on: $0.date)) } ?? []
         Button { open(FuelRequest(session: session, target: target)) } label: {
-            Label(foods.isEmpty ? "Add fuel" : "\(FuelTaken(foods).line(target: target.duringCarbs)). Add more", systemImage: "bolt.fill")
+            Label(foods.isEmpty ? "Add fuel" : "\(FuelTaken(foods).line(target: target.duringCarbs)). Add more", icon: "bolt.fill")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Theme.foodTint)
                 .padding(.vertical, 4)

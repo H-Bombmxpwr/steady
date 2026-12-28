@@ -82,7 +82,7 @@ struct WatchChoices: View {
                 onPick(watch)
             } label: {
                 HStack(spacing: 12) {
-                    Image(systemName: watch.icon).foregroundStyle(Theme.accent).frame(width: 24)
+                    Image(icon: watch.icon).foregroundStyle(Theme.accent).frame(width: 24)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(watch.label).foregroundStyle(Color.primary)
                         if selected == watch {

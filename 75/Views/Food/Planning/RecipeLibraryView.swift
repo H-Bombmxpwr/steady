@@ -72,11 +72,11 @@ struct RecipeLibraryView: View {
             ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             ToolbarItem(placement: .topBarLeading) {
                 Menu {
-                    Button { adding = .init(start: .paste) } label: { Label("Import recipe", systemImage: "link") }
+                    Button { adding = .init(start: .paste) } label: { Label("Import recipe", icon: "link") }
                     Button { adding = .init(start: .byHand) } label: { Label("Create by hand", systemImage: "square.and.pencil") }
                     Button { adding = .init(start: .create) } label: { Label("Create with AI", systemImage: "sparkles") }
                     Divider()
-                    Button { bookName = ""; naming = true } label: { Label("New book", systemImage: "books.vertical") }
+                    Button { bookName = ""; naming = true } label: { Label("New book", icon: "books.vertical") }
                 } label: { Image(systemName: "plus") }
                     .accessibilityLabel("Add a recipe")
                     .accessibilityIdentifier("library.add")
@@ -197,13 +197,13 @@ struct RecipeLibraryView: View {
                     Text(recipe.servingSummary).font(.caption).foregroundStyle(.secondary)
                     HStack(spacing: 6) {
                         Text(recipe.sourceLabel)
-                        if recipe.crockPot { Label("Crock pot", systemImage: "timer") }
-                        if let v = taste.rating(uid: recipe.uidRaw, name: recipe.name)?.verdict { Image(systemName: v.symbol) }
+                        if recipe.crockPot { Label("Crock pot", icon: "timer") }
+                        if let v = taste.rating(uid: recipe.uidRaw, name: recipe.name)?.verdict { Image(icon: v.symbol) }
                     }
                     .font(.caption2).foregroundStyle(Theme.textDim)
                     if !recipe.books.isEmpty {
                         HStack(spacing: 4) {
-                            Image(systemName: "book.closed")
+                            Image(icon: "book.closed")
                             Text(recipe.books.joined(separator: ", ")).lineLimit(1)
                         }
                         .font(.caption2).foregroundStyle(Theme.textDim)
@@ -212,10 +212,10 @@ struct RecipeLibraryView: View {
             }
         }
         .swipeActions(edge: .leading) {
-            Button { placing = Placing(recipe: recipe) } label: { Label("Books", systemImage: "books.vertical") }.tint(Theme.accent)
+            Button { placing = Placing(recipe: recipe) } label: { Label("Books", icon: "books.vertical") }.tint(Theme.accent)
         }
         .contextMenu {
-            Button { placing = Placing(recipe: recipe) } label: { Label("Move to a book", systemImage: "books.vertical") }
+            Button { placing = Placing(recipe: recipe) } label: { Label("Move to a book", icon: "books.vertical") }
         }
     }
 
@@ -276,7 +276,7 @@ struct RecipeLibraryView: View {
                 if let c = idea.calories { Text("~\(c) cal") }
                 if let p = idea.protein { Text("\(p) g protein") }
                 if let m = idea.minutes { Text("\(m) min") }
-                if idea.crockPot == true { Label("Crock pot", systemImage: "timer") }
+                if idea.crockPot == true { Label("Crock pot", icon: "timer") }
             }
             .font(.caption).foregroundStyle(Theme.textDim)
             HStack {
@@ -287,7 +287,7 @@ struct RecipeLibraryView: View {
                 Button {
                     Task { await save(idea) }
                 } label: {
-                    if working == idea.id.uuidString { ProgressView() } else { Label("Save recipe", systemImage: "bookmark") }
+                    if working == idea.id.uuidString { ProgressView() } else { Label("Save recipe", icon: "bookmark") }
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
@@ -412,14 +412,14 @@ struct RecipeDetailView: View {
             Section {
                 Button { planning = true } label: { Label("Add to a meal", systemImage: "calendar.badge.plus") }
                 if recipe.hasRecipeDetails {
-                    Button { cookedSheet = true } label: { Label("I cooked this", systemImage: "frying.pan") }
+                    Button { cookedSheet = true } label: { Label("I cooked this", icon: "frying.pan") }
                 }
                 Button {
                     recipe.inLibrary.toggle()
                     try? context.save()
                 } label: {
                     Label(recipe.inLibrary ? "In Saved Meals" : "Save to Saved Meals",
-                          systemImage: recipe.inLibrary ? "bookmark.fill" : "bookmark")
+                          icon: recipe.inLibrary ? "bookmark.fill" : "bookmark")
                 }
                 if recipe.inLibrary {
                     BookRow(chosen: Binding(get: { recipe.books }, set: { recipe.books = $0; try? context.save() }), known: plan.recipeBooks(library))
@@ -453,7 +453,7 @@ struct RecipeDetailView: View {
                                 if stepsDone.contains(index) { stepsDone.remove(index) } else { stepsDone.insert(index) }
                             } label: {
                                 HStack(alignment: .top) {
-                                    Image(systemName: stepsDone.contains(index) ? "checkmark.circle.fill" : "circle")
+                                    Image(icon: stepsDone.contains(index) ? "checkmark.circle.fill" : "circle")
                                         .foregroundStyle(stepsDone.contains(index) ? Theme.accent : Theme.textDim)
                                     Text("\(index + 1). \(step)").foregroundStyle(stepsDone.contains(index) ? .secondary : .primary)
                                         .multilineTextAlignment(.leading)
@@ -492,7 +492,7 @@ struct RecipeDetailView: View {
                             if verdict == .notAgain { askingWhy = true } else { rate(verdict) }
                         } label: {
                             VStack(spacing: 4) {
-                                Image(systemName: verdict.symbol)
+                                Image(icon: verdict.symbol)
                                 Text(verdict.label).font(.caption2)
                             }
                             .frame(maxWidth: .infinity)

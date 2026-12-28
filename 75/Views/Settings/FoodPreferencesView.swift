@@ -46,7 +46,7 @@ struct FoodPreferencesView: View {
             // ===== Stores
             Section {
                 ForEach(plan.preferredStores, id: \.self) { store in
-                    Label(store, systemImage: "cart.fill")
+                    Label(store, icon: "cart.fill")
                 }
                 .onDelete { offsets in
                     plan.preferredStores.remove(atOffsets: offsets)

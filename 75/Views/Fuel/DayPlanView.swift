@@ -261,11 +261,11 @@ struct DayPlanView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button { foodDestination = .plan } label: { Label("Plan meals", systemImage: "calendar.badge.plus") }
-                        Button { foodDestination = .groceries } label: { Label("Groceries", systemImage: "cart") }
-                        Button { foodDestination = .prep } label: { Label("Prep & leftovers", systemImage: "frying.pan") }
-                        Button { foodDestination = .library } label: { Label("Saved meals & recipes", systemImage: "book.closed") }
+                        Button { foodDestination = .groceries } label: { Label("Groceries", icon: "cart") }
+                        Button { foodDestination = .prep } label: { Label("Prep & leftovers", icon: "frying.pan") }
+                        Button { foodDestination = .library } label: { Label("Saved meals & recipes", icon: "book.closed") }
                     } label: {
-                        Label("Food", systemImage: "fork.knife.circle")
+                        Label("Food", icon: "fork.knife.circle")
                             .font(.headline)
                     }
                     .accessibilityIdentifier("dayplan.food")
@@ -447,7 +447,7 @@ struct DayPlanView: View {
                 if isToday, let advice = TrainingCoach.read(plan: plan, profile: profile, recovery: recovery)?.advice, advice.aboutToday {
                     Label {
                         Text("\(Text(advice.title).bold()). \(advice.line)")
-                    } icon: { Image(systemName: DashCard.form.icon) }
+                    } icon: { Image(icon: DashCard.form.icon) }
                         .font(.footnote)
                         .foregroundStyle(FormCard.tint(advice.mood))
                         .fixedSize(horizontal: false, vertical: true)
@@ -733,7 +733,7 @@ struct DayPlanView: View {
         let stray = dayAssignments.filter { !keys.contains($0.occurrenceKey) && $0.status == .planned }
         if !stray.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                Label("Planned food without a meal today", systemImage: "tray.full")
+                Label("Planned food without a meal today", icon: "tray.full")
                     .font(.caption.bold()).foregroundStyle(Theme.textDim)
                 ForEach(stray) { a in
                     HStack {
@@ -1048,7 +1048,7 @@ private struct DayWeightCard: View {
             if isOpen { focused = true }
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: "scalemass.fill")
+                Image(icon: "scalemass.fill")
                     .font(.caption)
                     .foregroundStyle(Theme.weightTint)
                 Text(day.weight == nil ? "Log your weight" : "Weight")
@@ -1063,7 +1063,7 @@ private struct DayWeightCard: View {
                         .font(.caption)
                         .foregroundStyle(delta <= 0 ? Theme.accent : Theme.danger)
                 }
-                Image(systemName: isOpen ? "chevron.up" : "chevron.down")
+                Image(icon: isOpen ? "chevron.up" : "chevron.down")
                     .font(.caption2)
                     .foregroundStyle(Theme.textDim)
             }
@@ -1416,7 +1416,7 @@ private struct MealActionButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                Image(systemName: icon)
+                Image(icon: icon)
                     .font(.caption2.weight(.bold))
                 Text(title)
                     .font(.caption.weight(.semibold))
@@ -1516,22 +1516,22 @@ private struct SessionPlanRow: View {
                 EmptyView()
             }
             if let onEffort {
-                Button(action: onEffort) { Label(effort == nil ? "Say how it felt" : "Change how it felt", systemImage: "gauge.with.dots.needle.50percent") }
+                Button(action: onEffort) { Label(effort == nil ? "Say how it felt" : "Change how it felt", icon: "gauge.with.dots.needle.50percent") }
             }
             if let onRecording {
                 Button(action: onRecording) { Label("Map and heart rate", systemImage: "map") }
             }
             if let onOpen {
-                Button(action: onOpen) { Label("Open workout", systemImage: "figure.strengthtraining.traditional") }
+                Button(action: onOpen) { Label("Open workout", icon: "figure.strengthtraining.traditional") }
             }
             if let onFuel {
-                Button(action: onFuel) { Label("Add fuel", systemImage: "bolt.fill") }
+                Button(action: onFuel) { Label("Add fuel", icon: "bolt.fill") }
             }
             if showsFueling {
                 Button {
                     onDetail()
                 } label: {
-                    Label("See the fueling", systemImage: "drop.fill")
+                    Label("See the fueling", icon: "drop.fill")
                 }
             }
             if block.session.canBeSkipped && !block.session.completed {
@@ -1586,7 +1586,7 @@ private struct SessionPlanRow: View {
     private var card: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Image(systemName: block.session.category.icon)
+                Image(icon: block.session.category.icon)
                     .font(.caption)
                     .foregroundStyle(tint)
                 Text(block.session.name)
@@ -1613,7 +1613,7 @@ private struct SessionPlanRow: View {
                 Label(block.session.movedByHand && !block.session.completed ? "Moved from \(was)." : block.session.completed
                       ? "Planned for \(was) — you did it at \(block.session.timeString), so the meals around it follow."
                       : "Planned for \(was), not logged yet — the plan has it coming up next. Log it when you train and it moves to the real time.",
-                      systemImage: "clock.arrow.circlepath")
+                      icon: "clock.arrow.circlepath")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1632,28 +1632,28 @@ private struct SessionPlanRow: View {
                     .foregroundStyle(.secondary)
                 if let coach = block.session.fromCoach ? block.session.sourceName : nil {
                     Label("From \(coach)" + (effort.map { ", felt \($0) out of 10" } ?? (block.session.completed ? ". Tap to say how it felt." : "")),
-                          systemImage: "figure.strengthtraining.functional")
+                          icon: "figure.strengthtraining.functional")
                         .font(.caption)
                         .foregroundStyle(Theme.accent)
                 }
                 if let stats = block.session.recorded?.distanceAndHeartRate {
-                    Label(stats, systemImage: "applewatch")
+                    Label(stats, icon: "applewatch")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 if let fuelTaken {
-                    Label("Took \(fuelTaken.line(target: block.fuel.duringCarbs))", systemImage: "bolt.fill")
+                    Label("Took \(fuelTaken.line(target: block.fuel.duringCarbs))", icon: "bolt.fill")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(Theme.foodTint)
                 }
                 if showsFueling {
                     if fuelTaken == nil, let during = block.duringLine {
-                        Label(during, systemImage: "bolt.fill")
+                        Label(during, icon: "bolt.fill")
                             .font(.caption)
                             .foregroundStyle(Theme.foodTint)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    Label(block.hydrationLine, systemImage: "drop.fill")
+                    Label(block.hydrationLine, icon: "drop.fill")
                         .font(.caption)
                         .foregroundStyle(Theme.waterTint)
                 }

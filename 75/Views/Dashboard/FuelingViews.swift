@@ -350,7 +350,7 @@ struct FuelCalculatorView: View {
             Section {
                 Picker("Type", selection: $category) {
                     ForEach(WorkoutCategory.allCases) { c in
-                        Label(c.label, systemImage: c.icon).tag(c)
+                        Label(c.label, icon: c.icon).tag(c)
                     }
                 }
                 Picker("Intensity", selection: $intensity) {

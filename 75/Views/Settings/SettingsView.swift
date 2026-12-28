@@ -180,7 +180,7 @@ struct SettingsView: View {
             Picker("Mode", selection: Binding(get: { profile.mode },
                                               set: { setMode($0) })) {
                 ForEach(AppMode.allCases) { m in
-                    Label(m.label, systemImage: m.icon).tag(m)
+                    Label(m.label, icon: m.icon).tag(m)
                 }
             }
             Text(profile.mode.pitch)
@@ -339,7 +339,7 @@ struct SettingsView: View {
                             Text(goal.detail).font(.caption).foregroundStyle(.secondary)
                         }
                     } icon: {
-                        Image(systemName: goal.icon)
+                        Image(icon: goal.icon)
                     }
                 }
                 // The last goal standing stays on.
@@ -474,7 +474,7 @@ struct SettingsView: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 } icon: {
-                    Image(systemName: "cart.fill")
+                    Image(icon: "cart.fill")
                 }
             }
             Picker("Finish eating before training", selection: Binding(
@@ -619,7 +619,7 @@ struct SettingsView: View {
                 }
                 Button { showLabEntry = true } label: {
                     Label(plan.latestLabs == nil ? "Log Lab Results" : "Log a New Panel",
-                          systemImage: "testtube.2")
+                          icon: "testtube.2")
                 }
             }
         } header: {
@@ -740,7 +740,7 @@ struct SettingsView: View {
                   systemImage: "faceid")
                 .foregroundStyle(.secondary)
             Toggle(isOn: $hideWeight) {
-                Label("Hide weight behind Face ID", systemImage: "scalemass")
+                Label("Hide weight behind Face ID", icon: "scalemass")
             }
             if pinIsSet {
                 SecureField("Current PIN", text: $pinCurrent)
@@ -844,7 +844,7 @@ struct SettingsView: View {
                 SweatTestView(plan: plan)
             } label: {
                 HStack {
-                    Label("Sweat Rate", systemImage: "drop.fill")
+                    Label("Sweat Rate", icon: "drop.fill")
                     Spacer()
                     if let sweat = plan.sweatProfile() {
                         Text(Units.perHour(sweat.ouncesPerHour))
@@ -930,7 +930,7 @@ struct SettingsView: View {
                 NavigationLink {
                     CycleLogView(plan: plan)
                 } label: {
-                    Label("Open Cycle Log", systemImage: "drop.fill")
+                    Label("Open Cycle Log", icon: "drop.fill")
                 }
                 if !plan.cycles.isEmpty {
                     Button(role: .destructive) { showCycleEraseConfirm = true } label: {

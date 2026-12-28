@@ -32,7 +32,7 @@ struct PrepAgendaView: View {
                 Section {
                     ForEach(agenda) { item in
                         HStack(alignment: .top, spacing: 10) {
-                            Image(systemName: item.icon).foregroundStyle(item.kind == .attention ? Theme.danger : Theme.foodTint)
+                            Image(icon: item.icon).foregroundStyle(item.kind == .attention ? Theme.danger : Theme.foodTint)
                                 .frame(width: 20)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(item.title).font(.subheadline.weight(.semibold))
@@ -148,10 +148,10 @@ struct PrepAgendaView: View {
                     Text(batch.title).foregroundStyle(.primary)
                     HStack(spacing: 10) {
                         if batch.fridgePortions > 0.01 {
-                            Label(QuantityFormatter.servings(batch.fridgePortions), systemImage: "refrigerator")
+                            Label(QuantityFormatter.servings(batch.fridgePortions), icon: "refrigerator")
                         }
                         if batch.freezerPortions > 0.01 {
-                            Label(QuantityFormatter.servings(batch.freezerPortions), systemImage: "snowflake")
+                            Label(QuantityFormatter.servings(batch.freezerPortions), icon: "snowflake")
                         }
                         Text(reserved > 0 ? "\(QuantityFormatter.servings(reserved)) planned" : "none planned")
                     }
@@ -225,7 +225,7 @@ struct FinishCookingSheet: View {
                                 try? store.toggleStep(index, in: session)
                             } label: {
                                 HStack(alignment: .top) {
-                                    Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                                    Image(icon: done ? "checkmark.circle.fill" : "circle")
                                         .foregroundStyle(done ? Theme.accent : Theme.textDim)
                                     Text("\(index + 1). \(step)")
                                         .foregroundStyle(done ? .secondary : .primary)
@@ -324,11 +324,11 @@ struct BatchAdjustSheet: View {
 
                 Section {
                     Stepper("Portions: \(QuantityFormatter.servings(amount))", value: $amount, in: 0.5...max(0.5, batch.remaining), step: 0.5)
-                    Button { act { try store.freeze(amount, of: batch) } } label: { Label("Move to the freezer", systemImage: "snowflake") }
+                    Button { act { try store.freeze(amount, of: batch) } } label: { Label("Move to the freezer", icon: "snowflake") }
                         .disabled(batch.fridgePortions < 0.01)
-                    Button { act { try store.thaw(amount, of: batch) } } label: { Label("Move to the fridge to thaw", systemImage: "drop") }
+                    Button { act { try store.thaw(amount, of: batch) } } label: { Label("Move to the fridge to thaw", icon: "drop") }
                         .disabled(batch.freezerPortions < 0.01)
-                    Button { act { try store.remove(amount, from: batch, kind: .givenAway) } } label: { Label("Someone else ate it", systemImage: "person.2") }
+                    Button { act { try store.remove(amount, from: batch, kind: .givenAway) } } label: { Label("Someone else ate it", icon: "person.2") }
                     Button(role: .destructive) { act { try store.remove(amount, from: batch, kind: .discarded) } } label: {
                         Label("Threw it out", systemImage: "trash")
                     }
@@ -465,7 +465,7 @@ struct PlannedMealDetailView: View {
             if let recipe {
                 Section {
                     NavigationLink { RecipeDetailView(recipe: recipe, plan: plan, profile: profile) } label: {
-                        Label("Recipe", systemImage: "book.closed")
+                        Label("Recipe", icon: "book.closed")
                     }
                 }
             }

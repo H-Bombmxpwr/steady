@@ -38,7 +38,7 @@ struct PresetRow: View {
 
     var body: some View {
         HStack {
-            Image(systemName: preset.category.icon)
+            Image(icon: preset.category.icon)
                 .foregroundStyle(Theme.accent)
                 .frame(width: 26)
             VStack(alignment: .leading, spacing: 2) {

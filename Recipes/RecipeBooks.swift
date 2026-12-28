@@ -56,9 +56,9 @@ struct BookChecklist: View {
                 let isOn = chosen.contains { RecipeBooks.same($0, name) }
                 Button { toggle(name, isOn) } label: {
                     HStack {
-                        Label(name, systemImage: "book.closed.fill").foregroundStyle(Color.primary)
+                        Label(name, icon: "book.closed.fill").foregroundStyle(Color.primary)
                         Spacer()
-                        Image(systemName: isOn ? "checkmark.circle.fill" : "circle").foregroundStyle(isOn ? Theme.accent : Theme.textDim)
+                        Image(icon: isOn ? "checkmark.circle.fill" : "circle").foregroundStyle(isOn ? Theme.accent : Theme.textDim)
                     }
                     .contentShape(Rectangle())
                 }
@@ -107,7 +107,7 @@ struct BookRow: View {
                 .navigationBarTitleDisplayMode(.inline)
         } label: {
             HStack {
-                Label("Books", systemImage: "books.vertical.fill")
+                Label("Books", icon: "books.vertical.fill")
                 Spacer()
                 Text(chosen.isEmpty ? "None" : chosen.joined(separator: ", ")).foregroundStyle(.secondary).lineLimit(1)
             }

@@ -81,7 +81,7 @@ Don't use `-resetStore` on a phone with a log you care about.
 
 ## Run on your iPhone
 
-In Xcode, choose your phone and press **⌘R**. The first time, set your team for the `75`, `WidgetsExtension`, and `ShareExtension` targets under **Signing & Capabilities**.
+In Xcode, choose your phone and press **⌘R**. The first time, set your team for the `75`, `WidgetsExtension`, `ShareExtension`, and `ActionExtension` targets under **Signing & Capabilities**.
 
 ## Test
 
@@ -122,6 +122,19 @@ xcrun xcresulttool export attachments --path build/tests.xcresult --output-path 
 ```
 
 Xcode won't overwrite an old result, so delete `build/tests.xcresult` before the next run.
+
+## Icons
+
+Steady's own icons are drawn as lines in `scripts/icons/icons.txt`, one per line. The second part of each takes the theme's accent color. After a change, make the assets again:
+
+```bash
+swift scripts/icons/make-icons.swift
+
+# Also save a picture of the whole set
+swift scripts/icons/make-icons.swift icons.png
+```
+
+`Shared/Icons.swift` says which name uses which drawing. In code, use `Image(icon:)` and `Label(_:icon:)`. They fall back to Apple's symbol when Steady has no drawing for a name.
 
 ## Build the docs
 

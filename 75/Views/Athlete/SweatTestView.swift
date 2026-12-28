@@ -72,7 +72,7 @@ struct SweatTestView: View {
                 NavigationLink {
                     SweatProtocolView()
                 } label: {
-                    Label("How to do one", systemImage: "list.number")
+                    Label("How to do one", icon: "list.number")
                 }
             }
 
@@ -235,7 +235,7 @@ struct SweatTestSheet: View {
                 Section("The session") {
                     Picker("Type", selection: $category) {
                         ForEach(WorkoutCategory.allCases) { c in
-                            Label(c.label, systemImage: c.icon).tag(c)
+                            Label(c.label, icon: c.icon).tag(c)
                         }
                     }
                     Picker("Intensity", selection: $intensity) {

@@ -61,7 +61,7 @@ struct SleepCard: View {
             RecoveryLine(recovery: recovery)
             if let bedtime {
                 Label("In bed by \(BedtimeRow.clock(bedtime.minutes)) for \(Self.hoursText(goal)) before \(bedtime.reason)",
-                      systemImage: "moon.zzz.fill")
+                      icon: "moon.zzz.fill")
                     .font(.caption)
                     .foregroundStyle(Theme.textDim)
                     .fixedSize(horizontal: false, vertical: true)
@@ -133,7 +133,7 @@ struct RecoveryLine: View {
 
     private func reading(_ icon: String, _ label: String, _ value: (now: Double, usual: Double?), _ unit: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Label("\(label) \(Int(value.now.rounded())) \(unit)", systemImage: icon)
+            Label("\(label) \(Int(value.now.rounded())) \(unit)", icon: icon)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Theme.sleepTint)
             if let usual = value.usual {
@@ -156,7 +156,7 @@ struct NightRow: View {
         VStack(alignment: .leading, spacing: 8) {
             if let hours {
                 HStack(spacing: 10) {
-                    Image(systemName: "bed.double.fill").foregroundStyle(Theme.sleepTint).frame(width: 24)
+                    Image(icon: "bed.double.fill").foregroundStyle(Theme.sleepTint).frame(width: 24)
                     Text("Slept \(SleepNote.text(hours))").font(.subheadline.weight(.semibold))
                     Spacer()
                     Text("goal \(SleepNote.text(plan.sleepGoalHours))").font(.caption).foregroundStyle(Theme.textDim)
@@ -191,7 +191,7 @@ struct BedtimeRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "moon.zzz.fill").foregroundStyle(Theme.sleepTint).frame(width: 24)
+            Image(icon: "moon.zzz.fill").foregroundStyle(Theme.sleepTint).frame(width: 24)
             VStack(alignment: .leading, spacing: 2) {
                 Text("In bed by \(Self.clock(minutes))").font(.subheadline.weight(.semibold))
                 Text("\(SleepNote.text(goal)) before \(reason) tomorrow").font(.caption).foregroundStyle(Theme.textDim)
@@ -224,7 +224,7 @@ struct UpNextRow: View {
             if let next = plan.stops(on: date, profile: profile, now: context.date).first {
                 Button { openDay(DayRequest(date: date)) } label: {
                     HStack(spacing: 12) {
-                        Image(systemName: next.isWorkout ? "figure.run" : "fork.knife")
+                        Image(icon: next.isWorkout ? "figure.run" : "fork.knife")
                             .foregroundStyle(next.isWorkout ? Theme.workoutTint : Theme.foodTint)
                             .frame(width: 24)
                         VStack(alignment: .leading, spacing: 1) {

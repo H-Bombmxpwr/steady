@@ -50,7 +50,7 @@ struct FoodTransferSheet: View {
                     ForEach(Meal.allCases) { m in
                         Button { meal = m } label: {
                             HStack {
-                                Image(systemName: m.icon).foregroundStyle(m.color).frame(width: 24)
+                                Image(icon: m.icon).foregroundStyle(m.color).frame(width: 24)
                                 Text(m.label).foregroundStyle(.primary)
                                 Spacer()
                                 if meal == m {

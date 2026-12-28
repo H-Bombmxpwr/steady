@@ -93,7 +93,7 @@ struct MealPlanningSheet: View {
                                     Text(date.formatted(.dateTime.weekday(.abbreviated))).font(.caption2.bold())
                                     Text(date.formatted(.dateTime.day())).font(.headline)
                                     if prefs.isWorkDay(date) {
-                                        Image(systemName: "briefcase.fill").font(.system(size: 8))
+                                        Image(icon: "briefcase.fill").font(.system(size: 8))
                                     } else { Color.clear.frame(height: 8) }
                                 }
                                 .frame(width: 44, height: 60)
@@ -123,7 +123,7 @@ struct MealPlanningSheet: View {
                 ForEach(scheduled) { meal in
                     Toggle(isOn: Binding(get: { meals.contains(meal) },
                                          set: { if $0 { meals.insert(meal) } else { meals.remove(meal) } })) {
-                        Label(plan.mealSlot(for: meal)?.label ?? meal.label, systemImage: meal.icon)
+                        Label(plan.mealSlot(for: meal)?.label ?? meal.label, icon: meal.icon)
                     }
                     .tint(meal.color)
                 }
@@ -579,7 +579,7 @@ struct MealPlanReviewView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             if freezer > 0 {
-                Label("Some portions go in the freezer and get a thaw reminder", systemImage: "snowflake")
+                Label("Some portions go in the freezer and get a thaw reminder", icon: "snowflake")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Text("Prices aren't estimated here — get them from Groceries if you want them.")
@@ -618,7 +618,7 @@ struct MealPlanReviewView: View {
         let i = placement.flatMap { info(for: $0.recipeKey) }
         return VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Label(slot.label, systemImage: slot.meal.icon).font(.caption.bold()).foregroundStyle(slot.meal.color)
+                Label(slot.label, icon: slot.meal.icon).font(.caption.bold()).foregroundStyle(slot.meal.color)
                 Spacer()
                 Text("aim ~\(slot.calories) cal").font(.caption2).foregroundStyle(Theme.textDim)
             }
@@ -832,7 +832,7 @@ struct ManualPlanView: View {
                         }
                         Button { picking = slot } label: {
                             HStack {
-                                Label(slot.label, systemImage: slot.meal.icon).foregroundStyle(slot.meal.color)
+                                Label(slot.label, icon: slot.meal.icon).foregroundStyle(slot.meal.color)
                                 Spacer()
                                 Text(chosen?.title ?? "Choose").foregroundStyle(chosen == nil ? Theme.accent : .secondary)
                                     .lineLimit(1)

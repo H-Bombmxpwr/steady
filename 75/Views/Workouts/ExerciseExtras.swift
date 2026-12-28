@@ -265,7 +265,7 @@ struct ProgressionSection: View {
             Label {
                 Text(suggestion.note).font(.footnote)
             } icon: {
-                Image(systemName: icon(for: suggestion.verdict))
+                Image(icon: icon(for: suggestion.verdict))
                     .foregroundStyle(suggestion.verdict == .ready ? Theme.accent : Theme.textDim)
             }
             if (exercise.weightLbs ?? 0) > 0 {

@@ -87,8 +87,8 @@ struct ConnectionsView: View {
 
     private var apps: some View {
         Section {
-            NavigationLink { ConnectionSteps.strava } label: { Label("Strava", systemImage: "figure.outdoor.cycle") }
-            NavigationLink { DevicesView(plan: plan, profile: profile) } label: { Label("Your Watch", systemImage: "applewatch") }
+            NavigationLink { ConnectionSteps.strava } label: { Label("Strava", icon: "figure.outdoor.cycle") }
+            NavigationLink { DevicesView(plan: plan, profile: profile) } label: { Label("Your Watch", icon: "applewatch") }
         } header: {
             Text("Workout Apps and Devices")
         } footer: {
@@ -166,7 +166,7 @@ struct ConnectionsView: View {
     private func feedRow(_ name: String, _ last: Date?, warn: Bool = false,
                          onReplace: (() -> Void)? = nil, onRemove: @escaping () -> Void) -> some View {
         HStack {
-            Label(name, systemImage: warn ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+            Label(name, icon: warn ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
             Spacer()
             Text(last.map { $0.formatted(.relative(presentation: .named)) } ?? "Not synced yet")
                 .font(.caption).foregroundStyle(.secondary)

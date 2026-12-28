@@ -110,7 +110,7 @@ struct DayPage: View {
     }
 
     private func statusDot(_ ok: Bool) -> some View {
-        Image(systemName: ok ? "checkmark.circle.fill" : "xmark.circle.fill")
+        Image(icon: ok ? "checkmark.circle.fill" : "xmark.circle.fill")
             .foregroundStyle(ok ? Theme.accent : Theme.danger)
     }
 
@@ -169,7 +169,7 @@ struct DayPage: View {
                             try? context.save()
                         } label: {
                             HStack {
-                                Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                                Image(icon: done ? "checkmark.circle.fill" : "circle")
                                     .font(.title3)
                                     .foregroundStyle(done ? Theme.accent : .secondary)
                                 VStack(alignment: .leading, spacing: 1) {
@@ -257,13 +257,13 @@ struct DayPage: View {
                     DayNutritionView(day: day, targets: targets,
                                      goals: .adjusted(for: labsEnabled ? plan.latestLabs : nil))
                 } label: {
-                    Label("Nutrition Report", systemImage: "chart.bar.doc.horizontal")
+                    Label("Nutrition Report", icon: "chart.bar.doc.horizontal")
                 }
                 Button { showMealIdeas = true } label: {
                     Label("What Should I Eat?", systemImage: "wand.and.stars")
                 }
                 Button { openDay(DayRequest(date: date)) } label: {
-                    Label("Plan the Whole Day", systemImage: "list.bullet.clipboard")
+                    Label("Plan the Whole Day", icon: "list.bullet.clipboard")
                 }
                 if !day.foods.isEmpty {
                     Button { showDaySummary = true } label: {
@@ -300,7 +300,7 @@ struct DayPage: View {
                 Section {
                     ForEach(plannedFood) { a in
                         HStack(spacing: 10) {
-                            Image(systemName: a.meal.icon).foregroundStyle(a.meal.color).frame(width: 20)
+                            Image(icon: a.meal.icon).foregroundStyle(a.meal.color).frame(width: 20)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(a.title).font(.subheadline)
                                 Text("\(a.label) · \(a.portionLine)").font(.caption).foregroundStyle(.secondary)
@@ -372,7 +372,7 @@ struct DayPage: View {
                             toggleSupplement(s.name)
                         } label: {
                             HStack {
-                                Image(systemName: day.takenSupplements.contains(s.name)
+                                Image(icon: day.takenSupplements.contains(s.name)
                                       ? "checkmark.circle.fill" : "circle")
                                     .foregroundStyle(day.takenSupplements.contains(s.name)
                                                      ? Theme.accent : .secondary)
@@ -413,7 +413,7 @@ struct DayPage: View {
                                     .foregroundStyle(.secondary)
                             }
                             Spacer()
-                            if w.outdoor { Image(systemName: "sun.max.fill").foregroundStyle(.secondary) }
+                            if w.outdoor { Image(icon: "sun.max.fill").foregroundStyle(.secondary) }
                             if w.recorded != nil { RouteThumbnail(log: w, date: date) }
                             if w.recorded != nil { Image(systemName: "chevron.right").font(.caption2).foregroundStyle(Theme.textDim) }
                         }
@@ -470,7 +470,7 @@ struct DayPage: View {
                         showCamera = true
                     } label: {
                         HStack(spacing: 6) {
-                            Image(systemName: "camera.fill")
+                            Image(icon: "camera.fill")
                             Text("Camera")
                         }
                         .font(.subheadline.bold())
@@ -673,7 +673,7 @@ struct DayPage: View {
                     if on { selectedFoods.remove(f.persistentModelID) } else { selectedFoods.insert(f.persistentModelID) }
                 } label: {
                     HStack(spacing: 10) {
-                        Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                        Image(icon: on ? "checkmark.circle.fill" : "circle")
                             .font(.title3)
                             .foregroundStyle(on ? Theme.danger : .secondary)
                         VStack(alignment: .leading, spacing: 2) {
@@ -697,7 +697,7 @@ struct DayPage: View {
     private func selectionAction(_ title: String, icon: String, tint: Color,
                                  action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, systemImage: icon)
+            Label(title, icon: icon)
                 .font(.subheadline.bold())
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 4)

@@ -67,7 +67,7 @@ struct SharedRecipeBanner: ViewModifier {
                         shared.notice = nil
                         showingLibrary = true
                     } label: {
-                        Label(text(notice), systemImage: "book.closed.fill")
+                        Label(text(notice), icon: "book.closed.fill")
                             .font(.subheadline.weight(.semibold))
                             .lineLimit(2)
                             .padding(.horizontal, 16).padding(.vertical, 12)

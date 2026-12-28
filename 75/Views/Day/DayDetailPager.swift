@@ -98,7 +98,7 @@ struct DayDetailView: View {
                         pickedDate = date
                         showDatePicker = true
                     } label: {
-                        Label("Pick a date", systemImage: "calendar")
+                        Label("Pick a date", icon: "calendar")
                     }
                     Button("Select") { isSelecting = true }
                 }

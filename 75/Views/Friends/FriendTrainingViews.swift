@@ -329,7 +329,7 @@ struct TrainTogetherView: View {
                 DatePicker("When", selection: $date, in: Date()...)
                 Stepper("Length: \(minutes) min", value: $minutes, in: 5...480, step: 5)
                 Picker("Type", selection: $category) {
-                    ForEach(WorkoutCategory.allCases) { Label($0.label, systemImage: $0.icon).tag($0) }
+                    ForEach(WorkoutCategory.allCases) { Label($0.label, icon: $0.icon).tag($0) }
                 }
                 Picker("Intensity", selection: $intensity) {
                     ForEach(WorkoutIntensity.allCases) { Text($0.label).tag($0) }
@@ -403,7 +403,7 @@ struct WeeklyRecapSection: View {
 
     private func line(_ icon: String, _ text: String, _ value: String) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: icon).foregroundStyle(Theme.warn).frame(width: 22)
+            Image(icon: icon).foregroundStyle(Theme.warn).frame(width: 22)
             Text(text).font(.subheadline)
             Spacer(minLength: 8)
             Text(value).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textDim)
@@ -432,7 +432,7 @@ struct ShareMilestonesSection: View {
                     SocialService.shared.setMilestone(badge.id, shared: $0)
                     onChange()
                 })) {
-                    Label { Text(badge.label) } icon: { Image(systemName: badge.icon).foregroundStyle(badge.tint) }
+                    Label { Text(badge.label) } icon: { Image(icon: badge.icon).foregroundStyle(badge.tint) }
                 }
             }
         } header: {

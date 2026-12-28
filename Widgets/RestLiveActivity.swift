@@ -30,7 +30,7 @@ struct RestLiveActivity: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label("Rest", systemImage: "timer").font(.headline).foregroundStyle(tint)
+                    Label("Rest", icon: "timer").font(.headline).foregroundStyle(tint)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     Group {
@@ -46,11 +46,11 @@ struct RestLiveActivity: Widget {
                     }
                 }
             } compactLeading: {
-                Image(systemName: "timer").foregroundStyle(tint)
+                Image(icon: "timer").foregroundStyle(tint)
             } compactTrailing: {
                 if context.isStale { Image(systemName: "checkmark").foregroundStyle(tint) } else { countdown(context.state).frame(width: 44) }
             } minimal: {
-                Image(systemName: context.isStale ? "checkmark" : "timer").foregroundStyle(tint)
+                Image(icon: context.isStale ? "checkmark" : "timer").foregroundStyle(tint)
             }
         }
     }

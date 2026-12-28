@@ -117,7 +117,7 @@ private struct MealSlotRows: View {
         // the @Bindable macro generates is the one SwiftUI's observation
         // actually tracks through, so the row redraws the moment it flips.
         Toggle(isOn: $slot.enabled) {
-            Label(slot.enabled ? "On" : "Off", systemImage: slot.meal.icon)
+            Label(slot.enabled ? "On" : "Off", icon: slot.meal.icon)
                 .foregroundStyle(slot.enabled ? .primary : .secondary)
         }
         .onChange(of: slot.enabled) { _, _ in

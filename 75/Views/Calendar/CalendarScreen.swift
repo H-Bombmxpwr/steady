@@ -118,10 +118,10 @@ struct CalendarScreen: View {
                             menu: { itemMenu(item, on: selected) })
             }
             if info.sessions.isEmpty, info.extras.isEmpty, info.isRest {
-                Label("Rest day", systemImage: "moon.zzz").font(.subheadline).foregroundStyle(Theme.textDim)
+                Label("Rest day", icon: "moon.zzz").font(.subheadline).foregroundStyle(Theme.textDim)
             }
             Button { openDay(DayRequest(date: selected)) } label: {
-                Label("Open Day", systemImage: "list.bullet.clipboard")
+                Label("Open Day", icon: "list.bullet.clipboard")
                     .font(.subheadline.bold())
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 10)
@@ -218,13 +218,13 @@ struct CalendarScreen: View {
                     let undo = plan.trainingRestore(for: [date])
                     plan.clearRestDay(date)
                     saved("Rest day removed", undo: undo)
-                } label: { Label("Remove rest day", systemImage: "moon.zzz") }
+                } label: { Label("Remove rest day", icon: "moon.zzz") }
             } else {
                 Button {
                     let undo = plan.trainingRestore(for: [date])
                     plan.makeRestDay(date)
                     saved("\(weekday) is a rest day", undo: undo)
-                } label: { Label("Make it a rest day", systemImage: "moon.zzz") }
+                } label: { Label("Make it a rest day", icon: "moon.zzz") }
             }
         }
     }
@@ -232,9 +232,9 @@ struct CalendarScreen: View {
     @ViewBuilder
     private func itemMenu(_ item: TrainingRowItem, on date: Date) -> some View {
         if let found = session(item.id) {
-            Button { open(item, on: date) } label: { Label("Open", systemImage: "list.bullet.clipboard") }
+            Button { open(item, on: date) } label: { Label("Open", icon: "list.bullet.clipboard") }
             if plan.canMove(found.session) {
-                Button { moving = Moving(session: found.session, date: date) } label: { Label("Move to another day", systemImage: "calendar") }
+                Button { moving = Moving(session: found.session, date: date) } label: { Label("Move to another day", icon: "calendar") }
             }
             if !found.session.completed {
                 Button {
@@ -384,7 +384,7 @@ private struct DayCell: View {
                     ForEach(Array(day.marks.prefix(4).enumerated()), id: \.offset) { _, mark in
                         Circle().strokeBorder(mark.category.tint, lineWidth: mark.done ? 3 : 1.2).frame(width: 5.5, height: 5.5)
                     }
-                    if day.isRest { Image(systemName: "moon.fill").font(.system(size: 6)).foregroundStyle(Theme.textDim) }
+                    if day.isRest { Image(icon: "moon.fill").font(.system(size: 6)).foregroundStyle(Theme.textDim) }
                 }
                 .frame(height: 6)
             }

@@ -59,7 +59,7 @@ struct MealDetailView: View {
                             Text("Eaten at").foregroundStyle(.primary)
                             Spacer()
                             Text(timeSpan).foregroundStyle(.secondary)
-                            Image(systemName: showTimePicker ? "chevron.up" : "chevron.down")
+                            Image(icon: showTimePicker ? "chevron.up" : "chevron.down")
                                 .font(.caption2)
                                 .foregroundStyle(Theme.textDim)
                         }
@@ -79,7 +79,7 @@ struct MealDetailView: View {
                             withAnimation(.easeInOut(duration: 0.2)) { showTimePicker = false }
                         } label: {
                             Label("Move \(label) to \(mealTime.formatted(date: .omitted, time: .shortened))",
-                                  systemImage: "clock.arrow.circlepath")
+                                  icon: "clock.arrow.circlepath")
                                 .font(.subheadline.weight(.semibold))
                         }
                     }
@@ -125,7 +125,7 @@ struct MealDetailView: View {
                         showSavePrompt = true
                     } label: {
                         Label(savedToast ? (savedWasDuplicate ? "Already saved — updated it" : "Saved — find it in Add Food") : "Save as Meal",
-                              systemImage: savedToast ? "checkmark.circle.fill" : "bookmark.fill")
+                              icon: savedToast ? "checkmark.circle.fill" : "bookmark.fill")
                             .foregroundStyle(savedToast ? .green : Theme.accent)
                     }
                     .disabled(savedToast)

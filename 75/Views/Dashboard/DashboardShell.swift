@@ -249,7 +249,7 @@ private struct ArrangeCardsView: View {
                             set: { on in
                                 if on { layout.hidden.remove(card) } else { layout.hidden.insert(card) }
                             })) {
-                            Label(card.label, systemImage: card.icon)
+                            Label(card.label, icon: card.icon)
                         }
                     }
                     .onMove { from, to in
@@ -342,7 +342,7 @@ struct QuickLogRow: View {
 
     private func tile(_ title: String, _ icon: String, _ tint: Color) -> some View {
         VStack(spacing: 5) {
-            Image(systemName: icon).font(.body.weight(.semibold)).foregroundStyle(tint)
+            Image(icon: icon).font(.body.weight(.semibold)).foregroundStyle(tint)
             Text(title).font(.caption.weight(.medium)).foregroundStyle(Color.primary).lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity)
@@ -414,7 +414,7 @@ struct WeightQuickSheet: View {
             text = Self.format(max(1, (value ?? 0) + by))
             Haptics.selection()
         } label: {
-            Image(systemName: icon)
+            Image(icon: icon)
                 .font(.title3.weight(.semibold))
                 .frame(width: 48, height: 48)
                 .panel(radius: 14)

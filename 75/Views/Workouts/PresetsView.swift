@@ -49,7 +49,7 @@ struct WorkoutsView: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 } icon: {
-                    Image(systemName: "bolt.fill").foregroundStyle(Theme.foodTint)
+                    Image(icon: "bolt.fill").foregroundStyle(Theme.foodTint)
                 }
             }
         } footer: {
@@ -131,7 +131,7 @@ struct WorkoutsView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        Button { sheet = .workout } label: { Label("New Workout", systemImage: "dumbbell") }
+                        Button { sheet = .workout } label: { Label("New Workout", icon: "dumbbell") }
                         Button { sheet = .schedule } label: { Label("Add to Schedule", systemImage: "calendar.badge.plus") }
                     } label: {
                         Image(systemName: "plus")
@@ -186,7 +186,7 @@ struct WorkoutsView: View {
                 .disabled(session.origin == .logged && plan.preset(named: session.name) == nil)
             }
             if sessions.isEmpty {
-                Label("Nothing scheduled today", systemImage: "moon.zzz.fill").foregroundStyle(.secondary)
+                Label("Nothing scheduled today", icon: "moon.zzz.fill").foregroundStyle(.secondary)
             }
             NavigationLink {
                 WorkoutFormView(day: ensureDay(plan: plan, date: today), plan: plan)
@@ -236,7 +236,7 @@ private struct NewWorkoutSheet: View {
         PanelForm {
             TextField("Name (e.g., Chest Day)", text: $name).focused($focused)
             Picker("Type", selection: $category) {
-                ForEach(WorkoutCategory.allCases) { c in Label(c.label, systemImage: c.icon).tag(c) }
+                ForEach(WorkoutCategory.allCases) { c in Label(c.label, icon: c.icon).tag(c) }
             }
             Stepper("Minutes: \(minutes)", value: $minutes, in: 5...180, step: 5)
             Toggle("Outdoors", isOn: $outdoor)
@@ -301,7 +301,7 @@ private struct ScheduleWorkoutSheet: View {
                     Stepper("Minutes: \(newMinutes)", value: $newMinutes, in: 5...300, step: 5)
                     Picker("Type", selection: $newCategory) {
                         ForEach(WorkoutCategory.allCases) { c in
-                            Label(c.label, systemImage: c.icon).tag(c)
+                            Label(c.label, icon: c.icon).tag(c)
                         }
                     }
                 }
@@ -440,7 +440,7 @@ struct WorkoutDetailView: View {
             if preset.isRestDay {
                 Section {
                     Label("Put it on your weekly schedule to make that day a rest day.",
-                          systemImage: "bed.double.fill")
+                          icon: "bed.double.fill")
                         .font(.footnote)
                 }
             } else {
@@ -463,7 +463,7 @@ struct WorkoutDetailView: View {
                 TextField("Name", text: $preset.name)
                 Picker("Type", selection: Binding(get: { preset.category }, set: { preset.category = $0 })) {
                     ForEach(WorkoutCategory.allCases) { c in
-                        Label(c.label, systemImage: c.icon).tag(c)
+                        Label(c.label, icon: c.icon).tag(c)
                     }
                 }
                 Stepper("Default minutes: \(preset.defaultMinutes)",

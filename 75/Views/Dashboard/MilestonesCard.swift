@@ -70,7 +70,7 @@ struct MilestonesCard: View {
                 HStack(spacing: 14) {
                     ForEach(display) { m in
                         VStack(spacing: 5) {
-                            Image(systemName: m.icon)
+                            Image(icon: m.icon)
                                 .font(.system(size: 19, weight: .bold))
                                 .foregroundStyle(m.earned ? .white : Color.secondary)
                                 .frame(width: 46, height: 46)

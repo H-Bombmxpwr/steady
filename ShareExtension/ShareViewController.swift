@@ -86,7 +86,7 @@ private struct ShareRootView: View {
 
     private func message(_ icon: String, _ title: String, _ detail: String) -> some View {
         VStack(spacing: 14) {
-            Image(systemName: icon).font(.system(size: 44)).foregroundStyle(Theme.accent)
+            Image(icon: icon).font(.system(size: 44)).foregroundStyle(Theme.accent)
             Text(title).font(.title3.bold())
             Text(detail).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
             Button("Close", action: close).buttonStyle(.bordered)

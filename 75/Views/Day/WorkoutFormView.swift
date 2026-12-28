@@ -120,7 +120,7 @@ struct WorkoutFormView: View {
                     } label: {
                         HStack {
                             Label(selectedPreset?.name ?? "Choose a Workout",
-                                  systemImage: selectedPreset?.category.icon ?? "list.bullet")
+                                  icon: selectedPreset?.category.icon ?? "list.bullet")
                                 .foregroundStyle(.primary)
                             Spacer()
                             Image(systemName: "chevron.up.chevron.down")
@@ -139,7 +139,7 @@ struct WorkoutFormView: View {
                 TextField("Name (e.g., Upper body, Run)", text: $name)
                 Picker("Type", selection: $category) {
                     ForEach(WorkoutCategory.allCases) { c in
-                        Label(c.label, systemImage: c.icon).tag(c)
+                        Label(c.label, icon: c.icon).tag(c)
                     }
                 }
                 Stepper("Minutes: \(minutes)", value: $minutes, in: 5...600, step: 5)
@@ -240,7 +240,7 @@ struct WorkoutFormView: View {
                     }
                 } footer: {
                     if let line = newBest(entry) {
-                        Label(line, systemImage: "trophy.fill").foregroundStyle(Theme.accent)
+                        Label(line, icon: "trophy.fill").foregroundStyle(Theme.accent)
                             .accessibilityIdentifier("workout.newBest")
                     } else if let s = entry.suggestion, s.verdict != .noHistory {
                         Text(s.note)
@@ -538,7 +538,7 @@ struct WorkoutFormView: View {
 
     private func doneButton(_ set: SetEntry, in entry: ExerciseEntry, previous: Progression.LoggedSet?) -> some View {
         Button { tick(set.id, in: entry.id, previous: previous) } label: {
-            Image(systemName: set.done ? "checkmark.circle.fill" : "circle")
+            Image(icon: set.done ? "checkmark.circle.fill" : "circle")
                 .font(.title2)
                 .foregroundStyle(set.done ? Theme.accent : Theme.textDim)
                 .frame(width: 34, height: 44)
@@ -606,7 +606,7 @@ struct WorkoutFormView: View {
                 Picker(selection: Binding(get: { entry.rest }, set: { new in if entries.indices.contains(index) { entries[index].rest = new } })) {
                     Text("Usual (\(RestBar.clock(TimeInterval(RestTimer.usualSeconds))))").tag(Int?.none)
                     ForEach(RestTimer.choices, id: \.self) { Text(RestBar.clock(TimeInterval($0))).tag(Int?.some($0)) }
-                } label: { Label("Rest", systemImage: "timer") }
+                } label: { Label("Rest", icon: "timer") }
                 .pickerStyle(.menu)
             }
             Button("Remove Exercise", systemImage: "trash", role: .destructive) {

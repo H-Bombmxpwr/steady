@@ -220,7 +220,7 @@ struct WidgetStreak: View {
     let streak: Int
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: "flame.fill")
+            Image(icon: "flame.fill")
                 .font(.footnote)
                 .foregroundStyle(streak > 0 ? Color(hex: 0xF97316) : .secondary)
             Text("\(streak)").font(readoutFont(19))
@@ -255,7 +255,7 @@ struct WidgetDial: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .frame(width: side * (reading.progress == nil ? 1 : 0.6))
-                Image(systemName: metric.icon)
+                Image(icon: metric.icon)
                     .font(.system(size: side * 0.12, weight: .semibold))
                     .foregroundStyle(metric.tint)
                     .offset(y: side * (reading.progress == nil ? -0.34 : 0.38))
@@ -377,7 +377,7 @@ struct WidgetButtonFace: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            Image(systemName: action.icon).font(.caption.weight(.semibold)).foregroundStyle(tint)
+            Image(icon: action.icon).font(.caption.weight(.semibold)).foregroundStyle(tint)
             Text(action == .logWater ? "+\(Units.water(waterStep))" : action.shortLabel)
                 .font(.caption.weight(.medium))
                 .foregroundStyle(Color.primary)

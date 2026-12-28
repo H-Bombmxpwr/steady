@@ -82,7 +82,7 @@ struct MainTabView: View {
         TabView(selection: $tab) {
             ForEach(0..<Self.tabs.count, id: \.self) { i in
                 screen(i)
-                    .tabItem { Label(Self.tabs[i].label, systemImage: Self.tabs[i].icon) }
+                    .tabItem { Label(Self.tabs[i].label, icon: Self.tabs[i].icon) }
                     .tag(i)
             }
         }
@@ -463,7 +463,7 @@ struct TodayCard: View {
             }
             if day.standardDrinks > 0 {
                 HStack(spacing: 8) {
-                    Image(systemName: "wineglass").foregroundStyle(Theme.warn)
+                    Image(icon: "wineglass").foregroundStyle(Theme.warn)
                     Text("\(day.standardDrinks.formatted()) standard drink\(day.standardDrinks == 1 ? "" : "s") (~\(day.alcoholCalories) cal counted)")
                         .font(.subheadline)
                         .foregroundStyle(Theme.warn)
@@ -501,7 +501,7 @@ struct TodayCard: View {
 
     private var supplementsRow: some View {
         HStack(spacing: 6) {
-            Image(systemName: "pills.fill").foregroundStyle(Theme.textDim)
+            Image(icon: "pills.fill").foregroundStyle(Theme.textDim)
             ForEach(plan.supplements) { s in
                 let taken = day.takenSupplements.contains(s.name)
                 Text(s.name)
@@ -516,7 +516,7 @@ struct TodayCard: View {
 
     private func row(icon: String, text: String, done: Bool) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: done ? "checkmark.circle.fill" : icon)
+            Image(icon: done ? "checkmark.circle.fill" : icon)
                 .foregroundStyle(done ? Theme.accent : Theme.textDim)
             Text(text)
                 .font(.subheadline)
@@ -537,7 +537,7 @@ struct StreakPill: View {
     var body: some View {
         Button { showDetail = true } label: {
             HStack(spacing: 4) {
-                Image(systemName: "flame.fill")
+                Image(icon: "flame.fill")
                     .foregroundStyle(stats.current > 0 ? AnyShapeStyle(Theme.flame) : AnyShapeStyle(Theme.textDim))
                 Text("\(stats.current)")
                     .font(.system(.headline).monospacedDigit())

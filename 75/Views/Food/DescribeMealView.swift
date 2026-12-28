@@ -89,7 +89,7 @@ struct DescribeMealView: View {
                         }
                     } label: {
                         HStack {
-                            Image(systemName: speech.isRecording ? "waveform.circle.fill" : "mic.circle.fill")
+                            Image(icon: speech.isRecording ? "waveform.circle.fill" : "mic.circle.fill")
                                 .font(.title2)
                                 .foregroundStyle(speech.isRecording ? .red : Theme.accent)
                                 .symbolEffect(.pulse, isActive: speech.isRecording)
@@ -137,7 +137,7 @@ struct DescribeMealView: View {
 
                 if let routeNote {
                     Section {
-                        Label(routeNote, systemImage: "books.vertical.fill")
+                        Label(routeNote, icon: "books.vertical.fill")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                         if !missing.isEmpty {

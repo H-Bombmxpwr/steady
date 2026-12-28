@@ -54,7 +54,7 @@ struct CycleCard: View {
             } label: {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Image(systemName: status.phase.icon)
+                        Image(icon: status.phase.icon)
                             .foregroundStyle(Theme.photoTint)
                         Text(status.phase.label)
                             .font(.system(.title3).bold())

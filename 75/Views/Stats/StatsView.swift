@@ -237,7 +237,7 @@ struct StatsView: View {
     private var monthWrapButton: some View {
         Button { showMonthWrap = true } label: {
             HStack(spacing: 12) {
-                Image(systemName: "party.popper.fill")
+                Image(icon: "party.popper.fill")
                     .font(.title3.bold())
                     .foregroundStyle(Theme.accent)
                 VStack(alignment: .leading, spacing: 2) {
@@ -704,7 +704,7 @@ struct StatsView: View {
                     }
                     ForEach(timings) { t in
                         HStack(spacing: 8) {
-                            Image(systemName: t.meal.icon)
+                            Image(icon: t.meal.icon)
                                 .font(.caption)
                                 .foregroundStyle(t.meal.color)
                                 .frame(width: 18)
@@ -840,7 +840,7 @@ struct StatsView: View {
             Button {
                 showMeasurementSheet = true
             } label: {
-                Label("Log Measurements", systemImage: "ruler")
+                Label("Log Measurements", icon: "ruler")
             }
             .buttonStyle(.bordered)
         }

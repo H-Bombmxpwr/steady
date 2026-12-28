@@ -102,7 +102,7 @@ struct IronCard: View {
                     withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { expanded.toggle() }
                 } label: {
                     Label(expanded ? "Less" : "What to eat about it",
-                          systemImage: expanded ? "chevron.up" : "chevron.down")
+                          icon: expanded ? "chevron.up" : "chevron.down")
                         .font(.caption.bold())
                 }
                 .buttonStyle(.bordered)

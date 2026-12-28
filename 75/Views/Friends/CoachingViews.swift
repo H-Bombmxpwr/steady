@@ -60,7 +60,7 @@ struct CoachingSection: View {
                             ForEach(friends) { f in Button("Make \(f.status.name) my coach") { approving = f } }
                         }
                     }
-                } label: { Label("Coach a friend, or be coached", systemImage: "figure.strengthtraining.functional") }
+                } label: { Label("Coach a friend, or be coached", icon: "figure.strengthtraining.functional") }
                     .accessibilityIdentifier("coach.start")
             }
         } header: {
@@ -220,7 +220,7 @@ struct ApproveCoachView: View {
     }
 
     private func row(_ icon: String, _ text: String) -> some View {
-        Label { Text(text).font(.subheadline) } icon: { Image(systemName: icon).foregroundStyle(Theme.accent) }
+        Label { Text(text).font(.subheadline) } icon: { Image(icon: icon).foregroundStyle(Theme.accent) }
     }
 }
 
@@ -431,7 +431,7 @@ private struct CoachSessionSheet: View {
             PanelForm {
                 Section {
                     if plan.presets.contains(where: { !$0.isRestDay }) {
-                        Button { picking = true } label: { Label(workout == nil ? "Use one of my workouts" : "Use a different workout", systemImage: "list.bullet") }
+                        Button { picking = true } label: { Label(workout == nil ? "Use one of my workouts" : "Use a different workout", icon: "list.bullet") }
                             .accessibilityIdentifier("coach.pick")
                     }
                     TextField("Name (e.g. Easy Run)", text: $title).accessibilityIdentifier("coach.name")
@@ -440,7 +440,7 @@ private struct CoachSessionSheet: View {
                 }
                 Section {
                     Picker("Type", selection: $category) {
-                        ForEach(WorkoutCategory.allCases) { Label($0.label, systemImage: $0.icon).tag($0) }
+                        ForEach(WorkoutCategory.allCases) { Label($0.label, icon: $0.icon).tag($0) }
                     }
                     Picker("Intensity", selection: $intensity) {
                         ForEach(WorkoutIntensity.allCases) { Text($0.label).tag($0) }

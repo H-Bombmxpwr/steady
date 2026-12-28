@@ -47,7 +47,7 @@ struct GroundingBadge: View {
     init(grounded: Bool) { origin = grounded ? .web : .model }
 
     var body: some View {
-        Label(text, systemImage: icon)
+        Label(text, icon: icon)
             .font(.caption2.bold())
             .foregroundStyle(tint)
     }
@@ -118,7 +118,7 @@ struct FoodNutritionSheet: View {
                             set: { food.meal = $0 }
                         )) {
                             ForEach(Meal.allCases) { m in
-                                Label(m.label, systemImage: m.icon).tag(m)
+                                Label(m.label, icon: m.icon).tag(m)
                             }
                         }
                     }
@@ -447,7 +447,7 @@ struct DayNutritionView: View {
         let cal = foods.reduce(0) { $0 + $1.calories }
         let protein = foods.reduce(0) { $0 + $1.proteinGrams }
         return HStack {
-            Label(label, systemImage: icon)
+            Label(label, icon: icon)
             Spacer()
             Text("\(cal) cal · \(protein) g protein")
                 .font(.subheadline)

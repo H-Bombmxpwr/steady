@@ -117,7 +117,7 @@ struct MealIdeasView: View {
                 targetSection
                 Section {
                     Picker("Where from", selection: $source) {
-                        ForEach(Source.allCases) { Label($0.label, systemImage: $0.icon).tag($0) }
+                        ForEach(Source.allCases) { Label($0.label, icon: $0.icon).tag($0) }
                     }
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("ideas.source")
@@ -290,7 +290,7 @@ struct MealIdeasView: View {
             TextField("In the mood for… (optional)", text: $mood)
                 .onSubmit { Task { await loadCook(reset: true) } }
             if isWorkLunch, plan?.foodPlanning.workHasMicrowave == false {
-                Label("Work day with no microwave — ideas are good cold.", systemImage: "snowflake")
+                Label("Work day with no microwave — ideas are good cold.", icon: "snowflake")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Button { Task { await loadCook(reset: true) } } label: {
@@ -328,7 +328,7 @@ struct MealIdeasView: View {
                 if let total = r.totalMinutes, total > r.activeMinutes + 5 {
                     Label("ready in \(FoodPlanningStore.duration(total))", systemImage: "clock")
                 }
-                if r.makeFresh { Label("make fresh", systemImage: "leaf") }
+                if r.makeFresh { Label("make fresh", icon: "leaf") }
             }
             .font(.caption2).foregroundStyle(Theme.textDim)
             Text("\(QuantityFormatter.servings(servings)) of \(r.servings) portions · Created by Steady's AI")
@@ -369,7 +369,7 @@ struct MealIdeasView: View {
         Section {
             Button { Task { await loadBuy(reset: true) } } label: {
                 HStack {
-                    Label(storeMeals.isEmpty ? "Find something to buy" : "New ideas", systemImage: "cart")
+                    Label(storeMeals.isEmpty ? "Find something to buy" : "New ideas", icon: "cart")
                     if loading { Spacer(); ProgressView() }
                 }
             }
@@ -398,7 +398,7 @@ struct MealIdeasView: View {
             }
             if !o.why.isEmpty { Text(o.why).font(.caption).foregroundStyle(.secondary) }
             ForEach(o.items, id: \.self) { Text("• \($0)").font(.caption).foregroundStyle(.secondary) }
-            Label(o.availability, systemImage: "storefront").font(.caption2).foregroundStyle(Theme.textDim)
+            Label(o.availability, icon: "storefront").font(.caption2).foregroundStyle(Theme.textDim)
             actionRow(id: id, save: { saveBuy(o) }, refresh: nil) {
                 let saved = buyRecipe(o, inLibrary: false)
                 context.insert(saved)
@@ -472,7 +472,7 @@ struct MealIdeasView: View {
                 Text("\(s.calories) cal · \(s.proteinGrams) g").font(.caption).foregroundStyle(.secondary)
             }
             if let restaurant = s.restaurant, !restaurant.isEmpty {
-                Label(restaurant, systemImage: "fork.knife").font(.caption.weight(.medium)).foregroundStyle(Theme.accent)
+                Label(restaurant, icon: "fork.knife").font(.caption.weight(.medium)).foregroundStyle(Theme.accent)
             }
             if let order = s.order, !order.isEmpty {
                 Label(order, systemImage: "hand.raised").font(.caption).foregroundStyle(.secondary)
@@ -481,7 +481,7 @@ struct MealIdeasView: View {
             if !s.why.isEmpty { Text(s.why).font(.caption).foregroundStyle(.secondary) }
             HStack(spacing: 8) {
                 Label(s.publishedNutrition ? "Published numbers" : "Estimated numbers",
-                      systemImage: s.publishedNutrition ? "checkmark.seal" : "questionmark.circle")
+                      icon: s.publishedNutrition ? "checkmark.seal" : "questionmark.circle")
                 if let at = s.retrievedAt { Text("Looked up \(at.formatted(.relative(presentation: .named)))") }
             }
             .font(.caption2).foregroundStyle(Theme.textDim)
@@ -791,7 +791,7 @@ private struct IdeaPillButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 5) {
-                Image(systemName: icon).font(.caption.weight(.bold))
+                Image(icon: icon).font(.caption.weight(.bold))
                 Text(title)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
@@ -819,7 +819,7 @@ private struct IdeaIconButton: View {
         Button(action: action) {
             Group {
                 if busy { ProgressView().controlSize(.small) }
-                else { Image(systemName: icon).font(.subheadline.weight(.semibold)) }
+                else { Image(icon: icon).font(.subheadline.weight(.semibold)) }
             }
             .foregroundStyle(tint)
             .frame(width: ideaControlHeight, height: ideaControlHeight)

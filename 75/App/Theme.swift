@@ -182,6 +182,26 @@ extension Meal {
     }
 }
 
+/// One of Steady's icons with its second part in the theme's accent color.
+/// Apple's symbols, where one is still used, take `tint`.
+struct TwoToneIcon: View {
+    let name: String
+    let tint: Color?
+
+    init(_ name: String, tint: Color? = nil) {
+        self.name = name
+        self.tint = tint
+    }
+
+    var body: some View {
+        if SteadyIcon.asset(for: name) == nil {
+            Image(icon: name).foregroundStyle(tint ?? Theme.accent)
+        } else {
+            Image(icon: name).symbolRenderingMode(.palette).foregroundStyle(Color.primary, Theme.accent)
+        }
+    }
+}
+
 /// Small icon chip: a tinted glyph on a wash of its own hue. Tint it per
 /// domain; falls back to the theme accent.
 struct SectionIcon: View {
@@ -191,9 +211,8 @@ struct SectionIcon: View {
 
     var body: some View {
         let hue = tint ?? Theme.accent
-        Image(systemName: systemImage)
-            .font(.system(size: size * 0.48, weight: .semibold))
-            .foregroundStyle(hue)
+        TwoToneIcon(systemImage, tint: hue)
+            .font(.system(size: size * 0.52, weight: .semibold))
             .frame(width: size, height: size)
             .background(RoundedRectangle(cornerRadius: size * 0.26, style: .continuous).fill(hue.opacity(0.15)))
     }
@@ -239,9 +258,8 @@ struct Card<Content: View>: View {
             if let title {
                 HStack(spacing: 7) {
                     if let icon {
-                        Image(systemName: icon)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(tint ?? Theme.accent)
+                        TwoToneIcon(icon, tint: tint)
+                            .font(.footnote.weight(.semibold))
                             .accessibilityHidden(true)
                     }
                     Text(title.uppercased())

@@ -64,7 +64,7 @@ struct FinishSetupCard: View {
                             .onDisappear { withAnimation { seenRaw += ",\(item.id)" } }
                     } label: {
                         HStack(spacing: 12) {
-                            Image(systemName: item.icon).foregroundStyle(item.tint).frame(width: 24)
+                            Image(icon: item.icon).foregroundStyle(item.tint).frame(width: 24)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(item.title).font(.subheadline.weight(.medium))
                                 Text(item.detail).font(.caption).foregroundStyle(Theme.textDim)

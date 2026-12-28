@@ -27,10 +27,10 @@ struct DevicesView: View {
                         NavigationLink {
                             ConnectionsView(plan: plan, profile: profile)
                         } label: {
-                            Label("Turn On Apple Health First", systemImage: "heart.fill")
+                            Label("Turn On Apple Health First", icon: "heart.fill")
                         }
                     }
-                    NavigationLink { steps } label: { Label("How to Set It Up", systemImage: "list.number") }
+                    NavigationLink { steps } label: { Label("How to Set It Up", icon: "list.number") }
                     if let app = watch.app {
                         Button { watch.openApp(openURL) } label: {
                             Label("Open \(app.name) to Sync", systemImage: "arrow.triangle.2.circlepath")

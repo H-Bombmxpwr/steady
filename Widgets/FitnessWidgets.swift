@@ -201,7 +201,7 @@ struct TodayWidgetView: View {
         let metric = s.metrics(.small).first ?? .calories
         let r = s.reading(metric)
         return Gauge(value: min(1, r.progress ?? 0)) {
-            Image(systemName: metric.icon)
+            Image(icon: metric.icon)
         } currentValueLabel: {
             Text(r.headline).minimumScaleFactor(0.5)
         }
@@ -213,7 +213,7 @@ struct TodayWidgetView: View {
     private var rectangularView: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 4) {
-                Image(systemName: "flame.fill")
+                Image(icon: "flame.fill")
                 Text("\(s.streak) day streak")
             }
             .font(.headline)
@@ -289,14 +289,14 @@ struct FitnessLiveActivity: Widget {
                     }
                 }
             } compactLeading: {
-                Image(systemName: "flame.fill")
+                Image(icon: "flame.fill")
                     .foregroundStyle(.orange)
             } compactTrailing: {
                 Text("\(abs(context.state.caloriesLeft))")
                     .font(readoutFont(14))
                     .foregroundStyle(context.state.caloriesLeft >= 0 ? accent : over)
             } minimal: {
-                Image(systemName: "flame.fill")
+                Image(icon: "flame.fill")
                     .foregroundStyle(.orange)
             }
         }
@@ -308,7 +308,7 @@ private let over = Color(hex: 0xE11D48)
 private func liveBar(_ icon: String, _ label: String, _ value: Int, _ total: Int, text: String? = nil) -> some View {
     VStack(alignment: .leading, spacing: 3) {
         HStack(spacing: 4) {
-            Image(systemName: icon).font(.caption2)
+            Image(icon: icon).font(.caption2)
             Text(label).font(.caption)
             Spacer()
             Text(text ?? "\(value)/\(total)").font(readoutFont(14))
@@ -319,7 +319,7 @@ private func liveBar(_ icon: String, _ label: String, _ value: Int, _ total: Int
 
 private func liveStat(_ icon: String, _ text: String, _ color: Color) -> some View {
     VStack(spacing: 3) {
-        Image(systemName: icon)
+        Image(icon: icon)
             .font(.caption)
             .foregroundStyle(.secondary)
         Text(text)
