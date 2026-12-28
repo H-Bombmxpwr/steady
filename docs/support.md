@@ -50,7 +50,7 @@ The [adaptive budget](calorie-budget.md) compares what you log with your weight 
 Recipe websites and YouTube work best. For Instagram and TikTok, Steady reads the caption a public post shows in its link preview, which is sometimes missing or cut short. Copy the caption, or the pinned comment if the recipe is there, and paste it in; the link is kept.
 
 **Steady isn't in the share sheet.**
-Open Steady once after installing. Then tap **Share**, scroll the row of apps to the end, tap **More**, and add **Steady**.
+Open Steady once after installing. Then tap **Share**, scroll the row of apps to the end, tap **More**, and add **Steady**. You can [pin it to the front](meal-planning.md#sharing-a-recipe-to-steady).
 
 **A barcode won't scan.**
 Steady only reads inside the crosshair frame, so line the barcode up within it. If the product isn't in Open Food Facts or USDA's list, [photograph its label](food-logging.md) — and consider adding it to Open Food Facts, which is a community database.

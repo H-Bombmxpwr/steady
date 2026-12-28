@@ -78,7 +78,12 @@ To delete a recipe, swipe left on it, or open it, tap **Edit**, and tap **Delete
 
 ### Sharing a recipe to Steady
 
-In Instagram, Safari, or any app with a Share button, tap **Share**, then **Steady**. If Steady isn't in the row, tap **More** to add it. The recipe is read right there; check it, change it, and tap **Save**. It joins your recipes the next time you open Steady.
+In Instagram, Safari, or any app with a Share button, tap **Share**, then **Steady** in the row of apps, or **Save to Steady** in the actions below it. They do the same thing. The recipe is read right there; check it, change it, and tap **Save**. It joins your recipes the next time you open Steady.
+
+iOS decides the order, so put Steady where you can reach it once:
+
+- **In the row of apps:** scroll to the end, tap **More**, then **Edit**. Tap **+** next to Steady and drag it to the top.
+- **In the actions:** tap **View More**, scroll down, and tap **Edit Actions**. Tap **+** next to Save to Steady and drag it to the top.
 
 To save now and check later, choose **Save it for later** in **Settings → Food Preferences → Meal planning, allergies & shopping**, under **Sharing recipes to Steady**. Those wait under **To review** in Saved meals & recipes. If you close the share sheet early, the recipe waits there too.
 
