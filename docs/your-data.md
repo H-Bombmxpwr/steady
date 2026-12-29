@@ -72,9 +72,9 @@ Friends is off until you turn it on. When it's on:
 
 **Steps and miles challenges ask first.** Your daily steps (from Apple Health) or miles (from recorded workouts) are shared only if you start the challenge or tap **Join**, and only for its days. A challenge that repeats keeps sharing each round until you leave it.
 
-**Workouts and training invites you send** hold the workout's name, length, exercises, sets, and reps, or the session's name, time, and length. Your weights and notes are left out unless you include them. Steady shows them only to the friends you picked, but they're kept in the same iCloud space all your friends can read, so don't put anything private in the name. Badges are shared one at a time, when you switch them on.
+**Workouts and training invites you send** hold the workout's name, length, exercises, sets, and reps, or the session's name, time, and length. Your weights and notes are left out unless you include them. Steady shows them only to the friends you picked, but they're kept in the same iCloud space all your friends can read, so don't put anything private in the name. Badges are shared only when you switch them on, one at a time or all new ones. Some carry a count, like recipes saved or weight lifted in the gym.
 
-**Cheers, replies, nudges, and invites** are stored in the app's iCloud public database, addressed to an anonymous iCloud identifier, so they can arrive as notifications. Only messages from your friends are ever shown to you.
+**Cheers, replies, nudges, and invites** are stored in the app's iCloud public database, addressed to an anonymous iCloud identifier, so they can arrive as notifications. Only messages from your friends are ever shown to you. The ones you send are also kept on your phone, so a conversation shows both sides, until you turn Friends off.
 
 **Never shared with friends:** calories, food, amounts, body weight, measurements, progress photos, sleep, heart rate, routes, or your cycle log.
 

@@ -21,7 +21,7 @@ struct FeedMoment: Codable, Equatable, Identifiable {
 
     /// `workoutsSince` is when sharing finished workouts was turned on, nil
     /// while it's off. Nothing from before then is ever included.
-    static func recent(plan: Plan, streak: Int?, badges: [String], workoutsSince: Date?, now: Date = Date()) -> [FeedMoment] {
+    static func recent(plan: Plan, streak: Int?, badges: [String], badgeDates: [String: Date] = [:], workoutsSince: Date?, now: Date = Date()) -> [FeedMoment] {
         let cal = Calendar.current
         let today = cal.startOfDay(for: now)
         let oldest = cal.date(byAdding: .day, value: -keepDays, to: today) ?? today
@@ -40,6 +40,11 @@ struct FeedMoment: Codable, Equatable, Identifiable {
         for badge in badges where badge.hasPrefix("tracked") {
             guard let n = Int(badge.dropFirst(7)), n > 0, tracked.count >= n, tracked[n - 1] >= oldest else { continue }
             out.append(FeedMoment(id: "badge-\(badge)", kind: Self.badge, at: evening(of: tracked[n - 1], now: now), name: badge))
+        }
+
+        for badge in badges where !badge.hasPrefix("tracked") && !badge.hasPrefix("streak") {
+            guard let day = badgeDates[badge], day >= oldest, day <= now else { continue }
+            out.append(FeedMoment(id: "badge-\(badge)", kind: Self.badge, at: evening(of: day, now: now), name: badge))
         }
 
         if let workoutsSince {

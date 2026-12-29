@@ -61,6 +61,10 @@ final class SocialService {
         static let nudged = "social.nudged"            // "friendID|dayKey"
         static let seenInbox = "social.inbox.seen"
         static let milestones = "social.milestones"
+        static let sentCount = "social.sentCount"
+        static let muted = "social.muted"
+        static let muteCoversPushes = "social.muted.pushes"
+        static let readAt = "social.threads.read"
         /// Offers already acted on here, so a workout you've since deleted
         /// from your plan or library doesn't come back.
         static let handledOffers = "social.offers.handled"
@@ -94,6 +98,17 @@ final class SocialService {
     private(set) var pairStreaks: [String: PairStreak] = [:]
     /// Finished challenges and rounds, newest first.
     private(set) var results: [ChallengeResult] = []
+    /// What I've sent, newest last.
+    private(set) var sent: [SentMessage] = []
+    /// Messages sent since this was counted, for the badge.
+    private(set) var sentCount = 0
+    /// Friends whose notifications are off.
+    private(set) var muted: Set<String> = []
+    /// Whether iCloud agreed to leave muted friends' messages out of what it
+    /// pushes. Everything else is quiet either way.
+    private(set) var muteCoversPushes = true
+    /// When each conversation was last opened.
+    private var readAt: [String: Date] = [:]
     /// Badges I've chosen to share, by `Milestone.id`.
     private(set) var sharedMilestones: [String] = []
     /// A cheer or nudge that just arrived while the app is open, shown as an
@@ -121,7 +136,7 @@ final class SocialService {
     /// The newest message not yet seen on the Friends screen — the dashboard
     /// card previews it.
     var latestUnread: CheerMessage? {
-        inbox.first { $0.sentAt > seenInboxAt }
+        inbox.first { $0.sentAt > seenInboxAt && !muted.contains($0.fromID) }
     }
 
     /// People who accepted my invite but whose share I haven't joined yet,
@@ -136,6 +151,9 @@ final class SocialService {
     /// good refresh, because friends loading doesn't mean they can see me.
     private(set) var setupProblem: String?
     var problem: String? { lastError ?? setupProblem }
+    /// Whether this phone belongs to whoever made Steady. Remembered from the
+    /// last sign-in, so it holds with no signal.
+    var isCreator: Bool { Creator.isCreator(myID ?? cacheOwnerID) }
     /// A friend's invite that arrived before this person set up a profile.
     var pendingInvite: CKShare.Metadata?
     /// The outcome of opening an invite link, shown as an alert so it's
@@ -143,11 +161,14 @@ final class SocialService {
     var inviteResult: String?
 
     var unreadCount: Int {
-        inbox.filter { $0.sentAt > seenInboxAt }.count
+        inbox.filter { $0.sentAt > seenInboxAt && !muted.contains($0.fromID) }.count
     }
     /// Stored here, not read from defaults, so the unread badge clears the
     /// moment it changes.
     private var seenInboxAt = Date.distantPast
+    /// What `seenInboxAt` was before Friends was opened, so the conversations
+    /// that are new stay marked while you're looking at the list.
+    private var seenOnOpening = Date.distantPast
 
     private(set) var name = ""
 
@@ -184,7 +205,12 @@ final class SocialService {
         enabled = defaults.bool(forKey: Keys.enabled)
         name = defaults.string(forKey: Keys.name) ?? ""
         seenInboxAt = defaults.object(forKey: Keys.seenInbox) as? Date ?? .distantPast
+        seenOnOpening = seenInboxAt
         sharedMilestones = defaults.stringArray(forKey: Keys.milestones) ?? []
+        sentCount = defaults.integer(forKey: Keys.sentCount)
+        muted = Set(defaults.stringArray(forKey: Keys.muted) ?? [])
+        muteCoversPushes = defaults.object(forKey: Keys.muteCoversPushes) as? Bool ?? true
+        readAt = defaults.dictionary(forKey: Keys.readAt) as? [String: Date] ?? [:]
         #if DEBUG
         if Self.demo { seedDemo(); return }
         #endif
@@ -227,7 +253,8 @@ final class SocialService {
         friends[0].status.steps = Dictionary(uniqueKeysWithValues: (0..<14).map {
             (DayKey.string(cal.date(byAdding: .day, value: -$0, to: Date())!), 8200)
         })
-        friends[0].status.milestones = ["streak14", "tracked30"]
+        friends[0].status.milestones = ["streak14", "tracked30", "workouts50", "lifted100000", "perfect7", "recipes5"]
+        sent = [SentMessage(id: "s1", to: "f0", kind: .cheer, text: "Nice ride this morning!", sentAt: Date().addingTimeInterval(-4000))]
         let push = WorkoutPreset(name: "Riley's Push Day", defaultMinutes: 50, category: .strength)
         push.exercises = [PresetExercise(name: "Bench Press", sets: 4, reps: 6), PresetExercise(name: "Overhead Press", orderIndex: 1)]
         offers = [FriendOffer(id: "o1", fromID: "f0", fromName: "Riley", to: ["me"], createdAt: Date(), name: push.name, minutes: 50,
@@ -237,7 +264,10 @@ final class SocialService {
         results = [ChallengeResult(challengeID: "steps", title: "Most steps",
                                    start: DayKey.string(cal.date(byAdding: .day, value: -9, to: Date())!),
                                    end: DayKey.string(cal.date(byAdding: .day, value: -3, to: Date())!),
-                                   winnerIDs: ["f0"], winnerNames: ["Riley"], score: "57,400 steps")]
+                                   winnerIDs: ["f0"], winnerNames: ["Riley"], score: "57,400 steps", participantIDs: ["me", "f0"], kind: .steps),
+                   ChallengeResult(challengeID: "old", title: "Most workouts", start: DayKey.string(cal.date(byAdding: .day, value: -20, to: Date())!),
+                                   end: DayKey.string(cal.date(byAdding: .day, value: -14, to: Date())!),
+                                   winnerIDs: ["me"], winnerNames: ["Sam"], score: "5 workouts", participantIDs: ["me", "f0"], kind: .workoutCount)]
         pairStreaks = ["f0": PairStreak(start: DayKey.string(cal.date(byAdding: .day, value: -4, to: Date())!),
                                         through: DayKey.string(Date()))]
         seenInboxAt = .distantPast
@@ -303,7 +333,7 @@ final class SocialService {
                 // (another account, or Development ↔ Production): start clean.
                 if let previous = cacheOwnerID, previous != id {
                     print("[Friends] iCloud identity changed — clearing cached friends")
-                    friends = []; challenges = []; inbox = []
+                    friends = []; challenges = []; inbox = []; sent = []
                     offers = []; answers = [:]; pairStreaks = [:]; results = []
                     CoachDesk.shared.reset()
                     FriendFeed.shared.reset()
@@ -405,36 +435,39 @@ final class SocialService {
     /// QUERYABLE index on `Cheer.kind` in the CloudKit schema.
     func updateCheerSubscription() async throws {
         guard !Self.demo, let myID else { return }
-        var saving: [CKSubscription] = []
-        var deleting: [CKSubscription.ID] = []
-
-        if defaults.bool(forKey: Keys.notifyCheers) {
-            saving.append(messageSubscription(
-                id: "cheers",
-                predicate: NSPredicate(format: "to == %@ AND kind IN %@", myID,
-                                       [CheerMessage.Kind.cheer.rawValue, CheerMessage.Kind.challenge.rawValue])))
-        } else {
-            deleting.append("cheers")
-        }
-        if defaults.bool(forKey: Keys.notifyNudges) {
-            saving.append(messageSubscription(
-                id: "nudges",
-                predicate: NSPredicate(format: "to == %@ AND kind == %@", myID, CheerMessage.Kind.nudge.rawValue)))
-        } else {
-            deleting.append("nudges")
-        }
-        do {
-            for case let sub as CKQuerySubscription in saving {
-                sub.notificationInfo?.category = NotificationManager.friendCategory
+        /// What to save, asking for as much as `mute` and `replies` say.
+        func wanted(mute: Bool, replies: Bool) -> [CKSubscription] {
+            var out: [CKSubscription] = []
+            func add(_ id: String, _ kinds: [CheerMessage.Kind]) {
+                var parts = [NSPredicate(format: "to == %@", myID), NSPredicate(format: "kind IN %@", kinds.map(\.rawValue))]
+                if kinds.count == 1 { parts[1] = NSPredicate(format: "kind == %@", kinds[0].rawValue) }
+                if mute { parts.append(NSPredicate(format: "NOT (fromID IN %@)", muted.sorted())) }
+                let sub = messageSubscription(id: id, predicate: NSCompoundPredicate(andPredicateWithSubpredicates: parts))
+                if replies { (sub as? CKQuerySubscription)?.notificationInfo?.category = NotificationManager.friendCategory }
+                out.append(sub)
             }
-            try await Self.subscribe(saving, deleting: deleting, in: publicDB)
-        } catch {
-            // Production may refuse a subscription shaped differently from the
-            // ones deployed to it. Reply buttons are an extra: without them the
-            // messages still have to arrive.
-            print("[Friends] couldn't add reply buttons: \(error)")
-            saving.forEach { $0.notificationInfo?.category = nil }
-            try await Self.subscribe(saving, deleting: deleting, in: publicDB)
+            if defaults.bool(forKey: Keys.notifyCheers) { add("cheers", [.cheer, .challenge]) }
+            if defaults.bool(forKey: Keys.notifyNudges) { add("nudges", [.nudge]) }
+            return out
+        }
+        let deleting = [(Keys.notifyCheers, "cheers"), (Keys.notifyNudges, "nudges")].filter { !defaults.bool(forKey: $0.0) }.map(\.1)
+
+        // Production may refuse a subscription shaped differently from the
+        // ones deployed to it: leaving someone out needs a QUERYABLE index on
+        // `Cheer.fromID`. Muting and reply buttons are extras: without them
+        // the messages still have to arrive.
+        var attempts = [(mute: false, replies: true), (mute: false, replies: false)]
+        if !muted.isEmpty { attempts = [(true, true), (true, false)] + attempts }
+        for (i, attempt) in attempts.enumerated() {
+            do {
+                try await Self.subscribe(wanted(mute: attempt.mute, replies: attempt.replies), deleting: deleting, in: publicDB)
+                muteCoversPushes = attempt.mute || muted.isEmpty
+                defaults.set(muteCoversPushes, forKey: Keys.muteCoversPushes)
+                return
+            } catch {
+                print("[Friends] subscription refused (mute \(attempt.mute), replies \(attempt.replies)): \(error)")
+                if i == attempts.count - 1 { throw error }
+            }
         }
     }
 
@@ -500,7 +533,7 @@ final class SocialService {
                                         shareGoals: defaults.bool(forKey: Keys.shareGoals),
                                         shareStreak: defaults.bool(forKey: Keys.shareStreak),
                                         challenges: joinedChallenges, myID: myID,
-                                        steps: steps, milestones: sharedMilestones,
+                                        steps: steps, milestones: sharedMilestones, badgeDates: BadgeBook.dates,
                                         coachKey: CoachKey.mine.publicKey.rawRepresentation, workoutsSince: workoutsSince)
         status.photoTag = myPhoto.map { SHA256.hash(data: $0).prefix(8).map { String(format: "%02x", $0) }.joined() }
         myStatus = status
@@ -567,6 +600,13 @@ final class SocialService {
         if shared { sharedMilestones.append(id) }
         guard !Self.demo else { return }
         defaults.set(sharedMilestones, forKey: Keys.milestones)
+    }
+
+    static let shareNewBadgesKey = "social.shareNewBadges"
+    /// Badges just earned go to friends too, if that's what they chose.
+    func shareNew(_ badges: [Milestone]) {
+        guard enabled, defaults.bool(forKey: Self.shareNewBadgesKey) else { return }
+        for badge in badges where badge.canShare { setMilestone(badge.id, shared: true) }
     }
 
     /// For settings that save as they change: one upload after the last edit,
@@ -792,7 +832,7 @@ final class SocialService {
             // Something new while the app is open: banner it in the app.
             let bannered = defaults.object(forKey: "social.banner.last") as? Date ?? .distantPast
             if UIApplication.shared.applicationState == .active,
-               let newest = inbox.first(where: { !before.contains($0.id) && $0.sentAt > bannered }),
+               let newest = inbox.first(where: { !before.contains($0.id) && $0.sentAt > bannered && !muted.contains($0.fromID) }),
                !before.isEmpty || Date().timeIntervalSince(newest.sentAt) < 120 {
                 banner = newest
                 defaults.set(newest.sentAt, forKey: "social.banner.last")
@@ -905,11 +945,12 @@ final class SocialService {
                                 sentAt: r.creationDate ?? .distantPast)
         }
         .sorted { $0.sentAt > $1.sentAt }
-        .prefix(50).map { $0 }
+        .prefix(300).map { $0 }
     }
 
     func markInboxRead() {
         guard latestUnread != nil else { return }
+        seenOnOpening = max(seenOnOpening, seenInboxAt)
         seenInboxAt = Date()
         guard !Self.demo else { return }
         defaults.set(seenInboxAt, forKey: Keys.seenInbox)
@@ -920,7 +961,7 @@ final class SocialService {
         let notifyClosed = defaults.bool(forKey: Keys.notifyClosed)
         let notifyStreak = defaults.bool(forKey: Keys.notifyStreak)
         let previous = Dictionary(old.map { ($0.id, $0.status) }, uniquingKeysWith: { a, _ in a })
-        for friend in new {
+        for friend in new where !muted.contains(friend.id) {
             for event in SocialEvent.diff(old: previous[friend.id], new: friend.status, today: today) {
                 // Named, not hashed: `hashValue` differs on every launch, so
                 // the same event could notify twice.
@@ -1055,8 +1096,10 @@ final class SocialService {
     @discardableResult
     func send(_ kind: CheerMessage.Kind, text: String, to friendID: String,
               topic: CheerMessage.Topic? = nil) async -> String? {
+        let id = (topic.map { $0.rawValue + "-" } ?? "") + UUID().uuidString
         if Self.demo {
             try? await Task.sleep(for: .seconds(0.3))
+            keep(SentMessage(id: id, to: friendID, kind: kind, text: text, sentAt: Date()))
             return nil
         }
         if myID == nil { await setUp() }
@@ -1064,8 +1107,7 @@ final class SocialService {
         guard messagesSentToday(to: friendID) < Self.dailyMessageLimit else {
             return "That's \(Self.dailyMessageLimit) messages to them today — save some for tomorrow."
         }
-        let record = CKRecord(recordType: RecordType.cheer, recordID: CKRecord.ID(
-            recordName: (topic.map { $0.rawValue + "-" } ?? "") + UUID().uuidString))
+        let record = CKRecord(recordType: RecordType.cheer, recordID: CKRecord.ID(recordName: id))
         record["to"] = friendID as CKRecordValue
         record["fromID"] = myID as CKRecordValue
         record["fromName"] = name as CKRecordValue
@@ -1077,9 +1119,60 @@ final class SocialService {
             let today = DayKey.string(Date())
             let kept = (defaults.stringArray(forKey: Keys.nudged) ?? []).filter { $0.hasSuffix(today) }
             defaults.set(kept + ["\(friendID)|\(today)"], forKey: Keys.nudged)
+            keep(SentMessage(id: id, to: friendID, kind: kind, text: text, sentAt: record.creationDate ?? Date()))
             return nil
         } catch {
             return Self.describe(error, during: "sending that")
+        }
+    }
+
+    private func keep(_ message: SentMessage) {
+        sent = Array((sent + [message]).suffix(SentMessage.most))
+        // A challenge's note is the app talking.
+        if message.kind != .challenge { sentCount += 1 }
+        guard !Self.demo else { return }
+        defaults.set(sentCount, forKey: Keys.sentCount)
+        saveCache()
+    }
+
+    // MARK: Conversations
+
+    func conversation(with friendID: String) -> [ThreadLine] {
+        ThreadLine.between(friendID, received: inbox, sent: sent)
+    }
+
+    /// Everyone there's something said with, the latest first.
+    var threads: [MessageThread] {
+        friends.compactMap { friend in
+            let lines = conversation(with: friend.id)
+            guard let last = lines.last else { return nil }
+            // Never opened: new if it came since Friends was last looked at.
+            let read = readAt[friend.id] ?? seenOnOpening
+            return MessageThread(friend: friend, last: last, unread: lines.contains { !$0.mine && $0.sentAt > read })
+        }
+        .sorted { $0.last.sentAt > $1.last.sentAt }
+    }
+
+    func markRead(_ friendID: String) {
+        guard let newest = inbox.first(where: { $0.fromID == friendID })?.sentAt, newest > readAt[friendID] ?? .distantPast else { return }
+        readAt[friendID] = newest
+        guard !Self.demo else { return }
+        defaults.set(readAt, forKey: Keys.readAt)
+    }
+
+    // MARK: Muting
+
+    func isMuted(_ friendID: String) -> Bool { muted.contains(friendID) }
+
+    /// Their messages still arrive; nothing announces them.
+    func setMuted(_ friendID: String, _ on: Bool) async {
+        if on { muted.insert(friendID) } else { muted.remove(friendID) }
+        guard !Self.demo else { return }
+        defaults.set(muted.sorted(), forKey: Keys.muted)
+        do { try await updateCheerSubscription() } catch {
+            // Still quiet in the app; the switch says what isn't.
+            muteCoversPushes = muted.isEmpty
+            defaults.set(muteCoversPushes, forKey: Keys.muteCoversPushes)
         }
     }
 
@@ -1368,7 +1461,7 @@ final class SocialService {
         defaults.set(false, forKey: Keys.enabled)
         enabled = false
         defaults.removeObject(forKey: Keys.subscriptionsVersion)
-        friends = []; challenges = []; inbox = []
+        friends = []; challenges = []; inbox = []; sent = []
         offers = []; answers = [:]; pairStreaks = [:]; results = []
         CoachDesk.shared.reset()
         FriendFeed.shared.reset()
@@ -1404,6 +1497,7 @@ final class SocialService {
         var answers: [String: [String: FriendReply.Answer]]? = nil
         var pairStreaks: [String: PairStreak]? = nil
         var results: [ChallengeResult]? = nil
+        var sent: [SentMessage]? = nil
     }
 
     private static var cacheURL: URL {
@@ -1421,6 +1515,7 @@ final class SocialService {
         answers = cache.answers ?? [:]
         pairStreaks = cache.pairStreaks ?? [:]
         results = cache.results ?? []
+        sent = cache.sent ?? []
         // For display only. Whether today is on the server is decided per
         // launch (`lastPublished` starts empty), so the first publish after
         // any launch — or any switch of environment — always uploads.
@@ -1433,7 +1528,7 @@ final class SocialService {
         guard !Self.demo else { return }
         let cache = Cache(friends: friends, challenges: challenges, lastPublished: lastPublished,
                           photo: myPhoto, ownerID: myID ?? cacheOwnerID,
-                          offers: offers, answers: answers, pairStreaks: pairStreaks, results: results)
+                          offers: offers, answers: answers, pairStreaks: pairStreaks, results: results, sent: sent)
         try? JSONEncoder().encode(cache).write(to: Self.cacheURL, options: .atomic)
     }
 
@@ -1473,4 +1568,12 @@ final class SocialService {
             return step.map { "Problem \($0): \(detail)" } ?? detail
         }
     }
+}
+
+/// A friend and the last thing said between you.
+struct MessageThread: Identifiable {
+    let friend: Friend
+    let last: ThreadLine
+    let unread: Bool
+    var id: String { friend.id }
 }

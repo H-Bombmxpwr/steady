@@ -28,9 +28,7 @@ struct ConnectionsView: View {
             health
             if healthEnabled { apps }
             if !recent.isEmpty { arrivals }
-            if Intervals.canConnect || Intervals.isConnected {
-                IntervalsSection(plan: plan, profile: profile, onConnect: dropIntervalsLinks)
-            }
+            intervals
             trainingCalendars
             phoneCalendar
         }
@@ -128,6 +126,26 @@ struct ConnectionsView: View {
             : "Imported \(workouts) workout\(workouts == 1 ? "" : "s") and \(weights) weigh-in\(weights == 1 ? "" : "s")."
     }
 
+    // MARK: Intervals.icu
+
+    private var intervals: some View {
+        let on = Intervals.isConnected ? "Connected" : plan.trainingFeeds.contains(where: \.isIntervals) ? "Calendar connected" : nil
+        return Section {
+            NavigationLink { IntervalsView(plan: plan, profile: profile) } label: {
+                HStack {
+                    Label(Intervals.name, icon: on == nil ? "calendar" : "checkmark.circle.fill")
+                    Spacer()
+                    if let on { Text(on).font(.caption).foregroundStyle(.secondary) }
+                }
+            }
+            .accessibilityIdentifier("connections.intervals")
+        } header: {
+            Text(Intervals.name)
+        } footer: {
+            Text("Bring in the workouts planned on your Intervals.icu calendar.")
+        }
+    }
+
     // MARK: Training calendars
 
     private var trainingCalendars: some View {
@@ -140,7 +158,7 @@ struct ConnectionsView: View {
                     Text(TrainingPeaksSync.premiumNote).font(.footnote).foregroundStyle(Theme.warn)
                 }
             }
-            ForEach(plan.trainingFeeds) { feed in
+            ForEach(plan.trainingFeeds.filter { !$0.isIntervals }) { feed in
                 feedRow(feed.name, feed.lastSync) { remove(source: feed.source) }
             }
             if plan.trainingPeaksConnected || !plan.trainingFeeds.isEmpty || Intervals.isConnected {
@@ -193,29 +211,12 @@ struct ConnectionsView: View {
         }
     }
 
-    /// Past sessions stay as history. Upcoming ones go with the link: nothing
-    /// would ever update them again.
     private func remove(source: String) {
-        if source == "trainingpeaks" {
-            plan.trainingPeaksFeedURL = nil
-            plan.trainingPeaksLastSync = nil
-            needsPremium = false
-        } else {
-            plan.trainingFeeds.removeAll { $0.source == source }
-        }
-        let today = Calendar.current.startOfDay(for: Date())
-        let doomed = plan.plannedWorkouts.filter { $0.source == source && $0.date >= today && $0.completedAt == nil }
-        plan.plannedWorkouts.removeAll { doomed.contains($0) }
-        doomed.forEach { context.delete($0) }
+        if source == "trainingpeaks" { needsPremium = false }
+        plan.disconnectCalendar(source: source)
         try? context.save()
         PlanCopies.updateSoon(plan: plan, profile: profile)
         feedMessage = "Disconnected."
-    }
-
-    /// Its calendar link would now repeat what the connection brings, and
-    /// hand back what Steady sends.
-    private func dropIntervalsLinks() {
-        for feed in plan.trainingFeeds where feed.url.contains("intervals.icu") { remove(source: feed.source) }
     }
 
     // MARK: iPhone calendar
@@ -273,13 +274,16 @@ private struct AddFeedView: View {
 
     private var cleanName: String {
         let typed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        return typed.isEmpty ? "Training Calendar" : typed
+        return !typed.isEmpty ? typed : TrainingFeed.isIntervals(link) ? Intervals.name : "Training Calendar"
     }
 
     private var problem: String? {
         guard !link.isEmpty else { return nil }
         if TrainingPeaksSync.normalize(link) == nil { return "That isn't a calendar link. It should start with https:// or webcal://." }
-        if Intervals.isConnected, link.contains("intervals.icu") { return "Intervals.icu is already connected, so its link isn't needed." }
+        if TrainingFeed.isIntervals(link) {
+            if Intervals.isConnected { return "Intervals.icu is already connected, so its link isn't needed." }
+            if plan.trainingFeeds.contains(where: \.isIntervals) { return "Your Intervals.icu calendar is already connected." }
+        }
         if !isTrainingPeaks, plan.trainingFeeds.contains(where: { $0.name.caseInsensitiveCompare(cleanName) == .orderedSame }) {
             return "You already have a calendar called \(cleanName)."
         }
@@ -290,11 +294,9 @@ private struct AddFeedView: View {
         NavigationStack {
             PanelForm {
                 if !plan.trainingPeaksConnected, !replacing {
-                    Picker("From", selection: $isTrainingPeaks) {
-                        Text("Any app").tag(false)
-                        Text("TrainingPeaks").tag(true)
+                    Section("From") {
+                        ChoiceRows(selection: $isTrainingPeaks, options: [.init(value: false, label: "Any app"), .init(value: true, label: "TrainingPeaks")])
                     }
-                    .pickerStyle(.segmented)
                 }
                 Section {
                     if !isTrainingPeaks { TextField("Name, like Runna or Coach", text: $name) }
@@ -308,7 +310,7 @@ private struct AddFeedView: View {
                     }
                 } footer: {
                     if isTrainingPeaks {
-                        Text("Planned workouts only come through for TrainingPeaks Premium accounts, which cost money." + (Intervals.canConnect ? " Intervals.icu is free." : ""))
+                        Text("Planned workouts only come through for TrainingPeaks Premium accounts, which cost money." + " Intervals.icu is free.")
                     } else {
                         Text("Look for “calendar sync”, “iCal”, “subscribe” or “export calendar” in the other app's settings, usually on its website.")
                     }

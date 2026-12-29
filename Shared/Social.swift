@@ -61,7 +61,7 @@ struct FriendStatus: Codable, Equatable {
     static func build(plan: Plan, profile: UserProfile, name: String,
                       shareGoals: Bool, shareStreak: Bool, now: Date = Date(),
                       challenges: [Challenge] = [], myID: String? = nil,
-                      steps: [String: Int] = [:], milestones: [String] = [], coachKey: Data? = nil,
+                      steps: [String: Int] = [:], milestones: [String] = [], badgeDates: [String: Date] = [:], coachKey: Data? = nil,
                       workoutsSince: Date? = nil) -> FriendStatus {
         let cal = Calendar.current
         let today = cal.startOfDay(for: now)
@@ -98,7 +98,7 @@ struct FriendStatus: Codable, Equatable {
         let badges = milestones.filter { !$0.hasPrefix("lost") }.sorted()
         if !badges.isEmpty { status.milestones = badges }
         status.coachKey = coachKey
-        let moments = FeedMoment.recent(plan: plan, streak: streak, badges: badges, workoutsSince: workoutsSince, now: now)
+        let moments = FeedMoment.recent(plan: plan, streak: streak, badges: badges, badgeDates: badgeDates, workoutsSince: workoutsSince, now: now)
         // A streak's moment is dated from now; to the day is enough, and
         // doesn't look like news on every sync.
         if !moments.isEmpty {
@@ -464,8 +464,39 @@ enum SocialEvent: Equatable {
 // MARK: - Cheers & nudges
 
 /// A short message from one friend to another, delivered as a push.
+/// A message I sent. Kept on this phone: iCloud only hands back the ones sent
+/// to me.
+struct SentMessage: Codable, Identifiable, Equatable {
+    var id: String
+    var to: String
+    var kind: CheerMessage.Kind
+    var text: String
+    var sentAt: Date
+    /// How many to keep, all friends together.
+    static let most = 400
+}
+
+/// One line of a conversation, from either side.
+struct ThreadLine: Identifiable, Equatable {
+    let id: String
+    let mine: Bool
+    let kind: CheerMessage.Kind
+    let topic: CheerMessage.Topic?
+    let text: String
+    let sentAt: Date
+
+    /// Both sides in the order they were said.
+    static func between(_ friendID: String, received: [CheerMessage], sent: [SentMessage]) -> [ThreadLine] {
+        (received.filter { $0.fromID == friendID }.map {
+            ThreadLine(id: $0.id, mine: false, kind: $0.kind, topic: $0.topic, text: $0.text, sentAt: $0.sentAt)
+        } + sent.filter { $0.to == friendID }.map {
+            ThreadLine(id: $0.id, mine: true, kind: $0.kind, topic: CheerMessage.topic(of: $0.id), text: $0.text, sentAt: $0.sentAt)
+        }).sorted { ($0.sentAt, $0.id) < ($1.sentAt, $1.id) }
+    }
+}
+
 struct CheerMessage: Identifiable, Equatable {
-    enum Kind: String, CaseIterable, Identifiable {
+    enum Kind: String, CaseIterable, Identifiable, Codable {
         case cheer, nudge, challenge
         var id: String { rawValue }
     }
@@ -480,7 +511,8 @@ struct CheerMessage: Identifiable, Equatable {
     /// What a message is about, carried at the front of its record name so
     /// CloudKit's schema doesn't have to know.
     enum Topic: String, CaseIterable { case reply, workout, session, coach, post }
-    var topic: Topic? { Topic.allCases.first { id.hasPrefix($0.rawValue + "-") } }
+    var topic: Topic? { Self.topic(of: id) }
+    static func topic(of id: String) -> Topic? { Topic.allCases.first { id.hasPrefix($0.rawValue + "-") } }
 
     static let cheers = ["Let's go! 🎉", "You crushed it 💪", "Proud of you 👏", "On fire today 🔥"]
     static let nudges = ["Still time to close your goals ⏰", "Your rings are waiting 👀",

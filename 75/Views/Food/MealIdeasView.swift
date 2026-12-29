@@ -116,14 +116,12 @@ struct MealIdeasView: View {
             PanelForm {
                 targetSection
                 Section {
-                    Picker("Where from", selection: $source) {
-                        ForEach(Source.allCases) { Label($0.label, icon: $0.icon).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
+                    TextTabs("Where from", selection: $source, label: \.label)
+                        .listRowSeparator(.hidden)
                     .accessibilityIdentifier("ideas.source")
                 }
                 .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
+                .listRowInsets(.tabs)
 
                 switch source {
                 case .ready: readySections

@@ -448,12 +448,32 @@ struct TrainingFeed: Codable, Identifiable, Equatable {
     var lastSync: Date?
 
     var source: String { "calendar:\(name)" }
+    var isIntervals: Bool { Self.isIntervals(url) }
+    static func isIntervals(_ link: String) -> Bool {
+        guard let host = TrainingPeaksSync.normalize(link)?.host()?.lowercased() else { return false }
+        return host == "intervals.icu" || host.hasSuffix(".intervals.icu")
+    }
 }
 
 extension Plan {
     var trainingFeeds: [TrainingFeed] {
         get { extraFeedsData.flatMap { try? JSONDecoder().decode([TrainingFeed].self, from: $0) } ?? [] }
         set { extraFeedsData = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
+    }
+
+    /// Past sessions stay as history. Upcoming ones go with the link: nothing
+    /// would ever update them again.
+    func disconnectCalendar(source: String) {
+        if source == "trainingpeaks" {
+            trainingPeaksFeedURL = nil
+            trainingPeaksLastSync = nil
+        } else {
+            trainingFeeds.removeAll { $0.source == source }
+        }
+        let today = Calendar.current.startOfDay(for: Date())
+        let doomed = plannedWorkouts.filter { $0.source == source && $0.date >= today && $0.completedAt == nil }
+        plannedWorkouts.removeAll { p in doomed.contains { $0 === p } }
+        doomed.forEach { $0.modelContext?.delete($0) }
     }
 
     /// Whether fueling (carbs an hour, sodium, before and after) belongs on

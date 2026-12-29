@@ -25,8 +25,8 @@ struct ExerciseHistorySection: View {
         if let history = LiftHistory.of(exerciseName, in: plan) {
             Section {
                 if history.isWeighted, history.sessions.count >= 2 {
-                    Picker("Chart", selection: $measure) { ForEach(Measure.allCases) { Text($0.rawValue).tag($0) } }
-                        .pickerStyle(.segmented)
+                    TextTabs("Chart", selection: $measure, label: \.rawValue)
+                        .listRowSeparator(.hidden)
                         .accessibilityIdentifier("lift.measure")
                     chart(history)
                 }

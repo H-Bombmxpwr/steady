@@ -261,18 +261,19 @@ s1: {name}, {calories} kcal and {protein} g protein per portion, {packs well or 
 0. {title} [{calories} kcal; {protein} g protein; crock pot] Ingredients: {up to 10 ingredients}
 ```
 
-If the first reply can't be used at all, the same prompt is sent once more. If the draft breaks one of your restrictions or doesn't add up, it's sent back once:
+If the first reply can't be used at all, the same prompt is sent once more. If a dish in the draft can't stay, because it breaks one of your restrictions, isn't a real meal, or won't pack for work, only that dish is asked for again, once. Smaller things, like protein a little under, are shown in the review and nothing more is sent:
 
 ```text
-{the_full_prompt_above}
+Some dishes in a meal plan can't be used. Write one different, complete recipe to replace each, with the same key.
+{key}: replace “{dish}”. Problem: {what_the_app_found} It feeds {number} {meal} meals, so servings is {number}. {the_meal's_target}«if it's a work lunch: It's packed for work«, with no microwave: , where there's no microwave, so it must be good cold».»«if that meal is set to no cooking: It must need no cooking.»
 
-A previous attempt had these problems:
-{problems_the_app_found, one per line}
+Each recipe: a real dish, at most 10 ingredients not counting salt, pepper, oil and water, ordinary supermarket food, short plain steps.
+{real_food_rule}
+{restrictions}
 
-The previous attempt, to correct:
-{the_model's_first_reply}
-
-Return the complete corrected JSON.
+Reply with only this JSON:
+{"recipes":[{recipe_shape}]}
+unit is exactly "g", "ml" or "count". Quantities are for the whole recipe; nutrition is per portion. basedOn is null and options is empty.
 ```
 
 ### Cook
@@ -409,7 +410,7 @@ Reply with only JSON: {"ideas":[{"index":0,"title":"clean dish name","why":"one 
 
 ### Estimate grocery prices
 
-**Sent when:** you tap **Estimate prices** on the grocery list.
+**Sent when:** you tap **Estimate prices** on the grocery list. If web search isn't available, it's sent once more without it.
 
 **Filled in:** your store names, your currency, and the items still to buy.
 

@@ -262,12 +262,14 @@ private struct NewWorkoutSheet: View {
     }
 }
 
-/// Put a workout on a weekday, every week.
+/// Put a workout on a weekday every week, or on one date.
 private struct ScheduleWorkoutSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     let plan: Plan
     @State private var scheduleSource = ""   // preset name, or "" = custom
+    @State private var weekly = true
+    @State private var newDate = Date()
     @State private var newWeekday = Calendar.current.component(.weekday, from: Date())
     @State private var newName = ""
     @State private var newMinutes = 45
@@ -305,16 +307,28 @@ private struct ScheduleWorkoutSheet: View {
                         }
                     }
                 }
-                Picker("Intensity", selection: $newIntensity) {
-                    ForEach(WorkoutIntensity.allCases) { Text($0.label).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                Picker("Day", selection: $newWeekday) {
-                    ForEach(1...7, id: \.self) { d in
-                        Text(Calendar.current.weekdaySymbols[d - 1]).tag(d)
+            }
+            Section("When") {
+                ChoiceRows(selection: $weekly, options: [
+                    .init(value: true, label: "Every week"),
+                    .init(value: false, label: "Just one day")
+                ])
+                if weekly {
+                    Picker("Day", selection: $newWeekday) {
+                        ForEach(1...7, id: \.self) { d in
+                            Text(Calendar.current.weekdaySymbols[d - 1]).tag(d)
+                        }
                     }
+                } else {
+                    DatePicker("Date", selection: $newDate, in: Calendar.current.startOfDay(for: Date())..., displayedComponents: .date)
+                        .accessibilityIdentifier("schedule.date")
                 }
                 DatePicker("Time", selection: $newTime, displayedComponents: .hourAndMinute)
+            }
+            Section {
+                IntensityRows(intensity: $newIntensity)
+            } header: {
+                Text("How hard")
             } footer: {
                 Text("Type and intensity size the fueling plan. Mid-workout carbs matter mostly for cardio and sports over an hour.")
             }
@@ -344,14 +358,17 @@ private struct ScheduleWorkoutSheet: View {
         let comps = Calendar.current.dateComponents([.hour, .minute], from: newTime)
         let preset = plan.presets.first { $0.name == scheduleSource }
         let name = preset?.name ?? newName.trimmingCharacters(in: .whitespacesAndNewlines)
-        plan.schedule.append(WorkoutScheduleEntry(
-            weekday: newWeekday,
-            name: name,
-            minutes: preset?.defaultMinutes ?? newMinutes,
-            hour: comps.hour ?? 7,
-            minute: comps.minute ?? 0,
-            category: preset?.category ?? newCategory,
-            intensity: newIntensity))
+        let minutes = preset?.defaultMinutes ?? newMinutes, category = preset?.category ?? newCategory
+        if weekly {
+            plan.schedule.append(WorkoutScheduleEntry(
+                weekday: newWeekday, name: name, minutes: minutes, hour: comps.hour ?? 7, minute: comps.minute ?? 0,
+                category: category, intensity: newIntensity))
+        } else if preset?.isRestDay == true {
+            plan.makeRestDay(newDate)
+        } else {
+            plan.addSession(name: name, minutes: minutes, hour: comps.hour ?? 7, minute: comps.minute ?? 0,
+                            category: category, intensity: newIntensity, on: newDate, weekly: false)
+        }
         try? context.save()
         NotificationManager.rescheduleAll(plan: plan)
         Haptics.success()

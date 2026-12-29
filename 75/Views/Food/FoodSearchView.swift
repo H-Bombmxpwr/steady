@@ -1221,10 +1221,8 @@ struct PortionSheet: View {
                 }
                 Section {
                     if units.count > 1 {
-                        Picker("Measure in", selection: Binding(get: { unit }, set: { switchUnit(to: $0) })) {
-                            ForEach(units) { u in Text(u.label).tag(u) }
-                        }
-                        .pickerStyle(.segmented)
+                        TextTabs("Measure in", selection: Binding(get: { unit }, set: { switchUnit(to: $0) }),
+                                 options: units.map { ($0, $0.label) })
                         .accessibilityIdentifier("portion.unit")
                     }
                     HStack(spacing: 10) {
@@ -1695,10 +1693,7 @@ struct SavedMealServingsSheet: View {
 
                 // --- How much of it
                 Section {
-                    Picker("How to measure", selection: $mode) {
-                        ForEach(Mode.allCases) { m in Text(m.label).tag(m) }
-                    }
-                    .pickerStyle(.segmented)
+                    TextTabs("How to measure", selection: $mode, label: \.label)
 
                     if mode == .servings {
                         Stepper(value: $servings,

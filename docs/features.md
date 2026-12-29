@@ -66,7 +66,7 @@ See [Friends](friends.md). Opt-in, over your own iCloud, only with people you in
 - **A feed** of closed goals, streaks, badges, challenge wins, and posts, with reactions and comments.
 - **Coaching** — a friend you accept can plan workouts on your calendar and see how they went.
 - **See each other's rings** for the goals you each track, and your streaks.
-- **Cheers and nudges** — write your own message or pick a suggestion; they arrive as notifications, or as a banner if you're in the app.
+- **Conversations, cheers, and nudges** — write your own message or pick a suggestion; they arrive as notifications, or as a banner if you're in the app.
 - **A weekly leaderboard** scored on the share of your *own* goals you hit, so different targets compete fairly.
 - **Challenges** — most goal points, most perfect days, most workout minutes, most workouts, most weight lifted, most miles, most steps, or a **lift PR** on one exercise. They can repeat every week or month, with past winners kept.
 - **Train together** — send a friend a workout, or invite them to a session that lands on both Day Plans.
@@ -77,7 +77,8 @@ See [Friends](friends.md). Opt-in, over your own iCloud, only with people you in
 See [Tracking & stats](tracking-and-stats.md).
 
 - **Weight, water, fasting, supplements, measurements, blood work**, and **cycle tracking** (on-device only, locked behind Face ID).
-- **Sleep** on the dashboard and the Day Plan, against a nightly goal you set, with a bedtime worked out from what tomorrow starts with. Athlete mode adds resting heart rate and heart rate variability.
+- **Sleep** on the dashboard and the Day Plan, against a nightly goal you set, with a bedtime worked out from what tomorrow starts with. A reminder comes before it. Athlete mode adds resting heart rate and heart rate variability.
+- **Badges** for streaks, training, daily goals, cooking, and friends, with how far you are from the next.
 - **Charts** for everything you track, over today, 7 days, 30 days, 90 days, the year so far, all time, or a custom range.
 - **A shareable review** of whichever range you pick — weight, streaks, workouts, wins.
 - **Metric or US units**, set separately for weight, water, distance, height, and temperature.
@@ -94,7 +95,7 @@ See [Integrations](integrations.md).
 - **Your plan in the iPhone calendar**, kept up to date as you move and skip things.
 - **Quick log** at the top of the dashboard: a glass of water in one tap (hold for other sizes), plus food, weight, and workouts.
 - **Arrange cards** at the bottom of the dashboard to reorder cards or hide ones you don't use.
-- **An animated sky** behind the dashboard — it shifts from dawn to night around sunrise and sunset, estimated from the date and your time zone rather than your location, and the planet's edge lights up as you close your goals. The stars shift as you tilt your phone. Now and then a rocket crosses the dashboard by day, or an astronaut drifts by after dark, in Artemis orange or moonwalk white. It all holds still under Reduce Motion or Low Power Mode.
+- **An animated sky** behind the dashboard — it shifts from dawn to night around sunrise and sunset, estimated from the date and your time zone rather than your location, and the planet's edge lights up as you close your goals. The stars shift as you tilt your phone; **Settings → Appearance → Star movement** calms or stops them. Now and then a rocket crosses the dashboard by day, or an astronaut drifts by after dark, in Artemis orange or moonwalk white. It all holds still under Reduce Motion or Low Power Mode.
 - **Home-screen widgets** in three sizes — choose what each one shows and which buttons it has (log food, add water, log a workout, today's log, the day plan, or the calendar), with a live preview.
 - **Lock Screen widgets, a Live Activity, and Siri shortcuts** for logging without opening the app.
 - **Calendar sync** for your workout schedule, and reminders for weigh-ins, water, workouts, and supplements.

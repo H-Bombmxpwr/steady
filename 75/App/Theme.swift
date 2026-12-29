@@ -385,6 +385,9 @@ extension View {
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
             .background(SkyBackdrop(horizon: horizon))
+            // The root's tint doesn't reach a page already pushed, so a new
+            // accent only showed after leaving Appearance.
+            .modifier(AccentTint())
     }
 
     /// Scroll-screen version of the same backdrop.
@@ -395,6 +398,11 @@ extension View {
     func themedRoot() -> some View {
         modifier(ThemedRoot())
     }
+}
+
+private struct AccentTint: ViewModifier {
+    private let store = ThemeStore.shared
+    func body(content: Content) -> some View { content.tint(store.palette.accents.0) }
 }
 
 /// A `Form` whose rows are the same panels as every card, instead of the
@@ -424,21 +432,95 @@ private struct ThemedRoot: ViewModifier {
         content
             .tint(store.palette.accents.0)
             .preferredColorScheme(store.mode.colorScheme)
+            .background(KeyboardSwipe().accessibilityHidden(true))
     }
 }
 
 // MARK: - Keyboard helper
 
 extension View {
-    /// A "Done" button above the keyboard so number/text fields can always
-    /// be dismissed. Apply once per Form/List that has input fields.
-    func keyboardDoneButton() -> some View {
-        toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("Done") { Keyboard.dismiss() }
-                    .accessibilityIdentifier("keyboard.done")
+    /// "Done" above the keyboard, only for VoiceOver and Switch Control.
+    /// Everyone else swipes down (`KeyboardSwipe`), and nothing sits on top of
+    /// what they're typing in. Apply once per Form/List with input fields.
+    func keyboardDoneButton() -> some View { modifier(AssistedKeyboardDone()) }
+}
+
+private struct AssistedKeyboardDone: ViewModifier {
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
+
+    func body(content: Content) -> some View {
+        content.toolbar {
+            if voiceOver || switchControl {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") { Keyboard.dismiss() }
+                }
             }
+        }
+    }
+}
+
+/// While the keyboard is up, a swipe down anywhere above it puts it away.
+///
+/// One recognizer per window, so it covers every screen and sheet. It goes
+/// ahead of scrolling and of the sheet's own swipe: the first swipe down only
+/// closes the keyboard, and can't take a half-written form with it.
+private struct KeyboardSwipe: UIViewRepresentable {
+    func makeUIView(context: Context) -> UIView { Anchor() }
+    func updateUIView(_ view: UIView, context: Context) {}
+
+    private final class Anchor: UIView {
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+        }
+        required init?(coder: NSCoder) { fatalError() }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard let window, !(window.gestureRecognizers ?? []).contains(where: { $0 is SwipeDown }) else { return }
+            window.addGestureRecognizer(SwipeDown())
+        }
+    }
+
+    private final class SwipeDown: UIPanGestureRecognizer, UIGestureRecognizerDelegate {
+        private var keyboardIsUp = false
+
+        init() {
+            super.init(target: nil, action: nil)
+            addTarget(self, action: #selector(swiped))
+            delegate = self
+            maximumNumberOfTouches = 1
+            let center = NotificationCenter.default
+            center.addObserver(self, selector: #selector(shown), name: UIResponder.keyboardDidShowNotification, object: nil)
+            center.addObserver(self, selector: #selector(hidden), name: UIResponder.keyboardWillHideNotification, object: nil)
+        }
+
+        @objc private func shown() { keyboardIsUp = true }
+        @objc private func hidden() { keyboardIsUp = false }
+        @objc private func swiped() { if state == .began { Keyboard.dismiss() } }
+
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            guard keyboardIsUp else { return false }
+            var view = touch.view
+            while let v = view {
+                // These use a downward drag themselves.
+                if v is UISlider || v is UIPickerView || v is UIDatePicker { return false }
+                // Selecting text, or reading back up through a long note.
+                if let text = v as? UITextView, text.selectedRange.length > 0 || text.contentOffset.y > 1 { return false }
+                view = v.superview
+            }
+            return true
+        }
+
+        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            let v = velocity(in: view)
+            return keyboardIsUp && v.y > 0 && v.y > abs(v.x) * 1.5
+        }
+
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            keyboardIsUp && other is UIPanGestureRecognizer
         }
     }
 }

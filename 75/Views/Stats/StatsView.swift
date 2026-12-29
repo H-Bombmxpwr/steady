@@ -122,10 +122,7 @@ struct StatsView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 14) {
-                    Picker("Section", selection: $tab) {
-                        ForEach(StatsTab.allCases) { t in Text(t.rawValue).tag(t) }
-                    }
-                    .pickerStyle(.segmented)
+                    TextTabs("Section", selection: $tab, label: \.rawValue)
 
                     rangePicker
 
@@ -196,10 +193,7 @@ struct StatsView: View {
 
     private var rangePicker: some View {
         VStack(spacing: 8) {
-            Picker("Range", selection: $range) {
-                ForEach(StatsRange.allCases) { r in Text(r.rawValue).tag(r) }
-            }
-            .pickerStyle(.segmented)
+            TextTabs("Range", selection: $range, label: \.rawValue, spread: true)
             if range == .custom {
                 HStack {
                     DatePicker("From", selection: $customStart, in: plan.historyStart...Date(), displayedComponents: .date)

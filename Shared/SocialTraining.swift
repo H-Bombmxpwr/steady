@@ -146,6 +146,11 @@ struct ChallengeResult: Codable, Equatable, Identifiable {
     var winnerIDs: [String]
     var winnerNames: [String]
     var score: String
+    /// Who was in it and what it was, to keep score between two people and to
+    /// play it again. Missing from results kept before these were.
+    var participantIDs: [String]? = nil
+    var kind: Challenge.Kind? = nil
+    var exercise: String? = nil
 
     var id: String { "\(challengeID)|\(start)" }
 
@@ -166,7 +171,33 @@ struct ChallengeResult: Codable, Equatable, Identifiable {
         let won = standings.filter { $0.score == best }
         return ChallengeResult(challengeID: round.id, title: round.title, start: round.start, end: round.end,
                                winnerIDs: won.map(\.id), winnerNames: won.map(\.name),
-                               score: "\(round.kind.scoreText(best)) \(round.kind.unit)")
+                               score: "\(round.kind.scoreText(best)) \(round.kind.unit)",
+                               participantIDs: round.participantIDs, kind: round.kind, exercise: round.exercise)
+    }
+}
+
+/// How two people have done in the challenges they were both in.
+struct HeadToHead: Equatable {
+    var mine = 0, theirs = 0, ties = 0
+    /// Newest first.
+    var results: [ChallengeResult] = []
+
+    /// `challenges` fills in who was in results kept before that was noted.
+    static func between(_ me: String, _ them: String, results: [ChallengeResult], challenges: [Challenge]) -> HeadToHead {
+        var out = HeadToHead()
+        for r in results {
+            guard let people = r.participantIDs ?? challenges.first(where: { $0.id == r.challengeID })?.participantIDs,
+                  people.contains(me), people.contains(them) else { continue }
+            out.results.append(r)
+            switch (r.winnerIDs.contains(me), r.winnerIDs.contains(them)) {
+            case (true, true): out.ties += 1
+            case (true, false): out.mine += 1
+            case (false, true): out.theirs += 1
+            // Someone else won it.
+            case (false, false): break
+            }
+        }
+        return out
     }
 }
 

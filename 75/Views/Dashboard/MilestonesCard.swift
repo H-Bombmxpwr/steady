@@ -1,104 +1,144 @@
 import SwiftUI
 
-/// A badge you can earn: streaks, pounds down, days tracked.
-struct Milestone: Identifiable {
-    let id: String
-    let icon: String
-    let label: String
-    let tint: Color
-    let earned: Bool
+/// One badge: its picture, name, and how far along it is when it's locked.
+struct BadgeMedal: View {
+    let badge: Milestone
+    var size: CGFloat = 46
+    var showsProgress = false
 
-    static func all(plan: Plan, targets: TargetBook) -> [Milestone] {
-        let streak = CalorieEngine.streakStats(plan: plan, targets: targets).current
-        let lost = max(0, plan.startingWeight - CalorieEngine.trendWeight(plan: plan))
-        let tracked = plan.days.filter(\.hasActivity).count
-
-        var out: [Milestone] = []
-        for days in [3, 7, 14, 30, 50, 75] {
-            out.append(Milestone(id: "streak\(days)",
-                                 icon: "flame.fill",
-                                 label: "\(days)-day streak",
-                                 tint: Color(hex: 0xF97316),
-                                 earned: streak >= days))
+    var body: some View {
+        VStack(spacing: 5) {
+            Image(icon: badge.icon)
+                .font(.system(size: size * 0.41, weight: .bold))
+                .foregroundStyle(badge.earned ? .white : Color.secondary)
+                .frame(width: size, height: size)
+                .background(Circle().fill(badge.earned
+                    ? AnyShapeStyle(LinearGradient(colors: [badge.tint, badge.tint.opacity(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    : AnyShapeStyle(Theme.surface2)))
+                .overlay {
+                    if !badge.earned {
+                        Circle().trim(from: 0, to: badge.progress).rotation(.degrees(-90))
+                            .stroke(badge.tint, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    }
+                }
+            Text(badge.label)
+                .font(.caption2)
+                .foregroundStyle(badge.earned ? .primary : Theme.textDim)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+            if showsProgress {
+                Text(badge.earned ? BadgeBook.dates[badge.id]?.formatted(date: .abbreviated, time: .omitted) ?? "Earned" : badge.soFar)
+                    .font(.caption2).foregroundStyle(Theme.textDim)
+            }
         }
-        let kilos = UnitSettings.shared.weight == .kg
-        for amount in kilos ? [2, 4, 6, 8, 10, 12] : [5, 10, 15, 20, 25] {
-            out.append(Milestone(id: kilos ? "lostkg\(amount)" : "lost\(amount)",
-                                 icon: "arrow.down.circle.fill",
-                                 label: "\(amount) \(Units.weightUnit) down",
-                                 tint: Theme.weightTint,
-                                 earned: lost >= Units.storedWeight(Double(amount))))
-        }
-        for days in [7, 30, 75, 100] {
-            out.append(Milestone(id: "tracked\(days)",
-                                 icon: "checkmark.seal.fill",
-                                 label: "\(days) days tracked",
-                                 tint: Theme.supplementTint,
-                                 earned: tracked >= days))
-        }
-        return out
-    }
-
-    /// Weight stays private: those badges can't be shared.
-    var canShare: Bool { !id.hasPrefix("lost") }
-
-    /// A friend's badge, from the ID they shared.
-    static func badge(_ id: String) -> Milestone? {
-        if let days = id.hasPrefix("streak") ? Int(id.dropFirst(6)) : nil {
-            return Milestone(id: id, icon: "flame.fill", label: "\(days)-day streak", tint: Color(hex: 0xF97316), earned: true)
-        }
-        if let days = id.hasPrefix("tracked") ? Int(id.dropFirst(7)) : nil {
-            return Milestone(id: id, icon: "checkmark.seal.fill", label: "\(days) days tracked", tint: Theme.supplementTint, earned: true)
-        }
-        return nil
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(badge.earned ? "\(badge.label), earned" : "\(badge.label), \(badge.soFar)")
     }
 }
 
-/// Earned badges up front, the next locked ones as motivation.
+/// The best badge of each kind, then the closest ones to earn.
 struct MilestonesCard: View {
-    let milestones: [Milestone]
-
-    private var display: [Milestone] {
-        let earned = milestones.filter(\.earned)
-        let next = milestones.filter { !$0.earned }.prefix(3)
-        return earned + next
-    }
+    let plan: Plan
+    let profile: UserProfile
+    @State private var milestones: [Milestone] = []
 
     var body: some View {
         Card(title: "Milestones", icon: "rosette", tint: Theme.warn) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 14) {
-                    ForEach(display) { m in
-                        VStack(spacing: 5) {
-                            Image(icon: m.icon)
-                                .font(.system(size: 19, weight: .bold))
-                                .foregroundStyle(m.earned ? .white : Color.secondary)
-                                .frame(width: 46, height: 46)
-                                .background(
-                                    Circle().fill(m.earned
-                                        ? AnyShapeStyle(LinearGradient(
-                                            colors: [m.tint, m.tint.opacity(0.6)],
-                                            startPoint: .topLeading, endPoint: .bottomTrailing))
-                                        : AnyShapeStyle(Theme.surface2))
-                                )
-                                .overlay {
-                                    if !m.earned {
-                                        Image(systemName: "lock.fill")
-                                            .font(.system(size: 9, weight: .bold))
-                                            .foregroundStyle(.secondary)
-                                            .offset(x: 16, y: 16)
-                                    }
-                                }
-                            Text(m.label)
-                                .font(.caption2)
-                                .foregroundStyle(m.earned ? .primary : Theme.textDim)
-                                .lineLimit(1)
-                        }
-                    }
+                HStack(alignment: .top, spacing: 14) {
+                    ForEach(Milestone.highlights(milestones)) { BadgeMedal(badge: $0).frame(width: 74) }
                 }
                 .padding(.vertical, 2)
             }
+            NavigationLink { BadgeCaseView(plan: plan, profile: profile) } label: {
+                Text("See all \(milestones.count), \(milestones.filter(\.earned).count) earned")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(Theme.accent)
+                    .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("milestones.all")
         }
+        .onAppear(perform: load)
+        .onReceive(NotificationCenter.default.publisher(for: .dataRefreshed)) { _ in load() }
+    }
+
+    private func load() {
+        milestones = Milestone.all(plan: plan, targets: TargetBook(profile: profile, plan: plan))
+    }
+}
+
+/// Every badge there is, earned and not.
+struct BadgeCaseView: View {
+    let plan: Plan
+    let profile: UserProfile
+    @State private var milestones: [Milestone] = []
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 12) {
+                if SocialService.shared.isCreator { CreatorCard().padding(.vertical, 8) }
+                ForEach(Milestone.Group.allCases.filter { g in milestones.contains { $0.group == g } }) { group in
+                    let badges = milestones.filter { $0.group == group }
+                    Card(title: "\(group.label) · \(badges.filter(\.earned).count) of \(badges.count)") { BadgeGrid(badges: badges, showsProgress: true) }
+                }
+            }
+            .padding()
+        }
+        .brandBackground()
+        .navigationTitle("Badges")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { milestones = Milestone.all(plan: plan, targets: TargetBook(profile: profile, plan: plan)) }
+    }
+}
+
+struct BadgeGrid: View {
+    let badges: [Milestone]
+    var showsProgress = false
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 10, alignment: .top)], spacing: 16) {
+            ForEach(badges) { BadgeMedal(badge: $0, size: 52, showsProgress: showsProgress) }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+/// Notices a badge the moment a dashboard comes up, in every mode: writes it
+/// down, and says so once.
+struct BadgeWatch: ViewModifier {
+    let plan: Plan
+    let profile: UserProfile
+    @State private var fresh: [Milestone] = []
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                if let first = fresh.first {
+                    ZStack(alignment: .top) {
+                        ConfettiView()
+                        Label { Text(fresh.count == 1 ? first.label : "\(first.label) and \(fresh.count - 1) more") } icon: { Image(icon: first.icon).foregroundStyle(first.tint) }
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 16).padding(.vertical, 10)
+                            .background(Capsule().fill(Theme.surface))
+                            .overlay(Capsule().strokeBorder(first.tint.opacity(0.5)))
+                            .padding(.top, 60)
+                    }
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+                }
+            }
+            .onAppear(perform: look)
+            .onReceive(NotificationCenter.default.publisher(for: .dataRefreshed)) { _ in look() }
+    }
+
+    private func look() {
+        let new = BadgeBook.note(Milestone.all(plan: plan, targets: TargetBook(profile: profile, plan: plan)))
+        guard !new.isEmpty else { return }
+        SocialService.shared.shareNew(new)
+        withAnimation { fresh = new }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.2) { withAnimation { fresh = [] } }
     }
 }
 

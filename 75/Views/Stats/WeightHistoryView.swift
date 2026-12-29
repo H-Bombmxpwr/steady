@@ -48,10 +48,7 @@ struct WeightHistoryView: View {
         let focus = selectedEntry(in: visible)
         return ScrollView {
             VStack(spacing: 16) {
-                Picker("Range", selection: $rangeRaw) {
-                    ForEach(WeightHistory.Range.allCases) { r in Text(r.rawValue).tag(r.rawValue) }
-                }
-                .pickerStyle(.segmented)
+                TextTabs("Range", selection: $rangeRaw, options: WeightHistory.Range.allCases.map { ($0.rawValue, $0.rawValue) }, spread: true)
                 .onChange(of: rangeRaw) { _, _ in selected = nil }
 
                 if visible.contains(where: { $0.weight != nil }) {

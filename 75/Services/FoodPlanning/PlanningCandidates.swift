@@ -151,6 +151,10 @@ struct PlanIssue: Hashable, Identifiable {
     let message: String
     /// The assignment it concerns, when it's about one meal.
     let slotID: String?
+    /// The dish to replace, when a different one would settle it. Nil for
+    /// things to know about, like protein a little under: those are shown in
+    /// the review and never worth another request.
+    var replace: String?
 }
 
 extension FoodRecommendationPolicy {

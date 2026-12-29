@@ -306,11 +306,7 @@ struct CycleEntrySheet: View {
                 }
 
                 Section("Flow") {
-                    Picker("Flow", selection: $flow) {
-                        ForEach(CycleFlow.allCases) { Text($0.label).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
+                    ChoiceRows(selection: $flow, options: CycleFlow.allCases.map { .init(value: $0, label: $0.label) })
                 }
 
                 Section("Symptoms") {

@@ -51,10 +51,10 @@ struct RecipeLibraryView: View {
 
     var body: some View {
         PanelList {
-            Picker("Show", selection: $tab) { ForEach(Tab.allCases) { Text($0.rawValue).tag($0) } }
-                .pickerStyle(.segmented)
+            TextTabs("Show", selection: $tab, label: \.rawValue)
+                .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
+                .listRowInsets(.tabs)
             if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger) }
             switch tab {
             case .saved: savedList
@@ -170,7 +170,7 @@ struct RecipeLibraryView: View {
         if !books.isEmpty {
             Section {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(alignment: .top, spacing: 14) {
+                    HStack(alignment: .top, spacing: 18) {
                         ForEach(books, id: \.name) { book in
                             Button { opened = OpenedBook(name: book.name) } label: { BookCover(name: book.name, meals: book.meals) }
                                 .buttonStyle(.pressable)
@@ -178,8 +178,8 @@ struct RecipeLibraryView: View {
                         }
                     }
                     .padding(.horizontal, 4)
+                    .padding(.vertical, 8)
                 }
-                .frame(height: 158)
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
             } header: {
@@ -227,8 +227,7 @@ struct RecipeLibraryView: View {
     @ViewBuilder
     private var discoverList: some View {
         Section {
-            Picker("List", selection: $list) { ForEach(RecipeCatalog.List.allCases) { Text($0.label).tag($0) } }
-                .pickerStyle(.segmented)
+            TextTabs("List", selection: $list, label: \.label)
         }
         .listRowBackground(Color.clear)
         if let catalog {

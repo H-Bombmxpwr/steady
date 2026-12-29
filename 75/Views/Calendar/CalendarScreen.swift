@@ -31,11 +31,7 @@ struct CalendarScreen: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Picker("View", selection: $byWeek) {
-                        Text("Month").tag(false)
-                        Text("Week").tag(true)
-                    }
-                    .pickerStyle(.segmented)
+                    TextTabs("View", selection: $byWeek, options: [(false, "Month"), (true, "Week")])
                     .accessibilityIdentifier("calendar.mode")
                     if byWeek { week } else { month }
                     legend

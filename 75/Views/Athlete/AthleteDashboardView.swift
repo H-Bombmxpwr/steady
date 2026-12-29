@@ -37,7 +37,7 @@ struct AthleteDashboardView: View {
         if fastingEnabled { c.append(.fasting) }
         c += [.weekLoad, .weight]
         if profile.showsGeneralHealth { c.append(.health) }
-        return c
+        return c + [.milestones]
     }
 
     var body: some View {
@@ -70,6 +70,7 @@ struct AthleteDashboardView: View {
                     WeightTrendCard(plan: plan)
                 }
             case .health: GeneralHealthCard(plan: plan, day: ensureDay(plan: plan, date: today))
+            case .milestones: MilestonesCard(plan: plan, profile: profile)
             default: EmptyView()
             }
         }

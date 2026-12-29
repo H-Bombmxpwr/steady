@@ -139,6 +139,17 @@ enum FoodMeasure {
         (["scoop", "whey", "protein powder"], "1 scoop", 31),
     ]
 
+    /// What one of something weighs, when the name says one: "cookie" or
+    /// "chocolate chip cookie", not "cookies" and not "toast", which is
+    /// counted in slices.
+    static func single(_ name: String) -> (grams: Double, label: String)? {
+        guard let last = name.lowercased().split(whereSeparator: { !$0.isLetter }).last.map(String.init),
+              // The last word is the food: "chocolate chip cookie" isn't a chip.
+              let (label, grams) = match(name, in: unitFoods.map { (keys: $0.keys, value: ($0.label, $0.grams)) }),
+              label.split(separator: " ").contains(Substring(last)) else { return nil }
+        return (grams, "\(label) (≈\(Int(grams)) g)")
+    }
+
     /// Grams in one cup for foods measured by volume.
     private static let cupFoods: [(keys: [String], grams: Double)] = [
         (["uncooked rice", "dry rice", "raw rice"], 185),

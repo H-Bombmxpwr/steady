@@ -9,9 +9,12 @@ These are set up in **Settings → Connections**, unless a section says otherwis
 
 ## Intervals.icu
 
-[Intervals.icu](https://intervals.icu) is a free training site that collects workouts from Garmin, Wahoo, Polar, and others, plans new ones, and works out how fit and how tired you are. It's optional. Connect it in **Settings → Connections**. Connecting only reads; nothing is sent there unless you turn it on. It works alongside training calendars: a session that's in both shows and counts once.
+[Intervals.icu](https://intervals.icu) is a free training site that collects workouts from Garmin, Wahoo, Polar, and others, plans new ones, and works out how fit and how tired you are. It's optional. It has its own page in **Settings → Connections → Intervals.icu**, with two ways to connect:
 
-> The connection appears in Connections once Intervals.icu has approved Steady's sign-in.
+- **Calendar link.** Copy your calendar's iCal link on the Intervals.icu website (it starts with `https://intervals.icu/api/cal/` and ends in `.ics`) and paste it in. Your planned workouts come in and stay up to date. Anyone with that link can see your calendar, so keep it to yourself. It only covers the calendar, and isn't an API key.
+- **Full connection.** Also brings finished workouts and their maps, fitness and fatigue, sleep and recovery, and can send your workouts there. It replaces the calendar link. It appears once Intervals.icu has approved Steady's sign-in.
+
+Connecting only reads; nothing is sent there unless you turn it on. It works alongside training calendars: a session that's in both shows and counts once.
 
 ### Planned workouts
 
@@ -38,7 +41,7 @@ Steady works out its own [Fitness & Form](modes.md) from your workouts. While In
 
 ### Sending workouts to a Garmin
 
-Turn on **Send my workouts** in Connections. The next seven days of workouts you planned in Steady go to your Intervals.icu calendar and follow every change, move, and skip. Then:
+Turn on **Send my workouts** on the Intervals.icu page in Connections. The next seven days of workouts you planned in Steady go to your Intervals.icu calendar and follow every change, move, and skip. Then:
 
 1. On intervals.icu, open Settings and connect Garmin.
 2. Turn on **Upload planned workouts**.
@@ -146,7 +149,7 @@ Tap a recorded workout on the Day Plan or in the day's log for its route on a ma
 
 ### Sleep and recovery
 
-Sleep from Health shows on the dashboard and at the top of the Day Plan, against the nightly goal you set. The Day Plan ends with when to be in bed for a full night before the next day's first meal or session, and that works without a watch too.
+Sleep from Health shows on the dashboard and at the top of the Day Plan, against the nightly goal you set. The Day Plan ends with when to be in bed for a full night before the next day's first meal or session, and that works without a watch too. With nothing planned, it goes by when Health says you usually get up. If you've slept less than your goal this week, it's up to 45 minutes earlier. Steady can [remind you](#notifications) before it.
 
 In athlete mode, resting heart rate and heart rate variability sit beside it, each against your own average for the past month. Steady points out a reading that's off your usual, but doesn't change your plan.
 
@@ -188,6 +191,7 @@ These are all local, scheduled on your phone. Messages from [friends](friends.md
 | **Morning weigh-in** | A time you pick |
 | **Hydration nudges** | Through the day, with a *log water* action right in the notification |
 | **Workout reminders** | Before each session on your Day Plan, imported ones included; skipped ones stay quiet |
+| **Bedtime** | 30 minutes before the bedtime above, or whatever you pick |
 | **Streak at risk** | Late in the day, only if you haven't logged anything yet |
 | **Rest over** | When your rest between sets ends, if you've left the app |
 | **Supplements** | On your daily or weekly schedule |

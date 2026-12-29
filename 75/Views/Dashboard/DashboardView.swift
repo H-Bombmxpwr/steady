@@ -129,7 +129,8 @@ struct MainTabView: View {
                 Task {
                     let synced = await DataRefresh.syncCalendarsIfStale(plan: plan)
                     let arrived = await HealthKitService.shared.importExternalWorkouts(into: plan)
-                    _ = await HealthKitService.shared.nightlySleepHours(days: 2)   // for the widgets
+                    await HealthKitService.shared.refreshSleepWeek()   // for the widgets and bedtime
+                    NotificationManager.rescheduleAll(plan: plan)
                     if synced || arrived > 0 { try? context.save() }
                     PlanCopies.updateSoon(plan: plan, profile: profile)
                 }
@@ -234,10 +235,6 @@ struct DashboardView: View {
     var plan: Plan
     var profile: UserProfile
 
-    // One-shot celebration when a new milestone lands
-    @State private var showConfetti = false
-    @AppStorage("milestones.celebrated") private var celebratedRaw = ""
-
     // Fasting timer card (opt-in, Settings → Fasting)
     @AppStorage(Fasting.enabledKey) private var fastingEnabled = false
 
@@ -283,12 +280,10 @@ struct DashboardView: View {
             case .week:
                 InsightCard(insight: CalorieEngine.weeklyInsight(plan: plan, targets: targets),
                             showsWeight: !hideWeight)
-            case .milestones: MilestonesCard(milestones: Milestone.all(plan: plan, targets: targets))
+            case .milestones: MilestonesCard(plan: plan, profile: profile)
             default: EmptyView()
             }
         }
-        .overlay { if showConfetti { ConfettiView() } }
-        .onAppear { celebrateNewMilestones() }
         // Watch/Garmin sessions land in Health on their own schedule —
         // pull them in whenever the dashboard comes up so today's
         // workout credit (and the streak) is never waiting on Stats.
@@ -323,26 +318,6 @@ struct DashboardView: View {
 
         let dayOfYear = Calendar.current.ordinality(of: .day, in: .year, for: Date()) ?? 1
         return lines[dayOfYear % lines.count]
-    }
-
-    /// Fire confetti once per newly earned milestone (ids remembered in
-    /// UserDefaults so a badge only ever celebrates once).
-    private func celebrateNewMilestones() {
-        let earned = Set(Milestone.all(plan: plan, targets: targets)
-            .filter(\.earned).map(\.id))
-        var celebrated = Set(celebratedRaw.split(separator: ",").map(String.init))
-        let fresh = earned.subtracting(celebrated)
-        // First launch after the feature ships: mark history as celebrated
-        // quietly instead of dumping confetti for months-old wins.
-        guard !celebrated.isEmpty || celebratedRaw != "" || fresh.count <= 2 else {
-            celebratedRaw = earned.joined(separator: ",")
-            return
-        }
-        guard !fresh.isEmpty else { return }
-        celebrated.formUnion(earned)
-        celebratedRaw = celebrated.joined(separator: ",")
-        showConfetti = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.8) { showConfetti = false }
     }
 }
 

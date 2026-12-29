@@ -16,10 +16,10 @@ struct FriendStrip: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: 14) {
-                face("You", photo: photo, name: me?.name ?? "Me", progress: me?.todayFraction(today: today) ?? 0)
+                face("You", photo: photo, name: me?.name ?? "Me", progress: me?.todayFraction(today: today) ?? 0, creator: SocialService.shared.isCreator)
                 ForEach(friends) { friend in
                     let progress = friend.status.todayFraction(today: today)
-                    Button { open(friend.id) } label: { face(friend.status.name, photo: friend.photo, name: friend.status.name, progress: progress) }
+                    Button { open(friend.id) } label: { face(friend.status.name, photo: friend.photo, name: friend.status.name, progress: progress, creator: Creator.isCreator(friend.id)) }
                         .buttonStyle(.plain)
                         .accessibilityLabel("\(friend.status.name), \(Int(progress * 100)) percent of today's goals")
                         .accessibilityIdentifier("face.\(friend.status.name)")
@@ -44,10 +44,14 @@ struct FriendStrip: View {
 
     static let invite = "Let's keep each other on track — tap to add me as a friend on Steady."
 
-    private func face(_ label: String, photo: Data?, name: String, progress: Double) -> some View {
+    private func face(_ label: String, photo: Data?, name: String, progress: Double, creator: Bool) -> some View {
         VStack(spacing: 5) {
             FriendAvatar(name: name, photo: photo, size: 64, progress: progress)
-            Text(label).font(.caption).lineLimit(1).frame(maxWidth: 68)
+            HStack(spacing: 3) {
+                Text(label).font(.caption).lineLimit(1)
+                if creator { CreatorBadge(size: 15) }
+            }
+            .frame(maxWidth: 74)
         }
         .contentShape(Rectangle())
     }
@@ -110,7 +114,7 @@ struct FeedCard: View {
             HStack(spacing: 10) {
                 FriendAvatar(name: item.name, photo: isMine ? social.myPhoto : social.friends.first { $0.id == item.ownerID }?.photo, size: 36)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(isMine ? "You" : item.name).font(.subheadline.weight(.semibold))
+                    PersonName(name: isMine ? "You" : item.name, id: item.ownerID).font(.subheadline.weight(.semibold))
                     Text(when).font(.caption).foregroundStyle(Theme.textDim)
                 }
                 Spacer()

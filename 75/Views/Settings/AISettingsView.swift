@@ -141,12 +141,7 @@ struct AISettingsView: View {
         .navigationTitle("AI & Estimates")
         .navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("Done") { keyFocused = false }
-            }
-        }
+        .keyboardDoneButton()
     }
 
     private func runCheck() async {

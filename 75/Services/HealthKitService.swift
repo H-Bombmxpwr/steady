@@ -302,23 +302,39 @@ final class HealthKitService {
     /// Hours asleep per night, keyed by the wake-up day. Nights Health missed
     /// come from Intervals.icu when it's connected.
     func nightlySleepHours(days: Int) async -> [Date: Double] {
-        let nights = await healthSleepHours(days: days)
-        let out = await Intervals.shared.sleep(days: days).merging(nights) { $1 }
-        if let last = out[Calendar.current.startOfDay(for: Date())] { SleepNote.save(last) }
-        return out
+        await nightlySleep(days: days).hours
     }
 
-    /// Asleep stages only.
-    private func healthSleepHours(days: Int) async -> [Date: Double] {
+    /// The same, keeping what bedtime needs: the last week's nights and when
+    /// they got up. Call it when the app opens, while Health can be read.
+    func refreshSleepWeek() async {
+        let (hours, wakes) = await nightlySleep(days: 14)
+        let recent = (0..<14).compactMap { Calendar.current.date(byAdding: .day, value: -$0, to: Calendar.current.startOfDay(for: Date())) }
+        let week = SleepWeek(nights: recent.prefix(7).compactMap { hours[$0] }, wakes: recent.compactMap { wakes[$0] })
+        // Nothing back usually means Health is locked or still syncing, and
+        // last week's nights are better than none. Off means off.
+        if !week.nights.isEmpty || !(isEnabled || Intervals.isConnected) { week.save() }
+    }
+
+    private func nightlySleep(days: Int) async -> (hours: [Date: Double], wakes: [Date: Int]) {
+        let nights = await healthSleep(days: days)
+        let out = await Intervals.shared.sleep(days: days).merging(nights.hours) { $1 }
+        if let last = out[Calendar.current.startOfDay(for: Date())] { SleepNote.save(last) }
+        return (out, nights.wakes)
+    }
+
+    /// Asleep stages only, and the minute of the day each night ended.
+    private func healthSleep(days: Int) async -> (hours: [Date: Double], wakes: [Date: Int]) {
         #if DEBUG
         if Self.demo {
             let today = Calendar.current.startOfDay(for: Date())
-            return Dictionary(uniqueKeysWithValues: [7.2, 8.1, 6.4, 7.8, 8.3, 7.0, 7.6].enumerated().prefix(days + 1).map {
+            let hours = Dictionary(uniqueKeysWithValues: [7.2, 8.1, 6.4, 7.8, 8.3, 7.0, 7.6].enumerated().prefix(days + 1).map {
                 (Calendar.current.date(byAdding: .day, value: -$0.offset, to: today)!, $0.element)
             })
+            return (hours, hours.mapValues { _ in 6 * 60 + 30 })
         }
         #endif
-        guard isEnabled, HKHealthStore.isHealthDataAvailable() else { return [:] }
+        guard isEnabled, HKHealthStore.isHealthDataAvailable() else { return ([:], [:]) }
         let cal = Calendar.current
         let end = Date()
         let start = cal.date(byAdding: .day, value: -days, to: cal.startOfDay(for: end))!
@@ -340,19 +356,28 @@ final class HealthKitService {
             intervals[cal.startOfDay(for: s.endDate), default: []].append((s.startDate, s.endDate))
         }
         var out: [Date: Double] = [:]
+        var wakes: [Date: Int] = [:]
         for (day, spans) in intervals {
-            var total: TimeInterval = 0
-            var current: (Date, Date)?
-            for span in spans.sorted(by: { $0.0 < $1.0 }) {
-                if let c = current, span.0 <= c.1 {
-                    current = (c.0, max(c.1, span.1))
-                } else {
-                    if let c = current { total += c.1.timeIntervalSince(c.0) }
-                    current = span
-                }
+            let merged = Self.joined(spans, gap: 0)
+            out[day] = merged.reduce(0) { $0 + $1.1.timeIntervalSince($1.0) } / 3600
+            // The night is the long stretch; a nap later on isn't getting up.
+            if let night = Self.joined(merged, gap: 90 * 60).max(by: { $0.1.timeIntervalSince($0.0) < $1.1.timeIntervalSince($1.0) }) {
+                let c = cal.dateComponents([.hour, .minute], from: night.1)
+                wakes[day] = (c.hour ?? 0) * 60 + (c.minute ?? 0)
             }
-            if let c = current { total += c.1.timeIntervalSince(c.0) }
-            out[day] = total / 3600
+        }
+        return (out, wakes)
+    }
+
+    /// Spans that touch, or sit within `gap` seconds of each other, as one.
+    private static func joined(_ spans: [(Date, Date)], gap: TimeInterval) -> [(Date, Date)] {
+        var out: [(Date, Date)] = []
+        for span in spans.sorted(by: { $0.0 < $1.0 }) {
+            if let last = out.last, span.0.timeIntervalSince(last.1) <= gap {
+                out[out.count - 1].1 = max(last.1, span.1)
+            } else {
+                out.append(span)
+            }
         }
         return out
     }

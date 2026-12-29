@@ -155,11 +155,8 @@ struct OnboardingView: View {
                             .accessibilityIdentifier("setup.back")
                     }
                 }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("Done") { weightFocused = false }
-                }
             }
+            .keyboardDoneButton()
             .scrollDismissesKeyboard(.interactively)
         }
         .themedRoot()

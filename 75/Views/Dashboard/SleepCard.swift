@@ -13,7 +13,7 @@ struct SleepCard: View {
     /// Hours by the day each night *ended*; nil until loaded.
     @State private var nights: [Date: Double]?
     @State private var recovery = Recovery()
-    @State private var bedtime: (minutes: Int, reason: String)?
+    @State private var bedtime: Bedtime?
 
     private var today: Date { Calendar.current.startOfDay(for: Date()) }
     private var lastNight: Double? { nights?[today] }
@@ -60,8 +60,7 @@ struct SleepCard: View {
             if week.contains(where: { $0.hours != nil }) { weekBars }
             RecoveryLine(recovery: recovery)
             if let bedtime {
-                Label("In bed by \(BedtimeRow.clock(bedtime.minutes)) for \(Self.hoursText(goal)) before \(bedtime.reason)",
-                      icon: "moon.zzz.fill")
+                Label("In bed by \(BedtimeRow.clock(bedtime.minutes)). \(bedtime.line(goal: goal))", icon: "moon.zzz.fill")
                     .font(.caption)
                     .foregroundStyle(Theme.textDim)
                     .fixedSize(horizontal: false, vertical: true)
@@ -101,8 +100,10 @@ struct SleepCard: View {
     }
 
     private func load() async {
-        bedtime = plan.bedtime(after: today, profile: profile)
+        bedtime = plan.bedtime(on: today, profile: profile)
         nights = await HealthKitService.shared.nightlySleepHours(days: 14)
+        await HealthKitService.shared.refreshSleepWeek()
+        bedtime = plan.bedtime(on: today, profile: profile)
         if profile.mode == .athlete { recovery = await HealthKitService.shared.recovery(days: 30) }
     }
 
@@ -185,16 +186,16 @@ struct NightRow: View {
 
 /// The end of the day: when to be in bed for what tomorrow starts with.
 struct BedtimeRow: View {
-    let minutes: Int
-    let reason: String
+    let bedtime: Bedtime
     let goal: Double
 
     var body: some View {
         HStack(spacing: 10) {
             Image(icon: "moon.zzz.fill").foregroundStyle(Theme.sleepTint).frame(width: 24)
             VStack(alignment: .leading, spacing: 2) {
-                Text("In bed by \(Self.clock(minutes))").font(.subheadline.weight(.semibold))
-                Text("\(SleepNote.text(goal)) before \(reason) tomorrow").font(.caption).foregroundStyle(Theme.textDim)
+                Text("In bed by \(Self.clock(bedtime.minutes))").font(.subheadline.weight(.semibold))
+                Text(bedtime.line(goal: goal)).font(.caption).foregroundStyle(Theme.textDim)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }

@@ -65,12 +65,16 @@ struct SettingsView: View {
     @AppStorage(NotificationManager.Keys.hydrationTimes) private var hydrationTimes = "11:00,15:00,19:00"
     @AppStorage(NotificationManager.Keys.workoutEnabled) private var workoutEnabled = true
     @AppStorage(NotificationManager.Keys.workoutLeadMinutes) private var workoutLead = 30
+    @AppStorage(NotificationManager.Keys.bedtimeEnabled) private var bedtimeEnabled = true
+    @AppStorage(NotificationManager.Keys.bedtimeLeadMinutes) private var bedtimeLead = 30
     @AppStorage(NotificationManager.Keys.streakEnabled) private var streakEnabled = true
     @AppStorage(NotificationManager.Keys.streakHour) private var streakHour = 20
     @AppStorage(NotificationManager.Keys.streakMinute) private var streakMinute = 30
 
     // Appearance — bound to the observable store so the change applies live
     @Bindable private var theme = ThemeStore.shared
+
+    @AppStorage(StarMovement.key) private var starMovement = StarMovement.full
 
     // Apple Health
     @AppStorage(HealthKitService.enabledKey) private var healthEnabled = false
@@ -157,11 +161,8 @@ struct SettingsView: View {
             if page == nil {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("Done") { fieldFocused = false }
-            }
         }
+        .keyboardDoneButton()
         .onAppear(perform: loadAthleteFields)
         .onDisappear {
             try? context.save()
@@ -183,6 +184,7 @@ struct SettingsView: View {
                     Label(m.label, icon: m.icon).tag(m)
                 }
             }
+            .id(theme.palette)
             Text(profile.mode.pitch)
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -258,15 +260,15 @@ struct SettingsView: View {
         case .food: return "Meals, preferences, supplements, estimates"
         case .devices: return (Watch.chosen ?? .garmin).label
         case .connections:
-            let on = [healthEnabled ? "Apple Health" : nil, Intervals.isConnected ? Intervals.name : nil,
-                      plan.trainingPeaksConnected || !plan.trainingFeeds.isEmpty ? "training calendar" : nil,
+            let on = [healthEnabled ? "Apple Health" : nil, Intervals.isConnected || plan.trainingFeeds.contains(where: \.isIntervals) ? Intervals.name : nil,
+                      plan.trainingPeaksConnected || plan.trainingFeeds.contains { !$0.isIntervals } ? "training calendar" : nil,
                       CalendarSync.isEnabled ? "iPhone calendar" : nil].compactMap { $0 }
-            return on.isEmpty ? Intervals.canConnect ? "Health, Intervals.icu, Strava" : "Health, Strava, training calendars" : on.joined(separator: ", ")
+            return on.isEmpty ? "Health, Intervals.icu, Strava" : on.joined(separator: ", ")
         case .training: return profile.mode == .athlete ? "Sweat rate, weather, blood work" : "Blood work"
         case .appearance: return "\(theme.palette.label) · \(theme.mode.label)"
         case .notifications:
-            let on = [weighInEnabled, hydrationEnabled, workoutEnabled, streakEnabled].filter { $0 }.count
-            return on == 0 ? "All reminders off" : "\(on) of 4 reminders on"
+            let on = [weighInEnabled, hydrationEnabled, workoutEnabled, bedtimeEnabled, streakEnabled].filter { $0 }.count
+            return on == 0 ? "All reminders off" : "\(on) of 5 reminders on"
         case .data: return "Face ID, import, backup, erase"
         }
     }
@@ -641,10 +643,19 @@ struct SettingsView: View {
                     }.tag(p)
                 }
             }
+            // A menu keeps the tint it was made with, so a new accent makes a
+            // new one.
+            .id(theme.palette)
             Picker("Mode", selection: $theme.mode) {
                 ForEach(ThemeMode.allCases) { m in Text(m.label).tag(m) }
             }
-            .pickerStyle(.segmented)
+            .id(theme.palette)
+            Picker("Star movement", selection: $starMovement) {
+                ForEach(StarMovement.allCases) { m in Text(m.label).tag(m) }
+            }
+            .accessibilityIdentifier("settings.stars")
+            .id(theme.palette)
+            .onChange(of: starMovement) { _ in NotificationCenter.default.post(name: StarMovement.changed, object: nil) }
             appIconPicker
             Text("If notifications still show the old icon, restart your iPhone. iOS keeps a copy of it.")
                 .font(.footnote).foregroundStyle(.secondary)
@@ -662,7 +673,7 @@ struct SettingsView: View {
         } header: {
             Text("Appearance")
         } footer: {
-            Text("Live Activity keeps today's remaining calories, protein, and water on the Lock Screen and Dynamic Island. It refreshes when the app runs.")
+            Text("Star movement is how far the stars shift when you tilt your phone. Live Activity keeps today's remaining calories, protein, and water on the Lock Screen and Dynamic Island. It refreshes when the app runs.")
         }
 
         // --- What the home-screen widgets show
@@ -680,7 +691,7 @@ struct SettingsView: View {
     @ViewBuilder
     private var notificationsPage: some View {
         // --- Notifications
-        Section("Notifications") {
+        Section {
             Toggle("Morning weigh-in", isOn: $weighInEnabled)
             if weighInEnabled {
                 Picker("Weigh-in time", selection: $weighInHour) {
@@ -705,13 +716,27 @@ struct SettingsView: View {
                     Text("1 hour before").tag(60)
                 }
             }
+            Toggle("Bedtime", isOn: $bedtimeEnabled)
+                .accessibilityIdentifier("settings.bedtime")
+            if bedtimeEnabled {
+                Picker("Remind me", selection: $bedtimeLead) {
+                    Text("At bedtime").tag(0)
+                    Text("15 min before").tag(15)
+                    Text("30 min before").tag(30)
+                    Text("1 hour before").tag(60)
+                }
+            }
             Toggle("Streak guard", isOn: $streakEnabled)
             if streakEnabled {
                 DatePicker("Check-in time",
                            selection: streakTimeBinding,
                            displayedComponents: .hourAndMinute)
             }
+        } footer: {
+            Text("Bedtime counts back your sleep goal, \(SleepNote.text(plan.sleepGoalHours)), from the first thing on tomorrow's plan, or from when Apple Health says you usually get up. After a short week it's up to \(Bedtime.mostEarlier) minutes earlier.")
         }
+        .onChange(of: bedtimeEnabled) { _ in reschedule() }
+        .onChange(of: bedtimeLead) { _ in reschedule() }
         .onChange(of: weighInEnabled) { _ in reschedule() }
         .onChange(of: weighInHour) { _ in reschedule() }
         .onChange(of: hydrationEnabled) { _ in reschedule() }
@@ -775,6 +800,19 @@ struct SettingsView: View {
             Text("Security")
         } footer: {
             Text("Hiding your weight takes it off the dashboard in every mode — tap “Show weight” at the bottom of the dashboard and unlock with Face ID to see it. The backup PIN unlocks photos and weight when Face ID fails, or if you'd rather not use Face ID.")
+        }
+
+        // --- What AI is asked, in full
+        Section {
+            NavigationLink { AISettingsView() } label: { Label("AI settings and prompts", systemImage: "text.quote") }
+                .accessibilityIdentifier("settings.prompts")
+            Link(destination: AIDocs.prompts) { Label("AI prompts, on the web", systemImage: "arrow.up.right.square") }
+            Link(destination: AIDocs.features) { Label("How AI is used", systemImage: "arrow.up.right.square") }
+            Link(destination: AIDocs.privacy) { Label("Your data and privacy", systemImage: "arrow.up.right.square") }
+        } header: {
+            Text("AI and your data")
+        } footer: {
+            Text("Every request Steady can send, word for word, and when it's sent. The first page is also where you turn AI off.")
         }
 
         // --- Backup
@@ -1246,4 +1284,12 @@ struct LabEntrySheet: View {
             Text(unit).foregroundStyle(.secondary).font(.caption)
         }
     }
+}
+
+/// The published pages about AI and what leaves the phone.
+enum AIDocs {
+    private static let site = URL(string: "https://h-bombmxpwr.github.io/steady/")!
+    static let prompts = site.appendingPathComponent("ai-prompts.html")
+    static let features = site.appendingPathComponent("ai-features.html")
+    static let privacy = site.appendingPathComponent("your-data.html")
 }

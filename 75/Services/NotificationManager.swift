@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 import UserNotifications
 
 /// Local-notification scheduling. Reminder times are user-configurable;
@@ -16,6 +17,8 @@ enum NotificationManager {
         static let hydrationTimes = "notify.hydration.times"     // "11:00,15:00,19:00"
         static let workoutEnabled = "notify.workout"
         static let workoutLeadMinutes = "notify.workout.lead"    // minutes before
+        static let bedtimeEnabled = "notify.bedtime"
+        static let bedtimeLeadMinutes = "notify.bedtime.lead"    // minutes before
         static let streakEnabled = "notify.streak"
         static let streakHour = "notify.streak.hour"
         static let streakMinute = "notify.streak.minute"
@@ -81,7 +84,7 @@ enum NotificationManager {
         // Only this manager's own repeating reminders. Clearing everything
         // used to also erase meal-prep reminders (`food.` ids) and the streak
         // guard's one-offs, which are scheduled by other code.
-        let ownPrefixes = ["weighin", "hydration", "workout-", "supplement-"]
+        let ownPrefixes = ["weighin", "hydration", "workout-", "supplement-", "bedtime-"]
         center.getPendingNotificationRequests { pending in
             let mine = pending.map(\.identifier).filter { id in ownPrefixes.contains { id.hasPrefix($0) } }
             center.removePendingNotificationRequests(withIdentifiers: mine)
@@ -121,6 +124,10 @@ enum NotificationManager {
             }
         }
 
+        for r in bedtimeReminders(plan: plan) {
+            oneOff(id: r.id, title: r.title, body: r.body, at: r.at)
+        }
+
         // Supplements — daily or weekly
         for s in plan.supplements where s.remind {
             schedule(id: "supplement-\(s.name)",
@@ -151,6 +158,25 @@ enum NotificationManager {
             }
         }
         return Array(all.sorted { $0.at < $1.at }.prefix(20))
+    }
+
+    /// The next few nights, each at its own time. Days with no plan and no
+    /// usual wake time to go by get none. Catching up on sleep only moves
+    /// tonight and tomorrow: past that, this week's nights are old news.
+    static func bedtimeReminders(plan: Plan, sleep: SleepWeek = .saved, now: Date = Date()) -> [(id: String, title: String, body: String, at: Date)] {
+        let d = UserDefaults.standard
+        guard d.object(forKey: Keys.bedtimeEnabled) as? Bool ?? true,
+              let profile = try? plan.modelContext?.fetch(FetchDescriptor<UserProfile>(sortBy: [SortDescriptor(\.createdAt)])).first else { return [] }
+        let lead = d.object(forKey: Keys.bedtimeLeadMinutes) as? Int ?? 30
+        let cal = Calendar.current
+        return (-1..<5).compactMap { offset in
+            guard let date = cal.date(byAdding: .day, value: offset, to: cal.startOfDay(for: now)) else { return nil }
+            let known = offset < 2 ? sleep : SleepWeek(nights: [], wakes: sleep.wakes)
+            guard let bed = plan.bedtime(on: date, profile: profile, sleep: known), let moment = bed.moment(on: date),
+                  let at = cal.date(byAdding: .minute, value: -lead, to: moment), at > now else { return nil }
+            return (id: "bedtime-\(DayKey.string(date))", title: "Bed by \(moment.formatted(date: .omitted, time: .shortened))",
+                    body: bed.line(goal: plan.sleepGoalHours), at: at)
+        }
     }
 
     /// Smart streak guard: called when the app goes to background. If today's

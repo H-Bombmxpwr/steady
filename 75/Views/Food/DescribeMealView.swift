@@ -29,7 +29,7 @@ struct DescribeMealView: View {
     @State private var assumed = ""
     /// Where the numbers came from (nil until built).
     @State private var origin: AIFoodEstimator.Origin?
-    /// How it was worked out, when it wasn't Gemini.
+    /// Who worked it out: Gemini, or this phone and the databases.
     @State private var routeNote: String?
     @State private var offerGemini = false
     @State private var missing: [String] = []
@@ -126,7 +126,8 @@ struct DescribeMealView: View {
                         Button { Task { await build(askGemini: true) } } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Estimate with Gemini Instead")
-                                Text("Sends the text above to Google. Better with restaurants and brands.")
+                                Text(photo == nil ? "Sends the text above to Google. Better with restaurants and brands."
+                                     : "Sends the photo and your notes to Google.")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                         }
@@ -137,7 +138,7 @@ struct DescribeMealView: View {
 
                 if let routeNote {
                     Section {
-                        Label(routeNote, icon: "books.vertical.fill")
+                        Label(routeNote, icon: origin == .databases ? "books.vertical.fill" : "sparkles")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                         if !missing.isEmpty {

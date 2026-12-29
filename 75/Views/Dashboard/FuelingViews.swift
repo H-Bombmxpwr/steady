@@ -353,11 +353,7 @@ struct FuelCalculatorView: View {
                         Label(c.label, icon: c.icon).tag(c)
                     }
                 }
-                Picker("Intensity", selection: $intensity) {
-                    ForEach(WorkoutIntensity.allCases) { Text($0.label).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                Text(intensity.cue).font(.caption).foregroundStyle(.secondary)
+                IntensityRows(intensity: $intensity)
                 Stepper("Duration: \(minutes) min", value: $minutes, in: 15...360, step: 15)
             } header: {
                 Text("Workout")

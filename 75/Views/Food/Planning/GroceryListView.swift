@@ -43,12 +43,10 @@ struct GroceryListView: View {
         }
         PanelList {
             summary(lines: lines, trip: trip)
-            Picker("Show", selection: $tab) {
-                ForEach(Tab.allCases) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented)
+            TextTabs("Show", selection: $tab, label: \.rawValue)
+            .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
+            .listRowInsets(.tabs)
 
             surplusSection(lines)
 

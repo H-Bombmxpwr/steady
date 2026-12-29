@@ -187,6 +187,7 @@ struct DashboardShell<Accessory: View, CardView: View>: View {
                 ArrangeCardsView(mode: profile.mode, cards: cards, layout: $layout).themedRoot()
             }
             .modifier(QuickLogSheet(plan: plan, date: today, sheet: $logging))
+            .modifier(BadgeWatch(plan: plan, profile: profile))
             // An app left open overnight used to keep showing, and logging to,
             // yesterday.
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in

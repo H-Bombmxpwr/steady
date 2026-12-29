@@ -420,19 +420,33 @@ struct ShareMilestonesSection: View {
     let profile: UserProfile
     let onChange: () -> Void
     @State private var earned: [Milestone] = []
+    @AppStorage(SocialService.shareNewBadgesKey) private var shareNew = false
 
     var body: some View {
         let shared = SocialService.shared.sharedMilestones
         Section {
+            Toggle("Share new badges as I earn them", isOn: $shareNew)
+                .accessibilityIdentifier("friends.shareNewBadges")
             if earned.isEmpty {
                 Text("Badges you earn show up here to share.").foregroundStyle(Theme.textDim)
             }
-            ForEach(earned) { badge in
-                Toggle(isOn: Binding(get: { shared.contains(badge.id) }, set: {
-                    SocialService.shared.setMilestone(badge.id, shared: $0)
-                    onChange()
-                })) {
-                    Label { Text(badge.label) } icon: { Image(icon: badge.icon).foregroundStyle(badge.tint) }
+            ForEach(Milestone.Group.allCases.filter { g in earned.contains { $0.group == g } }) { group in
+                let badges = earned.filter { $0.group == group }
+                DisclosureGroup {
+                    ForEach(badges) { badge in
+                        Toggle(isOn: Binding(get: { shared.contains(badge.id) }, set: {
+                            SocialService.shared.setMilestone(badge.id, shared: $0)
+                            onChange()
+                        })) {
+                            Label { Text(badge.label) } icon: { Image(icon: badge.icon).foregroundStyle(badge.tint) }
+                        }
+                    }
+                } label: {
+                    HStack {
+                        Text(group.label)
+                        Spacer()
+                        Text("\(badges.filter { shared.contains($0.id) }.count) of \(badges.count)").foregroundStyle(Theme.textDim)
+                    }
                 }
             }
         } header: {

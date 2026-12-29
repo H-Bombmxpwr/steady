@@ -533,6 +533,50 @@ final class RecipeTests: XCTestCase {
         XCTAssertTrue(ai.sawCancel)
     }
 
+    /// Only a dish that can't stay is worth asking about again. A note about
+    /// protein used to send the whole plan back and wait out the minute.
+    func testSmallThingsAreShownAndNotSentBack() async throws {
+        let light = plan("chicken").replacingOccurrences(of: "\"protein\":40", with: "\"protein\":22")
+        let ai = Canned([.text(light), .wait(60)])
+        let start = Date()
+        let draft = try await MealPlannerAI(client: ai).makePlan(planRequest())
+        XCTAssertEqual(ai.calls, 1)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 5)
+        XCTAssertEqual(draft.placements.count, 1)
+        XCTAssertFalse(draft.issues.isEmpty, "still listed in the review")
+    }
+
+    func testOnlyTheWrongDishIsReplaced() async throws {
+        var request = planRequest()
+        let dinner = PlannedMealSlot(date: Date(), meal: .dinner, occurrenceKey: "slot-dinner", label: "Dinner", minutesOfDay: 1110, role: nil,
+                                     calories: 600, proteinGrams: 40, carbGrams: 60, fatGrams: 20,
+                                     remainingCalories: 1800, isWorkDay: false, isPast: false, minutesBeforeSession: nil)
+        request.slots.append(dinner)
+        request.cookTimes[.dinner] = 1
+        func recipe(_ key: String, _ main: String) -> String {
+            let text = plan(main).replacingOccurrences(of: "\"key\":\"r1\"", with: "\"key\":\"\(key)\"")
+            let from = text.range(of: "[")!.upperBound, to = text.range(of: "],\"schedule\"")!.lowerBound
+            return String(text[from..<to])
+        }
+        let first = "{\"recipes\":[\(recipe("r1", "shrimp")),\(recipe("r2", "chicken"))],\"schedule\":[{\"slot\":0,\"recipe\":\"r1\"},{\"slot\":1,\"recipe\":\"r2\"}]}"
+        let ai = Canned([.text(first), .text("{\"recipes\":[\(recipe("r1", "turkey")),\(recipe("r2", "beef"))]}")])
+        let draft = try await MealPlannerAI(client: ai).makePlan(request)
+        XCTAssertEqual(ai.calls, 2)
+        XCTAssertFalse(ai.prompts[1].contains("replace “chicken Bowl”"))
+        XCTAssertEqual(Set(draft.recipes.map(\.name)), ["turkey Bowl", "chicken Bowl"], "the good dish is left alone")
+        XCTAssertEqual(draft.placements.count, 2)
+    }
+
+    func testPricesFallBackToAPlainEstimateWhenSearchIsUsedUp() async throws {
+        let demand = [GroceryDemand(key: "milk", name: "milk", category: .dairy, quantity: 900, unit: .milliliters, usedIn: "x")]
+        let line = try XCTUnwrap(GroceryPlanner.lines(demand: demand, extras: [], pantry: [:], staples: [], purchases: []).first)
+        let ai = Canned([.fail(AIFoodEstimator.EstimatorError.quotaExhausted(grounded: true)),
+                         .text("{\"items\":[{\"item\":0,\"quotes\":[{\"store\":0,\"price\":3.5,\"package\":\"1 gal\"}]}]}")])
+        let quotes = try await MealPlannerAI(client: ai).prices(for: [line], stores: ["Aldi"], system: .us, currency: "USD", search: true)
+        XCTAssertEqual(quotes[line.key]?["Aldi"]?.amount, 3.5)
+        XCTAssertEqual(quotes[line.key]?["Aldi"]?.basis, .estimate)
+    }
+
     func testRepairCorrectsTheReplyItIsShown() async throws {
         // Unusable, then a shrimp dish: the repair has to be shown the shrimp.
         let ai = Canned([.text("nope"), .text(plan("shrimp")), .text(plan("chicken"))])

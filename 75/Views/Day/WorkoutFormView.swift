@@ -152,15 +152,7 @@ struct WorkoutFormView: View {
             }
 
             Section {
-                Picker("Intensity", selection: $intensity) {
-                    ForEach(WorkoutIntensity.allCases) { level in
-                        Text(level.label).tag(level)
-                    }
-                }
-                .pickerStyle(.segmented)
-                Text(intensity.cue)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                IntensityRows(intensity: $intensity)
             } header: {
                 Text("How hard")
             } footer: {
@@ -298,8 +290,8 @@ struct WorkoutFormView: View {
             new.save()
         }
         .toolbar {
-            // Replaces the shared Done-only bar here: number pads have no
-            // return key, so this is the only way to step through the sets.
+            // Number pads have no return key, so this is how to step through
+            // the sets. A swipe down puts the keyboard away.
             ToolbarItemGroup(placement: .keyboard) {
                 if let current = focusedField, let i = fieldOrder.firstIndex(of: current) {
                     Button { move(by: -1) } label: { Image(systemName: "chevron.up") }
@@ -314,11 +306,6 @@ struct WorkoutFormView: View {
                    i < fieldOrder.count - 1 {
                     Button("Next") { move(by: 1) }
                         .fontWeight(.semibold)
-                }
-                Button("Done") {
-                    focusedField = nil
-                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
-                                                    to: nil, from: nil, for: nil)
                 }
             }
         }

@@ -91,7 +91,7 @@ struct DayPlanView: View {
         let key: String
         let targets: DailyTargets
         let plan: MealPlanEngine.DayPlan
-        var bedtime: (minutes: Int, reason: String)?
+        var bedtime: Bedtime?
     }
 
     @State private var cache: PlanCache?
@@ -193,7 +193,7 @@ struct DayPlanView: View {
         guard force || cache?.key != key else { return }
         let t = computeTargets()
         cache = PlanCache(key: key, targets: t, plan: computePlan(targets: t),
-                          bedtime: date >= Calendar.current.startOfDay(for: Date()) ? plan.bedtime(after: date, profile: profile) : nil)
+                          bedtime: date >= Calendar.current.startOfDay(for: Date()) ? plan.bedtime(on: date, profile: profile, sleep: isToday ? .saved : SleepWeek(wakes: SleepWeek.saved.wakes)) : nil)
     }
 
     private var isToday: Bool { Calendar.current.isDateInToday(date) }
@@ -372,7 +372,7 @@ struct DayPlanView: View {
 
             timeline(today, log: log, proxy: proxy)
 
-            if let bed = cache?.bedtime { BedtimeRow(minutes: bed.minutes, reason: bed.reason, goal: plan.sleepGoalHours) }
+            if let bed = cache?.bedtime { BedtimeRow(bedtime: bed, goal: plan.sleepGoalHours) }
 
             unplacedFood(today)
 

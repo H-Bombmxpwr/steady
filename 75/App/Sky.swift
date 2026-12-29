@@ -81,6 +81,9 @@ struct SkyBackdrop: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        // Read out here: the timeline only looks again when its time comes,
+        // so a new accent used to wait up to five minutes.
+        let edge = accents ?? (Theme.accent, Theme.accent2)
         // The clock moves the sky on; nothing else about it needs a timer.
         TimelineView(.periodic(from: .now, by: 300)) { timeline in
             let phase = SkyPhase.now(timeline.date)
@@ -94,7 +97,7 @@ struct SkyBackdrop: View {
                     .frame(height: horizon + 50)
                 // Behind the planet, so a launch rises from its edge.
                 if visitors { SkyVisitors().frame(height: horizon + 50) }
-                PlanetEdge(horizon: horizon, dark: scheme == .dark, accents: accents ?? (Theme.accent, Theme.accent2))
+                PlanetEdge(horizon: horizon, dark: scheme == .dark, accents: edge)
             }
             .animation(.easeInOut(duration: 1.5), value: phase)
         }
@@ -130,6 +133,31 @@ private struct PlanetEdge: View {
 }
 
 // MARK: - Stars
+
+/// Settings → Appearance → Star movement. Scales both the tilt and the slow
+/// drift; twinkling stays, because nothing moves.
+enum StarMovement: String, CaseIterable, Identifiable {
+    case full, gentle, still
+    static let key = "sky.starMovement"
+    static let changed = Notification.Name("sky.starMovement.changed")
+
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .full: "Full"
+        case .gentle: "Gentle"
+        case .still: "Still"
+        }
+    }
+    var scale: CGFloat {
+        switch self {
+        case .full: 1
+        case .gentle: 0.3
+        case .still: 0
+        }
+    }
+    static var current: StarMovement { UserDefaults.standard.string(forKey: key).flatMap(StarMovement.init) ?? .full }
+}
 
 /// Core Animation rather than SwiftUI: drift and twinkle run in the render
 /// server, and tilt only moves three layers.
@@ -175,7 +203,7 @@ final class StarfieldView: UIView {
         }
         let center = NotificationCenter.default
         for name in [UIApplication.willEnterForegroundNotification, UIAccessibility.reduceMotionStatusDidChangeNotification,
-                     Notification.Name.NSProcessInfoPowerStateDidChange] {
+                     Notification.Name.NSProcessInfoPowerStateDidChange, StarMovement.changed] {
             center.addObserver(self, selector: #selector(motionChanged), name: name, object: nil)
         }
     }
@@ -245,13 +273,15 @@ final class StarfieldView: UIView {
     }
 
     private var mayMove: Bool { window != nil && SkyMotion.allowed }
+    private var movement = StarMovement.current.scale
 
     /// Shifts the stars with the phone, near ones furthest.
     func lean(_ tilt: CGPoint) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for (i, plane) in planes.enumerated() {
-            plane.center = CGPoint(x: bounds.midX + tilt.x * depths[i].tilt, y: bounds.midY + tilt.y * depths[i].tilt)
+            let reach = depths[i].tilt * movement
+            plane.center = CGPoint(x: bounds.midX + tilt.x * reach, y: bounds.midY + tilt.y * reach)
         }
         CATransaction.commit()
     }
@@ -259,12 +289,14 @@ final class StarfieldView: UIView {
     private func animate() {
         planes.forEach { $0.layer.removeAnimation(forKey: "drift") }
         twinklers.forEach { $0.removeAnimation(forKey: "twinkle") }
-        SkyMotion.shared.watch(self, mayMove)
+        movement = StarMovement.current.scale
+        SkyMotion.shared.watch(self, mayMove && movement > 0)
         guard mayMove else { return lean(.zero) }
-        for (i, plane) in planes.enumerated() {
+        lean(movement > 0 ? SkyMotion.shared.tilt : .zero)
+        for (i, plane) in planes.enumerated() where movement > 0 {
             let drift = CABasicAnimation(keyPath: "transform.translation.x")
-            drift.fromValue = -depths[i].drift
-            drift.toValue = depths[i].drift
+            drift.fromValue = -depths[i].drift * movement
+            drift.toValue = depths[i].drift * movement
             drift.duration = 90
             drift.autoreverses = true
             drift.repeatCount = .infinity

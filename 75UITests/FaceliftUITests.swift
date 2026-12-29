@@ -147,7 +147,7 @@ final class FaceliftUITests: XCTestCase {
         // On the faces: they used to sit in a scroll view that ate the tap.
         card.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap()
         XCTAssertTrue(app.buttons["face.Riley"].waitForExistence(timeout: 5), "Friends didn't open")
-        if let page { app.segmentedControls["friends.page"].buttons[page].tap() }
+        if let page { app.otherElements["friends.page"].buttons[page].tap() }
     }
 
     private func reveal(_ e: XCUIElement) {
@@ -201,8 +201,8 @@ final class FaceliftUITests: XCTestCase {
         app.buttons["coach.agree"].tap()
         XCTAssertTrue(app.buttons["coach.review"].waitForNonExistence(timeout: 5), "it asks again")
 
-        for _ in 0..<4 where !app.segmentedControls["friends.page"].isHittable { app.swipeDown() }
-        app.segmentedControls["friends.page"].buttons["Train"].tap()
+        for _ in 0..<4 where !app.otherElements["friends.page"].isHittable { app.swipeDown() }
+        app.otherElements["friends.page"].buttons["Train"].tap()
         XCTAssertTrue(app.staticTexts["Riley is your coach"].waitForExistence(timeout: 5))
         keepScreenshot("coach-train")
         reveal(app.buttons["coach.Jo"])
@@ -232,7 +232,7 @@ final class FaceliftUITests: XCTestCase {
     func testCalendarPlansAndMoves() {
         launch("-seedDemo")
         app.tabBars.buttons["Calendar"].tap()
-        let mode = app.segmentedControls["calendar.mode"]
+        let mode = app.otherElements["calendar.mode"]
         XCTAssertTrue(mode.waitForExistence(timeout: 5))
         mode.buttons["Week"].tap()
         // On a Saturday today is the week's last day, so work in the next one.
@@ -270,7 +270,7 @@ final class FaceliftUITests: XCTestCase {
         app.buttons["offer.add"].tap()
         XCTAssertTrue(workout.waitForNonExistence(timeout: 5), "an added workout still asks")
 
-        app.segmentedControls["friends.page"].buttons["Train"].tap()
+        app.otherElements["friends.page"].buttons["Train"].tap()
         let yes = app.buttons["offer.yes"]
         reveal(yes)
         yes.tap()
@@ -288,8 +288,8 @@ final class FaceliftUITests: XCTestCase {
         app.buttons["Invite"].tap()
         XCTAssertTrue(app.staticTexts["Hill Repeats"].waitForExistence(timeout: 5), "the invite isn't listed")
 
-        for _ in 0..<5 where !app.segmentedControls["friends.page"].isHittable { app.swipeDown() }
-        app.segmentedControls["friends.page"].buttons["Compete"].tap()
+        for _ in 0..<5 where !app.otherElements["friends.page"].isHittable { app.swipeDown() }
+        app.otherElements["friends.page"].buttons["Compete"].tap()
         reveal(app.buttons["challenge.join"])
         XCTAssertTrue(app.buttons["challenge.join"].exists, "a steps challenge shares without asking")
     }

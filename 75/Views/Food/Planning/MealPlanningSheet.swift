@@ -687,12 +687,11 @@ struct ReviewSwapSheet: View {
     var body: some View {
         PanelForm {
             if uses > 1 {
-                Section {
-                    Picker("Change", selection: $allUses) {
-                        Text("Just this meal").tag(false)
-                        Text("All \(uses) uses").tag(true)
-                    }
-                    .pickerStyle(.segmented)
+                Section("Change") {
+                    ChoiceRows(selection: $allUses, options: [
+                        .init(value: false, label: "Just this meal"),
+                        .init(value: true, label: "All \(uses) meals with this dish")
+                    ])
                 }
             }
             if let error { Section { Text(error).font(.footnote).foregroundStyle(Theme.danger) } }

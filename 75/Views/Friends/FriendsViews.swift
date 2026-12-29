@@ -279,8 +279,9 @@ struct FriendsView: View {
     /// weeks of days.
     @State private var me: FriendStatus?
     @State private var actionProblem: String?
-    @State private var showAllMessages = false
-    @State private var replyingTo: CheerMessage?
+    /// Its own type: `opened` is a plain string that opens a profile.
+    struct Thread: Hashable { let id: String }
+    @State private var thread: Thread?
     @State private var received: FriendOffer?
     @State private var reviewingCoach: Friend?
 
@@ -323,10 +324,9 @@ struct FriendsView: View {
                 FriendStrip(me: me, photo: social.myPhoto, friends: social.friends, today: today, inviteURL: social.shareURL) { opened = $0 }
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
-                Picker("Show", selection: $page) { ForEach(Page.allCases, id: \.self) { Text($0.rawValue) } }
-                    .pickerStyle(.segmented)
+                TextTabs("Show", selection: $page, options: Page.allCases.map { ($0, $0.rawValue) })
                     .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
+                    .listRowInsets(.tabs)
                     .accessibilityIdentifier("friends.page")
             }
             .listRowSeparator(.hidden)
@@ -353,6 +353,7 @@ struct FriendsView: View {
         }
         .themedForm()
         .navigationDestination(item: $opened) { FriendDetailView(plan: plan, friendID: $0) }
+        .navigationDestination(item: $thread) { ConversationView(friendID: $0.id) }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 // Pull-to-refresh does the same; this is the one people find.
@@ -391,18 +392,6 @@ struct FriendsView: View {
         }
         .sheet(item: $received) { offer in
             NavigationStack { ReceivedWorkoutView(plan: plan, offer: offer) }.themedRoot()
-        }
-        .sheet(item: $replyingTo) { message in
-            NavigationStack {
-                MessageComposer(kind: .cheer, friendName: message.fromName, replying: true, about: message.text) { text in
-                    Task {
-                        actionProblem = await social.send(.cheer, text: text, to: message.fromID, topic: .reply)
-                        if actionProblem == nil { Haptics.success() }
-                    }
-                }
-            }
-            .presentationDetents([.medium, .large])
-            .themedRoot()
         }
         .onChange(of: social.name) { _, _ in rebuildMe() }
         .sheet(item: $sheet) { which in
@@ -451,32 +440,7 @@ struct FriendsView: View {
                 FriendTrainingRows(plan: plan, onOpen: { received = $0 }, onProblem: { actionProblem = $0 }, unansweredOnly: true)
             }
         }
-        if !social.inbox.isEmpty {
-            Section("Cheers") {
-                ForEach(social.inbox.prefix(showAllMessages ? 50 : 2)) { message in
-                    HStack(alignment: .top, spacing: 12) {
-                        Image(icon: message.icon).foregroundStyle(Theme.accent).frame(width: 22)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(message.text).font(.subheadline)
-                            Text("\(message.fromName) · \(message.sentAt.formatted(.relative(presentation: .named)))")
-                                .font(.caption).foregroundStyle(Theme.textDim)
-                        }
-                        Spacer(minLength: 0)
-                        if message.topic != .reply {
-                            Button { replyingTo = message } label: { Image(systemName: "arrowshape.turn.up.left.fill") }
-                                .buttonStyle(.borderless)
-                                .accessibilityLabel("Reply to \(message.fromName)")
-                        }
-                    }
-                }
-                if social.inbox.count > 2 {
-                    Button(showAllMessages ? "Show fewer" : "Show all \(social.inbox.count)") {
-                        withAnimation { showAllMessages.toggle() }
-                    }
-                    .font(.footnote)
-                }
-            }
-        }
+        MessagesSection { thread = .init(id: $0) }
         if social.friends.isEmpty {
             Section {
                 waiting
@@ -536,8 +500,8 @@ struct FriendsView: View {
     }
 
     /// Straight to what a tapped notification was about: the workout or
-    /// invite it brought, or the message, ready to answer. A reply or a
-    /// challenge is already here on the screen.
+    /// invite it brought, or the conversation, ready to answer. A challenge
+    /// is already here on the screen.
     private func openTapped() {
         guard forNotification, let tapped = social.tapped else { return }
         social.tapped = nil
@@ -548,8 +512,7 @@ struct FriendsView: View {
         case .coach:
             page = CoachAttentionRows.isEmpty ? .train : .feed
         case .post: page = .feed
-        case .reply: break
-        case nil: if message.kind != .challenge { replyingTo = message }
+        case .reply, nil: if message.kind != .challenge { thread = .init(id: message.fromID) }
         }
     }
 
@@ -594,7 +557,7 @@ private struct FriendRow: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 6) {
-                    Text(status.name).font(.headline)
+                    PersonName(name: status.name, id: friend.id).font(.headline)
                     if status.closedAllGoals(today: today) {
                         Image(systemName: "checkmark.seal.fill").foregroundStyle(Theme.accent)
                             .accessibilityLabel("All goals closed")
@@ -680,6 +643,13 @@ private struct FriendDetailContent: View {
     @State private var problem: String?
     @State private var composing: CheerMessage.Kind?
     @State private var training = false
+    @State private var challenging: Rematch?
+
+    /// A challenge to start with them: the same again, or a new one.
+    private struct Rematch: Identifiable {
+        let id = UUID()
+        var like: ChallengeResult?
+    }
 
     var body: some View {
         let today = DayKey.string(Date())
@@ -690,6 +660,7 @@ private struct FriendDetailContent: View {
                     FriendAvatar(name: status.name, photo: friend.photo, size: 96,
                                  progress: status.todayFraction(today: today))
                     Text(status.name).font(.title2.bold())
+                    if Creator.isCreator(friend.id) { CreatorCard() }
                     if let streak = status.streak {
                         Text("\(streak)-day streak").font(.subheadline).foregroundStyle(Theme.warn)
                     }
@@ -730,12 +701,8 @@ private struct FriendDetailContent: View {
             }
 
             Section {
-                Button {
-                    composing = .cheer
-                } label: {
-                    Label("Send a cheer", systemImage: "hands.clap.fill")
-                }
-                .disabled(sending || !social.canMessage(friend))
+                NavigationLink { ConversationView(friendID: friend.id) } label: { Label("Message", systemImage: "bubble.left.fill") }
+                    .accessibilityIdentifier("friend.message")
                 if !status.closedAllGoals(today: today) {
                     Button {
                         composing = .nudge
@@ -745,6 +712,8 @@ private struct FriendDetailContent: View {
                     .disabled(sending || !social.canMessage(friend))
                 }
                 Button { training = true } label: { Label("Train together", systemImage: "calendar.badge.plus") }
+                Button { challenging = .init() } label: { Label("Challenge \(status.name)", icon: "trophy.fill") }
+                    .accessibilityIdentifier("friend.challenge")
                 if !social.canMessage(friend) {
                     Text("You've sent \(SocialService.dailyMessageLimit) messages today — the limit resets tomorrow.")
                         .font(.caption).foregroundStyle(Theme.textDim)
@@ -754,17 +723,29 @@ private struct FriendDetailContent: View {
                 }
             }
 
-            let badges = (status.milestones ?? []).compactMap(Milestone.badge)
+            if let myID = social.myID {
+                let record = HeadToHead.between(myID, friend.id, results: social.results, challenges: social.challenges)
+                if !record.results.isEmpty { together(record, myID: myID) }
+            }
+
+            let badges = Milestone.highlights((status.milestones ?? []).compactMap(Milestone.badge))
             if !badges.isEmpty {
-                Section("Badges") {
-                    ForEach(badges) { badge in
-                        Label { Text(badge.label) } icon: { Image(icon: badge.icon).foregroundStyle(badge.tint) }
-                    }
-                }
+                Section("Badges") { BadgeGrid(badges: badges) }
             }
 
             Section("Last 5 weeks") {
                 HistoryGrid(history: status.history)
+            }
+
+            Section {
+                Toggle(isOn: Binding(get: { social.isMuted(friend.id) }, set: { on in Task { await social.setMuted(friend.id, on) } })) {
+                    Label("Mute", systemImage: "bell.slash")
+                }
+                .accessibilityIdentifier("friend.mute")
+            } footer: {
+                Text(social.isMuted(friend.id) && !social.muteCoversPushes
+                     ? "\(status.name)'s goals and streaks are quiet. iCloud wouldn't leave their messages out of your notifications, so those can still show up."
+                     : "No notifications about \(status.name). Their messages still arrive, and they aren't told.")
             }
 
             Section {
@@ -787,6 +768,12 @@ private struct FriendDetailContent: View {
         .sheet(isPresented: $training) {
             NavigationStack { TrainTogetherView(plan: plan, selected: [friend.id]) }.themedRoot()
         }
+        .sheet(item: $challenging) { rematch in
+            NavigationStack {
+                NewChallengeView(plan: plan, friends: social.friends, with: [friend.id], like: rematch.like)
+            }
+            .themedRoot()
+        }
         .confirmationDialog("Remove \(status.name)?", isPresented: $confirmRemove, titleVisibility: .visible) {
             Button("Remove", role: .destructive) {
                 Task {
@@ -796,6 +783,44 @@ private struct FriendDetailContent: View {
         } message: {
             Text("You'll stop seeing each other's goals. You can invite them again any time.")
         }
+    }
+
+    private func together(_ record: HeadToHead, myID: String) -> some View {
+        Section {
+            HStack {
+                score("You", record.mine)
+                Text(record.ties > 0 ? "\(record.ties) tied" : "–").font(.subheadline).foregroundStyle(Theme.textDim)
+                score(friend.status.name, record.theirs)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Challenges won: you \(record.mine), \(friend.status.name) \(record.theirs)" + (record.ties > 0 ? ", \(record.ties) tied" : ""))
+            .accessibilityIdentifier("friend.record")
+            ForEach(record.results.prefix(5)) { r in
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(r.title).font(.subheadline.weight(.medium))
+                        Text("\(r.winners(myID: myID)) won, \(r.score)").font(.caption).foregroundStyle(Theme.textDim)
+                    }
+                    Spacer(minLength: 0)
+                    if r.kind != nil {
+                        Button("Rematch") { challenging = .init(like: r) }
+                            .font(.subheadline.weight(.semibold))
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Rematch: \(r.title)")
+                    }
+                }
+            }
+        } header: {
+            Text("You and \(friend.status.name)")
+        }
+    }
+
+    private func score(_ name: String, _ wins: Int) -> some View {
+        VStack(spacing: 2) {
+            Text("\(wins)").font(Theme.readout(30))
+            Text(name).font(.caption).foregroundStyle(Theme.textDim).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private func send(_ kind: CheerMessage.Kind, _ text: String) {
@@ -813,9 +838,6 @@ private struct FriendDetailContent: View {
 private struct MessageComposer: View {
     let kind: CheerMessage.Kind
     let friendName: String
-    var replying = false
-    /// The message being answered.
-    var about: String?
     let onSend: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
@@ -824,13 +846,12 @@ private struct MessageComposer: View {
     static let limit = 140
 
     private var presets: [String] {
-        replying ? CheerMessage.replies : kind == .nudge ? CheerMessage.nudges : CheerMessage.cheers
+        kind == .nudge ? CheerMessage.nudges : CheerMessage.cheers
     }
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         PanelForm {
-            if let about { Section("\(friendName) said") { Text(about) } }
             Section {
                 TextField(presets.first ?? "", text: $text, axis: .vertical)
                     .lineLimit(2...5)
@@ -839,7 +860,7 @@ private struct MessageComposer: View {
                         if new.count > Self.limit { text = String(new.prefix(Self.limit)) }
                     }
             } header: {
-                Text(replying ? "Reply to \(friendName)" : kind == .nudge ? "Nudge \(friendName)" : "Cheer on \(friendName)")
+                Text(kind == .nudge ? "Nudge \(friendName)" : "Cheer on \(friendName)")
             } footer: {
                 HStack {
                     Text("Up to \(SocialService.dailyMessageLimit) messages a day per friend.")
@@ -862,7 +883,7 @@ private struct MessageComposer: View {
         }
         .themedForm()
         .keyboardDoneButton()
-        .navigationTitle(replying ? "Reply" : kind == .nudge ? "Nudge" : "Cheer")
+        .navigationTitle(kind == .nudge ? "Nudge" : "Cheer")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -1168,7 +1189,7 @@ private struct ChallengeRow: View {
 struct NewChallengeView: View {
     var plan: Plan
     let friends: [Friend]
-    var onCreated: () -> Void = {}
+    var onCreated: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var kind: Challenge.Kind = .points
     @State private var exercise: String?
@@ -1178,6 +1199,19 @@ struct NewChallengeView: View {
     @State private var repeats: Challenge.Repeat?
     @State private var saving = false
     @State private var problem: String?
+
+    /// `with` ticks people to begin with; `like` starts from one that's over.
+    init(plan: Plan, friends: [Friend], with people: Set<String> = [], like: ChallengeResult? = nil, onCreated: @escaping () -> Void = {}) {
+        self.plan = plan
+        self.friends = friends
+        self.onCreated = onCreated
+        _selected = State(initialValue: people)
+        _kind = State(initialValue: like?.kind ?? .points)
+        _exercise = State(initialValue: like?.exercise)
+        guard let like, let start = DayKey.date(like.start), let end = DayKey.date(like.end) else { return }
+        let days = start.days(to: end) + 1
+        _length = State(initialValue: days < 11 ? .sevenDays : days < 22 ? .fourteenDays : .thirtyDays)
+    }
 
     enum Length: String, CaseIterable, Identifiable {
         case thisWeek, sevenDays, fourteenDays, thirtyDays
@@ -1439,6 +1473,7 @@ struct SocialSettingsView: View {
                         Text("Friends will keep seeing “\(social.name)” until you type a new name.")
                             .font(.caption).foregroundStyle(Theme.warn)
                     }
+                    if social.isCreator { CreatorCard() }
                     if social.myPhoto != nil {
                         Button("Remove photo", role: .destructive) {
                             social.setPhoto(nil)

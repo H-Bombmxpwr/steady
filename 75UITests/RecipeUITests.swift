@@ -1,5 +1,17 @@
 import XCTest
 
+extension XCUIApplication {
+    /// What a person does: a short swipe down on the page above the keys.
+    func swipeKeyboardAway(file: StaticString = #filePath, line: UInt = #line) {
+        let keys = keyboards.firstMatch
+        XCTAssertTrue(keys.waitForExistence(timeout: 3), file: file, line: line)
+        XCTAssertFalse(toolbars.buttons["Done"].exists, "nothing sits over the page", file: file, line: line)
+        let from = windows.firstMatch.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: keys.frame.minY - 140))
+        from.press(forDuration: 0.02, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 90)), withVelocity: .fast, thenHoldForDuration: 0)
+        XCTAssertTrue(keys.waitForNonExistence(timeout: 3), "a swipe down closes the keyboard", file: file, line: line)
+    }
+}
+
 /// Writing, importing and reviewing recipes, with AI off so nothing here
 /// needs a network or spends a request.
 final class RecipeUITests: XCTestCase {
@@ -25,13 +37,6 @@ final class RecipeUITests: XCTestCase {
         app.buttons[kind].tap()
     }
 
-    private func shot(_ name: String) {
-        let s = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        s.name = name
-        s.lifetime = .keepAlways
-        add(s)
-    }
-
     private func field(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
 
     /// Name it, add a food from the rebranded food search, change how much,
@@ -43,7 +48,7 @@ final class RecipeUITests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap()
         name.typeText("Test Bowl")
-        app.buttons["keyboard.done"].tap()
+        app.swipeKeyboardAway()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
 
         app.buttons["recipe.addFood"].tap()
@@ -63,7 +68,7 @@ final class RecipeUITests: XCTestCase {
         if app.menuItems["Select All"].waitForExistence(timeout: 2) { app.menuItems["Select All"].tap() }
         else { amount.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5)) }
         amount.typeText("210")
-        app.buttons["keyboard.done"].tap()
+        app.swipeKeyboardAway()
         XCTAssertTrue(app.staticTexts["325 cal"].waitForExistence(timeout: 3), "half the food is half the calories")
         shot("editor")
         app.buttons["recipe.save"].tap()
@@ -91,10 +96,10 @@ final class RecipeUITests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap()
         name.typeText("Test Pie")
-        app.buttons["keyboard.done"].tap()
+        app.swipeKeyboardAway()
         app.buttons["recipe.typeIngredient"].tap()
         app.typeText("Apples")
-        app.buttons["keyboard.done"].tap()
+        app.swipeKeyboardAway()
         app.swipeDown()
         let books = app.buttons["recipe.books"]
         XCTAssertTrue(books.waitForExistence(timeout: 5))
@@ -206,7 +211,7 @@ final class RecipeUITests: XCTestCase {
         for _ in 0..<5 where !note.exists || !note.isHittable { app.swipeUp() }
         note.tap()
         note.typeText("spicy")
-        app.buttons["keyboard.done"].tap()
+        app.swipeKeyboardAway()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
     }
 }

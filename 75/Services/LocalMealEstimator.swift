@@ -85,6 +85,8 @@ enum LocalMealEstimator {
         let serving = FoodMeasure.serving(name: food.n, description: food.pd, grams: food.pg)
         let cup = FoodMeasure.gramsPerCup(name: food.n, description: food.pd, servingGrams: food.pg)?.grams
         func note(_ unit: String) -> String { "\(FoodMeasure.format(m.quantity)) \(unit)" }
+        // "A cookie" is one cookie. USDA's usual helping of them is two.
+        if m.unit == nil, m.quantity == 1, let one = FoodMeasure.single(m.name) { return (one.grams, "1 × \(one.label)") }
         // A weight is a weight; anything else, USDA may have weighed.
         if let portions = food.portions, !["g", "oz", "lb"].contains(m.unit ?? ""),
            let p = EverydayFoods.portion(quantity: m.quantity, unit: m.unit, of: m.name, in: portions) { return p }
@@ -256,7 +258,7 @@ enum MealEstimates {
 
     struct Result {
         let meal: AIFoodEstimator.MealBreakdown
-        /// How it was worked out, when it wasn't Gemini.
+        /// Who worked it out: Gemini, or this phone and the databases.
         var note: String?
         /// Gemini hasn't seen it, and could be asked.
         var couldAskGemini = false
@@ -279,9 +281,9 @@ enum MealEstimates {
         }
         do {
             if let photo {
-                return Result(meal: try await AIFoodEstimator.mealBreakdown(photo: photo, notes: description))
+                return Result(meal: try await AIFoodEstimator.mealBreakdown(photo: photo, notes: description), note: "Gemini read your photo.")
             }
-            return Result(meal: try await AIFoodEstimator.mealBreakdown(description: description, fresh: fresh))
+            return Result(meal: try await AIFoodEstimator.mealBreakdown(description: description, fresh: fresh), note: "Gemini worked this out from your words.")
         } catch let error as AIFoodEstimator.EstimatorError where error.isBusy {
             // A photo with no words has nothing to match against a database.
             guard !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -291,7 +293,11 @@ enum MealEstimates {
                 try Task.checkCancellation()
                 throw error
             }
-            return Result(meal: local, note: "\(AIFoodEstimator.isOn ? "Gemini is busy" : "AI is off"), so these numbers come from your own foods and public databases. Check the portions.")
+            let why = AIFoodEstimator.isOn ? "Gemini is busy" : "AI is off"
+            return Result(meal: local, note: photo == nil
+                          ? "\(why), so these numbers come from your own foods and public databases. Check the portions."
+                          : "\(why), so your photo wasn't read. These numbers match your words to your own foods and public databases. Check the portions.",
+                          couldAskGemini: canAskGemini)
         }
     }
 

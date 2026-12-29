@@ -30,14 +30,13 @@ struct WidgetLayoutSettingsView: View {
     var body: some View {
         PanelForm {
             Section {
-                Picker("Widget", selection: $kind) {
-                    ForEach(Kind.allCases) { Text($0.label).tag($0) }
-                }
-                .pickerStyle(.segmented)
+                TextTabs("Widget", selection: $kind, label: \.label)
+                    .listRowInsets(.tabs)
+                    .listRowSeparator(.hidden)
                 preview.frame(maxWidth: .infinity)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
             }
             .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
             .listRowSeparator(.hidden)
 
             if let size = kind.size {

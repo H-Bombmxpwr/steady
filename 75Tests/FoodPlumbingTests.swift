@@ -168,4 +168,13 @@ final class FoodPlumbingTests: XCTestCase {
         } everyday: { _ in XCTFail("no lookup needed"); return [] }
         XCTAssertEqual(meal.items[0].calories, 500)
     }
+
+    /// Reported: a cookie came back as two cookies' worth or more.
+    func testOneCookieIsOneCookie() {
+        XCTAssertEqual(FoodMeasure.single("chocolate chip cookie")?.grams, 30)
+        XCTAssertEqual(FoodMeasure.single("banana")?.grams, 118)
+        XCTAssertNil(FoodMeasure.single("cookies"), "some cookies is a helping")
+        XCTAssertNil(FoodMeasure.single("sourdough toast"), "counted in slices")
+        XCTAssertNil(FoodMeasure.single("cookie dough"))
+    }
 }

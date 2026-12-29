@@ -442,11 +442,8 @@ private struct CoachSessionSheet: View {
                     Picker("Type", selection: $category) {
                         ForEach(WorkoutCategory.allCases) { Label($0.label, icon: $0.icon).tag($0) }
                     }
-                    Picker("Intensity", selection: $intensity) {
-                        ForEach(WorkoutIntensity.allCases) { Text($0.label).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
                 }
+                Section("How hard") { IntensityRows(intensity: $intensity) }
                 if let workout, !workout.exercises.isEmpty {
                     Section("Exercises") {
                         ForEach(Array(workout.exercises.enumerated()), id: \.offset) { _, e in

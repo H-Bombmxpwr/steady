@@ -123,8 +123,8 @@ struct MealPlannerAI {
     static let planSeconds: TimeInterval = 60
 
     /// `onStage` reports real progress: ("plan", recipe names) once the
-    /// draft arrives, ("repair", what's being fixed) only if a repair pass
-    /// runs, and ("check", nil) for the final local checks.
+    /// draft arrives, ("repair", the dishes being replaced) only if some can't
+    /// stay, and ("check", nil) for the final local checks.
     ///
     /// One deadline covers the lot. If it passes before there's a draft, this
     /// throws; if there's already a draft, that comes back with whatever
@@ -140,38 +140,35 @@ struct MealPlannerAI {
                 try await client.generate(FoodAIRequest(prompt: text, temperature: temperature, interactive: false, deadline: deadline)).text
             }
         }
-        var reply = try await ask(prompt, temperature: 0.7)
+        let reply = try await ask(prompt, temperature: 0.7)
         var draft: DraftPlan
         do {
             draft = try assemble(reply, request: request)
         } catch {
             // Nothing usable is usually a fluke: once more, cooler.
             guard deadline.remaining > Deadline.worthAsking else { throw error }
-            reply = try await ask(prompt, temperature: 0.4)
-            draft = try assemble(reply, request: request)
+            draft = try assemble(try await ask(prompt, temperature: 0.4), request: request)
         }
         onStage("plan", draft.recipes.map(\.name).joined(separator: ", "))
         var issues = validate(draft, request: request)
-        if !issues.isEmpty, deadline.remaining > Deadline.worthAsking {
-            onStage("repair", issues.count == 1 ? "One thing to fix" : "\(issues.count) things to fix")
-            let repair = """
-            \(prompt)
-
-            A previous attempt had these problems:
-            \(issues.map { "- \($0.message)" }.joined(separator: "\n"))
-
-            The previous attempt, to correct:
-            \(reply)
-
-            Return the complete corrected JSON.
-            """
+        let wrong = Self.dishes(toReplace: issues)
+        if !wrong.isEmpty, deadline.remaining > Deadline.worthAsking {
+            onStage("repair", "Replacing " + ListFormatter.localizedString(byJoining: wrong.map { dishName($0, draft, request) }))
             do {
-                let repaired = try assemble(try await ask(repair, temperature: 0.3), request: request)
-                let remaining = validate(repaired, request: request)
-                if remaining.filter({ $0.severity == .blocking }).count <= issues.filter({ $0.severity == .blocking }).count,
-                   remaining.count <= issues.count {
-                    draft = repaired
-                    issues = remaining
+                // Only the dishes that are wrong, and only so long: the rest
+                // of the plan is ready and shouldn't be kept waiting.
+                let limit = Deadline(seconds: min(Self.repairSeconds, deadline.remaining))
+                let text = repairPrompt(wrong, issues: issues, draft: draft, request: request)
+                let fixed = try await limit.run {
+                    try await client.generate(FoodAIRequest(prompt: text, temperature: 0.3, interactive: true, deadline: limit)).text
+                }
+                for recipe in try AIJSONLoose.decode(PlanDTO.self, from: fixed).recipes {
+                    guard let key = recipe.key, wrong.contains(key) else { continue }
+                    let candidate = replacing(key, with: recipe.draft(key: key), in: draft, request: request)
+                    let left = validate(candidate, request: request)
+                    guard Self.weight(left) < Self.weight(issues) else { continue }
+                    draft = candidate
+                    issues = left
                 }
             } catch {
                 // The first draft still stands, unless nobody wants it any more.
@@ -190,6 +187,70 @@ struct MealPlannerAI {
         return draft
     }
 
+    /// Longest a second look may take.
+    static let repairSeconds: TimeInterval = 20
+
+    static func dishes(toReplace issues: [PlanIssue]) -> [String] {
+        issues.compactMap(\.replace).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+    }
+
+    /// One unsafe meal outweighs any number of small things.
+    private static func weight(_ issues: [PlanIssue]) -> Int {
+        issues.reduce(0) { $0 + ($1.severity == .blocking ? 1000 : 1) }
+    }
+
+    private func dishName(_ key: String, _ draft: DraftPlan, _ request: PlanRequest) -> String {
+        draft.recipes.first { $0.key == key }?.name
+            ?? draft.savedKeys[key].flatMap { uid in request.saved.first { $0.uid == uid }?.name } ?? "a dish"
+    }
+
+    private func replacing(_ key: String, with new: DraftRecipe, in draft: DraftPlan, request: PlanRequest) -> DraftPlan {
+        var draft = draft, new = new
+        let old = draft.recipes.first { $0.key == key }
+        // A meal set to "no cooking" stays that way.
+        if old?.makeFresh == true { new.makeFresh = true }
+        // A new key when it stands in for one of their saved recipes.
+        if draft.savedKeys[key] != nil {
+            new.key = "n-\(key)"
+            draft.placements = draft.placements.map { $0.recipeKey == key ? .init(slotID: $0.slotID, recipeKey: new.key) : $0 }
+            draft.savedKeys[key] = nil
+        }
+        draft.recipes.removeAll { $0.key == key }
+        draft.recipes.append(Self.markFresh(new))
+        draft.recipes.sort { $0.name < $1.name }
+        draft.alternatives[key] = nil
+        return draft
+    }
+
+    private func repairPrompt(_ keys: [String], issues: [PlanIssue], draft: DraftPlan, request r: PlanRequest) -> String {
+        let slots = Dictionary(uniqueKeysWithValues: r.slots.map { ($0.id, $0) })
+        let dishes = keys.map { key -> String in
+            let fed = draft.placements.filter { $0.recipeKey == key }.compactMap { slots[$0.slotID] }
+            var line = "\(key): replace “\(dishName(key, draft, r))”."
+            line += " Problem: " + issues.filter { $0.replace == key }.map(\.message).joined(separator: " ")
+            if let slot = fed.first {
+                line += " It feeds \(fed.count) \(slot.label.lowercased()) meal\(fed.count == 1 ? "" : "s"), so servings is \(fed.count). \(slot.brief.promptLine)"
+            }
+            if fed.contains(where: { $0.meal == .lunch && $0.isWorkDay }) {
+                line += " It's packed for work\(r.prefs.workHasMicrowave ? "" : ", where there's no microwave, so it must be good cold")."
+            }
+            if draft.recipes.first(where: { $0.key == key })?.makeFresh == true { line += " It must need no cooking." }
+            return line
+        }.joined(separator: "\n")
+        return """
+        Some dishes in a meal plan can't be used. Write one different, complete recipe to replace each, with the same key.
+        \(dishes)
+
+        Each recipe: a real dish, at most 10 ingredients not counting salt, pepper, oil and water, ordinary supermarket food, short plain steps.
+        \(FoodRecommendationPolicy.instruction)
+        \(r.restrictions.promptText)
+
+        Reply with only this JSON:
+        {"recipes":[\(Self.recipeShape)]}
+        unit is exactly "g", "ml" or "count". Quantities are for the whole recipe; nutrition is per portion. basedOn is null and options is empty.
+        """
+    }
+
     /// Checks a draft against the rules that matter, by consequence.
     func validate(_ draft: DraftPlan, request: PlanRequest) -> [PlanIssue] {
         var issues: [PlanIssue] = []
@@ -205,17 +266,17 @@ struct MealPlannerAI {
                 if let uid = draft.savedKeys[placement.recipeKey],
                    let saved = request.saved.first(where: { $0.uid == uid }) {
                     if !FoodRecommendationPolicy.accepts(name: saved.name, calories: saved.calories, label: slot.label) {
-                        issues.append(PlanIssue(severity: .blocking, message: "“\(saved.name)” is not a substantial food option for \(slot.label.lowercased()).", slotID: slot.id))
+                        issues.append(PlanIssue(severity: .blocking, message: "“\(saved.name)” is not a substantial food option for \(slot.label.lowercased()).", slotID: slot.id, replace: placement.recipeKey))
                     }
                 } else {
-                    issues.append(PlanIssue(severity: .blocking, message: "\(dayName) \(slot.label.lowercased()) points at a recipe that doesn't exist.", slotID: slot.id))
+                    issues.append(PlanIssue(severity: .blocking, message: "\(dayName) \(slot.label.lowercased()) points at a recipe that doesn't exist.", slotID: slot.id, replace: placement.recipeKey))
                 }
                 continue
             }
             guard FoodRecommendationPolicy.accepts(recipe, label: slot.label) else {
                 issues.append(PlanIssue(severity: .blocking,
                                         message: "“\(recipe.name)” needs real food ingredients, instructions and meaningful calories for \(slot.label.lowercased()).",
-                                        slotID: slot.id))
+                                        slotID: slot.id, replace: recipe.key))
                 continue
             }
             let conflict: String?
@@ -226,7 +287,7 @@ struct MealPlannerAI {
                 restrictionChecked[recipe.key] = conflict
             }
             if let conflict {
-                issues.append(PlanIssue(severity: .blocking, message: "“\(recipe.name)” \(conflict).", slotID: slot.id))
+                issues.append(PlanIssue(severity: .blocking, message: "“\(recipe.name)” \(conflict).", slotID: slot.id, replace: recipe.key))
                 continue
             }
             let servings = PortionFit.servings(for: slot.calories, perServing: recipe.perPortion.calories)
@@ -237,17 +298,17 @@ struct MealPlannerAI {
             }
             if slot.meal == .lunch, slot.isWorkDay {
                 if !recipe.packable && !recipe.makeFresh {
-                    issues.append(PlanIssue(severity: .reviewable, message: "\(dayName) is a work day, but “\(recipe.name)” doesn't pack well.", slotID: slot.id))
+                    issues.append(PlanIssue(severity: .reviewable, message: "\(dayName) is a work day, but “\(recipe.name)” doesn't pack well.", slotID: slot.id, replace: recipe.key))
                 }
                 if !request.prefs.workHasMicrowave && recipe.serve == .reheat {
-                    issues.append(PlanIssue(severity: .reviewable, message: "\(dayName) has no microwave at work, but “\(recipe.name)” has to be reheated.", slotID: slot.id))
+                    issues.append(PlanIssue(severity: .reviewable, message: "\(dayName) has no microwave at work, but “\(recipe.name)” has to be reheated.", slotID: slot.id, replace: recipe.key))
                 }
             }
             if MealBalance.applies(meal: slot.meal, role: slot.role, mode: request.mode), !recipe.imported,
                balanceChecked.insert(recipe.key).inserted {
                 let missing = MealBalance.problems(with: recipe.ingredients)
                 if !missing.isEmpty {
-                    issues.append(PlanIssue(severity: .reviewable, message: "“\(recipe.name)” isn't a balanced meal: it needs \(missing.joined(separator: " and ")).", slotID: nil))
+                    issues.append(PlanIssue(severity: .reviewable, message: "“\(recipe.name)” isn't a balanced meal: it needs \(missing.joined(separator: " and ")).", slotID: nil, replace: recipe.key))
                 }
             }
         }
@@ -588,7 +649,7 @@ struct MealPlannerAI {
         guard !needed.isEmpty, !stores.isEmpty else { return [:] }
         let storeText = stores.enumerated().map { "\($0.offset): \($0.element)" }.joined(separator: "\n")
         let itemText = needed.enumerated().map { "\($0.offset): \($0.element.name), need \($0.element.text($0.element.toBuy, .metric))" }.joined(separator: "\n")
-        let prompt = """
+        func prompt(_ search: Bool) -> String { """
         \(search ? "Using web search where it helps, estimate" : "Estimate") typical current grocery prices in \(currency) at these stores:
         \(storeText)
 
@@ -596,8 +657,20 @@ struct MealPlannerAI {
         \(itemText)
 
         Reply with only JSON: {"items":[{"item":0,"quotes":[{"store":0,"price":10.47,"package":"3 × 1 lb packs"}]}]}
-        """
-        let reply = try await client.generate(prompt, grounded: search, temperature: 0, interactive: false)
+        """ }
+        var reply: AIFoodEstimator.RawReply?
+        // Searching has its own small free allowance. When that's gone, a
+        // plain estimate is still an estimate.
+        if search {
+            do { reply = try await client.generate(prompt(true), grounded: true, temperature: 0, interactive: false) } catch let error as AIFoodEstimator.EstimatorError {
+                switch error {
+                case .offline, .turnedOff, .noKey, .invalidKey: throw error
+                default: break
+                }
+            }
+        }
+        let answer: AIFoodEstimator.RawReply
+        if let reply { answer = reply } else { answer = try await client.generate(prompt(false), grounded: false, temperature: 0, interactive: false) }
         struct DTO: Decodable {
             struct Row: Decodable {
                 struct Quote: Decodable { let store: Int; let price: FlexibleNumber?; let package: String? }
@@ -606,7 +679,7 @@ struct MealPlannerAI {
             }
             let items: [Lossy<Row>]
         }
-        let dto = try AIJSONLoose.decode(DTO.self, from: reply.text)
+        let dto = try AIJSONLoose.decode(DTO.self, from: answer.text)
         var result: [String: [String: PriceQuote]] = [:]
         for row in dto.items.compactMap(\.value) where needed.indices.contains(row.item) {
             let line = needed[row.item]
@@ -614,7 +687,7 @@ struct MealPlannerAI {
                 guard let price = quote.price?.value, price > 0, price.isFinite else { continue }
                 result[line.key, default: [:]][stores[quote.store]] = PriceQuote(
                     amount: price, currency: currency, package: quote.package,
-                    basis: reply.grounded ? .searched : .estimate, observedAt: Date(),
+                    basis: answer.grounded ? .searched : .estimate, observedAt: Date(),
                     coversQuantity: line.toBuy.values.reduce(0, +))
             }
         }

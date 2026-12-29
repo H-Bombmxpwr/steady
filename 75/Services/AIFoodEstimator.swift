@@ -881,7 +881,7 @@ enum AIFoodEstimator {
                 return base
             case .quotaExhausted(let grounded):
                 return grounded
-                    ? "The free tier's quota for web-checked lookups is used up for now. Plain estimates still work — this only affects reading links and checking numbers against published data. It resets on Google's clock (usually within the day), or paste your own key in Settings → Food → AI & Estimates."
+                    ? "Google's free allowance for web searches is used up for now. It usually resets within the day. Anything that doesn't need a search still works, or you can add your own key in Settings → Food → AI & Estimates."
                     : "The free tier's request quota is used up for now. It resets on Google's clock — usually within a day. You can also add your own key in Settings → Food → AI & Estimates."
             case .overloaded:
                 return "Gemini is over capacity right now — that's on Google's end, not your key. Try again in a minute."

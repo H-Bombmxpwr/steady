@@ -49,11 +49,7 @@ struct PlannedWorkoutFormView: View {
                             Label(c.label, icon: c.icon).tag(c)
                         }
                     }
-                    Picker("Intensity", selection: $intensity) {
-                        ForEach(WorkoutIntensity.allCases) { Text($0.label).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    Text(intensity.cue).font(.caption).foregroundStyle(.secondary)
+                    IntensityRows(intensity: $intensity)
                 } header: {
                     Text("How hard")
                 } footer: {
@@ -110,11 +106,8 @@ struct PlannedWorkoutFormView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { save() }.disabled(trimmedName.isEmpty)
                 }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("Done") { focused = false }
-                }
             }
+            .keyboardDoneButton()
         }
         .themedRoot()
         .onAppear(perform: load)

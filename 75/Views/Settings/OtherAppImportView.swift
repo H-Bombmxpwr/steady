@@ -74,12 +74,7 @@ struct OtherAppImportView: View {
         }
         if found.hasWeights, found.unit == nil {
             Section {
-                Picker("Weights are in", selection: $unit) {
-                    Text("Pounds").tag(WeightUnit.lb)
-                    Text("Kilograms").tag(WeightUnit.kg)
-                }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("import.unit")
+                ChoiceRows(selection: $unit, options: [.init(value: .lb, label: "Pounds"), .init(value: .kg, label: "Kilograms")])
             } header: {
                 Text("Weights are in")
             } footer: {

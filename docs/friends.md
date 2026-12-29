@@ -41,12 +41,15 @@ A post goes to all your friends and stays for 90 days, or until you delete it. W
 
 - **Rings** — a friend's page shows a ring for each goal they track, and their streak.
 - **One-tap cheers** — the clapping hands beside a friend sends a ready-made cheer.
-- **Cheers & nudges** — open a friend to write your own message (or start from a suggestion) and send a cheer, or nudge a friend who hasn't closed their goals yet — up to 30 messages a day per friend. They arrive as notifications; nudges and cheers each have their own switch in Friends settings, both on by default.
+- **Conversations** — **Messages** on the Friends screen lists who you've talked to; tap one, or **Message** on a friend's page, for both sides of it and a place to write. Up to 30 messages a day per friend. Your own side is kept on this phone, so messages you sent from an older version, or before a reinstall, aren't there.
+- **Nudges** — from the page of a friend who hasn't closed their goals yet. Messages arrive as notifications; nudges and cheers each have their own switch in Friends settings, both on by default.
 - **Notifications** — tap one to open the message, workout, or invite it was about.
-- **Replies** — answer a message from the notification itself (press and hold it) or with the arrow beside it in Friends.
+- **Replies** — answer a message from the notification itself (press and hold it) or in the conversation.
 - **Streaks together** — the two-person badge counts the days in a row you *both* closed every goal.
 - **Last week** — on Sundays and Mondays: who led, who improved most, the longest streak, and challenges that finished.
-- **Badges** — ones a friend has chosen to share are on their page. Choose yours in Friends settings. Weight badges can't be shared.
+- **Your record together** — a friend's page keeps score of the challenges you were both in, with a **Rematch** button to run one again.
+- **Badges** — the best ones a friend has chosen to share are on their page. Choose yours in Friends settings, one at a time or as you earn them. Weight badges can't be shared.
+- **Mute** — at the bottom of a friend's page. Nothing notifies you about them, their messages still arrive, and they aren't told.
 - **This week** — a leaderboard where each day is worth up to 100 points: the share of your own goals you hit.
 - **Challenges** — pick friends, a length (rest of the week, 7, 14, or 30 days), and what to compete on: *most goal points* or *most perfect days*, or a workout challenge — *most workout minutes*, *most workouts*, *most weight lifted* (weight × reps), or a *lift PR* on one exercise you choose. *Most miles* counts workouts recorded by a watch or phone, and *most steps* comes from Apple Health; both share nothing of yours until you start one or tap **Join**. Swipe a challenge to leave it.
 - **Repeating challenges** — set one to start again every week or month. Past winners stay on it. A round is recorded when you open Steady within a few days of it ending.
@@ -90,7 +93,7 @@ The app uses the container `iCloud.com.hunter.seventyfivehard`.
 
 1. In Xcode → target **75** → *Signing & Capabilities*, confirm **iCloud** (CloudKit, with that container) and **Push Notifications** are enabled so the entitlements in `75/75.entitlements` are provisioned.
 2. Run the app once in Development and use Friends (invite, accept, cheer) so CloudKit creates the `Status`, `Challenge`, `Handshake`, and `Cheer` record types.
-3. In the [CloudKit Console](https://icloud.developer.apple.com/) → Schema → Indexes, add a **QUERYABLE** index on the `to` field of both `Cheer` and `Handshake`, and on the `kind` field of `Cheer`. The inbox, the mutual-friend handshake, and push subscriptions query on them (`kind` lets nudges and cheers have separate notification switches).
+3. In the [CloudKit Console](https://icloud.developer.apple.com/) → Schema → Indexes, add a **QUERYABLE** index on the `to` field of both `Cheer` and `Handshake`, and on the `kind` field of `Cheer`. The inbox, the mutual-friend handshake, and push subscriptions query on them (`kind` lets nudges and cheers have separate notification switches). Add one on `fromID` of `Cheer` too, which lets a muted friend's messages be left out.
 4. With the indexes in place, run the app in Development again and open Friends with the cheer and nudge notifications on. This creates the push subscriptions; Production refuses kinds it hasn't seen deployed ("attempting to create a subscription in a production container").
 5. **Deploy Schema Changes** to Production before shipping a TestFlight or App Store build.
 
@@ -99,5 +102,7 @@ Keep a copy with **Export Schema**, and export again whenever the schema changes
 Sent workouts, training invites, answers, posts, comments, and coaching are stored as `Challenge` records, whose payload CloudKit doesn't look inside, so they need no schema change.
 
 Reply buttons add a category to the `cheers` and `nudges` subscriptions. Run step 4 again with a version that has them, then deploy. If Production still refuses the category, Steady saves the subscriptions without it: messages arrive, without reply buttons.
+
+Muting a friend adds their ID to the same subscriptions. Mute someone once in Development, then deploy. Until Production accepts it, a muted friend's messages can still notify, and the switch says so.
 
 Push needs a real device, not the simulator.

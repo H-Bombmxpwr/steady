@@ -137,15 +137,10 @@ private struct MealSlotRows: View {
             // popover, where it's the only thing that can claim the gesture.
             DatePicker("Time", selection: time, displayedComponents: .hourAndMinute)
 
-            Picker("Size", selection: Binding(
+            TextTabs("Size", selection: Binding(
                 get: { sizeIndex },
-                set: { slot.share = Self.sizes[$0].share; Haptics.selection(); onChange() }
-            )) {
-                ForEach(Array(Self.sizes.enumerated()), id: \.offset) { index, size in
-                    Text(size.label).tag(index)
-                }
-            }
-            .pickerStyle(.segmented)
+                set: { slot.share = Self.sizes[$0].share; onChange() }
+            ), options: Self.sizes.enumerated().map { ($0.offset, $0.element.label) }, spread: true)
         }
     }
 }

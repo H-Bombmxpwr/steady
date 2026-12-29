@@ -37,7 +37,7 @@ Coming from Strong or Hevy? [Bring your history](integrations.md#history-from-ot
 
 ## The weekly schedule
 
-Put any workout on a day and time and it becomes part of your week. The schedule drives several things at once:
+Put any workout on a day and time and it becomes part of your week. Choose **Just one day** instead to add it to a single date. The schedule drives several things at once:
 
 - **Rest days vs. training days.** Workouts only count toward your daily goals on scheduled days. Other days are rest days, with no workout reminder.
 - **Your calorie and water targets** for that day (below).

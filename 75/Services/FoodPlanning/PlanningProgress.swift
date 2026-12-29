@@ -29,7 +29,7 @@ struct PlanningProgress: Equatable {
             Step(id: "targets", title: "Reading each meal's target"),
             Step(id: "taste", title: "Applying what you've liked"),
             Step(id: "plan", title: "Planning your meals"),
-            Step(id: "repair", title: "Fixing what it got wrong"),
+            Step(id: "repair", title: "Replacing dishes that don't fit"),
             Step(id: "check", title: "Checking portions, restrictions and storage")
         ], startedAt: now)
     }
