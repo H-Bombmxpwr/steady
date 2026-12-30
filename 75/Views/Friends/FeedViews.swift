@@ -105,6 +105,7 @@ struct FeedCard: View {
     private var feed: FriendFeed { .shared }
     private var social: SocialService { .shared }
     @State private var confirmDelete = false
+    @State private var showingReactions = false
     @Environment(\.openURL) private var openURL
 
     private var isMine: Bool { item.ownerID == social.myID }
@@ -145,15 +146,26 @@ struct FeedCard: View {
                 Spacer()
                 let others = feed.reactions(to: item)
                 if !others.isEmpty {
-                    Text(Array(NSOrderedSet(array: others.map(\.emoji))).compactMap { $0 as? String }.joined() + " \(others.count)")
-                        .foregroundStyle(Theme.textDim)
-                        .accessibilityLabel("\(others.count) reactions: " + others.map { "\($0.name) \($0.emoji)" }.joined(separator: ", "))
+                    Button { showingReactions = true } label: {
+                        Text(Array(NSOrderedSet(array: others.map(\.emoji))).compactMap { $0 as? String }.joined() + " \(others.count)")
+                            .foregroundStyle(Theme.textDim)
+                            .padding(.vertical, 6).padding(.leading, 12)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("feed.reactions")
+                    .accessibilityHint("Shows who reacted")
+                    .accessibilityLabel("\(others.count) reactions: " + others.map { "\($0.name) \($0.emoji)" }.joined(separator: ", "))
                 }
             }
             .font(.subheadline)
             .buttonStyle(.borderless)
         }
         .padding(.vertical, 4)
+        .sheet(isPresented: $showingReactions) {
+            NavigationStack { ReactionsView(item: item) }
+                .presentationDetents([.medium, .large])
+                .themedRoot()
+        }
         .confirmationDialog("Delete this post?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 guard case .post(let post) = item.kind else { return }
@@ -224,6 +236,35 @@ struct FeedCard: View {
                          URLQueryItem(name: "body", value: "What's wrong with it:\n\n\nPost \(post.id) by \(item.name):\n\(post.text)")]
         if let url = c?.url { openURL(url) }
         withAnimation { feed.hide(item) }
+    }
+}
+
+/// Who reacted to something in the feed, and with what.
+private struct ReactionsView: View {
+    let item: FeedItem
+    private var social: SocialService { .shared }
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        PanelList {
+            ForEach(FriendFeed.shared.reactions(to: item)) { reaction in
+                let isMe = reaction.id == social.myID
+                HStack(spacing: 12) {
+                    FriendAvatar(name: isMe ? social.name : reaction.name,
+                                 photo: isMe ? social.myPhoto : social.friends.first { $0.id == reaction.id }?.photo, size: 38)
+                    PersonName(name: reaction.name, id: reaction.id)
+                    Spacer()
+                    Text(reaction.emoji).font(.title3)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(reaction.name) reacted \(reaction.emoji)")
+                .accessibilityIdentifier("reaction.\(reaction.name)")
+            }
+        }
+        .themedForm()
+        .navigationTitle("Reactions")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
     }
 }
 

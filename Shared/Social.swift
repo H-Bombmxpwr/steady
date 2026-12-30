@@ -537,9 +537,4 @@ struct CheerMessage: Identifiable, Equatable {
     enum Topic: String, CaseIterable { case reply, workout, session, coach, post }
     var topic: Topic? { Self.topic(of: id) }
     static func topic(of id: String) -> Topic? { Topic.allCases.first { id.hasPrefix($0.rawValue + "-") } }
-
-    static let cheers = ["Let's go! 🎉", "You crushed it 💪", "Proud of you 👏", "On fire today 🔥"]
-    static let nudges = ["Still time to close your goals ⏰", "Your rings are waiting 👀",
-                         "Don't let me win this one 😤", "Quick workout? I'll wait 🏃"]
-    static let replies = ["Thank you! 🙏", "Right back at you 💪", "On it 🏃", "❤️"]
 }

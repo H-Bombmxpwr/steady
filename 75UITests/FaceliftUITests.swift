@@ -154,14 +154,24 @@ final class FaceliftUITests: XCTestCase {
         for _ in 0..<8 where !(e.exists && e.isHittable) { app.swipeUp(velocity: .slow) }
     }
 
-    func testFriendsCheerAndDetail() {
+    func testFriendsDetail() {
         openFriends("Compete")
-        let cheer = app.buttons["Cheer Riley on"]
-        reveal(cheer)
-        cheer.tap()
-        XCTAssertTrue(app.navigationBars["Friends"].exists, "cheering opened the friend instead")
-        app.staticTexts["Jo"].firstMatch.tap()
+        let jo = app.staticTexts["Jo"].firstMatch
+        reveal(jo)
+        jo.tap()
         XCTAssertTrue(app.navigationBars["Jo"].waitForExistence(timeout: 5))
+    }
+
+    func testWhoReactedToAPost() {
+        openFriends()
+        let count = app.buttons.matching(NSPredicate(format: "identifier == 'feed.reactions' AND label CONTAINS 'Riley 🔥'")).firstMatch
+        reveal(count)
+        count.tap()
+        XCTAssertTrue(app.navigationBars["Reactions"].waitForExistence(timeout: 5), "tapping the reactions didn't list them")
+        XCTAssertTrue(app.descendants(matching: .any)["reaction.Riley"].firstMatch.exists)
+        keepScreenshot("friends-reactions")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.navigationBars["Friends"].waitForExistence(timeout: 5))
     }
 
     func testFriendsFeed() {

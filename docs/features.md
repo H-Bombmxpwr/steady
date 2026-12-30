@@ -67,7 +67,7 @@ See [Friends](friends.md). Opt-in, over your own iCloud, only with people you in
 - **A feed** of closed goals, streaks, badges, challenge wins, and posts, with reactions and comments.
 - **Coaching** — a friend you accept can plan workouts on your calendar and see how they went.
 - **See each other's rings** for the goals you each track, and your streaks.
-- **Conversations, cheers, and nudges** — write your own message or pick a suggestion; they arrive as notifications, or as a banner if you're in the app.
+- **Conversations and nudges** — write a friend a message; they arrive as notifications, or as a banner if you're in the app.
 - **A weekly leaderboard** scored on the share of your *own* goals you hit, so different targets compete fairly.
 - **Challenges** — most goal points, most perfect days, most workout minutes, most workouts, most weight lifted, most miles, most steps, or a **lift PR** on one exercise. They can repeat every week or month, with past winners kept.
 - **Train together** — send a friend a workout, or invite them to a session that lands on both Day Plans.

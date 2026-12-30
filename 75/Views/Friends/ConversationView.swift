@@ -274,22 +274,7 @@ struct ConversationView: View {
     }
 
     private func composer(_ name: String, answering: Bool) -> some View {
-        let ideas = answering ? CheerMessage.replies : CheerMessage.cheers
-        return VStack(spacing: 8) {
-            if text.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(ideas, id: \.self) { idea in
-                            Button(idea) { text = idea; focused = true }
-                                .font(.footnote)
-                                .padding(.horizontal, 12).padding(.vertical, 7)
-                                .background(Capsule().fill(Theme.surface2))
-                                .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.horizontal)
-                }
-            }
+        VStack(spacing: 8) {
             HStack(alignment: .bottom, spacing: 10) {
                 TextField("Message \(name)", text: $text, axis: .vertical)
                     .lineLimit(1...5)
