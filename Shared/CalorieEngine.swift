@@ -231,7 +231,7 @@ enum CalorieEngine {
     /// person tracks, and a workout only on days they scheduled one.
     static func goalProgress(day: DayLog, targets: DailyTargets, workoutScheduled: Bool,
                              goals: [DailyGoal] = DailyGoal.allCases,
-                             supplementsDue: [String] = []) -> [GoalProgress] {
+                             supplementsDue: [String] = [], sleepGoal: Double? = nil) -> [GoalProgress] {
         goals.compactMap { goal in
             switch goal {
             case .calories:
@@ -260,6 +260,11 @@ enum CalorieEngine {
                 return GoalProgress(goal: goal,
                                     progress: Double(taken) / Double(supplementsDue.count),
                                     met: taken == supplementsDue.count)
+            case .sleep:
+                // Only on nights there's a number for.
+                guard let sleepGoal, let hours = day.sleepHours else { return nil }
+                let met = Plan.sleepMet(hours, goal: sleepGoal)
+                return GoalProgress(goal: goal, progress: min(1, hours / max(1, sleepGoal)), met: met)
             }
         }
     }
@@ -289,11 +294,12 @@ enum CalorieEngine {
     static func goalProgress(day: DayLog, plan: Plan, targets: DailyTargets) -> [GoalProgress] {
         goalProgress(day: day, targets: targets,
                      workoutScheduled: plan.isWorkoutScheduled(on: day.date), goals: plan.enabledGoals,
-                     supplementsDue: plan.supplementsDue(on: day.date))
+                     supplementsDue: plan.supplementsDue(on: day.date), sleepGoal: plan.sleepGoal(for: day))
     }
 
-    static func completionFraction(day: DayLog, plan: Plan, targets: DailyTargets) -> Double {
-        let c = goalProgress(day: day, plan: plan, targets: targets).map(\.met)
+    /// `forFriends` leaves sleep out: it never leaves the phone.
+    static func completionFraction(day: DayLog, plan: Plan, targets: DailyTargets, forFriends: Bool = false) -> Double {
+        let c = goalProgress(day: day, plan: plan, targets: targets).filter { !forFriends || $0.goal != .sleep }.map(\.met)
         guard !c.isEmpty else { return 1 }
         return Double(c.filter { $0 }.count) / Double(c.count)
     }

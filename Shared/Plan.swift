@@ -79,6 +79,8 @@ final class Plan {
     /// Hours of sleep to aim for each night (Settings → Daily Targets, and
     /// setup). The dashboard's sleep card compares last night against it.
     var sleepGoalHours: Double = 8
+    /// The first day sleep counts as a daily goal; nil while it isn't one.
+    var sleepGoalSince: Date? = nil
 
     /// Carb, fat and by-day goals (`MacroGoals`), as JSON.
     var macroGoalsData: Data? = nil

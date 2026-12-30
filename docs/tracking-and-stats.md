@@ -13,6 +13,11 @@ summary: Water, weight, alcohol, supplements, measurements, fasting, blood work,
 
 **Alcohol** — logged in standard drinks, counted at roughly 98 calories each. It counts toward the day's calories.
 
+(sleep)=
+**Sleep** — last night comes from Apple Health, or from Intervals.icu when Health has nothing. With neither, tap **Add last night's sleep** on the Sleep card and set the hours. A recorded night replaces one you typed.
+
+To count it, turn on **Sleep** under **Settings → Goals & Targets → Daily Goals**. It counts from that day, and getting within 15 minutes of your goal is enough. A night with no number is left out of the day's score.
+
 **Supplements** — set up a daily or weekly list with reminders, and check them off from the day view.
 
 **Body measurements** — waist, hips, chest, arm, and thigh. Useful when your shape is changing but your weight isn't.

@@ -12,6 +12,7 @@ extension DailyGoal {
         case .photo: Theme.photoTint
         case .workout: Theme.weightTint
         case .supplements: Theme.supplementTint
+        case .sleep: Theme.sleepTint
         }
     }
 }
@@ -1098,6 +1099,7 @@ private struct PointsExplainer: View {
         case .photo: "Took at least one progress photo."
         case .workout: "Logged a workout — only on days you've scheduled one."
         case .supplements: "Took every supplement due — only on days one is due."
+        case .sleep: "Not part of your points. Sleep stays on your phone."
         }
     }
 }

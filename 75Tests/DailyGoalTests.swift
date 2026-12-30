@@ -16,7 +16,7 @@ final class DailyGoalTests: XCTestCase {
     func testEveryGoalCountsByDefault() {
         let plan = Plan(startDate: Date(), startingWeight: 200, goalWeight: 180,
                         paceLbsPerWeek: 1, proteinTargetGrams: 150)
-        XCTAssertEqual(plan.enabledGoals, DailyGoal.allCases)
+        XCTAssertEqual(plan.enabledGoals, DailyGoal.allCases.filter { $0 != .sleep }, "sleep waits to be turned on")
         // Calories (none logged) and photo missed; no workout scheduled.
         XCTAssertEqual(CalorieEngine.completionFraction(day: day(), plan: plan, targets: targets), 0.5)
     }

@@ -79,6 +79,7 @@ enum WidgetLayout {
         if tracked.contains(DailyGoal.protein.rawValue) { order.append(.protein) }
         if tracked.contains(DailyGoal.water.rawValue) { order.append(.water) }
         if tracked.contains(DailyGoal.workout.rawValue) { order.append(.workout) }
+        if trackedGoals?.contains(DailyGoal.sleep.rawValue) == true { order.append(.sleep) }
         for extra in [WidgetMetric.weight, .carbs, .calories, .protein, .water, .workout]
         where !order.contains(extra) {
             order.append(extra)

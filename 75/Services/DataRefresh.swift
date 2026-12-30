@@ -69,6 +69,7 @@ enum DataRefresh {
         if workouts > 0 { notes.append("\(workouts) workout\(workouts == 1 ? "" : "s") imported") }
         let weights = await health.importExternalWeights(into: plan)
         if weights > 0 { notes.append("\(weights) weigh-in\(weights == 1 ? "" : "s") imported") }
+        await health.bringInSleep(for: plan)
         try? context.save()
 
         let food = FoodPlanningStore(context: context, plan: plan)

@@ -341,6 +341,7 @@ struct SettingsView: View {
                     get: { plan.tracks(goal) },
                     set: {
                         plan.setTracking(goal, $0)
+                        if goal == .sleep, $0 { Task { await HealthKitService.shared.bringInSleep(for: plan) } }
                         // Widgets that follow the goals follow this too.
                         let day = plan.days.first { Calendar.current.isDateInToday($0.date) }
                         WidgetSnapshot.build(plan: plan, profile: profile, today: day).save()
@@ -358,6 +359,7 @@ struct SettingsView: View {
                 }
                 // The last goal standing stays on.
                 .disabled(plan.tracks(goal) && plan.enabledGoals.count == 1)
+                .accessibilityIdentifier("goal.\(goal.rawValue)")
             }
         } header: {
             Text("Daily Goals")

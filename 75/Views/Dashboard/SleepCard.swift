@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import WidgetKit
 
 /// Last night against the goal, the week behind it, and when to be in bed
 /// tonight. Bedtime comes from the day plan, so there's something here even
@@ -10,26 +11,30 @@ struct SleepCard: View {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(HealthKitService.enabledKey) private var healthEnabled = false
 
-    /// Hours by the day each night *ended*; nil until loaded.
-    @State private var nights: [Date: Double]?
+    /// Recorded hours by the day each night *ended*; nil until loaded.
+    @State private var recorded: [Date: Double]?
+    @State private var typing = false
     @State private var recovery = Recovery()
     @State private var bedtime: Bedtime?
 
     private var today: Date { Calendar.current.startOfDay(for: Date()) }
-    private var lastNight: Double? { nights?[today] }
+    /// Typed ones fill the gaps.
+    private var nights: [Date: Double] { plan.withTypedSleep(recorded ?? [:]) }
+    private var lastNight: Double? { nights[today] }
     private var goal: Double { plan.sleepGoalHours }
 
     /// The last seven nights, oldest first.
     private var week: [(date: Date, hours: Double?)] {
         (0..<7).reversed().compactMap { offset in
-            Calendar.current.date(byAdding: .day, value: -offset, to: today).map { ($0, nights?[$0]) }
+            Calendar.current.date(byAdding: .day, value: -offset, to: today).map { ($0, nights[$0]) }
         }
     }
 
     var body: some View {
-        Folding(done: (lastNight ?? 0) >= goal - 0.05, title: "Sleep", line: lastNight.map(Self.hoursText) ?? "",
+        Folding(done: lastNight.map(plan.sleepMet) ?? false, title: "Sleep", line: lastNight.map(Self.hoursText) ?? "",
                 tint: Theme.sleepTint) { card }
         .task { await load() }
+        .sheet(isPresented: $typing) { TypeSleepSheet(plan: plan, date: today) }
         .onReceive(NotificationCenter.default.publisher(for: .dataRefreshed)) { _ in
             Task { await load() }
         }
@@ -41,20 +46,27 @@ struct SleepCard: View {
     private var card: some View {
         Card(title: "Sleep", icon: "bed.double.fill", tint: Theme.sleepTint) {
             if let hours = lastNight {
-                let short = goal - hours
+                let met = plan.sleepMet(hours)
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(Self.hoursText(hours)).font(Theme.readout(30))
                     Text("last night").foregroundStyle(Theme.textDim)
                     Spacer()
-                    Text(short > 0.05 ? "\(Self.hoursText(short)) short" : "Goal met")
+                    Text(met ? "Goal met" : "\(Self.hoursText(goal - hours)) short")
                         .font(.subheadline)
-                        .foregroundStyle(short > 0.05 ? Theme.warn : Theme.accent)
+                        .foregroundStyle(met ? Theme.accent : Theme.warn)
                 }
             } else {
                 Text(healthEnabled ? "No sleep recorded for last night yet."
-                                   : "Turn on Apple Health in Settings → Connections to see your nights here.")
+                                   : "Type in last night, or turn on Apple Health in Settings → Connections to have your nights fill in.")
                     .font(.subheadline)
                     .foregroundStyle(Theme.textDim)
+            }
+
+            // A recorded night is what it is.
+            if recorded != nil, recorded?[today] == nil {
+                Button(lastNight == nil ? "Add last night's sleep" : "Change last night's sleep") { typing = true }
+                    .font(.subheadline.weight(.semibold))
+                    .accessibilityIdentifier("sleep.type")
             }
 
             if week.contains(where: { $0.hours != nil }) { weekBars }
@@ -79,7 +91,7 @@ struct SleepCard: View {
                             Spacer(minLength: 0)
                             Capsule()
                                 .fill(night.hours == nil ? AnyShapeStyle(Theme.surface2)
-                                      : AnyShapeStyle(Theme.sleepTint.opacity((night.hours ?? 0) >= goal - 0.05 ? 1 : 0.45)))
+                                      : AnyShapeStyle(Theme.sleepTint.opacity(plan.sleepMet(night.hours ?? 0) ? 1 : 0.45)))
                                 .frame(width: 12, height: max(12, 44 * (night.hours ?? 0) / top))
                             Text(night.date.formatted(.dateTime.weekday(.narrow)))
                                 .font(.caption2).foregroundStyle(Theme.textDim)
@@ -101,8 +113,7 @@ struct SleepCard: View {
 
     private func load() async {
         bedtime = plan.bedtime(on: today, profile: profile)
-        nights = await HealthKitService.shared.nightlySleepHours(days: 14)
-        await HealthKitService.shared.refreshSleepWeek()
+        recorded = await HealthKitService.shared.bringInSleep(for: plan)
         bedtime = plan.bedtime(on: today, profile: profile)
         if profile.mode == .athlete { recovery = await HealthKitService.shared.recovery(days: 30) }
     }
@@ -144,13 +155,74 @@ struct RecoveryLine: View {
     }
 }
 
+/// Hours slept, for a night nothing recorded.
+struct TypeSleepSheet: View {
+    let plan: Plan
+    /// The day the night ended.
+    let date: Date
+    @Environment(\.dismiss) private var dismiss
+    @State private var hours = 8.0
+
+    private var typed: Double? { plan.dayLog(on: date)?.sleepTyped }
+
+    var body: some View {
+        NavigationStack {
+            PanelForm {
+                Section {
+                    Stepper(value: $hours, in: 0.25...16, step: 0.25) {
+                        Text(SleepNote.text(hours)).font(Theme.readout(30)).contentTransition(.numericText())
+                    }
+                    .accessibilityValue(SleepNote.text(hours))
+                    .accessibilityIdentifier("sleep.hours")
+                } header: {
+                    Text("Slept")
+                } footer: {
+                    Text("If Apple Health or Intervals.icu records this night, that's used instead.")
+                }
+                if typed != nil {
+                    Section { Button("Remove", role: .destructive) { save(nil) } }
+                }
+            }
+            .themedForm()
+            .navigationTitle(Calendar.current.isDateInToday(date) ? "Last Night" : "Night Before \(date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { save(hours) }.accessibilityIdentifier("sleep.save") }
+            }
+        }
+        .presentationDetents([.medium])
+        .themedRoot()
+        .onAppear { hours = typed ?? plan.sleepGoalHours }
+    }
+
+    private func save(_ hours: Double?) {
+        plan.typeSleep(hours, on: date)
+        try? plan.modelContext?.save()
+        if Calendar.current.isDateInToday(date) { SleepNote.clear() }
+        Haptics.success()
+        // For the widgets and tonight's bedtime.
+        Task {
+            await HealthKitService.shared.bringInSleep(for: plan)
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+        dismiss()
+    }
+}
+
 /// The night before a day, at the top of its plan.
 struct NightRow: View {
     let plan: Plan
     let date: Date
     let showsRecovery: Bool
-    @State private var hours: Double?
+    @State private var recorded: Double?
+    @State private var loaded = false
+    @State private var typing = false
     @State private var recovery = Recovery()
+
+    private var hours: Double? { recorded ?? plan.dayLog(on: date)?.sleepTyped }
+    /// Offered where it counts, for a night that's over and has nothing.
+    private var asks: Bool { loaded && hours == nil && date <= Date() && plan.sleepGoalSince.map { date >= $0 } ?? false }
 
     var body: some View {
         // Always in the tree, so the task below runs while there's nothing yet.
@@ -164,21 +236,33 @@ struct NightRow: View {
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("dayplan.slept")
+                if loaded, recorded == nil {
+                    Button("Change") { typing = true }.font(.caption.weight(.semibold)).accessibilityIdentifier("dayplan.sleep.change")
+                }
                 if showsRecovery, Calendar.current.isDateInToday(date) { RecoveryLine(recovery: recovery) }
+            } else if asks {
+                Button { typing = true } label: {
+                    Label("Add how long you slept", icon: "bed.double.fill").font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("dayplan.sleep.add")
             }
         }
-        .padding(hours == nil ? 0 : 12)
+        .sheet(isPresented: $typing) { TypeSleepSheet(plan: plan, date: date) }
+        .padding(hours == nil && !asks ? 0 : 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            if hours != nil { RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.surface) }
+            if hours != nil || asks { RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.surface) }
         }
         .task(id: date) {
-            hours = nil
+            recorded = nil
+            loaded = false
             let back = max(0, date.days(to: Calendar.current.startOfDay(for: Date())))
-            guard date <= Date(), back < 60 else { return }
+            guard date <= Date(), back < 60 else { loaded = true; return }
             let nights = await HealthKitService.shared.nightlySleepHours(days: back + 1)
             guard !Task.isCancelled else { return }
-            hours = nights[date]
+            recorded = nights[date]
+            loaded = true
             if showsRecovery, back == 0 { recovery = await HealthKitService.shared.recovery(days: 30) }
         }
     }

@@ -77,10 +77,14 @@ struct FriendStatus: Codable, Equatable {
         if shareGoals, let day = byDate[today] {
             let targets = CalorieEngine.targets(profile: profile, plan: plan, on: today)
             // Rounded: enough decimals of eaten ÷ budget give both numbers away.
+            // Sleep stays here: it's health data, and an older version of the
+            // app can't read a goal it doesn't know.
             goals = CalorieEngine.goalProgress(day: day, plan: plan, targets: targets)
+                .filter { $0.goal != .sleep }
                 .map { GoalProgress(goal: $0.goal, progress: rounded($0.progress), met: $0.met) }
         } else if shareGoals {
             goals = plan.enabledGoals
+                .filter { $0 != .sleep }
                 .filter { $0 != .workout || plan.isWorkoutScheduled(on: today) }
                 .filter { $0 != .supplements || !plan.supplementsDue(on: today).isEmpty }
                 .map { GoalProgress(goal: $0, progress: 0, met: false) }
@@ -96,7 +100,7 @@ struct FriendStatus: Codable, Equatable {
                 history[DayKey.string(date)] = 0
                 continue
             }
-            history[DayKey.string(date)] = rounded(CalorieEngine.completionFraction(day: day, plan: plan, targets: book.targets(on: date)))
+            history[DayKey.string(date)] = rounded(CalorieEngine.completionFraction(day: day, plan: plan, targets: book.targets(on: date), forFriends: true))
         }
 
         let streak = shareStreak ? CalorieEngine.streakStats(plan: plan, targets: book).current : nil

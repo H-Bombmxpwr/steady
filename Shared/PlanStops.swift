@@ -73,6 +73,8 @@ struct SleepNote: Codable {
         UserDefaults(suiteName: appGroupID)?.set(try? JSONEncoder().encode(note), forKey: "sleep.last")
     }
 
+    static func clear() { UserDefaults(suiteName: appGroupID)?.removeObject(forKey: "sleep.last") }
+
     static func hours(on date: Date = Date()) -> Double? {
         guard let data = UserDefaults(suiteName: appGroupID)?.data(forKey: "sleep.last"),
               let note = try? JSONDecoder().decode(SleepNote.self, from: data), note.day == DayKey.string(date) else { return nil }

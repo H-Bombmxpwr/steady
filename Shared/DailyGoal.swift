@@ -5,7 +5,7 @@ import Foundation
 /// who only cares about protein and a progress photo shouldn't have a streak
 /// held hostage by the other three.
 enum DailyGoal: String, CaseIterable, Identifiable, Codable {
-    case calories, protein, water, photo, workout, supplements
+    case calories, protein, water, photo, workout, supplements, sleep
 
     var id: String { rawValue }
 
@@ -17,6 +17,7 @@ enum DailyGoal: String, CaseIterable, Identifiable, Codable {
         case .photo: "Progress photo"
         case .workout: "Workout"
         case .supplements: "Supplements"
+        case .sleep: "Sleep"
         }
     }
 
@@ -28,6 +29,7 @@ enum DailyGoal: String, CaseIterable, Identifiable, Codable {
         case .photo: "camera.fill"
         case .workout: "figure.run"
         case .supplements: "pills.fill"
+        case .sleep: "bed.double.fill"
         }
     }
 
@@ -39,6 +41,7 @@ enum DailyGoal: String, CaseIterable, Identifiable, Codable {
         case .photo: "Take a progress photo"
         case .workout: "Work out on days you've scheduled one"
         case .supplements: "Take every supplement that's due that day"
+        case .sleep: "Get within 15 minutes of your sleep goal. Nights with nothing recorded don't count. Friends don't see this one."
         }
     }
 }
@@ -53,11 +56,9 @@ struct GoalProgress: Equatable, Codable {
 }
 
 extension Plan {
-    /// Goals this person has chosen to track. All of them unless switched off.
-    var enabledGoals: [DailyGoal] {
-        let off = Set(disabledGoalsRaw)
-        return DailyGoal.allCases.filter { !off.contains($0.rawValue) }
-    }
+    /// Goals this person has chosen to track. All of them unless switched off,
+    /// but for sleep, which is off until switched on.
+    var enabledGoals: [DailyGoal] { DailyGoal.allCases.filter(tracks) }
 
     /// Names of the supplements due on a date (daily ones, plus weekly ones
     /// on their day).
@@ -66,13 +67,21 @@ extension Plan {
     }
 
     func tracks(_ goal: DailyGoal) -> Bool {
-        !disabledGoalsRaw.contains(goal.rawValue)
+        goal == .sleep ? sleepGoalSince != nil : !disabledGoalsRaw.contains(goal.rawValue)
     }
 
     /// Turn a goal on or off. The last enabled goal can't be switched off —
     /// a day with nothing to score has no way to be met.
     func setTracking(_ goal: DailyGoal, _ on: Bool) {
-        if on {
+        if goal == .sleep {
+            // From today, so no finished day is scored again.
+            if on { sleepGoalSince = sleepGoalSince ?? Calendar.current.startOfDay(for: Date()) }
+            else if enabledGoals.count > 1 {
+                sleepGoalSince = nil
+                // Only kept for the score. Typed ones are the person's own.
+                for day in days where day.sleepRecorded != nil { day.sleepRecorded = nil }
+            }
+        } else if on {
             disabledGoalsRaw.removeAll { $0 == goal.rawValue }
         } else if tracks(goal), enabledGoals.count > 1 {
             disabledGoalsRaw.append(goal.rawValue)

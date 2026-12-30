@@ -149,6 +149,13 @@ final class DayLog {
     /// The targets this day finished with (`SavedTargets`), as JSON.
     var targetsData: Data? = nil
 
+    /// Hours slept the night that ended today: typed in, and as Health or
+    /// Intervals.icu had it, kept only while sleep is a daily goal.
+    var sleepTyped: Double? = nil
+    var sleepRecorded: Double? = nil
+    /// The nightly goal that night was scored against.
+    var sleepGoalThen: Double? = nil
+
     @Relationship(deleteRule: .cascade) var workouts: [WorkoutLog]
     @Relationship(deleteRule: .cascade) var foods: [FoodLog]
     @Relationship(deleteRule: .cascade) var photos: [PhotoEntry]
@@ -183,7 +190,7 @@ final class DayLog {
     var hasActivity: Bool {
         weight != nil || waterOunces > 0 || totalCalories > 0 || !foods.isEmpty
             || !workouts.isEmpty || !photos.isEmpty || !takenSupplements.isEmpty
-            || standardDrinks > 0 || !(notes ?? "").isEmpty
+            || standardDrinks > 0 || !(notes ?? "").isEmpty || sleepTyped != nil
     }
 
     /// Whole-day micronutrient totals across every meal's logged foods.

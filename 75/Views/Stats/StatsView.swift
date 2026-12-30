@@ -183,7 +183,7 @@ struct StatsView: View {
     private func loadHealth() async {
         let days = max(7, Calendar.current.dateComponents([.day], from: interval.start, to: Date()).day ?? 30)
         steps = await HealthKitService.shared.dailySteps(days: days)
-        sleep = await HealthKitService.shared.nightlySleepHours(days: days)
+        sleep = plan.withTypedSleep(await HealthKitService.shared.nightlySleepHours(days: days)).filter { $0.key >= Calendar.current.date(byAdding: .day, value: -days, to: Date())! }
         _ = await HealthKitService.shared.importExternalWeights(into: plan)
         _ = await HealthKitService.shared.importExternalWorkouts(into: plan)
         try? context.save()
@@ -778,7 +778,7 @@ struct StatsView: View {
         let data = sleep
             .filter { $0.key >= interval.start && $0.key <= interval.end }
             .sorted { $0.key < $1.key }
-        return ChartCard(title: "Sleep", icon: "bed.double.fill", tint: Theme.sleepTint, info: Intervals.isConnected ? "Hours a night, from Apple Health. Nights it missed come from Intervals.icu." : "Hours a night, from Apple Health.", headline: Headline(value: "\(SleepNote.text(data.map(\.value).reduce(0, +) / Double(max(1, data.count)))) a night", note: "Goal met \(count(data.filter { $0.value >= plan.sleepGoalHours - 0.05 }.count, of: data.count, "night"))"), empty: data.isEmpty, emptyText: "") {
+        return ChartCard(title: "Sleep", icon: "bed.double.fill", tint: Theme.sleepTint, info: Intervals.isConnected ? "Hours a night, from Apple Health. Nights it missed come from Intervals.icu, or what you typed in." : "Hours a night, from Apple Health or typed in.", headline: Headline(value: "\(SleepNote.text(data.map(\.value).reduce(0, +) / Double(max(1, data.count)))) a night", note: "Goal met \(count(data.filter { plan.sleepMet($0.value) }.count, of: data.count, "night"))"), empty: data.isEmpty, emptyText: "") {
             Chart(data, id: \.key) { day, hours in
                 BarMark(x: .value("Date", day, unit: .day), y: .value("h", hours))
                     .foregroundStyle(Theme.sleepTint)

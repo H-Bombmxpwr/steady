@@ -131,7 +131,7 @@ struct MainTabView: View {
                 Task {
                     let synced = await DataRefresh.syncCalendarsIfStale(plan: plan)
                     let arrived = await HealthKitService.shared.importExternalWorkouts(into: plan)
-                    await HealthKitService.shared.refreshSleepWeek()   // for the widgets and bedtime
+                    await HealthKitService.shared.bringInSleep(for: plan)   // for the score, widgets, and bedtime
                     NotificationManager.rescheduleAll(plan: plan)
                     if synced || arrived > 0 { try? context.save() }
                     PlanCopies.updateSoon(plan: plan, profile: profile)

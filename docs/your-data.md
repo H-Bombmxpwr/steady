@@ -14,7 +14,7 @@ summary: Where your log is stored, what leaves your phone and when, and how to b
 
 ## Where it lives
 
-Everything — weight, food, water, workouts, sets, fasting, supplements, notes, sleep goal, photos, and settings — is stored in a **private container on your iPhone** that only Steady and its widgets can read.
+Everything — weight, food, water, workouts, sets, fasting, supplements, notes, sleep you type in, sleep goal, photos, and settings — is stored in a **private container on your iPhone** that only Steady and its widgets can read.
 
 It's included in your **normal iPhone backup** (iCloud or Finder) if you have that turned on, under Apple's control and Apple's privacy terms. Steady doesn't sync your log to iCloud. It puts something there only if you turn on [Friends](#friends-and-icloud), or choose an iCloud Drive folder for your [backups](#backup-and-restore).
 
@@ -44,7 +44,7 @@ It's included in your **normal iPhone backup** (iCloud or Finder) if you have th
 
 **Not sent by any feature:** progress photos, your sleep, your precise location, or your cycle log. **Steps and recorded workouts** from Apple Health stay on your phone except for the daily totals in a challenge, finished workouts you choose to share, and what a coach you accept can see. All three are under [Friends](#friends-and-icloud). **Your weight** goes only to Intervals.icu, and only if you turn on *Send food, water and weight*; that includes weigh-ins that came from Apple Health.
 
-**What Intervals.icu sends back** (fitness, activities, sleep, and recovery) is kept on your phone, isn't used in AI requests, and is removed when you disconnect, apart from workouts and weigh-ins already in your log.
+**What Intervals.icu sends back** (fitness, activities, sleep, and recovery) is kept on your phone, isn't used in AI requests, and is removed when you disconnect, apart from workouts and weigh-ins already in your log, and nights your sleep goal has already counted. Turning that goal off removes those nights.
 
 ## Apple Health
 

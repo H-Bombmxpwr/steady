@@ -307,13 +307,26 @@ final class HealthKitService {
 
     /// The same, keeping what bedtime needs: the last week's nights and when
     /// they got up. Call it when the app opens, while Health can be read.
-    func refreshSleepWeek() async {
-        let (hours, wakes) = await nightlySleep(days: 14)
+    /// Returns the recorded nights; `typed` fills the ones nothing recorded.
+    @discardableResult
+    func refreshSleepWeek(typed: [Date: Double] = [:]) async -> [Date: Double] {
+        let (recorded, wakes) = await nightlySleep(days: 14)
+        let hours = recorded.merging(typed) { r, _ in r }
+        if let last = hours[Calendar.current.startOfDay(for: Date())] { SleepNote.save(last) }
         let recent = (0..<14).compactMap { Calendar.current.date(byAdding: .day, value: -$0, to: Calendar.current.startOfDay(for: Date())) }
         let week = SleepWeek(nights: recent.prefix(7).compactMap { hours[$0] }, wakes: recent.compactMap { wakes[$0] })
         // Nothing back usually means Health is locked or still syncing, and
         // last week's nights are better than none. Off means off.
         if !week.nights.isEmpty || !(isEnabled || Intervals.isConnected) { week.save() }
+        return recorded
+    }
+
+    /// Read the last two weeks, and keep them where the daily score looks.
+    @discardableResult
+    func bringInSleep(for plan: Plan) async -> [Date: Double] {
+        let nights = await refreshSleepWeek(typed: plan.typedSleep)
+        if plan.keepSleep(nights) { try? plan.modelContext?.save() }
+        return nights
     }
 
     private func nightlySleep(days: Int) async -> (hours: [Date: Double], wakes: [Date: Int]) {

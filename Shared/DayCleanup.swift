@@ -8,7 +8,7 @@ extension DayLog {
     /// recreated the same way whenever they're needed.
     var isBlank: Bool {
         !hasActivity && !hasDayShapeChanges && proteinGrams == 0 && caloriesEaten == 0
-            && wakeMinute == nil
+            && wakeMinute == nil && sleepRecorded == nil
     }
 }
 

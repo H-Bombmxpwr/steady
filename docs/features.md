@@ -17,7 +17,7 @@ You can switch modes at any time without losing anything you've logged.
 
 ## Your daily goals
 
-- **Pick your goals** — calories, protein, water, a progress photo, your scheduled workout, and supplements. Switch off any you don't want; everything else (score, streak, calendar, friends) only counts what's on.
+- **Pick your goals** — calories, protein, water, a progress photo, your scheduled workout, supplements, and sleep. Sleep starts off; switch off any you don't want; everything else (score, streak, calendar, friends) only counts what's on.
 - **Streak rules** — a day counts when you *meet at least one goal* (the default), *meet all of them*, or *log anything at all*.
 - **Backfill any day** — open the calendar, tap any past day (even from before you installed the app) and log it. Streaks and stats pick it up.
 - **Adaptive calorie budget** — [adjusted](calorie-budget.md) from what you eat and how your weight trend moves.
