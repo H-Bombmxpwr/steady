@@ -12,12 +12,12 @@ Steady has three modes. Each has its own dashboard and its own way of working ou
 
 The first screen of setup asks what you're here for. Your answer decides your dashboard, how your targets are worked out, and which questions the rest of setup asks.
 
-You can switch modes later in **Settings → Mode** without losing anything you've logged.
+You can switch modes later in **Settings → Mode** without losing anything you've logged. Finished days keep the targets they had. Each mode remembers its own pace, maintenance setting, and any calorie budget you typed in, so switching back puts them back.
 
 | | Weight Loss | Athlete | General Health |
 |---|---|---|---|
 | **Dashboard opens on** | Today's budget and your weight trend | Today's session and the fuel for it | What you ate today |
-| **Calories** | Maintenance minus a deficit set by your pace | Maintenance **plus** the day's training | Maintenance, plus training-day fuel |
+| **Calories** | Maintenance plus the day's training, minus a deficit set by your pace | Maintenance plus the day's training | Maintenance plus the day's training |
 | **Macros** | A protein target; calories do the rest | Carbs, protein, and fat periodized to the day's load | A protein target; calories do the rest |
 | **Hydration** | A flat daily goal | Your measured sweat rate, scaled to the weather | A flat daily goal |
 | **Weight** | Shown first | Watched for under-fuelling | Shown as a trend |
@@ -36,7 +36,7 @@ The default: an adaptive calorie budget, a smoothed weight trend, a streak, and 
 
 **Fitness and form.** The **Fitness & Form** card weighs six weeks of your training against the last one and says what that means today: go hard, hold steady, or take it easy. It looks at the week you've planned, and at your resting heart rate and heart rate variability when a watch records them. It's worked out on your phone from the workouts in your log, and needs about three weeks of them. It doesn't change your plan.
 
-**Calories start at maintenance and add the training on top.** A rest day and a five-hour day need different amounts. To avoid counting training twice, the maintenance figure has training stripped out of it, so each day's sessions can be added back individually.
+**Calories start at maintenance and add the training on top**, as in every mode. A rest day and a five-hour day need different amounts. To avoid counting training twice, the maintenance figure has training stripped out of it, so each day's sessions can be added back individually.
 
 **Carbs are periodized to the day's load.** The ISSN and ACSM bands run from about 3.5 g/kg on a rest day to 9 g/kg on a very big one, and the day's classification comes from its TSS when your plan publishes one, or its duration and intensity when it doesn't.
 

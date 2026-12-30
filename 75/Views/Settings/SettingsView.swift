@@ -185,9 +185,15 @@ struct SettingsView: View {
                 }
             }
             .id(theme.palette)
+            .accessibilityIdentifier("mode.picker")
             Text(profile.mode.pitch)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            if let budget = plan.calorieBudgetOverride {
+                Text("Using your own budget of \(budget) cal. Change it in Goals & Targets.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             // Nothing to toggle in general-health mode — the metrics
             // are the mode.
             if profile.mode.includesGeneralHealth {
@@ -202,7 +208,7 @@ struct SettingsView: View {
         } header: {
             Text("Mode")
         } footer: {
-            Text("Switching modes changes your dashboard and how your targets are worked out. Nothing you've logged is lost either way. General health adds fiber, sodium, and added sugar to your day, alongside blood work.")
+            Text("Switching modes changes your dashboard and how your targets are worked out from today. Finished days keep the targets they had, and each mode remembers its own pace and budget. General health adds fiber, sodium, and added sugar to your day, alongside blood work.")
         }
 
         Section {
@@ -297,6 +303,9 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             } else if profile.mode == .athlete {
                 Toggle("Eat at maintenance", isOn: $plan.eatAtMaintenance)
+                    .onChange(of: plan.eatAtMaintenance) { _, on in
+                        if !on, ![0.5, 1.0].contains(plan.paceLbsPerWeek) { plan.paceLbsPerWeek = 0.5 }
+                    }
                 if !plan.eatAtMaintenance {
                     Picker("Pace", selection: $plan.paceLbsPerWeek) {
                         ForEach([0.5, 1.0], id: \.self) { p in
@@ -357,7 +366,12 @@ struct SettingsView: View {
         Section {
             let targets = CalorieEngine.targets(profile: profile, plan: plan)
             HStack {
-                Text("Calorie budget")
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Calorie budget")
+                    if profile.mode != .athlete, plan.fuelTrainingDays {
+                        Text("On a rest day. Workouts add to it.").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
                 Spacer()
                 Text("\(targets.calories) cal").foregroundStyle(.secondary)
             }
@@ -431,7 +445,7 @@ struct SettingsView: View {
         } header: {
             Text("Daily Targets")
         } footer: {
-            Text("Adaptive budget compares what you logged with how your weight trend moved, and corrects the formula. Fuel training days adds a scheduled workout's estimated burn back to that day's calorie budget.")
+            Text("Adaptive budget compares what you logged with how your weight trend moved, and corrects the formula. Fuel training days adds what each workout burns to that day's budget. Off, your usual exercise is averaged into every day instead.")
         }
 
         // --- Profile
@@ -994,22 +1008,11 @@ struct SettingsView: View {
 
     private func setMode(_ new: AppMode) {
         guard new != profile.mode else { return }
-        profile.mode = new
-        // An athlete switching in shouldn't inherit an aggressive deficit,
-        // general health shouldn't have one at all, and someone switching out
-        // to lose weight needs a real pace again.
-        switch new {
-        case .athlete:
-            plan.eatAtMaintenance = true
-        case .generalHealth:
-            // Maintenance by definition — drop whatever deficit came with the
-            // previous mode so the budget isn't quietly still cutting.
-            plan.eatAtMaintenance = true
-            plan.paceLbsPerWeek = 0
-        case .weightLoss:
-            if plan.paceLbsPerWeek <= 0 { plan.paceLbsPerWeek = 1.0 }
-        }
+        plan.switchMode(of: profile, to: new)
         try? context.save()
+        // Widgets, reminders and the Lock Screen show targets too.
+        PlanCopies.update(plan: plan, profile: profile)
+        LiveActivityManager.sync(plan: plan, profile: profile)
         Haptics.success()
     }
 

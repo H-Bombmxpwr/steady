@@ -56,6 +56,8 @@ struct FriendStatus: Codable, Equatable {
         return Double(goals.filter(\.met).count) / Double(goals.count)
     }
 
+    private static func rounded(_ value: Double) -> Double { (value * 1000).rounded() / 1000 }
+
     /// Build my own status from the plan. Each person's targets come from
     /// their own mode, so this works the same for every kind of user.
     static func build(plan: Plan, profile: UserProfile, name: String,
@@ -71,7 +73,9 @@ struct FriendStatus: Codable, Equatable {
         var goals: [GoalProgress] = []
         if shareGoals, let day = byDate[today] {
             let targets = CalorieEngine.targets(profile: profile, plan: plan, on: today)
+            // Rounded: enough decimals of eaten ÷ budget give both numbers away.
             goals = CalorieEngine.goalProgress(day: day, plan: plan, targets: targets)
+                .map { GoalProgress(goal: $0.goal, progress: rounded($0.progress), met: $0.met) }
         } else if shareGoals {
             goals = plan.enabledGoals
                 .filter { $0 != .workout || plan.isWorkoutScheduled(on: today) }
@@ -89,7 +93,7 @@ struct FriendStatus: Codable, Equatable {
                 history[DayKey.string(date)] = 0
                 continue
             }
-            history[DayKey.string(date)] = CalorieEngine.completionFraction(day: day, plan: plan, targets: book.targets(on: date))
+            history[DayKey.string(date)] = rounded(CalorieEngine.completionFraction(day: day, plan: plan, targets: book.targets(on: date)))
         }
 
         let streak = shareStreak ? CalorieEngine.streakStats(plan: plan, targets: book).current : nil

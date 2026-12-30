@@ -20,6 +20,7 @@ struct MainTabView: View {
     // time — two flags going true together is what produced the "attempt to
     // present while a presentation is in progress" failure.
     @State private var link: DeepLink?
+    @State private var showSettings = false
     @State private var pending: DeepLink?
     @State private var readyForLinks = false
     @State private var foodLink: FoodDestination?
@@ -88,6 +89,7 @@ struct MainTabView: View {
         }
         .background(SkyGoalWatcher(plan: plan, profile: profile))
         .background(TabSwipe(tab: $tab, count: Self.tabs.count))
+        .environment(\.showSettings) { showSettings = true }
         .environment(\.openWorkout) { request in
             openedWorkout = request
             tab = 4
@@ -170,6 +172,9 @@ struct MainTabView: View {
             }
             .themedRoot()
         }
+        .sheet(isPresented: $showSettings, onDismiss: presentPendingLinkIfReady) {
+            SettingsView(plan: plan, profile: profile)   // applies .themedRoot() itself
+        }
         .sheet(item: $foodLink) { destination in
             FoodDestinationView(destination: destination, plan: plan, profile: profile)
         }
@@ -213,6 +218,7 @@ struct MainTabView: View {
 
     private func openDay(_ request: DayRequest) {
         link = nil
+        showSettings = false
         dayRequest = request
         tab = 1
     }
@@ -223,6 +229,8 @@ extension MainTabView {
     /// it and nothing already up.
     fileprivate func presentPendingLinkIfReady() {
         guard readyForLinks, link == nil, let next = pending else { return }
+        // One sheet at a time: Settings closes first, and then this runs again.
+        guard !showSettings else { showSettings = false; return }
         pending = nil
         link = next
     }

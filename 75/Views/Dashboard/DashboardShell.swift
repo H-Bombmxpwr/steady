@@ -99,7 +99,7 @@ struct DashboardShell<Accessory: View, CardView: View>: View {
 
     @State private var today = Calendar.current.startOfDay(for: Date())
     @State private var layout: DashboardLayout
-    @State private var showSettings = false
+    @Environment(\.showSettings) private var showSettings
     @State private var editing = false
     @State private var logging: QuickLogRow.Sheet?
     /// Scrolled past the greeting.
@@ -128,6 +128,7 @@ struct DashboardShell<Accessory: View, CardView: View>: View {
                             return view.opacity(1 + y / 90).scaleEffect(max(0.85, 1 + y / 500), anchor: .topLeading)
                         }
                     FinishSetupCard(plan: plan, profile: profile)
+                    NewBudgetNote()
                     QuickLogRow(plan: plan, date: today, sheet: $logging)
                     UpNextRow(plan: plan, profile: profile, date: today)
                     ForEach(layout.arranged(cards).filter { !layout.hidden.contains($0) }) { id in
@@ -176,12 +177,9 @@ struct DashboardShell<Accessory: View, CardView: View>: View {
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { showSettings = true } label: { Image(systemName: "gearshape") }
+                    Button { showSettings() } label: { Image(systemName: "gearshape") }
                         .accessibilityLabel("Settings")
                 }
-            }
-            .sheet(isPresented: $showSettings) {
-                SettingsView(plan: plan, profile: profile)   // applies .themedRoot() itself
             }
             .sheet(isPresented: $editing) {
                 ArrangeCardsView(mode: profile.mode, cards: cards, layout: $layout).themedRoot()
@@ -229,6 +227,34 @@ struct DashboardShell<Accessory: View, CardView: View>: View {
         case 12..<17: "Good afternoon"
         case 17..<22: "Good evening"
         default: "Up late"
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// Settings belongs to the tab view. Shown by a dashboard, it closed
+    /// whenever a change of mode replaced that dashboard.
+    @Entry var showSettings: () -> Void = {}
+}
+
+/// Why the budget is lower than it was. Once, for people it changed for.
+private struct NewBudgetNote: View {
+    @AppStorage(TargetHistory.noteKey) private var isShown = false
+
+    var body: some View {
+        if isShown {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Your calorie budget changed").font(.headline)
+                Text("Exercise was being counted twice: once in your everyday budget, and again for each workout. Now rest days are lower and each workout adds what it burns. Past days and your streak haven't changed.")
+                    .font(.subheadline).foregroundStyle(Theme.textDim)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Got it") { withAnimation { isShown = false } }
+                    .font(.subheadline.weight(.semibold))
+                    .accessibilityIdentifier("budgetNote.close")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .panel(tint: Theme.accent)
         }
     }
 }

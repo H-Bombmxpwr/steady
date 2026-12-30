@@ -146,6 +146,8 @@ final class DayLog {
     /// Meals and sessions dragged to another time today: "meal:lunch=780",
     /// "session:<skipKey>=1020". Read through `movedTime`.
     var movedTimesRaw: [String] = []
+    /// The targets this day finished with (`SavedTargets`), as JSON.
+    var targetsData: Data? = nil
 
     @Relationship(deleteRule: .cascade) var workouts: [WorkoutLog]
     @Relationship(deleteRule: .cascade) var foods: [FoodLog]

@@ -418,19 +418,18 @@ struct OnboardingView: View {
         PanelForm {
             if let c = currentWeight, let g = goalWeight {
                 let age = Calendar.current.dateComponents([.year], from: birthDate, to: Date()).year ?? 30
-                let tdee = CalorieEngine.tdee(sex: sex, weightLbs: c, heightInches: totalHeightInches,
-                                              ageYears: age, activity: activity)
+                let tdee = CalorieEngine.bmr(sex: sex, weightLbs: c, heightInches: totalHeightInches, ageYears: age) * activity.nonExerciseFactor
                 let budget = CalorieEngine.dailyBudget(tdee: tdee, paceLbsPerWeek: pace, sex: sex)
                 let protein = CalorieEngine.proteinTargetGrams(goalWeightLbs: g)
                 let weeks = pace > 0 ? (c - g) / pace : 0
                 let projected = Calendar.current.date(byAdding: .day, value: Int(weeks * 7), to: Date())
 
                 Section("Daily Targets") {
-                    row("Maintenance (TDEE)", "\(Int(tdee.rounded())) cal")
+                    row("Maintenance on a rest day", "\(Int(tdee.rounded())) cal")
                     row("Calorie budget", "\(budget) cal")
                     row("Protein target", "\(protein) g")
                 }
-                Section(footer: Text("Your budget adjusts automatically as your weight changes. You can override it later in Settings.")) {
+                Section(footer: Text("Each workout adds what it burns to that day. The budget also adjusts as your weight changes, and you can set your own later in Settings.")) {
                     if let projected, g < c {
                         row("Est. goal date", projected.formatted(date: .abbreviated, time: .omitted))
                     }
@@ -456,10 +455,9 @@ struct OnboardingView: View {
 
             if let c = currentWeight, c > 50, c < 800 {
                 let age = Calendar.current.dateComponents([.year], from: birthDate, to: Date()).year ?? 30
-                let tdee = CalorieEngine.tdee(sex: sex, weightLbs: c, heightInches: totalHeightInches,
-                                              ageYears: age, activity: activity)
+                let tdee = CalorieEngine.bmr(sex: sex, weightLbs: c, heightInches: totalHeightInches, ageYears: age) * activity.nonExerciseFactor
                 Section("Daily Targets") {
-                    row("Maintenance (TDEE)", "\(Int(tdee.rounded())) cal")
+                    row("Maintenance on a rest day", "\(Int(tdee.rounded())) cal")
                     row("Calorie target", "\(Int(tdee.rounded())) cal")
                     row("Protein target", "\(CalorieEngine.proteinTargetGrams(goalWeightLbs: c)) g")
                 }

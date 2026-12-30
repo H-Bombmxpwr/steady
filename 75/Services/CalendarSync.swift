@@ -147,6 +147,7 @@ enum PlanCopies {
 
     static func update(plan: Plan, profile: UserProfile) {
         pending?.cancel()
+        TargetHistory.update(plan: plan, profile: profile)
         NotificationManager.rescheduleAll(plan: plan)
         CalendarSync.refresh(plan: plan, profile: profile)
         Intervals.shared.pushSoon(plan: plan)

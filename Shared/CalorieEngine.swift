@@ -161,7 +161,7 @@ enum CalorieEngine {
     }
 
     /// What the body costs *before* today's session — everything except the
-    /// planned training, which athlete mode adds back per day.
+    /// training, which is added back on the day it happens.
     ///
     /// This is the piece that stops the double count. `ActivityLevel.factor`
     /// already bakes in "exercise 3–5 days a week", and a learned TDEE
@@ -184,7 +184,7 @@ enum CalorieEngine {
             * profile.activityLevel.nonExerciseFactor
     }
 
-    /// Today's targets. TDEE tracks the current (latest logged) weight so the
+    /// The day's targets before any workout. TDEE tracks the current (latest logged) weight so the
     /// budget adjusts as weight comes down; when adaptive budgeting is on and
     /// there's enough history, the learned TDEE replaces the formula. A
     /// manual override wins over both.
@@ -196,14 +196,24 @@ enum CalorieEngine {
                            on: Calendar.current.startOfDay(for: Date()))
         }
 
-        var t = tdee(sex: profile.sex,
-                     weightLbs: plan.currentWeight,
-                     heightInches: profile.heightInches,
-                     ageYears: profile.ageYears,
-                     activity: profile.activityLevel)
-        if plan.adaptiveBudget, let adaptive = adaptiveTDEE(profile: profile, plan: plan) {
-            t = adaptive.blended
-        }
+        // Each workout is added on its own day, so the base leaves exercise
+        // out. With that switched off nothing adds it, and the usual amount
+        // has to be in every day.
+        return targets(profile: profile, plan: plan,
+                       tdee: plan.fuelTrainingDays ? maintenanceTDEE(profile: profile, plan: plan) : averagedTDEE(profile: profile, plan: plan))
+    }
+
+    /// What an average day costs, the usual exercise included.
+    static func averagedTDEE(profile: UserProfile, plan: Plan) -> Double {
+        if plan.adaptiveBudget, let adaptive = adaptiveTDEE(profile: profile, plan: plan) { return adaptive.blended }
+        return tdee(sex: profile.sex,
+                    weightLbs: plan.currentWeight,
+                    heightInches: profile.heightInches,
+                    ageYears: profile.ageYears,
+                    activity: profile.activityLevel)
+    }
+
+    fileprivate static func targets(profile: UserProfile, plan: Plan, tdee t: Double) -> DailyTargets {
         // General health never runs a deficit — whatever pace the plan is
         // carrying (from a previous mode, say) doesn't apply here.
         let pace = profile.mode.deficitByDefault ? plan.paceLbsPerWeek : 0
@@ -456,22 +466,29 @@ enum CalorieEngine {
     /// Estimated calories the day's planned training burns — the amount to
     /// add back to the budget on a training day.
     static func trainingBurn(plan: Plan, on date: Date) -> Int {
-        fuelingPlans(plan: plan, on: date).reduce(0) { $0 + $1.burnCalories }
+        trainedPlans(plan: plan, on: date).reduce(0) { $0 + $1.burnCalories }
     }
 
     /// Extra water the day's planned training calls for, from each session's
     /// fluid guidance (oz/hr × duration).
     static func trainingFluidOunces(plan: Plan, on date: Date) -> Int {
-        fuelingPlans(plan: plan, on: date).reduce(0) { $0 + $1.totalFluidOz }
+        trainedPlans(plan: plan, on: date).reduce(0) { $0 + $1.totalFluidOz }
+    }
+
+    /// What the budget counts, for the lines that say what it counted.
+    private static func trainedPlans(plan: Plan, on date: Date) -> [FuelingPlan] {
+        let weight = plan.currentWeight, weather = Calendar.current.isDateInToday(date) && plan.weatherAwareFueling ? todaysWeather() : nil
+        return plan.trainedOn(date).map {
+            FuelingEngine.plan(for: $0, bodyweightLbs: weight, sweat: plan.sweatProfile(matching: $0.category, intensity: $0.intensity), weather: weather)
+        }
     }
 
     /// Targets for a specific day.
     ///
-    /// In weight-loss and general-health mode this is the base budget plus
-    /// the day's training burn, so eating the fuel doesn't read as going
-    /// "over" (general health just starts from maintenance). In athlete mode
-    /// the whole calculation is different — maintenance plus training, with
-    /// carbs periodized to the load — and `AthleteEngine` owns it.
+    /// Every mode starts from the same maintenance, with exercise left out,
+    /// and adds the day's training. Weight loss takes its deficit off that.
+    /// Athlete mode also periodizes carbs to the load, in `AthleteEngine`.
+    /// A finished day answers with the targets it finished with.
     static func targets(profile: UserProfile,
                         plan: Plan,
                         on date: Date,
@@ -500,12 +517,20 @@ enum CalorieEngine {
 final class TargetBook {
     private let profile: UserProfile
     private let plan: Plan
-    private lazy var base = CalorieEngine.targets(profile: profile, plan: plan)
+    /// The budget as it was before exercise came out of the base.
+    private let oldBudget: Bool
+    private lazy var base = oldBudget && profile.mode != .athlete
+        ? CalorieEngine.targets(profile: profile, plan: plan, tdee: CalorieEngine.averagedTDEE(profile: profile, plan: plan))
+        : CalorieEngine.targets(profile: profile, plan: plan)
     private lazy var maintenance = CalorieEngine.maintenanceTDEE(profile: profile, plan: plan)
     private lazy var goals = plan.macroGoals
     /// Finding it reads every day logged, so once per book, not per date.
     private lazy var weight = plan.currentWeight
     private var known: [Date: DailyTargets] = [:]
+    private lazy var finished: [Date: DayLog] = {
+        let today = Calendar.current.startOfDay(for: Date())
+        return Dictionary(plan.days.filter { $0.targetsData != nil && $0.date < today }.map { ($0.date, $0) }, uniquingKeysWith: { a, _ in a })
+    }()
 
     /// The person's own goals for this day of the week, over what was worked out.
     private func personal(_ t: DailyTargets, on date: Date) -> DailyTargets {
@@ -513,9 +538,26 @@ final class TargetBook {
                       floor: CalorieEngine.budgetFloor(profile.sex))
     }
 
-    init(profile: UserProfile, plan: Plan) {
+    init(profile: UserProfile, plan: Plan, oldBudget: Bool = false) {
         self.profile = profile
         self.plan = plan
+        self.oldBudget = oldBudget
+    }
+
+    /// Everything trained on a date: an unplanned ride burns the same as a
+    /// planned one.
+    private func trained(on date: Date) -> [TrainingSession] {
+        plan.trainedOn(date)
+    }
+
+    private func burn(on date: Date, weight: Double) -> Int {
+        trained(on: date).reduce(0) { $0 + FuelingEngine.plan(for: $1, bodyweightLbs: weight).burnCalories }
+    }
+
+    /// A day's targets, to keep.
+    func saved(for date: Date) -> SavedTargets {
+        SavedTargets(targets(on: date, weather: nil, cyclePhase: nil), burn: burn(on: date, weight: weight), weight: weight,
+                     countsTraining: profile.mode == .athlete ? plan.calorieBudgetOverride == nil : plan.fuelTrainingDays)
     }
 
     func targets(on date: Date) -> DailyTargets {
@@ -526,6 +568,9 @@ final class TargetBook {
     }
 
     func targets(on date: Date, weather: WeatherContext?, cyclePhase: CyclePhase?) -> DailyTargets {
+        if let kept = finished[Calendar.current.startOfDay(for: date)]?.savedTargets {
+            return kept.targets(burnNow: kept.countsTraining ? burn(on: date, weight: kept.weight) : 0)
+        }
         if profile.mode == .athlete {
             let a = athlete(on: date, weather: weather, cyclePhase: cyclePhase)
             return DailyTargets(calories: a.calories,
@@ -539,8 +584,13 @@ final class TargetBook {
 
         guard plan.fuelTrainingDays else { return personal(base, on: date) }
         let c = conditions(date, weather, cyclePhase)
-        let plans = CalorieEngine.fuelingPlans(plan: plan, on: date, weather: c.weather, cyclePhase: c.phase, bodyweight: weight)
-        let bump = plans.reduce(0) { $0 + $1.burnCalories }
+        let plans = (oldBudget ? plan.sessions(on: date) : trained(on: date)).map {
+            FuelingEngine.plan(for: $0, bodyweightLbs: weight, sweat: plan.sweatProfile(matching: $0.category, intensity: $0.intensity),
+                               weather: plan.weatherAwareFueling ? c.weather : nil, cyclePhase: c.phase)
+        }
+        // The old estimate had the hour's resting calories in it too.
+        let resting = !oldBudget ? 0 : plans.reduce(0.0) { $0 + ($1.burnIsMeasured ? 0 : max(30, weight * 0.45359237) * Double($1.minutes) / 60) }
+        let bump = plans.reduce(0) { $0 + $1.burnCalories } + Int(resting.rounded())
         guard bump > 0 else { return personal(base, on: date) }
         return personal(DailyTargets(calories: base.calories + bump,
                                      proteinGrams: base.proteinGrams,
@@ -550,9 +600,7 @@ final class TargetBook {
     func athlete(on date: Date, weather: WeatherContext? = nil, cyclePhase: CyclePhase? = nil) -> AthleteTargets {
         let c = conditions(date, weather, cyclePhase)
         let a = AthleteEngine.targets(profile: profile, plan: plan, maintenanceTDEE: maintenance,
-                                     // An unplanned ride burns the same as a planned one.
-                                     sessions: plan.sessions(on: date)
-                                         + plan.bonusWorkouts(on: date).filter { $0.minutes > 0 }.map(TrainingSession.init),
+                                     sessions: trained(on: date),
                                      weather: c.weather, cyclePhase: c.phase, bodyweight: weight)
         // A manual override wins over the calorie total only; carbs and fat
         // stay keyed to the day's training unless they've been set by hand.

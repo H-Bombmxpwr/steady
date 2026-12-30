@@ -10,10 +10,10 @@ summary: How Steady sets your daily calories, adjusts them from your results, an
 With no logs yet, Steady uses a standard formula:
 
 1. **Mifflin-St Jeor** turns your age, height, weight, and sex into a **basal metabolic rate** — what you burn at rest.
-2. Your **activity level** multiplies that into a **total daily energy expenditure (TDEE)** — what you burn in a normal day.
+2. Your **activity level** multiplies that into what you burn in a normal day **without exercise**: your maintenance on a rest day.
 3. Your **goal pace** subtracts from it. Losing a pound a week means a deficit of roughly 500 calories a day, since a pound of fat stores about 3,500 calories.
 
-That gives your daily budget. It's an estimate, and it can be off by several hundred calories either way.
+That gives your budget for a rest day. **Each workout then adds what it burns**, on the day you do it, so exercise is counted once. It's an estimate, and it can be off by several hundred calories either way.
 
 ## Adaptive TDEE
 
@@ -52,7 +52,7 @@ Your budget has three numbers:
 - **Protein** — set high, because protein helps keep muscle in a deficit and is filling for its calories.
 - **Water** — your hydration goal, logged in whatever bottle size you set.
 
-On days with a **scheduled workout**, Steady adjusts both the calorie and water targets upward to cover the session, so eating and drinking what training requires doesn't read as going over. That math is explained in [Workouts & fueling](workouts-and-fueling.md).
+On days with a **workout**, planned or only logged, Steady adjusts both the calorie and water targets upward to cover it, so eating and drinking what training requires doesn't read as going over. Turn **Fuel training days** off and your usual exercise is averaged into every day instead. That math is explained in [Workouts & fueling](workouts-and-fueling.md).
 
 (your-own-carbs-fat-and-days)=
 ## Your own carbs, fat, and days
@@ -67,7 +67,7 @@ Extra calories on some days slow your weekly progress unless you take them off o
 
 ## Changing your goals
 
-Everything is editable at any time in **Settings** — goal weight, pace, protein target, water target. Changing a goal doesn't change what you logged. Past days are scored against your current goals, so a change can move old scores and your streak.
+Everything is editable at any time in **Settings** — goal weight, pace, protein target, water target. A change applies from today. Finished days keep the targets they had, so old scores and your streak stay put. If you add or remove a workout on a past day, that day's calories still follow.
 
 ## The streak
 

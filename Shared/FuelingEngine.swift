@@ -99,6 +99,13 @@ enum FuelingEngine {
         }
     }
 
+    /// What a session costs on top of the day: MET × kg × hours, scaled by
+    /// how hard it is. One MET is what the body spends sitting still, and the
+    /// day's base already has that hour in it.
+    static func estimatedBurn(category: WorkoutCategory, intensity: WorkoutIntensity, minutes: Int, bodyweightLbs: Double) -> Double {
+        max(0, baseMET(category) * intensity.burnFactor - 1) * max(30, bodyweightLbs * 0.45359237) * Double(max(0, minutes)) / 60
+    }
+
     static func plan(category: WorkoutCategory,
                      intensity: WorkoutIntensity,
                      minutes: Int,
@@ -109,8 +116,7 @@ enum FuelingEngine {
         let kg = max(30, bodyweightLbs * 0.45359237)
         let hours = Double(max(0, minutes)) / 60.0
 
-        // Session burn: MET × kg × hours, scaled by how hard it is.
-        let burn = baseMET(category) * intensity.burnFactor * kg * hours
+        let burn = estimatedBurn(category: category, intensity: intensity, minutes: minutes, bodyweightLbs: bodyweightLbs)
 
         // --- During-session carbs (endurance only, and only once it runs long)
         var perHour = 0

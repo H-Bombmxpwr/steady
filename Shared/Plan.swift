@@ -83,6 +83,9 @@ final class Plan {
     /// Carb, fat and by-day goals (`MacroGoals`), as JSON.
     var macroGoalsData: Data? = nil
 
+    /// What each mode was set to when it was last in use (`ModeSettings`), as JSON.
+    var modeSettingsData: Data? = nil
+
     @Relationship(deleteRule: .cascade) var days: [DayLog]
     @Relationship(deleteRule: .cascade) var presets: [WorkoutPreset]
     @Relationship(deleteRule: .cascade) var schedule: [WorkoutScheduleEntry]

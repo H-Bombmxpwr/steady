@@ -404,8 +404,8 @@ final class AppModeTests: XCTestCase {
 
     func testGeneralHealthEatsAtMaintenance() {
         let p = profile(.generalHealth)
-        let maintenance = CalorieEngine.tdee(sex: .female, weightLbs: 158, heightInches: 66,
-                                             ageYears: p.ageYears, activity: .light)
+        let maintenance = CalorieEngine.bmr(sex: .female, weightLbs: 158, heightInches: 66, ageYears: p.ageYears)
+            * ActivityLevel.light.nonExerciseFactor
         let targets = CalorieEngine.targets(profile: p, plan: plan(pace: 0))
         XCTAssertEqual(Double(targets.calories), maintenance.rounded(), accuracy: 1)
     }
@@ -413,12 +413,12 @@ final class AppModeTests: XCTestCase {
     /// Switching in from weight loss leaves a pace on the plan. It must not
     /// keep cutting calories in a mode that isn't trying to lose weight.
     func testStalePaceDoesNotCreateADeficit() {
-        // 1 lb/week, which for this profile clears the 1200-calorie floor —
-        // a steeper pace would hit it and hide the effect being tested.
-        let general = CalorieEngine.targets(profile: profile(.generalHealth), plan: plan(pace: 1.0))
-        let losing = CalorieEngine.targets(profile: profile(.weightLoss), plan: plan(pace: 1.0))
+        // Half a pound a week, which for this profile clears the 1200-calorie
+        // floor. A steeper pace would hit it and hide the effect being tested.
+        let general = CalorieEngine.targets(profile: profile(.generalHealth), plan: plan(pace: 0.5))
+        let losing = CalorieEngine.targets(profile: profile(.weightLoss), plan: plan(pace: 0.5))
         XCTAssertGreaterThan(general.calories, losing.calories)
-        XCTAssertEqual(general.calories - losing.calories, Int((3500.0 / 7).rounded()),
+        XCTAssertEqual(general.calories - losing.calories, 250,
                        accuracy: 2, "the whole difference should be the missing deficit")
     }
 

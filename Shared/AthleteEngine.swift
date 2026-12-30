@@ -184,10 +184,14 @@ enum AthleteEngine {
             protein = max(protein, bodyweight * AthleteEngine.proteinGramsPerPound)
         }
 
-        let carbs = load.carbsPerKg * kg
+        var carbs = load.carbsPerKg * kg
 
         // Fat takes what's left, with a floor — going too low costs hormones
-        // and fat-soluble vitamin absorption, so calories give way instead.
+        // and fat-soluble vitamin absorption. Carbs give a little to keep it
+        // first, so the day's total stays what the day costs; past that,
+        // calories give way.
+        let short = protein * 4 + carbs * 4 + kg * 0.7 * 9 - calories
+        if short > 0 { carbs -= min(short / 4, carbs * 0.12) }
         let remaining = calories - (protein * 4 + carbs * 4)
         let fat = max(kg * 0.7, remaining / 9)
         let finalCalories = protein * 4 + carbs * 4 + fat * 9
