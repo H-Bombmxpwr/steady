@@ -372,6 +372,8 @@ struct DayPlanView: View {
         VStack(alignment: .leading, spacing: 14) {
             dayHeader(today)
 
+            RaceDayNote(plan: plan, profile: profile, dates: [date], showsFood: true)
+
             if let iron = today.iron, iron.isActionable {
                 IronCard(finding: iron, day: log, profile: profile)
             }

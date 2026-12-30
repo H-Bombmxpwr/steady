@@ -132,7 +132,7 @@ enum FuelingEngine {
                 switch intensity {
                 case .easy:     perHour = max(20, perHour - 10)
                 case .moderate: break
-                case .hard:     perHour = min(90, perHour + 10)
+                case .hard:     perHour = min(hours < 2.5 ? 60 : 90, perHour + 10)
                 }
             }
         }

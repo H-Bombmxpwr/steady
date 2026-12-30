@@ -52,6 +52,7 @@ See [Workouts & fueling](workouts-and-fueling.md).
 
 ## Athlete tools
 
+- **Race training** — set a 5K, 10K, half, or marathon and get dated runs, weekly targets, a taper, and food for race week. It uses your coach's runs if you have them. See [Race training](race-training.md).
 - **Fitness & Form** — how fit and how tired you are, from the workouts you log, and whether today is a day to push or back off.
 - **Intervals.icu** *(optional)* — a free site that can add planned workouts and more exact fitness numbers, and pass your workouts on to a Garmin.
 - **Training calendars** — planned sessions from any app that gives you a calendar link, with type and intensity read from the plan.

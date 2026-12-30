@@ -34,6 +34,7 @@ Steady is a nutrition and fitness tracker for iPhone. It logs food, workouts, we
 | Log a meal | [Food logging](food-logging.md) |
 | See what the optional AI features do and send | [AI features](ai-features.md) and [AI prompts](ai-prompts.md) |
 | Build workouts and eat around training | [Workouts & fueling](workouts-and-fueling.md) |
+| Train for a 5K, 10K, half, or marathon | [Race training](race-training.md) |
 | Track water, weight, fasting, blood work | [Tracking & stats](tracking-and-stats.md) |
 | Connect Apple Health, widgets, Siri | [Integrations](integrations.md) |
 | Bring your history from Strong, Hevy, or MyFitnessPal | [History from other apps](integrations.md#history-from-other-apps) |
@@ -58,6 +59,7 @@ Meal planning & prep <meal-planning>
 AI features <ai-features>
 AI prompts <ai-prompts>
 Workouts & fueling <workouts-and-fueling>
+Race training <race-training>
 Tracking & stats <tracking-and-stats>
 Friends <friends>
 Integrations <integrations>

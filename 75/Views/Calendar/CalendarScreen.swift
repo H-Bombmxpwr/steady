@@ -22,7 +22,7 @@ struct CalendarScreen: View {
     private let cal = Calendar.current
     private var today: Date { cal.startOfDay(for: Date()) }
     /// How far ahead can be opened.
-    private var horizon: Date { cal.date(byAdding: .day, value: 120, to: today) ?? today }
+    private var horizon: Date { max(cal.date(byAdding: .day, value: 120, to: today) ?? today, plan.activeRace(profile)?.day ?? today) }
     /// Back to the earlier of your history or `Plan.backfillYears` ago.
     private var earliest: Date {
         min(plan.historyStart, cal.date(byAdding: .year, value: -Plan.backfillYears, to: today) ?? today)
@@ -85,7 +85,7 @@ struct CalendarScreen: View {
         MonthGrid(month: start, days: CalendarDay.build(dates(in: .month, of: selected), plan: plan, profile: profile),
                   selected: $selected, horizon: horizon, canGoBack: start > earliest,
                   canGoForward: (cal.date(byAdding: .month, value: 1, to: start) ?? start) <= horizon,
-                  step: { step(.month, $0) }, drag: drag)
+                  step: { step(.month, $0) }, drag: drag, raceDay: plan.activeRace(profile)?.day)
         dayCard
     }
 
@@ -114,6 +114,7 @@ struct CalendarScreen: View {
                 .accessibilityIdentifier("calendar.add")
             }
             if !ahead { GradientBar(value: f) }
+            RaceDayNote(plan: plan, profile: profile, dates: [selected])
             ForEach(items(info)) { item in
                 TrainingRow(item: item, drag: drag, onOpen: { open(item, on: selected) }, onDrop: { drop(item, on: $0) },
                             menu: { itemMenu(item, on: selected) })
@@ -147,6 +148,7 @@ struct CalendarScreen: View {
             total(TrainingTotals.text(totals.minutesAhead), "to go")
         }
         .accessibilityIdentifier("calendar.totals")
+        RaceDayNote(plan: plan, profile: profile, dates: days.map(\.date))
         VStack(spacing: 8) {
             ForEach(days) { day in
                 TrainingDayRow(date: day.date, fraction: day.fraction, isRest: day.isRest, items: items(day), drag: drag,
@@ -325,6 +327,7 @@ private struct MonthGrid: View {
     let canGoForward: Bool
     let step: (Int) -> Void
     let drag: SessionDrag
+    var raceDay: Date? = nil
 
     private let cal = Calendar.current
 
@@ -359,6 +362,12 @@ private struct MonthGrid: View {
                         if let day {
                             DayCell(day: day, isSelected: cal.isDate(day.date, inSameDayAs: selected), enabled: day.date <= horizon,
                                     drag: drag, onTap: { selected = day.date })
+                                .overlay(alignment: .topTrailing) {
+                                    if day.date == raceDay {
+                                        Image(systemName: "flag.checkered").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.accent)
+                                            .padding(3).accessibilityLabel("Race day")
+                                    }
+                                }
                         } else {
                             Color.clear.frame(maxWidth: .infinity).frame(height: 48)
                         }

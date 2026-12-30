@@ -143,7 +143,8 @@ enum AthleteEngine {
                         sessions: [TrainingSession],
                         weather: WeatherContext? = nil,
                         cyclePhase: CyclePhase? = nil,
-                        bodyweight: Double? = nil) -> AthleteTargets {
+                        bodyweight: Double? = nil,
+                        race: RaceNeeds? = nil) -> AthleteTargets {
         let bodyweight = bodyweight ?? plan.currentWeight
         let load = load(for: sessions)
         let kg = max(30, bodyweight * 0.45359237)
@@ -162,7 +163,9 @@ enum AthleteEngine {
         // Maintenance already contains an activity multiplier for daily life;
         // the session burn is the training on top of that.
         var calories = maintenanceTDEE + Double(burn)
-        if !plan.eatAtMaintenance, plan.paceLbsPerWeek > 0 {
+        // The biggest weeks before a race, and the taper, are no time for one.
+        let losing = !plan.eatAtMaintenance && race?.noDeficit != true
+        if losing, plan.paceLbsPerWeek > 0 {
             // A body-composition block. Athletes lose performance fast in a
             // steep deficit, so this is capped well under the weight-loss
             // pace — about 1 lb/week at most, whatever the plan says.
@@ -172,7 +175,7 @@ enum AthleteEngine {
 
         // Protein first — it's the target that shouldn't flex.
         var proteinPerKg = load.proteinPerKg
-        if !plan.eatAtMaintenance { proteinPerKg = max(proteinPerKg, 2.0) }
+        if losing { proteinPerKg = max(proteinPerKg, 2.0) }
         var protein = proteinPerKg * kg
         // The gram-per-pound convention. It's the number athletes actually
         // train on, and it sits a little above the top of the ISSN band
@@ -184,14 +187,15 @@ enum AthleteEngine {
             protein = max(protein, bodyweight * AthleteEngine.proteinGramsPerPound)
         }
 
-        var carbs = load.carbsPerKg * kg
+        var carbs = max(load.carbsPerKg, race?.carbsPerKg ?? 0) * kg
 
         // Fat takes what's left, with a floor — going too low costs hormones
         // and fat-soluble vitamin absorption. Carbs give a little to keep it
         // first, so the day's total stays what the day costs; past that,
         // calories give way.
         let short = protein * 4 + carbs * 4 + kg * 0.7 * 9 - calories
-        if short > 0 { carbs -= min(short / 4, carbs * 0.12) }
+        // Carb loading is meant to go over.
+        if short > 0, race?.carbsPerKg == nil { carbs -= min(short / 4, carbs * 0.12) }
         let remaining = calories - (protein * 4 + carbs * 4)
         let fat = max(kg * 0.7, remaining / 9)
         let finalCalories = protein * 4 + carbs * 4 + fat * 9

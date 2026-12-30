@@ -139,4 +139,4 @@ Anything written to Apple Health imports automatically — Apple Watch, Garmin C
 See [Integrations](integrations.md).
 
 {.next}
-Next: [Tracking & stats →](tracking-and-stats.md)
+Next: [Race training →](race-training.md)

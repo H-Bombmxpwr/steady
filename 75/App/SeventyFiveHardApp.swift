@@ -46,6 +46,11 @@ struct SeventyFiveHardApp: App {
         if CommandLine.arguments.contains("-seedAthlete") {
             Self.seedAthleteData()
         }
+        // With `-seedAthlete`: a month of runs, and `-seedRaceGoal` a race to
+        // go with them.
+        if CommandLine.arguments.contains("-seedRace") || CommandLine.arguments.contains("-seedRaceGoal") {
+            Self.seedRunner(goal: CommandLine.arguments.contains("-seedRaceGoal"))
+        }
         if CommandLine.arguments.contains("-seedHealth") {
             Self.seedGeneralHealthData()
         }
@@ -83,6 +88,37 @@ struct SeventyFiveHardApp: App {
         run.healthKitID = "sample-run"
         run.fill(from: RecordedStats(calories: 455, miles: 4.62, heartRate: 148))
         ensureDay(plan: plan, date: Date()).workouts.append(run)
+        try? context.save()
+    }
+
+    /// Runs in place of the athlete's rides, lifting twice a week, and nothing
+    /// imported, so Steady plans the runs.
+    private static func seedRunner(goal wantsGoal: Bool) {
+        let context = ModelContext(PersistenceController.shared.container)
+        guard let plan = try? context.fetch(FetchDescriptor<Plan>()).first else { return }
+        let cal = Calendar.current, today = cal.startOfDay(for: Date())
+        plan.plannedWorkouts.forEach { context.delete($0) }
+        plan.plannedWorkouts.removeAll()
+        plan.trainingPeaksFeedURL = nil
+        for day in plan.days {
+            day.workouts.forEach { context.delete($0) }
+            let ago = day.date.days(to: today)
+            guard ago > 0, [1, 3, 6].contains(ago % 7) else { day.workouts = []; continue }
+            let miles = ago % 7 == 1 ? 6.0 : 4
+            let run = WorkoutLog(name: ago % 7 == 1 ? "Long Run" : "Easy Run", minutes: Int(miles * 10), outdoor: true, category: .cardio, startHour: 7, startMinute: 0)
+            run.recordedMiles = miles
+            day.workouts = [run]
+        }
+        for weekday in [3, 6] {
+            plan.schedule.append(WorkoutScheduleEntry(weekday: weekday, name: "Strength", minutes: 45, hour: 17, category: .strength))
+        }
+        if wantsGoal {
+            let now = plan.runningNow()
+            let race = cal.date(bySettingHour: 8, minute: 0, second: 0, of: cal.date(byAdding: .day, value: 90, to: today)!)!
+            // Three weeks in, so there's something behind it.
+            let from = cal.date(byAdding: .day, value: -21, to: today)!
+            plan.setRace(RaceGoal(distance: .half, date: race, weeklyMiles: 12, longestMiles: 5, easyPace: now.pace, start: from), now: from)
+        }
         try? context.save()
     }
 

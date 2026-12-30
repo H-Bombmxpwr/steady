@@ -67,6 +67,7 @@ Debug builds can start with sample data. Put these after the bundle ID, or in Xc
 | `-resetStore` | **Erases the app's data** before starting. `-seedDemo`, `-seedAthlete`, and `-seedHealth` only fill an empty app, so add it to them |
 | `-seedDemo` | A month of weight-loss data |
 | `-seedAthlete` | Athlete mode |
+| `-seedRace`, `-seedRaceGoal` | With `-seedAthlete`: a month of runs, and a half marathon three weeks into its plan |
 | `-seedHealth` | General health mode |
 | `-seedPlanned` | A dish planned for today's lunch |
 | `-seedRoute` | A recorded run with a map |

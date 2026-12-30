@@ -141,6 +141,25 @@ enum TrainingCoach {
         return Advice(mood: .steady, title: "Holding steady", line: "Training and rest are about even, so fitness is holding.")
     }
 
+    /// What a race changes. Near one, "very fresh" isn't a reason to train more.
+    static func racing(_ race: Plan.RaceStatus, otherwise usual: Advice) -> Advice? {
+        let name = race.goal.title
+        switch race.daysLeft {
+        case ..<0:
+            return race.daysLeft < -7 ? nil
+                : Advice(mood: .steady, title: "Recover", line: "You've just raced. Keep it to easy movement until your legs feel normal, a week or so.")
+        case 0:
+            return Advice(mood: .fresh, title: "Race day", line: "\(name) at \(race.goal.date.formatted(date: .omitted, time: .shortened)). Start slower than feels right.")
+        case 1...2:
+            return Advice(mood: .fresh, title: race.daysLeft == 1 ? "Race tomorrow" : "Two days to go",
+                          line: RaceFood.loads(race.goal) ? "Rest, and eat your carbs. They're raised for the \(name.lowercased())." : "Rest, and eat as usual.")
+        default: break
+        }
+        guard race.phase == .taper, usual.mood != .learning else { return nil }
+        if usual.mood == .tired { return Advice(mood: .tired, title: usual.title, line: "The taper is there to clear this. Skip anything that isn't easy until it does.", aboutToday: usual.aboutToday) }
+        return Advice(mood: .fresh, title: "Tapering", line: "\(race.daysLeft) days to go. Fitness holds while the tiredness goes. Feeling restless or heavy-legged is normal, so don't add runs.")
+    }
+
     /// Everything the card and the Day Plan show, for this plan today.
     @MainActor
     static func read(plan: Plan, profile: UserProfile, recovery: Recovery = Recovery(), now: Date = Date()) -> (days: [LoadDay], ahead: [LoadDay], advice: Advice, fromIntervals: Bool)? {
@@ -157,9 +176,11 @@ enum TrainingCoach {
         start.fitness += loads[0] / 42
         start.fatigue += loads[0] / 7
         let next = ahead(from: start, loads: Array(loads.dropFirst()))
-        let losing = profile.mode == .weightLoss || (profile.mode == .athlete && !plan.eatAtMaintenance && plan.paceLbsPerWeek > 0)
+        let race = plan.activeRace(profile).map { plan.raceStatus($0, now: now) }
+        let closeToRace = race?.phase == .peak || race?.phase == .taper
+        let losing = profile.mode == .weightLoss || (profile.mode == .athlete && !plan.eatAtMaintenance && plan.paceLbsPerWeek > 0 && !closeToRace)
         guard let advice = advise(days, ahead: next, today: plan.sessions(on: today), recovery: recovery,
                                   losingWeight: losing, now: now) else { return nil }
-        return (days, next, advice, fromIntervals)
+        return (days, next, race.flatMap { racing($0, otherwise: advice) } ?? advice, fromIntervals)
     }
 }

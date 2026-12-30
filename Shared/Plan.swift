@@ -86,6 +86,9 @@ final class Plan {
     /// What each mode was set to when it was last in use (`ModeSettings`), as JSON.
     var modeSettingsData: Data? = nil
 
+    /// The race being trained for (`RaceGoal`), as JSON.
+    var raceGoalData: Data? = nil
+
     @Relationship(deleteRule: .cascade) var days: [DayLog]
     @Relationship(deleteRule: .cascade) var presets: [WorkoutPreset]
     @Relationship(deleteRule: .cascade) var schedule: [WorkoutScheduleEntry]

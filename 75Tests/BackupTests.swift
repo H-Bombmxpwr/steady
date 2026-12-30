@@ -96,7 +96,7 @@ final class BackupTests: XCTestCase {
         let from = root.appendingPathComponent("old/Fitness.store"), to = root.appendingPathComponent("new/Fitness.store")
         try fm.createDirectory(at: from.deletingLastPathComponent(), withIntermediateDirectories: true)
         try fm.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let picture = noise(400_000)
+        let picture = noise(400_000), race = Date(timeIntervalSince1970: 1_900_000_000)
         let source = try store(at: from) { _, plan in
             let day = DayLog(date: plan.startDate)
             let workout = WorkoutLog(name: "Lower", minutes: 50)
@@ -107,6 +107,8 @@ final class BackupTests: XCTestCase {
             let exercise = CustomExercise(name: "Sled")
             exercise.photo = picture
             plan.customExercises = [exercise]
+            plan.raceGoal = RaceGoal(distance: .half, date: race, weeklyMiles: 12, start: plan.startDate, broughtAlong: ["x"])
+            plan.plannedWorkouts = [PlannedWorkout(date: race, name: "Easy Run", source: PlannedWorkout.raceSource, externalID: "race-1")]
         }
         let settings = try PropertyListSerialization.data(fromPropertyList: ["app": ["theme.mode": "dark", "ai.gemini.key": "secret"], "group": ["theme.palette": "sunset"]], format: .binary, options: 0)
         _ = try file("old/Photos/day1.jpg", Data("photo".utf8))
@@ -131,6 +133,9 @@ final class BackupTests: XCTestCase {
         let workout = plans.first?.days.first?.workouts.first
         XCTAssertEqual(workout?.sets.first?.weightLbs, 225)
         XCTAssertEqual(workout?.effort, 8)
+        XCTAssertEqual(plans.first?.raceGoal, RaceGoal(distance: .half, date: race, weeklyMiles: 12, start: try XCTUnwrap(plans.first).startDate, broughtAlong: ["x"]))
+        XCTAssertEqual(plans.first?.plannedWorkouts.map(\.isFromRace), [true])
+        XCTAssertEqual(plans.first?.plannedWorkouts.first?.externalID, "race-1")
         XCTAssertEqual(plans.first?.customExercises.first?.photo, picture, "larger pictures live outside the database")
         XCTAssertEqual(try fm.contentsOfDirectory(atPath: photos.path), ["day1.jpg"])
         XCTAssertEqual(app.string(forKey: "theme.mode"), "dark")

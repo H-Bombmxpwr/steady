@@ -526,6 +526,7 @@ final class TargetBook {
     private lazy var goals = plan.macroGoals
     /// Finding it reads every day logged, so once per book, not per date.
     private lazy var weight = plan.currentWeight
+    private lazy var race = plan.activeRace(profile).map { (goal: $0, weeks: RaceEngine.weeks($0)) }
     private var known: [Date: DailyTargets] = [:]
     private lazy var finished: [Date: DayLog] = {
         let today = Calendar.current.startOfDay(for: Date())
@@ -599,12 +600,15 @@ final class TargetBook {
 
     func athlete(on date: Date, weather: WeatherContext? = nil, cyclePhase: CyclePhase? = nil) -> AthleteTargets {
         let c = conditions(date, weather, cyclePhase)
+        let needs = race.flatMap { RaceFood.needs($0.goal, weeks: $0.weeks, on: date) }
         let a = AthleteEngine.targets(profile: profile, plan: plan, maintenanceTDEE: maintenance,
                                      sessions: trained(on: date),
-                                     weather: c.weather, cyclePhase: c.phase, bodyweight: weight)
+                                     weather: c.weather, cyclePhase: c.phase, bodyweight: weight, race: needs)
         // A manual override wins over the calorie total only; carbs and fat
         // stay keyed to the day's training unless they've been set by hand.
-        let t = personal(DailyTargets(calories: plan.calorieBudgetOverride ?? a.calories, proteinGrams: a.proteinGrams,
+        // Close to a race it can add food but not take any away.
+        let budget = plan.calorieBudgetOverride.map { needs == nil ? $0 : max($0, a.calories) }
+        let t = personal(DailyTargets(calories: budget ?? a.calories, proteinGrams: a.proteinGrams,
                                       waterOunces: a.waterOunces, carbGrams: a.carbGrams, fatGrams: a.fatGrams), on: date)
         return AthleteTargets(load: a.load, calories: t.calories, carbGrams: t.carbGrams ?? a.carbGrams,
                               proteinGrams: t.proteinGrams, fatGrams: t.fatGrams ?? a.fatGrams, waterOunces: t.waterOunces,

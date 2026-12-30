@@ -36,6 +36,8 @@ The default: an adaptive calorie budget, a smoothed weight trend, a streak, and 
 
 **Fitness and form.** The **Fitness & Form** card weighs six weeks of your training against the last one and says what that means today: go hard, hold steady, or take it easy. It looks at the week you've planned, and at your resting heart rate and heart rate variability when a watch records them. It's worked out on your phone from the workouts in your log, and needs about three weeks of them. It doesn't change your plan.
 
+**Training for a race.** Set a 5K, 10K, half, or marathon and Steady plans the weeks, the runs, and the food up to it. Leaving athlete mode pauses the goal and keeps the runs. See [Race training](race-training.md).
+
 **Calories start at maintenance and add the training on top**, as in every mode. A rest day and a five-hour day need different amounts. To avoid counting training twice, the maintenance figure has training stripped out of it, so each day's sessions can be added back individually.
 
 **Carbs are periodized to the day's load.** The ISSN and ACSM bands run from about 3.5 g/kg on a rest day to 9 g/kg on a very big one, and the day's classification comes from its TSS when your plan publishes one, or its duration and intensity when it doesn't.
@@ -48,7 +50,7 @@ The default: an adaptive calorie budget, a smoothed weight trend, a streak, and 
 
 Athlete mode defaults to **eat at maintenance**, because a deficit makes under-fuelling during training more likely.
 
-If you want a body-composition block, turn it off and set a pace — but Steady caps the deficit at **1 lb/week**, to protect performance and muscle, and raises your protein target to 2.0 g/kg.
+If you want a body-composition block, turn it off and set a pace — but Steady caps the deficit at **1 lb/week**, to protect performance and muscle, and raises your protein target to 2.0 g/kg. In the peak and taper weeks before a race the deficit is put aside, and your pace is kept for afterward.
 
 The weight card also watches for this: a sustained drop during a hard training block is pointed out, because it often means you're not eating enough.
 

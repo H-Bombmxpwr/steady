@@ -21,7 +21,7 @@ final class PlannedWorkout {
     var intensityRaw: String = WorkoutIntensity.moderate.rawValue
     /// The coach's notes / workout description, kept verbatim.
     var details: String?
-    /// "trainingpeaks" | "intervals" | "calendar:<name>" | "manual" | "friends" | "coach:<name>"
+    /// "trainingpeaks" | "intervals" | "calendar:<name>" | "manual" | "friends" | "coach:<name>" | "race"
     var source: String = "manual"
     /// The iCalendar UID for imported sessions — the dedupe key, so re-syncing
     /// updates a session in place instead of stacking duplicates.
@@ -78,7 +78,7 @@ final class PlannedWorkout {
     }
 
     /// From a connected calendar: TrainingPeaks, or "calendar:<name>".
-    var isImported: Bool { source != "manual" && !joinsDay }
+    var isImported: Bool { source != "manual" && !isFromRace && !joinsDay }
 
     var timeString: String {
         let comps = DateComponents(hour: hour, minute: minute)
@@ -385,7 +385,7 @@ enum Sport: Hashable {
     private static let stems: [(String, Sport)] = [
         ("bik", .bike), ("cycl", .bike), ("ride", .bike), ("riding", .bike),
         ("mtb", .bike), ("gravel", .bike),
-        ("run", .run), ("jog", .run), ("swim", .swim),
+        ("run", .run), ("jog", .run), ("marathon", .run), ("parkrun", .run), ("swim", .swim),
         ("rowing", .row), ("rower", .row),
         ("walk", .walk), ("hike", .walk), ("hiking", .walk)
     ]

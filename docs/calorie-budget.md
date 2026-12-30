@@ -69,6 +69,8 @@ Extra calories on some days slow your weekly progress unless you take them off o
 
 Everything is editable at any time in **Settings** — goal weight, pace, protein target, water target. A change applies from today. Finished days keep the targets they had, so old scores and your streak stay put. If you add or remove a workout on a past day, that day's calories still follow.
 
+Close to a race, athlete mode puts any deficit aside. See [Race training](race-training.md#food).
+
 ## The streak
 
 You choose what keeps the streak going: **I meet at least one goal** (the default), **I meet all my goals** (every one of them), or **I log anything** (any food, water, weight, workout, or photo). Switch during setup or in Settings.
