@@ -284,6 +284,7 @@ struct FriendsView: View {
     @State private var thread: Thread?
     @State private var received: FriendOffer?
     @State private var reviewingCoach: Friend?
+    @State private var endingCoach: String?
 
     private var recap: WeeklyRecap? {
         guard let me, let myID = social.myID else { return nil }
@@ -390,6 +391,7 @@ struct FriendsView: View {
         .sheet(item: $reviewingCoach) { friend in
             NavigationStack { ApproveCoachView(plan: plan, friend: friend, onProblem: { actionProblem = $0 }) }.themedRoot()
         }
+        .modifier(EndCoachingDialog(name: $endingCoach, plan: plan) { actionProblem = $0 })
         .sheet(item: $received) { offer in
             NavigationStack { ReceivedWorkoutView(plan: plan, offer: offer) }.themedRoot()
         }
@@ -436,7 +438,7 @@ struct FriendsView: View {
     private var feedPage: some View {
         if !CoachAttentionRows.isEmpty || !social.openWorkouts.isEmpty || social.offers.contains(where: { $0.isSession && $0.fromID != social.myID && social.answer(to: $0.id) == nil }) {
             Section("Waiting for you") {
-                CoachAttentionRows(plan: plan, onReview: { reviewingCoach = $0 }, onProblem: { actionProblem = $0 })
+                CoachAttentionRows(plan: plan, onReview: { reviewingCoach = $0 }, onEnd: { endingCoach = $0 })
                 FriendTrainingRows(plan: plan, onOpen: { received = $0 }, onProblem: { actionProblem = $0 }, unansweredOnly: true)
             }
         }
@@ -480,7 +482,7 @@ struct FriendsView: View {
         if social.friends.isEmpty {
             Section { inviteRow }
         } else {
-            CoachingSection(plan: plan) { actionProblem = $0 }
+            CoachingSection(plan: plan, onApprove: { reviewingCoach = $0 }, onEnd: { endingCoach = $0 }, onProblem: { actionProblem = $0 })
             FriendTrainingSection(plan: plan, onOpen: { received = $0 }, onPlan: { sheet = .training },
                                   onProblem: { actionProblem = $0 })
         }

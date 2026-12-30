@@ -74,7 +74,7 @@ The guidance follows mainstream endurance nutrition (ACSM and ISSN ranges):
 
 ## Your own sweat rate
 
-*Athlete mode.* The fluid numbers above are population averages, and measured sweat rates vary from roughly **0.3 to 2.4 litres an hour** between people doing the same session. A test gives your own.
+*Athlete mode, and any mode with a training plan linked.* The fluid numbers above are population averages, and measured sweat rates vary from roughly **0.3 to 2.4 litres an hour** between people doing the same session. A test gives your own.
 
 **The protocol** takes one session and a scale:
 
@@ -85,7 +85,7 @@ The guidance follows mainstream endurance nutrition (ACSM and ISSN ranges):
 
 Your rate is the weight you lost, plus what you drank, divided by the time.
 
-Log it under **Hydration → Sweat rate**. From then on your fluid and sodium targets come from your own numbers instead of a table. Steady weights recent tests more heavily, scales between session types (a rate measured on a hard ride isn't applied whole to a stretching session), and ignores a test with an impossible result, such as one from a mistyped weight.
+Log it from a workout's menu on the Day Plan (**Take a sweat test**), or under **Settings → Training & Health → Sweat Rate**. From then on your fluid and sodium targets come from your own numbers instead of a table. Steady weights recent tests more heavily, scales between session types (a rate measured on a hard ride isn't applied whole to a stretching session), and ignores a test with an impossible result, such as one from a mistyped weight.
 
 It also flags **how salty your sweat is** from the white-crust-on-your-kit question. Sweat sodium runs from roughly 200 to 2000 mg per litre, and across a long hot day that difference is several grams.
 
@@ -93,7 +93,7 @@ A second test in different weather makes the estimate more accurate.
 
 ## Heat and humidity
 
-*Athlete mode.* With weather-aware fueling on, Steady works out the **heat index** — apparent temperature, once humidity stops sweat evaporating — and scales your fluid and sodium with it.
+*Athlete mode, and any mode with a training plan linked.* With weather-aware fueling on, Steady works out the **heat index** — apparent temperature, once humidity stops sweat evaporating — and scales your fluid and sodium with it.
 
 Carbs don't move with the weather; only what you drink does.
 

@@ -71,7 +71,7 @@ struct FuelCard: View {
         }
         .sheet(item: $detail) { fp in
             NavigationStack {
-                Form { FuelPlanBreakdown(plan: fp) }
+                Form { FuelPlanBreakdown(plan: fp, sweatPlan: plan) }
                     .themedForm()
                     .navigationTitle("Fueling")
                     .navigationBarTitleDisplayMode(.inline)
@@ -99,8 +99,9 @@ struct DayFuelSection: View {
     let date: Date
     /// The day to log fuel on. Nil outside athlete mode.
     var day: DayLog?
-    @State private var detail: FuelingPlan?
-    @State private var fueling: FuelRequest?
+    /// Opened by the screen, whose sheets outlive the section.
+    let onDetail: (FuelingPlan) -> Void
+    let onFuel: (FuelRequest) -> Void
 
     private var workouts: [TrainingSession] {
         plan.sessions(on: date).sorted { $0.minutes > $1.minutes }
@@ -118,7 +119,7 @@ struct DayFuelSection: View {
         Section {
             ForEach(workouts) { entry in
                 let fp = fuel(for: entry)
-                Button { detail = fp } label: {
+                Button { onDetail(fp) } label: {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack {
                             Text(entry.name).foregroundStyle(.primary)
@@ -135,7 +136,7 @@ struct DayFuelSection: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                if let day { FuelButton(plan: plan, day: day, session: entry, target: fp) { fueling = $0 } }
+                if let day { FuelButton(plan: plan, day: day, session: entry, target: fp) { onFuel($0) } }
             }
         } header: {
             SectionHeader(icon: "bolt.fill", title: "Fueling", tint: Theme.foodTint)
@@ -145,19 +146,6 @@ struct DayFuelSection: View {
                 let oz = CalorieEngine.trainingFluidOunces(plan: plan, on: date)
                 Text("This day's targets already include the training: \(FuelCard.budgetLine(burn: burn, fluidOz: oz)).")
             }
-        }
-        .sheet(item: $fueling) { request in
-            if let day { WorkoutFuelSheet(plan: plan, day: day, request: request) }
-        }
-        .sheet(item: $detail) { fp in
-            NavigationStack {
-                Form { FuelPlanBreakdown(plan: fp) }
-                    .themedForm()
-                    .navigationTitle("Fueling")
-                    .navigationBarTitleDisplayMode(.inline)
-            }
-            .themedRoot()
-            .presentationDetents([.medium, .large])
         }
     }
 }
@@ -188,7 +176,7 @@ struct WeekFuelView: View {
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $detail) { fp in
             NavigationStack {
-                Form { FuelPlanBreakdown(plan: fp) }
+                Form { FuelPlanBreakdown(plan: fp, sweatPlan: plan) }
                     .themedForm()
                     .navigationTitle("Fueling")
                     .navigationBarTitleDisplayMode(.inline)
@@ -273,6 +261,8 @@ struct WeekFuelView: View {
 /// reused by the dashboard card's detail sheet and the calculator.
 struct FuelPlanBreakdown: View {
     let plan: FuelingPlan
+    /// Whose sweat test a guessed fluid number can be swapped for.
+    var sweatPlan: Plan?
 
     var body: some View {
         Section {
@@ -286,6 +276,15 @@ struct FuelPlanBreakdown: View {
                 if plan.sodiumMgPerHour > 0 {
                     row("Sodium", "\(plan.sodiumMgPerHour) mg/hr")
                 }
+            }
+        }
+
+        if let sweatPlan, !plan.fluidIsMeasured {
+            Section {
+                NavigationLink { SweatTestView(plan: sweatPlan) } label: { Label("Take a sweat test", icon: "drop.fill") }
+                    .accessibilityIdentifier("fuel.sweatTest")
+            } footer: {
+                Text("The fluid number is a general one until you do. It takes a scale and one workout.")
             }
         }
 
@@ -361,7 +360,7 @@ struct FuelCalculatorView: View {
                 Text("Sized to your current weight (\(Units.weight(plan.currentWeight, 0...0))). Carbs mid-workout mainly matter for cardio and sports longer than an hour.")
             }
 
-            FuelPlanBreakdown(plan: fuelingPlan)
+            FuelPlanBreakdown(plan: fuelingPlan, sweatPlan: plan)
         }
         .themedForm()
         .navigationTitle("Fuel Calculator")

@@ -34,6 +34,8 @@ final class PlannedWorkout {
     /// A workout has been built in the library for this session. Once is
     /// enough: deleting that workout shouldn't bring it back on every sync.
     var workoutBuilt: Bool = false
+    /// The calendar didn't say how long, so `minutes` is a guess.
+    var lengthUnknown: Bool = false
     var createdAt: Date = Date()
 
     init(date: Date,
@@ -130,6 +132,8 @@ struct TrainingSession: Identifiable, Hashable {
     var withFriend = false
     /// Put there by the person's coach on Steady.
     var fromCoach = false
+    /// `minutes` is a guess, and the row asks for the real one.
+    var lengthUnknown = false
 
     var timeString: String {
         let comps = DateComponents(hour: hour, minute: minute)
@@ -139,7 +143,7 @@ struct TrainingSession: Identifiable, Hashable {
 
     /// "90 min · Hard · 7:00 AM"
     var subtitle: String {
-        var parts = ["\(minutes) min", intensity.label]
+        var parts = [lengthUnknown && !completed ? "Length not given" : "\(minutes) min", intensity.label]
         // A planned score isn't what a recorded workout scored.
         if let tss, tss > 0, recorded == nil { parts.append("\(Int(tss.rounded())) TSS") }
         parts.append(timeString)
@@ -224,6 +228,7 @@ struct TrainingSession: Identifiable, Hashable {
     init(_ planned: PlannedWorkout) {
         self.withFriend = planned.isFromFriend
         self.fromCoach = planned.isFromCoach
+        self.lengthUnknown = planned.lengthUnknown
         self.id = "planned-\(planned.persistentModelID.hashValue)"
         self.name = planned.name
         self.minutes = planned.minutes
@@ -265,6 +270,7 @@ struct TrainingSession: Identifiable, Hashable {
         copy.fromCoach = fromCoach
         copy.movedByHand = movedByHand
         copy.recorded = recorded
+        copy.lengthUnknown = lengthUnknown
         return copy
     }
 
@@ -284,6 +290,7 @@ struct TrainingSession: Identifiable, Hashable {
         copy.withFriend = withFriend
         copy.fromCoach = fromCoach
         copy.recorded = recorded
+        copy.lengthUnknown = lengthUnknown && newMinutes == nil
         return copy
     }
 

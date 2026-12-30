@@ -212,6 +212,7 @@ enum TrainingPeaksSync {
                     || match.details != parsed.details
                     || match.tss != parsed.tss
                     || match.distanceMiles != parsed.distanceMiles
+                    || match.lengthUnknown != parsed.lengthUnknown
                 if changed {
                     // A different session now, so it earns its own workout.
                     if match.name != parsed.name { match.workoutBuilt = false }
@@ -225,11 +226,11 @@ enum TrainingPeaksSync {
                     match.details = parsed.details
                     match.tss = parsed.tss
                     match.distanceMiles = parsed.distanceMiles
+                    match.lengthUnknown = parsed.lengthUnknown
                     updated += 1
                 }
             } else {
-                plan.plannedWorkouts.append(
-                    PlannedWorkout(date: parsed.date,
+                let new = PlannedWorkout(date: parsed.date,
                                    name: parsed.name,
                                    minutes: parsed.minutes,
                                    hour: parsed.hour,
@@ -240,7 +241,9 @@ enum TrainingPeaksSync {
                                    source: source,
                                    externalID: uid,
                                    tss: parsed.tss,
-                                   distanceMiles: parsed.distanceMiles))
+                                   distanceMiles: parsed.distanceMiles)
+                new.lengthUnknown = parsed.lengthUnknown
+                plan.plannedWorkouts.append(new)
                 added += 1
             }
         }
@@ -278,6 +281,8 @@ enum TrainingPeaksSync {
         let details: String?
         let tss: Double?
         let distanceMiles: Double?
+        /// Nothing said how long, so `minutes` is a guess.
+        var lengthUnknown = false
     }
 
     /// Turn a calendar event into a session. Rest days and non-workout events
@@ -294,9 +299,12 @@ enum TrainingPeaksSync {
         if isPremiumNotice(title) { return nil }
         if title.contains("rest day") || title.hasPrefix("day off") || title == "rest" || title == "off" { return nil }
 
-        // A stated duration, then the calendar's own start and end, and only
+        // A stated duration, then what the steps add up to, then the
+        // calendar's own start and end (often just an hour's slot), and only
         // then a time mentioned somewhere in the notes.
-        let minutes = labelledDuration(in: text) ?? duration(in: event.summary) ?? event.minutes ?? duration(in: text) ?? 60
+        let found = labelledDuration(in: text) ?? WorkoutText.minutes(in: event.summary) ?? titleDuration(event.summary)
+            ?? WorkoutText.minutes(in: event.description ?? "") ?? event.minutes ?? duration(in: text)
+        let minutes = found ?? 60
         guard (5...24 * 60).contains(minutes) else { return nil }
 
         let cal = Calendar.current
@@ -317,7 +325,13 @@ enum TrainingPeaksSync {
             intensity: intensity(text: lower, tss: tssValue, minutes: minutes),
             details: event.description,
             tss: tssValue,
-            distanceMiles: distance)
+            distanceMiles: distance,
+            lengthUnknown: found == nil)
+    }
+
+    /// A time in the title is the length, unless it's one part of a round.
+    static func titleDuration(_ title: String) -> Int? {
+        WorkoutText.runWalk(in: title) == nil ? duration(in: title) : nil
     }
 
     /// Strip the noise TrainingPeaks prefixes onto event titles so the card
@@ -428,7 +442,9 @@ enum TrainingPeaksSync {
             }
         }
 
-        let hard = ["interval", "vo2", "threshold", "race", "max", "anaerobic",
+        // Not "interval": run and walk intervals are the gentlest thing a
+        // coach sets, and Intervals.icu puts its own name in the notes.
+        let hard = ["vo2", "threshold", "race", "max", "anaerobic",
                     "sprint", "hard", "hiit", "test", "ftp", "tt ", "time trial",
                     "hill repeat", "sweet spot"]
         let easy = ["recovery", "easy", "z1", "z2", "zone 1", "zone 2", "shakeout",

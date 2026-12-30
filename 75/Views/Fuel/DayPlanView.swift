@@ -31,6 +31,7 @@ struct DayPlanView: View {
     @State private var foodEntry: FoodEntryRequest?
     @State private var ideasRequest: MealIdeasRequest?
     @State private var fuelDetail: FuelingPlan?
+    @State private var sweatTest = false
     @State private var fueling: FuelRequest?
     @State private var recorded: WorkoutLog?
     /// A logged meal opened for its full detail, so the plan doesn't have to
@@ -330,9 +331,10 @@ struct DayPlanView: View {
                 }
             }
             .sheet(item: $fueling) { WorkoutFuelSheet(plan: plan, day: day, request: $0) }
+            .sheet(isPresented: $sweatTest) { NavigationStack { SweatTestView(plan: plan) }.themedRoot() }
             .sheet(item: $fuelDetail) { detail in
                 NavigationStack {
-                    Form { FuelPlanBreakdown(plan: detail) }
+                    Form { FuelPlanBreakdown(plan: detail, sweatPlan: plan) }
                         .themedForm()
                         .navigationTitle("Fueling")
                         .navigationBarTitleDisplayMode(.inline)
@@ -541,6 +543,7 @@ struct DayPlanView: View {
                                        onOpen: canOpen(block) ? { open(block) } : nil,
                                        onRecording: recordedLog(block, log).map { found in { recorded = found } },
                                        onDetail: { fuelDetail = block.fuel },
+                                       onSweatTest: { sweatTest = true },
                                        fuelTaken: taken(block, log),
                                        onFuel: profile.mode == .athlete && !block.isSkipped
                                            ? { fueling = FuelRequest(session: block.session, target: block.fuel) } : nil,
@@ -1480,6 +1483,7 @@ private struct SessionPlanRow: View {
     /// The map and heart rate, for a session a device recorded.
     let onRecording: (() -> Void)?
     let onDetail: () -> Void
+    var onSweatTest: (() -> Void)?
     /// Gels and drinks logged for it, and logging more (athlete mode).
     var fuelTaken: FuelTaken?
     var onFuel: (() -> Void)?
@@ -1532,6 +1536,9 @@ private struct SessionPlanRow: View {
                     onDetail()
                 } label: {
                     Label("See the fueling", icon: "drop.fill")
+                }
+                if !block.fuel.fluidIsMeasured, let onSweatTest {
+                    Button(action: onSweatTest) { Label("Take a sweat test", icon: "drop.fill") }
                 }
             }
             if block.session.canBeSkipped && !block.session.completed {
@@ -1627,6 +1634,12 @@ private struct SessionPlanRow: View {
             } else {
                 // Outside a training block: what it is, how long, what it's
                 // worth against the day's budget. Nothing to drink or time.
+                if block.session.lengthUnknown, !block.session.completed {
+                    Label("Length not given, so \(block.session.minutes) min is a guess", icon: "questionmark.circle")
+                        .font(.caption)
+                        .foregroundStyle(Theme.warn)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Text("\(block.session.minutes) min · \(block.session.intensity.label) · \(block.fuel.burnCalories) cal\(showsFueling ? "" : " burned")")
                     .font(.caption)
                     .foregroundStyle(.secondary)

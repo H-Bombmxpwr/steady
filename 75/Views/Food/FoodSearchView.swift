@@ -183,7 +183,7 @@ struct FoodSearchView: View {
             }
 
             // ===== What the day plan says this meal is
-            if query.isEmpty, let planned = plannedDish, let plan = plans.first {
+            if query.isEmpty, let planned = plannedDish {
                 Section {
                     Button { loggingPlanned = planned } label: {
                         HStack(spacing: 10) {
@@ -203,7 +203,6 @@ struct FoodSearchView: View {
                 } header: {
                     SectionHeader(icon: "list.bullet.clipboard.fill", title: "Planned", tint: Theme.accent)
                 }
-                .sheet(item: $loggingPlanned) { LogPlannedMealSheet(assignment: $0, plan: plan).themedRoot() }
             }
 
             // ===== Which meal, and when. Once a search is under way the
@@ -466,6 +465,9 @@ struct FoodSearchView: View {
             loadQuickFoods()
             // Opened with a name to look for.
             if !query.isEmpty, results.isEmpty, !searching { matchHistory(); runSearch(immediately: true) }
+        }
+        .sheet(item: $loggingPlanned) { planned in
+            if let plan = plans.first { LogPlannedMealSheet(assignment: planned, plan: plan).themedRoot() }
         }
         .sheet(isPresented: $showKeySetup) {
             NavigationStack {

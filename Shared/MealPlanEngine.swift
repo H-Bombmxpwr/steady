@@ -607,7 +607,8 @@ enum MealPlanEngine {
                   label: $0.label,
                   minutesOfDay: $0.minutesOfDay,
                   weight: max(0.1, $0.share),
-                  skipped: day.isSkipped($0.meal),
+                  // Food in it is a better answer than an earlier "skip".
+                  skipped: day.isSkipped($0.meal) && day.calories(for: $0.meal) == 0,
                   isSynthetic: false)
         }
 
@@ -655,7 +656,7 @@ enum MealPlanEngine {
                     !$0.skipped && $0.minutesOfDay <= start
                         && $0.minutesOfDay >= start - max(preWorkoutWindowMinutes, baseLead)
                 }
-                if !hasPre {
+                if !hasPre, hasFreeMeal(entries) {
                     // Their number, not ours. Someone who set two hours and
                     // gets a top-up seventy-five minutes out has been told
                     // their setting is a suggestion.
@@ -688,7 +689,7 @@ enum MealPlanEngine {
                     !$0.skipped && $0.minutesOfDay >= end
                         && $0.minutesOfDay <= end + window
                 }
-                if !hasPost {
+                if !hasPost, hasFreeMeal(entries) {
                     let at = min(23 * 60 + 30,
                                  snapped(end + syntheticRecoveryOffsetMinutes, .up))
                     entries.append(Entry(id: "recovery-\(block.id)",
@@ -926,6 +927,9 @@ enum MealPlanEngine {
         return kept
     }
 
+    /// A meal no entry has yet, for an invented slot to log under.
+    private static func hasFreeMeal(_ entries: [Entry]) -> Bool { Set(entries.map(\.meal)).count < Meal.allCases.count }
+
     /// Which meal an invented slot should log its food under.
     ///
     /// It can't reuse one already on the plan: two entries sharing a `Meal`
@@ -935,7 +939,6 @@ enum MealPlanEngine {
     /// top-up in Morning Snack and an afternoon refuel in Afternoon Snack.
     private static func availableMeal(at minutes: Int, taken: Set<Meal>) -> Meal {
         let free = Meal.allCases.filter { !taken.contains($0) }
-        guard !free.isEmpty else { return Meal.suggested(at: dateAt(minutes: minutes)) }
         let suggested = Meal.suggested(at: dateAt(minutes: minutes))
         if free.contains(suggested) { return suggested }
         return free.min {
@@ -998,7 +1001,11 @@ enum MealPlanEngine {
                         && entries[$0].minutesOfDay <= start
                         && entries[$0].minutesOfDay >= start - max(preWorkoutWindowMinutes, baseLead)
                 }
-                if let i = candidates.max(by: { entries[$0].minutesOfDay < entries[$1].minutesOfDay }) {
+                // With every meal taken there's no slot to invent, so the
+                // nearest one before it does the job.
+                let near = candidates.isEmpty && !hasFreeMeal(entries)
+                    ? entries.indices.filter { !entries[$0].skipped && entries[$0].minutesOfDay <= start } : candidates
+                if let i = near.max(by: { entries[$0].minutesOfDay < entries[$1].minutesOfDay }) {
                     entries[i].role = .preWorkout
                     entries[i].carbFloor = max(entries[i].carbFloor, Double(block.fuel.preCarbs))
                 }
@@ -1011,7 +1018,9 @@ enum MealPlanEngine {
                         && entries[$0].minutesOfDay >= end
                         && entries[$0].minutesOfDay <= end + recoveryWindow(for: block.session.intensity)
                 }
-                if let i = candidates.min(by: { entries[$0].minutesOfDay < entries[$1].minutesOfDay }) {
+                let near = candidates.isEmpty && !hasFreeMeal(entries)
+                    ? entries.indices.filter { !entries[$0].skipped && entries[$0].minutesOfDay >= end } : candidates
+                if let i = near.min(by: { entries[$0].minutesOfDay < entries[$1].minutesOfDay }) {
                     // A meal can't be both; the deadline after the session is
                     // the tighter one when they collide.
                     entries[i].role = .recovery

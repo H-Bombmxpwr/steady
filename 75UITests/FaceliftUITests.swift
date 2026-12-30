@@ -192,6 +192,20 @@ final class FaceliftUITests: XCTestCase {
         keepScreenshot("friends-comments")
     }
 
+    /// The sheet used to close as soon as it opened.
+    func testMakingAFriendMyCoach() {
+        openFriends("Train")
+        let start = app.buttons["coach.start"]
+        reveal(start)
+        start.tap()
+        let make = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Make '")).firstMatch
+        XCTAssertTrue(make.waitForExistence(timeout: 5))
+        make.tap()
+        XCTAssertTrue(app.buttons["coach.agree"].waitForExistence(timeout: 5))
+        sleep(3)
+        XCTAssertTrue(app.buttons["coach.agree"].exists, "it closed by itself")
+    }
+
     func testCoaching() {
         openFriends()
         reveal(app.buttons["coach.review"])

@@ -256,6 +256,12 @@ enum FuelingEngine {
                           sweat: sweat,
                           weather: weather,
                           cyclePhase: cyclePhase)
+        // Running and walking burn differently, and a session of both is
+        // neither. METs: an easy jog 8.3, a brisk walk 3.8.
+        if session.category == .cardio, let mix = WorkoutText.runWalk(in: session.name + "\n" + (session.details ?? "")) {
+            let met = 8.3 * mix.runShare + 3.8 * (1 - mix.runShare)
+            result.burnCalories = Int(((met - 1) * max(30, bodyweightLbs * 0.45359237) * Double(session.minutes) / 60).rounded())
+        }
         if let measured = session.recorded?.calories, measured > 0 {
             result.burnCalories = measured
             result.burnIsMeasured = true

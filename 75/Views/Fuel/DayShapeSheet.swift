@@ -68,14 +68,6 @@ struct DayShapeSheet: View {
                          ? "Nothing's scheduled today. Pushing back still moves what's coming up one day later."
                          : "Skipping calls off today's training, and it won't count against your workout goal. Pushing back moves it to tomorrow, and everything after it by one day, for as long as you choose.")
                 }
-                .confirmationDialog("Push everything back one day — for how long?",
-                                    isPresented: $choosingPush, titleVisibility: .visible) {
-                    ForEach(ScheduleShift.allCases) { scope in
-                        Button(scope.label) { push(scope) }
-                    }
-                } message: {
-                    Text("Today becomes a rest day and today's training moves to tomorrow.")
-                }
 
                 // --- A late start
                 Section {
@@ -187,6 +179,14 @@ struct DayShapeSheet: View {
                 }
             }
             .themedForm()
+            .confirmationDialog("Push everything back one day — for how long?",
+                                isPresented: $choosingPush, titleVisibility: .visible) {
+                ForEach(ScheduleShift.allCases) { scope in
+                    Button(scope.label) { push(scope) }
+                }
+            } message: {
+                Text("Today becomes a rest day and today's training moves to tomorrow.")
+            }
             .navigationTitle("Adjust Today")
             .navigationBarTitleDisplayMode(.inline)
             .onChange(of: lateStart) { _, on in

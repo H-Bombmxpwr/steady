@@ -91,6 +91,33 @@ struct IntervalsAPI {
         var distance: Double?
         var icuTrainingLoad: Double?
         var externalId: String?
+        var workoutDoc: Doc?
+
+        /// The workout as Intervals.icu read it. Only its length is used, and
+        /// a shape that isn't expected is no reason to lose the session.
+        struct Doc: Decodable {
+            var minutes: Double?
+            private struct Step: Decodable {
+                var duration: Double?
+                var reps: Double?
+                var steps: [Step]?
+                /// Nil when a step has no time, such as "2 km".
+                var seconds: Double? {
+                    guard let steps, !steps.isEmpty else { return duration.flatMap { $0 > 0 ? $0 : nil } }
+                    let each = steps.map(\.seconds)
+                    return each.contains { $0 == nil } ? nil : each.compactMap { $0 }.reduce(0, +) * max(1, reps ?? 1)
+                }
+            }
+            private enum Keys: String, CodingKey { case steps, duration }
+
+            init(from decoder: Decoder) {
+                guard let c = try? decoder.container(keyedBy: Keys.self) else { return }
+                let steps = (try? c.decode([Step].self, forKey: .steps)) ?? []
+                let each = steps.map(\.seconds)
+                let sum = each.isEmpty || each.contains { $0 == nil } ? nil : each.compactMap { $0 }.reduce(0, +)
+                minutes = (sum ?? (steps.isEmpty ? nil : try? c.decode(Double.self, forKey: .duration))).map { $0 / 60 }
+            }
+        }
     }
 
     /// Strava's activities come back as empty stubs, so nearly all of this

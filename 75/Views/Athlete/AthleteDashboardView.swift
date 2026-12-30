@@ -162,7 +162,7 @@ struct TodaysSessionCard: View {
         .sheet(item: $fueling) { WorkoutFuelSheet(plan: plan, day: ensureDay(plan: plan, date: Calendar.current.startOfDay(for: Date())), request: $0) }
         .sheet(item: $detail) { fp in
             NavigationStack {
-                Form { FuelPlanBreakdown(plan: fp) }
+                Form { FuelPlanBreakdown(plan: fp, sweatPlan: plan) }
                     .themedForm()
                     .navigationTitle("Fueling")
                     .navigationBarTitleDisplayMode(.inline)

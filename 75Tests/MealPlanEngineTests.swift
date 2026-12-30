@@ -203,6 +203,38 @@ final class MealPlanEngineTests: XCTestCase {
                       "nothing was scheduled before the session, so one had to be added")
     }
 
+    /// Dinner used to show twice, once as itself and once as pre-session fuel.
+    func testAFullDayNeverSharesAMeal() {
+        let p = plan()
+        p.mealSlots.forEach { $0.enabled = true }
+        for meal in Meal.allCases where !p.mealSlots.contains(where: { $0.meal == meal }) {
+            p.mealSlots.append(MealSlot(meal: meal, hour: meal.typicalMinutesOfDay / 60))
+        }
+        XCTAssertEqual(Set(p.activeMealSlots.map(\.meal)).count, Meal.allCases.count)
+        for hour in [5, 9, 14, 18, 20] {
+            let day = DayLog(date: noon)
+            let food = FoodLog(name: "Pasta", calories: 800, proteinGrams: 40, source: "custom", meal: .dinner)
+            food.createdAt = Calendar.current.date(bySettingHour: 17, minute: 30, second: 0, of: noon)!
+            day.foods.append(food)
+            let night = Calendar.current.date(bySettingHour: 21, minute: 0, second: 0, of: noon)!
+            for now in [noon, night] {
+                let result = build(day: day, plan: p, targets: targets(), sessions: [session(at: hour)], now: now)
+                XCTAssertEqual(result.meals.count, Set(result.meals.map(\.meal)).count, "session at \(hour)")
+                XCTAssertFalse(result.meals.contains(where: \.isSynthetic))
+                XCTAssertTrue(result.meals.contains { $0.role == .preWorkout } || hour == 5, "someone has to do the job at \(hour)")
+            }
+        }
+    }
+
+    func testFoodBeatsAnEarlierSkip() {
+        let p = plan(), day = DayLog(date: noon)
+        day.setSkipped(.breakfast, true)
+        day.foods.append(FoodLog(name: "Eggs", calories: 300, proteinGrams: 20, source: "custom", meal: .breakfast))
+        let breakfast = build(day: day, plan: p, targets: targets()).meals.first { $0.meal == .breakfast }
+        XCTAssertEqual(breakfast?.skipped, false)
+        XCTAssertEqual(breakfast?.isLocked, true)
+    }
+
     // MARK: - Reallocation
 
     func testSkippingAMealMovesItsFoodToTheRest() {

@@ -70,11 +70,13 @@ With Premium: on **app.trainingpeaks.com**, go to **Account Settings → Calenda
 Each planned session brings its name, date, start time, duration, and TSS when your plan publishes one. From those Steady works out:
 
 - **Type** — bike, run, swim, and rows map to cardio; gym and lifting to strength; yoga and mobility work to mobility. Type is what decides whether you need carbs *during* the session or only around it.
-- **Intensity** — from TSS per hour where it exists (100 TSS is an hour at threshold, by definition), and from the coach's own vocabulary otherwise: *recovery* and *z2* read as easy, *threshold* and *intervals* read as hard.
+- **Intensity** — from TSS per hour where it exists (100 TSS is an hour at threshold, by definition), and from the coach's own vocabulary otherwise: *recovery* and *z2* read as easy, *threshold* and *vo2* read as hard. *Intervals* alone says nothing either way.
 
 Rest days are skipped.
 
 Each upcoming session also becomes a workout under **Workouts → All Workouts**, with its length, type, and your coach's notes, ready to log. Sessions that share a name share one workout. For strength sessions, lines in the notes such as *Back Squat 3x8 @ 185 lb* become exercises. Edit one and it's yours: syncing won't change or remove it.
+
+**How long a workout is** comes from the workout itself where it says: a stated duration, its steps added up (repeats included), or words such as "3 min run / 1.5 min walk for 30 min". After that, the length or the start and end time on the calendar. When nothing says, the Day Plan shows **Length not given** and marks the number as a guess. Run and walk workouts are counted at what running and walking each burn.
 
 ### How it syncs
 

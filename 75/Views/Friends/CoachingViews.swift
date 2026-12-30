@@ -6,11 +6,13 @@ import SwiftUI
 /// Who coaches me, and who I coach.
 struct CoachingSection: View {
     let plan: Plan
+    /// Both opened by the screen: a sheet hung on a section closes when its
+    /// rows change, which choosing a coach does.
+    let onApprove: (Friend) -> Void
+    let onEnd: (String) -> Void
     let onProblem: (String) -> Void
     private var desk: CoachDesk { .shared }
     private var social: SocialService { .shared }
-    @State private var approving: Friend?
-    @State private var ending = false
     @State private var working = false
 
     var body: some View {
@@ -25,7 +27,7 @@ struct CoachingSection: View {
                     }
                     Spacer(minLength: 0)
                     Menu {
-                        Button("End coaching", role: .destructive) { ending = true }
+                        Button("End coaching", role: .destructive) { onEnd(coach.status.name) }
                     } label: { Image(systemName: "ellipsis").frame(width: 36, height: 36) }
                         .accessibilityLabel("Coaching options")
                         .accessibilityIdentifier("coach.options")
@@ -57,7 +59,7 @@ struct CoachingSection: View {
                     }
                     if desk.coach == nil {
                         Section("Have them plan yours") {
-                            ForEach(friends) { f in Button("Make \(f.status.name) my coach") { approving = f } }
+                            ForEach(friends) { f in Button("Make \(f.status.name) my coach") { onApprove(f) } }
                         }
                     }
                 } label: { Label("Coach a friend, or be coached", icon: "figure.strengthtraining.functional") }
@@ -71,10 +73,6 @@ struct CoachingSection: View {
             }
         }
         .disabled(working)
-        .sheet(item: $approving) { friend in
-            NavigationStack { ApproveCoachView(plan: plan, friend: friend, onProblem: onProblem) }.themedRoot()
-        }
-        .modifier(EndCoachingDialog(shown: $ending, plan: plan, name: desk.coach?.status.name ?? "your coach", onProblem: onProblem))
     }
 
     /// Friends whose Steady is new enough, and who I'm not already coaching.
@@ -105,9 +103,8 @@ struct CoachAttentionRows: View {
     let plan: Plan
     /// Opened by the screen, whose sheet outlives the row.
     let onReview: (Friend) -> Void
-    let onProblem: (String) -> Void
+    let onEnd: (String) -> Void
     private var desk: CoachDesk { .shared }
-    @State private var ending = false
 
     var body: some View {
         ForEach(desk.offers) { friend in
@@ -131,25 +128,25 @@ struct CoachAttentionRows: View {
         if let name = desk.formerCoach {
             VStack(alignment: .leading, spacing: 10) {
                 Text("\(name) isn't coaching you any more").font(.headline)
-                Button("Choose what happens to their workouts") { ending = true }.buttonStyle(.bordered)
+                Button("Choose what happens to their workouts") { onEnd(name) }.buttonStyle(.bordered)
                     .font(.subheadline.weight(.semibold))
             }
             .padding(.vertical, 4)
-            .modifier(EndCoachingDialog(shown: $ending, plan: plan, name: name, onProblem: onProblem))
         }
     }
 
     static var isEmpty: Bool { CoachDesk.shared.offers.isEmpty && CoachDesk.shared.formerCoach == nil }
 }
 
-private struct EndCoachingDialog: ViewModifier {
-    @Binding var shown: Bool
+struct EndCoachingDialog: ViewModifier {
+    /// The coach's name while it's being asked.
+    @Binding var name: String?
     let plan: Plan
-    let name: String
     let onProblem: (String) -> Void
 
     func body(content: Content) -> some View {
-        content.confirmationDialog("End coaching with \(name)?", isPresented: $shown, titleVisibility: .visible) {
+        content.confirmationDialog("End coaching with \(name ?? "your coach")?", isPresented: Binding(get: { name != nil }, set: { if !$0 { name = nil } }),
+                                   titleVisibility: .visible) {
             Button("Keep the upcoming workouts") { end(keeping: true) }
             Button("Remove the upcoming workouts", role: .destructive) { end(keeping: false) }
         } message: {

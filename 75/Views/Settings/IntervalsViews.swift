@@ -255,7 +255,7 @@ private struct IntervalsKeyView: View {
                 .accessibilityIdentifier("intervals.connectKey")
                 if let problem { Text(problem).font(.footnote).foregroundStyle(Theme.warn) }
             } footer: {
-                Text("On intervals.icu, open Settings and find Developer Settings near the bottom. This is a different code from the one in your calendar link. The key is kept in this phone's Keychain. This option isn't in the App Store version.")
+                Text("On the intervals.icu website, open Settings and scroll to Developer Settings at the bottom. Under API Key, tap view, then Generate if there isn't one yet, and paste it here. This is a different code from the one in your calendar link. The key is kept in this phone's Keychain. This option isn't in the App Store version.")
             }
         }
         .themedForm()

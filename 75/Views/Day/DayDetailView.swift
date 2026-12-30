@@ -18,6 +18,8 @@ struct DayPage: View {
     @State private var confirmDelete = false
     @State private var transfer: FoodTransferKind?
     @State private var recorded: WorkoutLog?
+    @State private var fuelDetail: FuelingPlan?
+    @State private var fueling: FuelRequest?
     @State private var toast: String?
     @State private var toastTask: Task<Void, Never>?
 
@@ -440,7 +442,8 @@ struct DayPage: View {
             // ===== Fueling — nutrition guidance for this day's scheduled
             // sessions, any day on the calendar (not just today).
             if plan.showsFueling(profile), !plan.sessions(on: date).isEmpty {
-                DayFuelSection(plan: plan, date: date, day: profile.mode == .athlete ? day : nil)
+                DayFuelSection(plan: plan, date: date, day: profile.mode == .athlete ? day : nil,
+                               onDetail: { fuelDetail = $0 }, onFuel: { fueling = $0 })
             }
 
             // ===== Photos (Face ID gated)
@@ -528,6 +531,17 @@ struct DayPage: View {
             }
         }
         .sheet(item: $recorded) { WorkoutRecordingView(log: $0, date: date).themedRoot() }
+        .sheet(item: $fueling) { WorkoutFuelSheet(plan: plan, day: day, request: $0) }
+        .sheet(item: $fuelDetail) { fp in
+            NavigationStack {
+                Form { FuelPlanBreakdown(plan: fp, sweatPlan: plan) }
+                    .themedForm()
+                    .navigationTitle("Fueling")
+                    .navigationBarTitleDisplayMode(.inline)
+            }
+            .themedRoot()
+            .presentationDetents([.medium, .large])
+        }
         .sheet(item: $transfer) { kind in
             FoodTransferSheet(kind: kind, count: selectedFoods.count,
                               from: date,

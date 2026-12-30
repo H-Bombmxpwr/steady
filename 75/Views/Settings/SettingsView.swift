@@ -157,6 +157,9 @@ struct SettingsView: View {
         .themedForm()
         // On the form, not in it (see `QuickLogSheet`).
         .sheet(isPresented: $showLabEntry) { LabEntrySheet(plan: plan).themedRoot() }
+        .sheet(isPresented: $presentShare) {
+            if let url = exportURL { ActivityView(activityItems: [url]) }
+        }
         .toolbar {
             if page == nil {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
@@ -610,7 +613,8 @@ struct SettingsView: View {
     private var trainingPage: some View {
         LiftingSection()
 
-        if profile.mode == .athlete {
+        // Wherever fluid numbers are shown, the test behind them can be taken.
+        if plan.showsFueling(profile) {
             athleteSections
         }
 
@@ -839,11 +843,6 @@ struct SettingsView: View {
                     presentShare = (exportURL != nil)
                 } catch {
                     exportURL = nil
-                }
-            }
-            .sheet(isPresented: $presentShare) {
-                if let url = exportURL {
-                    ActivityView(activityItems: [url])
                 }
             }
         }

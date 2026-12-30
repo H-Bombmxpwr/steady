@@ -178,7 +178,9 @@ final class Intervals {
         let clock = Calendar.current.dateComponents([.hour, .minute], from: start)
         // Midnight is how a session with no set time arrives.
         let timed = (clock.hour ?? 0) * 60 + (clock.minute ?? 0) > 0
-        let minutes = event.movingTime.map { Int(($0 / 60).rounded()) } ?? TrainingPeaksSync.duration(in: title) ?? 60
+        let notes = event.description ?? ""
+        let found = length(event, title: title, notes: notes)
+        let minutes = found ?? 60
         guard (5...24 * 60).contains(minutes) else { return nil }
         let load = event.icuTrainingLoad.flatMap { $0 > 0 ? $0 : nil }
         let named = category.hasPrefix("RACE") && load == nil ? "race " : ""
@@ -188,7 +190,18 @@ final class Intervals {
             category: kind(type) ?? TrainingPeaksSync.category(for: title.lowercased()),
             intensity: TrainingPeaksSync.intensity(text: named + (title + "\n" + (event.description ?? "")).lowercased(), tss: load, minutes: minutes),
             details: event.description.flatMap { $0.isEmpty ? nil : $0 }, tss: load,
-            distanceMiles: event.distance.flatMap { $0 > 0 ? $0 / 1609.344 : nil }))
+            distanceMiles: event.distance.flatMap { $0 > 0 ? $0 / 1609.344 : nil }, lengthUnknown: found == nil))
+    }
+
+    /// The steps, and a run and walk written out in words, say more than a
+    /// length typed in beside them.
+    nonisolated private static func length(_ event: IntervalsAPI.Event, title: String, notes: String) -> Int? {
+        func whole(_ minutes: Double) -> Int { Int(minutes.rounded()) }
+        if let steps = event.workoutDoc?.minutes { return whole(steps) }
+        if let total = WorkoutText.runWalk(in: title + "\n" + notes)?.total { return whole(total) }
+        if let seconds = event.movingTime, seconds > 0 { return whole(seconds / 60) }
+        return WorkoutText.minutes(in: title) ?? TrainingPeaksSync.titleDuration(title)
+            ?? WorkoutText.minutes(in: notes) ?? TrainingPeaksSync.duration(in: notes)
     }
 
     nonisolated static func kind(_ type: String) -> WorkoutCategory? {
