@@ -11,6 +11,7 @@ struct CalendarScreen: View {
     @AppStorage("calendar.byWeek") private var byWeek = false
     @State private var adding: Adding?
     @State private var moving: Moving?
+    @State private var editing: Moving?
     @State private var drag = SessionDrag()
     @Environment(\.openDay) private var openDay
     @Environment(\.modelContext) private var context
@@ -33,6 +34,7 @@ struct CalendarScreen: View {
                 VStack(alignment: .leading, spacing: 14) {
                     TextTabs("View", selection: $byWeek, options: [(false, "Month"), (true, "Week")])
                     .accessibilityIdentifier("calendar.mode")
+                    DragTip(text: "Hold a workout with this mark, then drag it to another day.")
                     if byWeek { week } else { month }
                     legend
                 }
@@ -67,7 +69,10 @@ struct CalendarScreen: View {
                 }
             }
             .sheet(item: $moving) { m in
-                MoveSessionSheet(name: m.session.name, from: m.date) { move(m.session, from: m.date, to: $0) }
+                MoveSessionSheet(plan: plan, name: m.session.name, from: m.date) { move(m.session, from: m.date, to: $0) }
+            }
+            .sheet(item: $editing) { e in
+                PlannedWorkoutFormView(plan: plan, date: e.date, editing: e.session) { name, undo in saved("Changed \(name)", undo: undo) }
             }
         }
     }
@@ -187,7 +192,8 @@ struct CalendarScreen: View {
         day.sessions.map { s in
             TrainingRowItem(id: "\(DayKey.string(day.date))|\(s.id)", name: s.name, detail: s.subtitle, category: s.category,
                             done: s.completed, movable: plan.canMove(s),
-                            from: s.withFriend ? "with a friend" : s.fromCoach ? s.sourceName.map { "from \($0)" } : nil)
+                            from: s.withFriend ? "with a friend" : s.fromCoach ? s.sourceName.map { "from \($0)" }
+                                : s.calendarHas.map { "calendar has \($0.formatted(.dateTime.weekday(.abbreviated)))" })
         } + day.extras.map { log in
             TrainingRowItem(id: "\(DayKey.string(day.date))|log\(log.persistentModelID.hashValue)", name: log.name,
                             detail: "\(log.minutes) min · \(log.timeString)", category: log.category, done: true)
@@ -229,6 +235,15 @@ struct CalendarScreen: View {
     private func itemMenu(_ item: TrainingRowItem, on date: Date) -> some View {
         if let found = session(item.id) {
             Button { open(item, on: date) } label: { Label("Open", icon: "list.bullet.clipboard") }
+            if plan.canEdit(found.session) {
+                Button { editing = Moving(session: found.session, date: date) } label: { Label("Edit", systemImage: "pencil") }
+            }
+            if found.session.isEdited {
+                Button { useCalendar(found.session, on: date) } label: {
+                    Label(found.session.calendarHas.map { "Use the calendar's \($0.formatted(.dateTime.weekday(.wide)))" } ?? "Use the calendar's version",
+                          systemImage: "arrow.uturn.backward")
+                }
+            }
             if plan.canMove(found.session) {
                 Button { moving = Moving(session: found.session, date: date) } label: { Label("Move to another day", icon: "calendar") }
             }
@@ -255,6 +270,13 @@ struct CalendarScreen: View {
         guard plan.move(session, from: from, to: to) else { return }
         withAnimation(.snappy) { selected = cal.startOfDay(for: to) }
         saved("\(session.name) moved to \(to.formatted(.dateTime.weekday(.wide)))", undo: undo)
+    }
+
+    private func useCalendar(_ session: TrainingSession, on date: Date) {
+        let to = plan.plannedWorkouts(on: date).first { $0.externalID == session.skipKey }?.edits?.calendar.date ?? date
+        let undo = plan.trainingRestore(for: Array(Set([date, to])))
+        guard plan.useCalendarVersion(session, on: date) != nil else { return }
+        saved("\(session.name) is as the calendar has it", undo: undo)
     }
 
     /// Everything that copies the plan (reminders, widgets, the iPhone

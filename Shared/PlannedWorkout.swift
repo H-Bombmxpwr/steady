@@ -36,6 +36,8 @@ final class PlannedWorkout {
     var workoutBuilt: Bool = false
     /// The calendar didn't say how long, so `minutes` is a guess.
     var lengthUnknown: Bool = false
+    /// What the person changed on a calendar's workout (`PlanEdits`), as JSON.
+    var editsData: Data? = nil
     var createdAt: Date = Date()
 
     init(date: Date,
@@ -134,6 +136,10 @@ struct TrainingSession: Identifiable, Hashable {
     var fromCoach = false
     /// `minutes` is a guess, and the row asks for the real one.
     var lengthUnknown = false
+    /// A calendar's workout with changes of the person's own.
+    var isEdited = false
+    /// The day the calendar has since moved it to, when that isn't this one.
+    var calendarHas: Date? = nil
 
     var timeString: String {
         let comps = DateComponents(hour: hour, minute: minute)
@@ -229,6 +235,10 @@ struct TrainingSession: Identifiable, Hashable {
         self.withFriend = planned.isFromFriend
         self.fromCoach = planned.isFromCoach
         self.lengthUnknown = planned.lengthUnknown
+        if planned.editsData != nil, let edits = planned.edits {
+            self.isEdited = true
+            self.calendarHas = edits.movedThere ? edits.calendar.date : nil
+        }
         self.id = "planned-\(planned.persistentModelID.hashValue)"
         self.name = planned.name
         self.minutes = planned.minutes
@@ -271,6 +281,8 @@ struct TrainingSession: Identifiable, Hashable {
         copy.movedByHand = movedByHand
         copy.recorded = recorded
         copy.lengthUnknown = lengthUnknown
+        copy.isEdited = isEdited
+        copy.calendarHas = calendarHas
         return copy
     }
 
@@ -291,6 +303,8 @@ struct TrainingSession: Identifiable, Hashable {
         copy.fromCoach = fromCoach
         copy.recorded = recorded
         copy.lengthUnknown = lengthUnknown && newMinutes == nil
+        copy.isEdited = isEdited
+        copy.calendarHas = calendarHas
         return copy
     }
 
@@ -298,12 +312,9 @@ struct TrainingSession: Identifiable, Hashable {
     /// length, and effort, so the day plan, the budget, and the fueling all
     /// work from the workout you did rather than the one on the calendar.
     func performed(as log: WorkoutLog) -> TrainingSession {
-        // A one-tap check-off copies the plan, so it has nothing new to say
-        // about effort; a full log asked "how hard", and that answer wins.
-        let checkedOff = log.scheduledKey == skipKey
         var done = moved(toMinutesOfDay: log.minutesOfDay,
                          minutes: log.minutes > 0 ? log.minutes : minutes,
-                         intensity: checkedOff ? intensity : log.intensity,
+                         intensity: log.intensity,
                          completed: true)
         if let stats = log.recorded {
             done.recorded = stats

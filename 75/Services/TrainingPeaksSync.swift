@@ -202,47 +202,15 @@ enum TrainingPeaksSync {
 
         for (uid, parsed) in sessions {
             if let match = existing[uid] {
-                let changed = match.date != parsed.date
-                    || match.name != parsed.name
-                    || match.minutes != parsed.minutes
-                    || match.categoryRaw != parsed.category.rawValue
-                    || match.intensityRaw != parsed.intensity.rawValue
-                    || match.hour != parsed.hour
-                    || match.minute != parsed.minute
-                    || match.details != parsed.details
-                    || match.tss != parsed.tss
-                    || match.distanceMiles != parsed.distanceMiles
-                    || match.lengthUnknown != parsed.lengthUnknown
-                if changed {
-                    // A different session now, so it earns its own workout.
-                    if match.name != parsed.name { match.workoutBuilt = false }
-                    match.date = parsed.date
-                    match.name = parsed.name
-                    match.minutes = parsed.minutes
-                    match.hour = parsed.hour
-                    match.minute = parsed.minute
-                    match.category = parsed.category
-                    match.intensity = parsed.intensity
-                    match.details = parsed.details
-                    match.tss = parsed.tss
-                    match.distanceMiles = parsed.distanceMiles
-                    match.lengthUnknown = parsed.lengthUnknown
-                    updated += 1
-                }
+                if match.sync(parsed.facts) { updated += 1 }
             } else {
-                let new = PlannedWorkout(date: parsed.date,
-                                   name: parsed.name,
-                                   minutes: parsed.minutes,
-                                   hour: parsed.hour,
-                                   minute: parsed.minute,
-                                   category: parsed.category,
-                                   intensity: parsed.intensity,
-                                   details: parsed.details,
-                                   source: source,
-                                   externalID: uid,
-                                   tss: parsed.tss,
-                                   distanceMiles: parsed.distanceMiles)
-                new.lengthUnknown = parsed.lengthUnknown
+                let new = PlannedWorkout(date: parsed.date, name: parsed.name, source: source, externalID: uid)
+                new.facts = parsed.facts
+                // Already here from another calendar, and changed by the
+                // person: the same changes, or it would show twice.
+                if let twin = plan.plannedWorkouts.first(where: { $0.edits?.calendar.date == parsed.date && isTwin($0, of: new) }), let edits = twin.edits {
+                    new.change(to: new.facts.keeping(edits.mine, of: twin.facts))
+                }
                 plan.plannedWorkouts.append(new)
                 added += 1
             }
@@ -254,7 +222,7 @@ enum TrainingPeaksSync {
         let stale = plan.plannedWorkouts.filter {
             $0.source == source
                 && (isPremiumNotice($0.name)
-                    || (!locked && $0.completedAt == nil && $0.date >= covered && $0.date <= windowEnd
+                    || (!locked && $0.completedAt == nil && calendarDate($0) >= covered && calendarDate($0) <= windowEnd
                         && !feedIDs.contains($0.externalID ?? "")))
         }
         let staleIDs = Set(stale.map(\.persistentModelID))
@@ -266,6 +234,16 @@ enum TrainingPeaksSync {
         plan.buildImportedWorkouts()
 
         return Result(added: added, updated: updated, removed: stale.count, needsPremium: locked && sessions.isEmpty)
+    }
+
+    /// The day the calendar has it, which is what the feed speaks for.
+    private static func calendarDate(_ planned: PlannedWorkout) -> Date { planned.edits?.calendar.date ?? planned.date }
+
+    /// Compared as the calendars have them, whatever was changed since.
+    private static func isTwin(_ planned: PlannedWorkout, of new: PlannedWorkout) -> Bool {
+        guard let theirs = planned.edits?.calendar else { return false }
+        let original = PlannedWorkout(date: theirs.date, name: theirs.name, minutes: theirs.minutes, source: planned.source)
+        return Plan.areTwins(original, new)
     }
 
     // MARK: - Interpreting one event
@@ -283,6 +261,11 @@ enum TrainingPeaksSync {
         let distanceMiles: Double?
         /// Nothing said how long, so `minutes` is a guess.
         var lengthUnknown = false
+
+        var facts: WorkoutFacts {
+            WorkoutFacts(date: date, name: name, minutes: minutes, hour: hour, minute: minute, category: category, intensity: intensity,
+                         details: details, tss: tss, miles: distanceMiles, lengthUnknown: lengthUnknown)
+        }
     }
 
     /// Turn a calendar event into a session. Rest days and non-workout events

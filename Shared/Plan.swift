@@ -275,16 +275,17 @@ final class Plan {
     static func withoutTwins(_ sessions: [PlannedWorkout]) -> [PlannedWorkout] {
         var kept: [PlannedWorkout] = []
         for s in sessions {
-            let isTwin = s.isImported && kept.contains { k in
-                guard k.isImported, k.source != s.source else { return false }
-                let sameName = k.name.caseInsensitiveCompare(s.name) == .orderedSame
-                let sports = Sport.named(in: k.name), other = Sport.named(in: s.name)
-                let close = abs(k.minutes - s.minutes) <= max(10, max(k.minutes, s.minutes) * 15 / 100)
-                return close && (sameName || (!sports.isEmpty && sports == other))
-            }
-            if !isTwin { kept.append(s) }
+            if !kept.contains(where: { areTwins($0, s) }) { kept.append(s) }
         }
         return kept
+    }
+
+    static func areTwins(_ a: PlannedWorkout, _ b: PlannedWorkout) -> Bool {
+        guard a.isImported, b.isImported, a.source != b.source else { return false }
+        let sameName = a.name.caseInsensitiveCompare(b.name) == .orderedSame
+        let sports = Sport.named(in: a.name), other = Sport.named(in: b.name)
+        let close = abs(a.minutes - b.minutes) <= max(10, max(a.minutes, b.minutes) * 15 / 100)
+        return close && (sameName || (!sports.isEmpty && sports == other))
     }
 
     func dayLog(on date: Date) -> DayLog? {

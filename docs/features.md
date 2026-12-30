@@ -33,7 +33,7 @@ See [Food logging](food-logging.md) and [AI features](ai-features.md).
 - **Copy meals** to several days at once.
 - **A full nutrition panel** on every food, with calorie-density colours and a daily nutrition report.
 - **Meal ideas** — suggestions for a meal's target, including places to eat near you. Uses [AI](ai-features.md).
-- **A day plan** — meals and training laid out on the clock, adjusting when the day starts late, a meal gets skipped, or one meal is the big one. A line marks the current time, and you can hold and drag a meal or workout to another time for that day.
+- **A day plan** — meals and training laid out on the clock, adjusting when the day starts late, a meal gets skipped, or one meal is the big one. A line marks the current time, and you can hold and drag a meal or workout to another time for that day. Tap a workout to edit it or move it to another day.
 - **A coach's review** — a week, month, 90 days or the year so far, with suggested swaps. Uses [AI](ai-features.md).
 
 ## Workouts

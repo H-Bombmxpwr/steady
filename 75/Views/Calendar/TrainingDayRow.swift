@@ -56,6 +56,7 @@ final class SessionDrag {
         switch phase {
         case .began:
             Haptics.soft()
+            DragTip.learned()
             at = point
             withAnimation(.spring(response: 0.25)) { item = moving }
         case .moved:
@@ -229,6 +230,7 @@ struct TrainingRowLabel: View {
             if item.done {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(item.category.tint).accessibilityLabel("Done")
             }
+            if item.movable { Grip() }
         }
         .foregroundStyle(item.skipped ? AnyShapeStyle(Theme.textDim) : AnyShapeStyle(.primary))
         .padding(.vertical, 6).padding(.horizontal, 8)

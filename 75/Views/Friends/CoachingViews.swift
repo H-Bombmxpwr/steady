@@ -259,6 +259,7 @@ struct CoachCalendarView: View {
                     Text("\(friend.status.name)'s calendar will show here when their app next opens. You can plan ahead meanwhile.")
                         .font(.footnote).foregroundStyle(Theme.textDim)
                 }
+                DragTip(text: "Hold a workout you set, then drag it to another day.")
                 VStack(spacing: 8) {
                     ForEach(days) { day in
                         TrainingDayRow(date: day.date, isRest: day.rest, items: day.items.map { row($0, day.date) }, drag: drag,

@@ -102,6 +102,12 @@ struct DayPlanView: View {
     /// quarter-hour, and this is what makes the view look at it again.
     @State private var clockTick = 0
     @State private var drag: TimelineDrag?
+    @State private var dayDrop = DayDrop()
+    /// The other days the workout being dragged can go to.
+    @State private var dropDays: [Date] = []
+    @State private var editing: SessionRequest?
+    @State private var moving: SessionRequest?
+    @State private var editingLog: LogRequest?
     /// A finished coach's session being rated.
     @State private var feeling: WorkoutLog?
     /// Letting go of a dragged row isn't a tap on it.
@@ -132,7 +138,7 @@ struct DayPlanView: View {
         for offset in 0...1 {
             guard let day = Calendar.current.date(byAdding: .day, value: offset, to: date) else { continue }
             parts.append(plan.allSessions(on: day)
-                .map { "\($0.skipKey)@\($0.hour):\($0.minute)/\($0.minutes)/\($0.intensity.rawValue)" }.joined(separator: ","))
+                .map { "\($0.skipKey)@\($0.hour):\($0.minute)/\($0.minutes)/\($0.intensity.rawValue)/\($0.name)/\($0.category.rawValue)/\($0.isEdited)/\($0.calendarHas?.timeIntervalSince1970 ?? 0)" }.joined(separator: ","))
         }
         parts.append("\(plan.sleepGoalHours)")
         parts.append(String(plan.days.count))
@@ -203,6 +209,9 @@ struct DayPlanView: View {
         NavigationStack { content }
     }
 
+    private struct SessionRequest: Identifiable { let id = UUID(); let session: TrainingSession }
+    private struct LogRequest: Identifiable { let id = UUID(); let log: WorkoutLog; let canRename: Bool }
+
     @ViewBuilder
     private var content: some View {
         Group {
@@ -210,6 +219,7 @@ struct DayPlanView: View {
                 ScrollView {
                     dayStack(proxy: proxy).padding()
                 }
+                .overlay(alignment: .bottom) { if !dropDays.isEmpty { DayDropBar(days: dropDays, drop: dayDrop) } }
                 .refreshesAllData(plan: plan, profile: profile) { refreshCache(force: true) }
                 .onAppear {
                     refreshCache()
@@ -331,6 +341,13 @@ struct DayPlanView: View {
                 }
             }
             .sheet(item: $fueling) { WorkoutFuelSheet(plan: plan, day: day, request: $0) }
+            .sheet(item: $editing) { e in
+                PlannedWorkoutFormView(plan: plan, date: date, editing: e.session) { name, undo in planChanged("Changed \(name)", undo: undo) }
+            }
+            .sheet(item: $moving) { m in
+                MoveSessionSheet(plan: plan, name: m.session.name, from: date) { moveSession(m.session, to: $0) }
+            }
+            .sheet(item: $editingLog) { EditLoggedWorkoutView(plan: plan, day: day, log: $0.log, canRename: $0.canRename) }
             .sheet(isPresented: $sweatTest) { NavigationStack { SweatTestView(plan: plan) }.themedRoot() }
             .sheet(item: $fuelDetail) { detail in
                 NavigationStack {
@@ -371,6 +388,8 @@ struct DayPlanView: View {
             }
 
             NightRow(plan: plan, date: date, showsRecovery: profile.mode == .athlete)
+
+            if today.items.contains(where: canMove) { DragTip(text: "Hold a row with this mark, then drag it to another time. Drop a workout at the bottom to change its day.") }
 
             timeline(today, log: log, proxy: proxy)
 
@@ -516,7 +535,8 @@ struct DayPlanView: View {
                             isLast: index == p.items.count - 1,
                             item: item,
                             isPast: now.map { Self.end(of: item) <= $0 } ?? false && !expanded.contains(item.id) && !asks(item),
-                            draggedTo: drag?.id == item.id ? drag?.minutes : nil) {
+                            draggedTo: drag?.id == item.id ? drag?.minutes : nil,
+                            canMove: canMove(item)) {
                     switch item {
                     case .meal(let target):
                         MealPlanRow(target: target,
@@ -542,6 +562,9 @@ struct DayPlanView: View {
                                        onCheck: { toggleCheck(block) },
                                        onOpen: canOpen(block) ? { open(block) } : nil,
                                        onRecording: recordedLog(block, log).map { found in { recorded = found } },
+                                       onEdit: editAction(block, log),
+                                       onMove: plan.canMove(block.session) ? { moving = SessionRequest(session: booked(block)) } : nil,
+                                       onUseCalendar: block.session.isEdited && !block.session.completed ? { useCalendar(block) } : nil,
                                        onDetail: { fuelDetail = block.fuel },
                                        onSweatTest: { sweatTest = true },
                                        fuelTaken: taken(block, log),
@@ -558,7 +581,7 @@ struct DayPlanView: View {
                 }
                 .offset(y: drag?.id == item.id ? drag?.offset ?? 0 : 0)
                 .zIndex(drag?.id == item.id ? 1 : 0)
-                .gesture(HoldToDrag(isEnabled: canMove(item)) { phase, at in dragged(item, phase, at.y) })
+                .gesture(HoldToDrag(isEnabled: canMove(item)) { phase, at in dragged(item, phase, at) })
                 .accessibilityActions {
                     if canMove(item) {
                         Button("Move 15 minutes earlier") { move(item, to: item.minutesOfDay - 15) }
@@ -570,6 +593,7 @@ struct DayPlanView: View {
             if nowIndex == p.items.count, !p.items.isEmpty { NowLine().id(Self.nowID) }
         }
         .coordinateSpace(.named(HoldToDrag.space))
+        .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { dayDrop.origin = $0 }
     }
 
     /// The log of a finished session a coach set, which they'd like to hear about.
@@ -606,27 +630,86 @@ struct DayPlanView: View {
         }
     }
 
-    private func dragged(_ item: MealPlanEngine.Item, _ phase: HoldToDrag.Phase, _ y: CGFloat) {
+    private func dragged(_ item: MealPlanEngine.Item, _ phase: HoldToDrag.Phase, _ at: CGPoint) {
+        let y = at.y
         switch phase {
         case .began:
             Haptics.soft()
+            DragTip.learned()
             withAnimation(.spring(response: 0.25)) {
                 drag = TimelineDrag(id: item.id, from: y, start: item.minutesOfDay, y: y)
+                if case .session(let s) = item, plan.canMove(s.session) { dropDays = daysAround }
             }
         case .moved:
             let before = drag?.minutes
             drag?.y = y
             if drag?.minutes != before { Haptics.selection() }
+            if !dropDays.isEmpty { dayDrop.moved(to: at) }
         case .ended:
             droppedAt = Date()
-            let target = drag?.minutes
+            let target = drag?.minutes, day = dayDrop.end()
             withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
                 drag = nil
-                if let target, target != item.minutesOfDay { move(item, to: target) }
+                dropDays = []
+                if let day, case .session(let s) = item {
+                    moveSession(booked(s), to: day)
+                } else if let target, target != item.minutesOfDay { move(item, to: target) }
             }
         case .cancelled:
-            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { drag = nil }
+            _ = dayDrop.end()
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                drag = nil
+                dropDays = []
+            }
         }
+    }
+
+    /// The day before and the day after, never the past.
+    private var daysAround: [Date] {
+        let cal = Calendar.current, today = cal.startOfDay(for: Date())
+        return [-1, 1].compactMap { cal.date(byAdding: .day, value: $0, to: date) }.filter { $0 >= today }
+    }
+
+    /// As booked, not where an overdue session has slid to on the timeline.
+    private func booked(_ block: MealPlanEngine.SessionBlock) -> TrainingSession {
+        plan.bookedSessions(on: date).first { $0.skipKey == block.session.skipKey } ?? block.session
+    }
+
+    private func moveSession(_ session: TrainingSession, to: Date) {
+        let to = Calendar.current.startOfDay(for: to)
+        let undo = plan.trainingRestore(for: [date, to])
+        guard plan.move(session, from: date, to: to) else { return }
+        planChanged("\(session.name) moved to \(to.formatted(.dateTime.weekday(.wide)))", undo: undo)
+    }
+
+    private func useCalendar(_ block: MealPlanEngine.SessionBlock) {
+        let has = plan.plannedWorkouts(on: date).first { $0.externalID == block.session.skipKey }?.edits?.calendar.date ?? date
+        let undo = plan.trainingRestore(for: Array(Set([date, has])))
+        guard plan.useCalendarVersion(block.session, on: date) != nil else { return }
+        planChanged("\(block.session.name) is as the calendar has it", undo: undo)
+    }
+
+    /// Everything that copies the plan hears about it, and again if it's undone.
+    private func planChanged(_ text: String, undo: @escaping () -> Void) {
+        func save() {
+            try? context.save()
+            refreshCache(force: true)
+            PlanCopies.updateSoon(plan: plan, profile: profile)
+        }
+        save()
+        Haptics.success()
+        UndoCenter.shared.add(.plan, name: text) { undo(); save() }
+    }
+
+    /// A finished one is a log, and anything still to come is a plan.
+    private func editAction(_ block: MealPlanEngine.SessionBlock, _ log: DayLog) -> (() -> Void)? {
+        if block.session.completed {
+            guard let done = log.workoutLog(for: block.session)
+                    ?? log.workouts.first(where: { "logged-\($0.persistentModelID.hashValue)" == block.session.id }) else { return nil }
+            return { editingLog = LogRequest(log: done, canRename: block.session.origin == .logged) }
+        }
+        let session = booked(block)
+        return plan.canEdit(session) ? { editing = SessionRequest(session: session) } : nil
     }
 
     private func move(_ item: MealPlanEngine.Item, to minutes: Int) {
@@ -836,9 +919,7 @@ struct DayPlanView: View {
     }
 
     private func toggleCheck(_ block: MealPlanEngine.SessionBlock) {
-        // As booked, not where an overdue session has slid to on the timeline.
-        let session = plan.bookedSessions(on: date).first { $0.skipKey == block.session.skipKey }
-            ?? block.session
+        let session = booked(block)
         Haptics.success()
         withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
             day.setCheckedOff(session, !day.isCheckedOff(session))
@@ -1152,6 +1233,7 @@ private struct TimelineRow<Content: View>: View {
     var isPast = false
     /// The time under it, while it's being dragged.
     var draggedTo: Int?
+    var canMove = false
     @ViewBuilder var content: Content
 
     private var timeString: String {
@@ -1170,13 +1252,16 @@ private struct TimelineRow<Content: View>: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Text(timeString)
-                .font(draggedTo == nil ? .caption2.weight(.semibold) : .footnote.weight(.bold))
-                .foregroundStyle(draggedTo == nil ? Theme.textDim : Theme.accent)
-                .contentTransition(.numericText())
-                .lineLimit(1).minimumScaleFactor(0.8)
-                .frame(width: 58, alignment: .trailing)
-                .padding(.top, 15)
+            VStack(alignment: .trailing, spacing: 5) {
+                Text(timeString)
+                    .font(draggedTo == nil ? .caption2.weight(.semibold) : .footnote.weight(.bold))
+                    .foregroundStyle(draggedTo == nil ? Theme.textDim : Theme.accent)
+                    .contentTransition(.numericText())
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                if canMove { Grip() }
+            }
+            .frame(width: 58, alignment: .trailing)
+            .padding(.top, 15)
 
             VStack(spacing: 0) {
                 Rectangle()
@@ -1482,6 +1567,11 @@ private struct SessionPlanRow: View {
     let onOpen: (() -> Void)?
     /// The map and heart rate, for a session a device recorded.
     let onRecording: (() -> Void)?
+    let onEdit: (() -> Void)?
+    /// To another day.
+    let onMove: (() -> Void)?
+    /// Undo the person's changes to a calendar's workout.
+    let onUseCalendar: (() -> Void)?
     let onDetail: () -> Void
     var onSweatTest: (() -> Void)?
     /// Gels and drinks logged for it, and logging more (athlete mode).
@@ -1518,6 +1608,18 @@ private struct SessionPlanRow: View {
                 Button(action: onCheck) { Label("Undo check-off", systemImage: "arrow.uturn.backward.circle") }
             case .unavailable:
                 EmptyView()
+            }
+            if let onEdit {
+                Button(action: onEdit) { Label("Edit", systemImage: "pencil") }
+            }
+            if let onMove {
+                Button(action: onMove) { Label("Move to another day", icon: "calendar") }
+            }
+            if let onUseCalendar {
+                Button(action: onUseCalendar) {
+                    Label(block.session.calendarHas.map { "Use the calendar's \($0.formatted(.dateTime.weekday(.wide)))" } ?? "Use the calendar's version",
+                          systemImage: "arrow.uturn.backward")
+                }
             }
             if let onEffort {
                 Button(action: onEffort) { Label(effort == nil ? "Say how it felt" : "Change how it felt", icon: "gauge.with.dots.needle.50percent") }
@@ -1634,8 +1736,14 @@ private struct SessionPlanRow: View {
             } else {
                 // Outside a training block: what it is, how long, what it's
                 // worth against the day's budget. Nothing to drink or time.
+                if let there = block.session.calendarHas, !block.session.completed {
+                    Label("The calendar has this on \(there.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())). Tap to use that.", icon: "calendar")
+                        .font(.caption)
+                        .foregroundStyle(Theme.warn)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if block.session.lengthUnknown, !block.session.completed {
-                    Label("Length not given, so \(block.session.minutes) min is a guess", icon: "questionmark.circle")
+                    Label("Length not given, so \(block.session.minutes) min is a guess. Tap, then Edit, to set it.", icon: "questionmark.circle")
                         .font(.caption)
                         .foregroundStyle(Theme.warn)
                         .fixedSize(horizontal: false, vertical: true)

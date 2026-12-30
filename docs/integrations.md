@@ -82,7 +82,7 @@ Each upcoming session also becomes a workout under **Workouts → All Workouts**
 
 Steady refreshes at most once an hour while you're using it, plus whenever you tap **Sync** or pull down to refresh on the dashboard or Day Plan. It only reads; nothing you log is sent through a calendar link.
 
-When it syncs again, moved sessions are updated and deleted ones are removed. Sessions you added by hand stay as they are. A calendar link usually covers only the last few days and the next couple of weeks, so sessions that have scrolled off the back of it stay in your history. Disconnecting a calendar removes its upcoming sessions and keeps the past ones.
+When it syncs again, moved sessions are updated and deleted ones are removed. **Anything you've changed yourself stays**: move a workout or edit its time, name, length, type, effort, or notes, and only the rest keeps following the calendar. If the calendar later moves a workout you moved, yours stays and the Day Plan says which day the calendar has. **Use the calendar's version**, in the workout's menu, takes your changes back. Sessions you added by hand stay as they are. A calendar link usually covers only the last few days and the next couple of weeks, so sessions that have scrolled off the back of it stay in your history. Disconnecting a calendar removes its upcoming sessions and keeps the past ones.
 
 An imported plan **overrides your weekly workout days** for any day it covers, so the two can't double-count.
 

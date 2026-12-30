@@ -24,39 +24,21 @@ extension Plan {
     }
 
     /// Move one session to another day. Weekly sessions move for that date
-    /// only. One from a connected calendar is called off where it was and
-    /// copied, because the next sync would put the original back.
+    /// only. One from a connected calendar keeps its link: the calendar can
+    /// still change its name or length, but not put it back.
     @discardableResult
     func move(_ session: TrainingSession, from: Date, to: Date, now: Date = Date()) -> Bool {
         let cal = Calendar.current
         let from = cal.startOfDay(for: from), to = cal.startOfDay(for: to)
-        guard from != to, to >= cal.startOfDay(for: now), canMove(session) else { return false }
-
-        if session.origin == .schedule { writeOutWeekly(on: from) }
-        guard let planned = plannedWorkouts(on: from).first(where: {
-            session.origin == .schedule ? TrainingSession($0).skipKey == session.skipKey : TrainingSession($0).id == session.id
-        }) else { return false }
-
+        guard from != to, to >= cal.startOfDay(for: now), canMove(session), let planned = stored(session, on: from) else { return false }
         if planned.isFromCoach {
             planned.date = to
             return true
         }
-        writeOutWeekly(on: to)
-        if planned.isImported {
-            ensureDay(plan: self, date: from).setWorkoutSkipped(session.skipKey, true)
-            plannedWorkouts.append(PlannedWorkout(date: to, name: planned.name, minutes: planned.minutes,
-                                                  hour: session.hour, minute: session.minute,
-                                                  category: planned.category, intensity: planned.intensity,
-                                                  details: planned.details, tss: planned.tss,
-                                                  distanceMiles: planned.distanceMiles))
-            return true
-        }
-        planned.date = to
-        planned.hour = session.hour
-        planned.minute = session.minute
-        // With nothing dated left, the weekly schedule would fill the day again.
-        if ownPlan(on: from).isEmpty, !scheduledWorkouts(on: from).isEmpty { addRest(on: from) }
-        return true
+        var new = planned.facts
+        new.date = to
+        (new.hour, new.minute) = (session.hour, session.minute)
+        return edit(session.origin == .schedule ? TrainingSession(planned) : session, on: from, to: new)
     }
 
     /// Plan a session on one date, or every week on that weekday.
@@ -103,14 +85,15 @@ extension Plan {
         struct Saved {
             let date: Date, name: String, minutes: Int, hour: Int, minute: Int, category: WorkoutCategory
             let intensity: WorkoutIntensity, details: String?, source: String, externalID: String?, tss: Double?
-            let miles: Double?, completedAt: Date?, built: Bool, createdAt: Date
+            let miles: Double?, completedAt: Date?, built: Bool, createdAt: Date, lengthUnknown: Bool, edits: Data?
         }
         let saved = dates.flatMap { plannedWorkouts(on: $0) }.map {
             Saved(date: $0.date, name: $0.name, minutes: $0.minutes, hour: $0.hour, minute: $0.minute, category: $0.category,
                   intensity: $0.intensity, details: $0.details, source: $0.source, externalID: $0.externalID, tss: $0.tss,
-                  miles: $0.distanceMiles, completedAt: $0.completedAt, built: $0.workoutBuilt, createdAt: $0.createdAt)
+                  miles: $0.distanceMiles, completedAt: $0.completedAt, built: $0.workoutBuilt, createdAt: $0.createdAt,
+                  lengthUnknown: $0.lengthUnknown, edits: $0.editsData)
         }
-        let skips = dates.map { (date: $0, keys: dayLog(on: $0)?.skippedWorkoutsRaw ?? []) }
+        let skips = dates.map { (date: $0, keys: dayLog(on: $0)?.skippedWorkoutsRaw ?? [], times: dayLog(on: $0)?.movedTimesRaw ?? []) }
         let weekly = Set(schedule.map(ObjectIdentifier.init))
         return { [weak self] in
             guard let self else { return }
@@ -124,9 +107,14 @@ extension Plan {
                 back.completedAt = s.completedAt
                 back.workoutBuilt = s.built
                 back.createdAt = s.createdAt
+                back.lengthUnknown = s.lengthUnknown
+                back.editsData = s.edits
                 plannedWorkouts.append(back)
             }
-            for (date, keys) in skips { dayLog(on: date)?.skippedWorkoutsRaw = keys }
+            for (date, keys, times) in skips {
+                dayLog(on: date)?.skippedWorkoutsRaw = keys
+                dayLog(on: date)?.movedTimesRaw = times
+            }
             removeScheduleEntries(schedule.filter { !weekly.contains(ObjectIdentifier($0)) })
         }
     }

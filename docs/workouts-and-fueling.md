@@ -49,7 +49,7 @@ Put any workout on a day and time and it becomes part of your week. Choose **Jus
 The **Calendar** tab shows a month or a week, with each day's workouts, how much of your goals you met, and training time for each week. The week view adds up workouts, time done, and time to go.
 
 - Tap **+** on a day to add a workout to that day only, add one that repeats every week, or make it a rest day.
-- Hold and drag a workout to another day, or use its menu to move or skip it.
+- Hold and drag a workout to another day, or use its menu to edit, move, or skip it. Anything with the three-line mark can be dragged.
 - Tap a day to see what's on it, and **Open Day** for its full log.
 
 You can plan up to four months ahead. Workouts from [Intervals.icu](integrations.md#intervalsicu), a training calendar, or a [coach](friends.md#coaching) show here too.

@@ -33,15 +33,15 @@ final class CalendarPlanningTests: XCTestCase {
         XCTAssertEqual(names(9), ["Swim"])
     }
 
-    @MainActor func testAnImportedSessionIsCopiedSoASyncCantUndoTheMove() {
+    @MainActor func testAnImportedSessionMovesAndKeepsItsLink() {
         plan.plannedWorkouts.append(PlannedWorkout(date: day(1), name: "Tempo Run", minutes: 50, source: "trainingpeaks", externalID: "tp1", tss: 60))
         try! container.mainContext.save()
         XCTAssertTrue(plan.move(plan.sessions(on: day(1))[0], from: day(1), to: day(3)))
         XCTAssertEqual(names(1), [])
         XCTAssertEqual(names(3), ["Tempo Run"])
-        XCTAssertEqual(plan.plannedWorkouts(on: day(1)).first?.externalID, "tp1", "the original stays, called off")
-        XCTAssertFalse(plan.plannedWorkouts(on: day(3))[0].isImported)
-        XCTAssertEqual(plan.plannedWorkouts(on: day(3))[0].tss, 60)
+        XCTAssertEqual(plan.plannedWorkouts.count, 1)
+        XCTAssertEqual(plan.plannedWorkouts[0].externalID, "tp1")
+        XCTAssertEqual(plan.plannedWorkouts[0].tss, 60)
     }
 
     @MainActor func testWhatCantMove() {

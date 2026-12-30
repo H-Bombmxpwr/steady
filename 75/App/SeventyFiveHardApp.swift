@@ -94,6 +94,7 @@ struct SeventyFiveHardApp: App {
         WorkoutDraft.clear()
         RecipeInbox.shared.items().forEach { RecipeInbox.shared.remove($0.id) }
         UserDefaults.standard.removeObject(forKey: "calendar.byWeek")
+        UserDefaults.standard.removeObject(forKey: DragTip.key)
     }
 
     private static func seedDemoData() {
@@ -482,6 +483,12 @@ struct RootRouterView: View {
                 .task {
                     CalorieEngine.todaysWeather = { WeatherService.shared.effective }
                     if plan.removeSetupPlaceholderWorkouts() > 0 { try? context.save() }
+                    // Once: after that, a called-off workout and one like it
+                    // are two decisions.
+                    if !UserDefaults.standard.bool(forKey: "plan.joinedMovedCopies") {
+                        if plan.joinMovedCopies() > 0 { try? context.save() }
+                        UserDefaults.standard.set(true, forKey: "plan.joinedMovedCopies")
+                    }
                     plan.removeBlankDays()
                     // Sessions imported before workouts were built from them.
                     if plan.usesDatedPlan {
