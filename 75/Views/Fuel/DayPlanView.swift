@@ -637,7 +637,6 @@ struct DayPlanView: View {
         switch phase {
         case .began:
             Haptics.soft()
-            DragTip.learned()
             withAnimation(.spring(response: 0.25)) {
                 drag = TimelineDrag(id: item.id, from: y, start: item.minutesOfDay, y: y)
                 if case .session(let s) = item, plan.canMove(s.session) { dropDays = daysAround }
@@ -649,6 +648,8 @@ struct DayPlanView: View {
             if !dropDays.isEmpty { dayDrop.moved(to: at) }
         case .ended:
             droppedAt = Date()
+            // Not before: the tip going would move the timeline under the finger.
+            defer { DragTip.learned() }
             let target = drag?.minutes, day = dayDrop.end()
             withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
                 drag = nil

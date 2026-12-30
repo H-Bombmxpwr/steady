@@ -56,7 +56,6 @@ final class SessionDrag {
         switch phase {
         case .began:
             Haptics.soft()
-            DragTip.learned()
             at = point
             withAnimation(.spring(response: 0.25)) { item = moving }
         case .moved:
@@ -75,6 +74,8 @@ final class SessionDrag {
                 target = nil
             }
             if let to { drop(to) }
+            // Not before: the tip going would move the days under the finger.
+            DragTip.learned()
         }
     }
 }
