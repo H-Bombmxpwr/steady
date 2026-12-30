@@ -472,6 +472,9 @@ enum RaceEngine {
         let text = [name, "\(minutes)", "\(hour):\(minute)", category.rawValue, intensity.rawValue, details ?? "",
                     miles.map { "\(Int(($0 * 1000).rounded()))" } ?? ""].joined(separator: "|")
         let hash = text.utf8.reduce(UInt64(14_695_981_039_346_656_037)) { ($0 ^ UInt64($1)) &* 1_099_511_628_211 }
-        return "race-\(DayKey.string(date))-\(String(hash, radix: 36))"
+        return mark(date) + String(hash, radix: 36)
     }
+
+    /// How the name of anything written for a day starts, wherever it is now.
+    static func mark(_ date: Date) -> String { "race-\(DayKey.string(date))-" }
 }

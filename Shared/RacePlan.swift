@@ -7,6 +7,8 @@ extension PlannedWorkout {
     static let raceSource = "race"
     /// Written by Steady for a race. It isn't from a calendar.
     var isFromRace: Bool { source == Self.raceSource }
+    /// Pushed back as itself, not as a copy.
+    var shiftsInPlace: Bool { (isImported || isFromRace) && !isRest }
 
     var fingerprint: String {
         RaceEngine.fingerprint(date: date, name: name, minutes: minutes, hour: hour, minute: minute, category: category,
@@ -115,7 +117,7 @@ extension Plan {
     // MARK: Runs
 
     /// Written by Steady, still ahead, and just as it was left.
-    private func isUntouched(_ planned: PlannedWorkout, today: Date) -> Bool {
+    func isUntouched(_ planned: PlannedWorkout, today: Date) -> Bool {
         guard planned.isFromRace, planned.date >= today, planned.completedAt == nil, planned.externalID == planned.fingerprint else { return false }
         guard let log = dayLog(on: planned.date) else { return true }
         let session = TrainingSession(planned)
@@ -171,7 +173,10 @@ extension Plan {
         let runDays = Set(runs.map(\.date))
         for run in runs where run.kind == .long || run.kind == .race { brought += keepLiftingOff(theDayBefore: run.date, runDays: runDays, today: today) }
         var written = 0
+        // Days whose run the person has moved elsewhere already have one.
+        let movedOff = plannedWorkouts.filter { $0.isFromRace && $0.externalID?.hasPrefix(RaceEngine.mark($0.date)) == false }.compactMap(\.externalID)
         for run in runs {
+            if run.kind != .race, movedOff.contains(where: { $0.hasPrefix(RaceEngine.mark(run.date)) }) { continue }
             let dated = plannedWorkouts(on: run.date)
             // A run that's there already, or a rest day the person marked.
             let taken = dated.contains { p in

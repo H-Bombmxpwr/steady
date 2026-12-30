@@ -39,7 +39,11 @@ struct WorkoutFacts: Codable, Equatable {
         if fields.contains(.day) { out.date = other.date }
         if fields.contains(.time) { (out.hour, out.minute) = (other.hour, other.minute) }
         if fields.contains(.name) { out.name = other.name }
-        if fields.contains(.length) { (out.minutes, out.lengthUnknown) = (other.minutes, false) }
+        if fields.contains(.length) {
+            // Half the time is half the distance, unless the time was a guess.
+            if minutes > 0, !lengthUnknown, let miles { out.miles = miles * Double(other.minutes) / Double(minutes) }
+            (out.minutes, out.lengthUnknown) = (other.minutes, false)
+        }
         if fields.contains(.type) { out.category = other.category }
         if fields.contains(.effort) { out.intensity = other.intensity }
         if fields.contains(.notes) { out.details = other.details }

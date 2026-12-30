@@ -280,6 +280,41 @@ final class RacePlanTests: XCTestCase {
         for print in kept { XCTAssertTrue(left.contains(print), print) }
     }
 
+    /// Tuesday's run went to Wednesday. A rebuild doesn't owe Tuesday another.
+    @MainActor func testAMovedRunIsNotDoubledByARebuild() {
+        plan.setRace(goal())
+        save()
+        let run = runs.first { $0.date > day(7) && plan.plannedWorkouts(on: cal.date(byAdding: .day, value: 1, to: $0.date)!).isEmpty }!
+        let was = run.date, next = cal.date(byAdding: .day, value: 1, to: was)!
+        XCTAssertTrue(plan.move(TrainingSession(run), from: was, to: next))
+        plan.setRace(goal())
+        save()
+        XCTAssertEqual(plan.sessions(on: was).map(\.name), [])
+        XCTAssertEqual(plan.plannedWorkouts(on: next).filter(\.isFromRace).count, 1)
+    }
+
+    @MainActor func testPushingBackKeepsTheRunsAndTheRace() {
+        for scope in ScheduleShift.allCases {
+            plan.setRace(goal())
+            save()
+            let first = runs.first { $0.date >= today }!, count = runs.count, was = first.date, id = first.externalID
+            plan.pushBack(from: was, scope: scope)
+            save()
+            XCTAssertEqual(runs.count, count, "\(scope): copies instead of the runs")
+            XCTAssertFalse(plan.plannedWorkouts(on: was).contains(where: \.isFromRace), "\(scope)")
+            XCTAssertEqual(plan.sessions(on: goal().day).map(\.name), ["Race Day: Half marathon"], "\(scope): the race moved")
+            if scope == .forever {
+                XCTAssertEqual(plan.raceGoal?.longRunDay, weekday(1))
+                XCTAssertTrue(runs.allSatisfy { $0.externalID == $0.fingerprint }, "a rebuild has to be able to change them")
+            } else {
+                XCTAssertTrue(runs.contains { $0.externalID == id && $0.date > was })
+            }
+            plan.plannedWorkouts.removeAll()
+            plan.raceGoal = nil
+            save()
+        }
+    }
+
     @MainActor func testSettingItTwiceIsTheSameAsOnce() {
         plan.schedule.append(WorkoutScheduleEntry(weekday: weekday(6), name: "Gym", minutes: 45, category: .strength))
         plan.setRace(goal())

@@ -176,6 +176,19 @@ final class PlanEditsTests: XCTestCase {
         XCTAssertEqual(plan.plannedWorkouts(on: day(1)).first?.externalID, "a")
     }
 
+    /// Half the time is half the distance, on a calendar's workout or not.
+    @MainActor func testMilesFollowTheLength() {
+        plan.plannedWorkouts.append(PlannedWorkout(date: day(1), name: "Run", minutes: 60, source: "trainingpeaks", externalID: "a", distanceMiles: 6))
+        plan.plannedWorkouts.append(PlannedWorkout(date: day(2), name: "Run", minutes: 60, distanceMiles: 6))
+        try! container.mainContext.save()
+        for n in 1...2 {
+            edit(n) { $0.minutes = 30 }
+            XCTAssertEqual(session(n).distanceMiles ?? 0, 3, accuracy: 0.001)
+            edit(n) { $0.minutes = 60 }
+            XCTAssertEqual(session(n).distanceMiles ?? 0, 6, accuracy: 0.001)
+        }
+    }
+
     /// What earlier versions left behind.
     @MainActor func testOldCopiesAreJoinedToTheirOriginals() {
         sync(event("a", "Tempo Run", 1), event("b", "Swim", 2))
