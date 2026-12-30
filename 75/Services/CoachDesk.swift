@@ -7,26 +7,39 @@ import SwiftData
 /// My half of the key pair that seals coaching between two people. Kept in the
 /// Keychain, and in iCloud Keychain for people who use it, so a new phone can
 /// still open what was sealed for the old one.
-enum CoachKey {
+@MainActor enum CoachKey {
     private static let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
                                                kSecAttrService as String: "com.hunter.seventyfivehard.coaching",
                                                kSecAttrAccount as String: "key",
                                                kSecAttrSynchronizable as String: true]
 
-    static let mine: Curve25519.KeyAgreement.PrivateKey = {
+    private static var kept: Curve25519.KeyAgreement.PrivateKey?
+    /// False after a restart until the phone is first unlocked, when the key
+    /// is there and can't be read. Nothing may be published or sealed with
+    /// the stand-in: friends would lock everything to a key nobody has.
+    static var ready: Bool { _ = mine; return kept != nil }
+
+    static var mine: Curve25519.KeyAgreement.PrivateKey {
+        if let kept { return kept }
         var ask = query
         ask[kSecReturnData as String] = true
         var out: AnyObject?
-        if SecItemCopyMatching(ask as CFDictionary, &out) == errSecSuccess, let data = out as? Data,
-           let key = try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: data) { return key }
+        let found = SecItemCopyMatching(ask as CFDictionary, &out)
+        if found == errSecSuccess, let data = out as? Data,
+           let key = try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: data) {
+            kept = key
+            return key
+        }
         let key = Curve25519.KeyAgreement.PrivateKey()
+        if found == errSecInteractionNotAllowed { return key }
+        kept = key
         var item = query
         item[kSecValueData as String] = key.rawRepresentation
         // Readable while locked: a friend's change can arrive in the background.
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
         SecItemAdd(item as CFDictionary, nil)
         return key
-    }()
+    }
 }
 
 /// Coaching, both sides of it. `SocialService` does the fetching; this keeps
@@ -51,13 +64,13 @@ final class CoachDesk {
         /// Whether my own zone was read.
         var hasMine = false
 
-        mutating func read(_ record: CKRecord, from owner: String) {
-            guard let data = record["payload"] as? Data else { return }
+        mutating func read(_ data: Data?, from owner: String) {
+            guard let data else { return }
             if let plan = try? JSONDecoder().decode(CoachPlan.self, from: data) { plans[owner] = plan }
             else if let grant = try? JSONDecoder().decode(CoachGrant.self, from: data) { grants[owner] = grant }
         }
-        mutating func readMine(_ record: CKRecord) {
-            guard let data = record["payload"] as? Data else { return }
+        mutating func readMine(_ data: Data?) {
+            guard let data else { return }
             if let plan = try? JSONDecoder().decode(CoachPlan.self, from: data) { myPlans[plan.coaching] = plan }
             else if let grant = try? JSONDecoder().decode(CoachGrant.self, from: data) { myGrant = grant }
         }

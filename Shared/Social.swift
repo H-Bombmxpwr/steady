@@ -42,6 +42,9 @@ struct FriendStatus: Codable, Equatable {
     var moments: [FeedMoment]? = nil
     /// Changes with their profile photo, so it's only downloaded again then.
     var photoTag: String? = nil
+    /// What their version does with messages beyond plain text; nil before
+    /// it did anything. See `Messages.swift`.
+    var chat: Int? = nil
 
     static let historyDays = 35
 
@@ -476,6 +479,8 @@ struct SentMessage: Codable, Identifiable, Equatable {
     var kind: CheerMessage.Kind
     var text: String
     var sentAt: Date
+    /// The two keys it was sealed between; nil when it went as plain text.
+    var sealedFor: Data? = nil
     /// How many to keep, all friends together.
     static let most = 400
 }
@@ -488,13 +493,21 @@ struct ThreadLine: Identifiable, Equatable {
     let topic: CheerMessage.Topic?
     let text: String
     let sentAt: Date
+    var sealed = false
+    var unreadable = false
+    /// The emoji each of us put on it.
+    var myReaction: String? = nil
+    var theirReaction: String? = nil
 
-    /// Both sides in the order they were said.
-    static func between(_ friendID: String, received: [CheerMessage], sent: [SentMessage]) -> [ThreadLine] {
+    /// Both sides in the order they were said, with reactions by message.
+    static func between(_ friendID: String, received: [CheerMessage], sent: [SentMessage],
+                        mine: [String: String] = [:], theirs: [String: String] = [:]) -> [ThreadLine] {
         (received.filter { $0.fromID == friendID }.map {
-            ThreadLine(id: $0.id, mine: false, kind: $0.kind, topic: $0.topic, text: $0.text, sentAt: $0.sentAt)
+            ThreadLine(id: $0.id, mine: false, kind: $0.kind, topic: $0.topic, text: $0.text, sentAt: $0.sentAt,
+                       sealed: $0.sealed, unreadable: $0.unreadable, myReaction: mine[$0.id], theirReaction: theirs[$0.id])
         } + sent.filter { $0.to == friendID }.map {
-            ThreadLine(id: $0.id, mine: true, kind: $0.kind, topic: CheerMessage.topic(of: $0.id), text: $0.text, sentAt: $0.sentAt)
+            ThreadLine(id: $0.id, mine: true, kind: $0.kind, topic: CheerMessage.topic(of: $0.id), text: $0.text, sentAt: $0.sentAt,
+                       sealed: $0.sealedFor != nil, myReaction: mine[$0.id], theirReaction: theirs[$0.id])
         }).sorted { ($0.sentAt, $0.id) < ($1.sentAt, $1.id) }
     }
 }
@@ -511,6 +524,9 @@ struct CheerMessage: Identifiable, Equatable {
     let kind: Kind
     let text: String
     let sentAt: Date
+    /// Came encrypted, and whether this phone couldn't open it.
+    var sealed = false
+    var unreadable = false
 
     /// What a message is about, carried at the front of its record name so
     /// CloudKit's schema doesn't have to know.

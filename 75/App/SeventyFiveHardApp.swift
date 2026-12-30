@@ -516,6 +516,11 @@ struct RootRouterView: View {
                     await SocialService.shared.publish(plan: plan, profile: profile)
                     await SocialService.shared.refresh()
                 }
+                // Friends see a log a few seconds after it's saved, whichever
+                // screen it came from.
+                .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave).receive(on: RunLoop.main)) { _ in
+                    SocialService.shared.logChanged(plan: plan, profile: profile)
+                }
         } else {
             OnboardingView()
         }

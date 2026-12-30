@@ -37,11 +37,18 @@ Tap **React** or comment on any of them. The person hears about it once. The men
 
 A post goes to all your friends and stays for 90 days, or until you delete it. Where and when a photo was taken is removed, and your progress photos are never offered.
 
+## How fast it updates
+
+What you log goes to your friends a few seconds after you save it. While Friends or a conversation is open, Steady looks for anything new about every 15 seconds. With Steady closed, iOS decides when it may check, which can take a while. Changes made from a widget or the watch go out when you next open Steady.
+
 ## Messages, streaks, and challenges
 
 - **Rings** — a friend's page shows a ring for each goal they track, and their streak.
 - **One-tap cheers** — the clapping hands beside a friend sends a ready-made cheer.
-- **Conversations** — **Messages** on the Friends screen lists who you've talked to; tap one, or **Message** on a friend's page, for both sides of it and a place to write. Up to 30 messages a day per friend. Your own side is kept on this phone, so messages you sent from an older version, or before a reinstall, aren't there.
+- **Messages** — the speech bubbles at the top of Friends open every conversation, with a count of what's new, and list the friends you haven't written to yet. **Message** on a friend's page goes straight to theirs. Up to 30 messages a day per friend. Your own side is kept on this phone, so messages you sent from an older version, or before a reinstall, aren't there.
+- **Encrypted messages** — once your friend's version of Steady supports it, messages are encrypted on your phone and only the two of you can open them. Before that they go as plain text. The top of each conversation says which. The notification for an encrypted message says **New message**, not what's in it. Messages you'd already sent are encrypted once your friend updates and you next open Steady. What isn't hidden from Apple's servers: your name, who it's to, when, and whether it's a message, a nudge, or about a workout.
+- **"Can't be opened on this phone yet"** — a message locked to a key this phone doesn't have, usually after moving to a new phone without iCloud Keychain. Your friend's app locks it again for the new key the next time they open Steady, for messages it still has.
+- **Reactions** — press and hold a message and pick one of six. Pick another to change it, or the same one to take it off. They don't count toward the 30, they don't send a notification, and they need a friend whose version shows them.
 - **Nudges** — from the page of a friend who hasn't closed their goals yet. Messages arrive as notifications; nudges and cheers each have their own switch in Friends settings, both on by default.
 - **Notifications** — tap one to open the message, workout, or invite it was about.
 - **Replies** — answer a message from the notification itself (press and hold it) or in the conversation.
@@ -69,7 +76,7 @@ A friend can plan your workouts. They offer from your page in Friends, and it st
 
 **What a coach sees.** Your training calendar, from four weeks back to six weeks ahead: each workout's name, type, time, and length, whether it was done or skipped, and your rest days. For workouts they set, also your sets, reps, and weights, time and distance, and how hard it felt with a note, if you say. Not your food, weight, heart rate, calories, or photos.
 
-What you send each other is encrypted so only the two of you can read it, and kept in your own iCloud accounts. It updates when each of you opens Steady.
+What you send each other is encrypted so only the two of you can read it, and kept in your own iCloud accounts. It updates soon after either of you changes something.
 
 Either of you can end it under **Friends → Train**. Workouts you've done stay, and you choose whether to keep the ones still planned.
 
@@ -82,6 +89,8 @@ In a workout challenge, the people in it see the numbers it compares — daily w
 Workouts and invites you send are shown only to the friends you picked, but they're kept in the same iCloud space all your friends can read, so keep anything private out of the name.
 
 Finished workouts and coaching share the details listed above, once you turn them on.
+
+**See your profile as friends do**, in Friends settings, loads your profile back from iCloud and shows the page your friends get, with a list of anything else in it.
 
 What's never shared: calories, food, body weight, measurements, progress photos, or cycle data.
 
@@ -104,5 +113,7 @@ Sent workouts, training invites, answers, posts, comments, and coaching are stor
 Reply buttons add a category to the `cheers` and `nudges` subscriptions. Run step 4 again with a version that has them, then deploy. If Production still refuses the category, Steady saves the subscriptions without it: messages arrive, without reply buttons.
 
 Muting a friend adds their ID to the same subscriptions. Mute someone once in Development, then deploy. Until Production accepts it, a muted friend's messages can still notify, and the switch says so.
+
+Encrypted messages use two subscriptions of their own, `sealed` and `sealed-nudges`, whose notification leaves the text out. They need no new field or index, but Production has to see them deployed: run step 4 again with a version that has them, then deploy. Until Production accepts them, a phone tells its friends it can't take encrypted messages yet, so messages to it stay plain text and keep their notifications. Reactions work either way. They are `Cheer` records addressed to `reaction:` and the friend's ID, where older versions don't look.
 
 Push needs a real device, not the simulator.

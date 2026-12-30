@@ -192,6 +192,66 @@ final class FaceliftUITests: XCTestCase {
         keepScreenshot("friends-comments")
     }
 
+    func testMessagesAndReactions() {
+        openFriends()
+        let button = app.buttons["friends.messages"]
+        XCTAssertTrue(button.waitForExistence(timeout: 5))
+        XCTAssertTrue(button.label.contains("2 new"), button.label)
+        button.tap()
+        XCTAssertTrue(app.navigationBars["Messages"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["messages.Casey"].exists, "nobody new to start a conversation with")
+        keepScreenshot("friends-messages")
+        app.buttons["messages.Riley"].tap()
+
+        let theirs = app.descendants(matching: .any)["bubble.c1"].firstMatch
+        XCTAssertTrue(theirs.waitForExistence(timeout: 5))
+        let mine = app.descendants(matching: .any)["bubble.s1"].firstMatch
+        XCTAssertTrue(mine.label.contains("Riley reacted 🔥"), mine.label)
+        let privacy = app.descendants(matching: .any)["conversation.privacy"].firstMatch
+        XCTAssertTrue(privacy.label.hasPrefix("Encrypted"), privacy.label)
+
+        func react(_ emoji: String) {
+            theirs.press(forDuration: 1)
+            let choice = app.buttons["react.\(emoji)"]
+            XCTAssertTrue(choice.waitForExistence(timeout: 5), "no reactions on a long press")
+            keepScreenshot("friends-react")
+            choice.tap()
+            XCTAssertTrue(choice.waitForNonExistence(timeout: 5))
+        }
+        react("💪")
+        XCTAssertTrue(theirs.label.contains("you reacted 💪"), theirs.label)
+        react("👏")
+        XCTAssertTrue(theirs.label.contains("you reacted 👏"), "a second one replaces the first: \(theirs.label)")
+        keepScreenshot("friends-conversation")
+        react("👏")
+        XCTAssertFalse(theirs.label.contains("you reacted"), "tapping it again takes it off")
+
+        // Jo's version can't: no reactions, and the conversation says so.
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["messages.Jo"].tap()
+        let jos = app.descendants(matching: .any)["bubble.c2"].firstMatch
+        XCTAssertTrue(jos.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["conversation.privacy"].firstMatch.label.hasPrefix("Not encrypted"))
+        jos.press(forDuration: 1)
+        XCTAssertTrue(app.buttons["Copy"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["react.💪"].exists)
+    }
+
+    func testMyProfileAsFriendsSeeIt() {
+        openFriends()
+        app.buttons["Friends settings"].tap()
+        let preview = app.buttons["friends.preview"]
+        reveal(preview)
+        preview.tap()
+        XCTAssertTrue(app.navigationBars["As Friends See You"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Sam"].waitForExistence(timeout: 5))
+        keepScreenshot("friends-preview")
+        XCTAssertFalse(app.buttons["friend.message"].exists, "that's for messaging someone else")
+        reveal(app.staticTexts["preview.note"])
+        XCTAssertTrue(app.staticTexts["preview.note"].exists)
+        XCTAssertFalse(app.buttons["Remove friend"].exists)
+    }
+
     /// The sheet used to close as soon as it opened.
     func testMakingAFriendMyCoach() {
         openFriends("Train")

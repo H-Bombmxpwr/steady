@@ -282,6 +282,7 @@ struct FriendsView: View {
     /// Its own type: `opened` is a plain string that opens a profile.
     struct Thread: Hashable { let id: String }
     @State private var thread: Thread?
+    @State private var showingMessages = false
     @State private var received: FriendOffer?
     @State private var reviewingCoach: Friend?
     @State private var endingCoach: String?
@@ -355,7 +356,20 @@ struct FriendsView: View {
         .themedForm()
         .navigationDestination(item: $opened) { FriendDetailView(plan: plan, friendID: $0) }
         .navigationDestination(item: $thread) { ConversationView(friendID: $0.id) }
+        .navigationDestination(isPresented: $showingMessages) { MessagesView() }
+        .keepsFriendsFresh()
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                let unread = social.unreadMessages
+                Button { showingMessages = true } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: unread > 0 ? "bubble.left.and.bubble.right.fill" : "bubble.left.and.bubble.right")
+                        if unread > 0 { Text(unread > 99 ? "99+" : "\(unread)").font(.footnote.bold()).monospacedDigit() }
+                    }
+                }
+                .accessibilityLabel(unread > 0 ? "Messages, \(unread) new" : "Messages")
+                .accessibilityIdentifier("friends.messages")
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 // Pull-to-refresh does the same; this is the one people find.
                 Button { Task { await sync(retrySetup: true) } } label: {
@@ -442,7 +456,7 @@ struct FriendsView: View {
                 FriendTrainingRows(plan: plan, onOpen: { received = $0 }, onProblem: { actionProblem = $0 }, unansweredOnly: true)
             }
         }
-        MessagesSection { thread = .init(id: $0) }
+        MessagesSection(onOpen: { thread = .init(id: $0) }, onAll: { showingMessages = true })
         if social.friends.isEmpty {
             Section {
                 waiting
@@ -634,9 +648,13 @@ struct FriendDetailView: View {
     }
 }
 
-private struct FriendDetailContent: View {
+struct FriendDetailContent: View {
+    /// My own page, which has nothing to press.
+    enum Preview { case live, lastUpload }
+
     let plan: Plan
     let friend: Friend
+    var preview: Preview?
     private var social: SocialService { .shared }
     @Environment(\.dismiss) private var dismiss
     @State private var confirmRemove = false
@@ -702,30 +720,32 @@ private struct FriendDetailContent: View {
                 }
             }
 
-            Section {
-                NavigationLink { ConversationView(friendID: friend.id) } label: { Label("Message", systemImage: "bubble.left.fill") }
-                    .accessibilityIdentifier("friend.message")
-                if !status.closedAllGoals(today: today) {
-                    Button {
-                        composing = .nudge
-                    } label: {
-                        Label("Nudge", systemImage: "hand.point.right.fill")
+            if preview == nil {
+                Section {
+                    NavigationLink { ConversationView(friendID: friend.id) } label: { Label("Message", systemImage: "bubble.left.fill") }
+                        .accessibilityIdentifier("friend.message")
+                    if !status.closedAllGoals(today: today) {
+                        Button {
+                            composing = .nudge
+                        } label: {
+                            Label("Nudge", systemImage: "hand.point.right.fill")
+                        }
+                        .disabled(sending || !social.canMessage(friend))
                     }
-                    .disabled(sending || !social.canMessage(friend))
-                }
-                Button { training = true } label: { Label("Train together", systemImage: "calendar.badge.plus") }
-                Button { challenging = .init() } label: { Label("Challenge \(status.name)", icon: "trophy.fill") }
-                    .accessibilityIdentifier("friend.challenge")
-                if !social.canMessage(friend) {
-                    Text("You've sent \(SocialService.dailyMessageLimit) messages today — the limit resets tomorrow.")
-                        .font(.caption).foregroundStyle(Theme.textDim)
-                }
-                if let sent {
-                    Text(sent).font(.caption).foregroundStyle(Theme.accent)
+                    Button { training = true } label: { Label("Train together", systemImage: "calendar.badge.plus") }
+                    Button { challenging = .init() } label: { Label("Challenge \(status.name)", icon: "trophy.fill") }
+                        .accessibilityIdentifier("friend.challenge")
+                    if !social.canMessage(friend) {
+                        Text("You've sent \(SocialService.dailyMessageLimit) messages today — the limit resets tomorrow.")
+                            .font(.caption).foregroundStyle(Theme.textDim)
+                    }
+                    if let sent {
+                        Text(sent).font(.caption).foregroundStyle(Theme.accent)
+                    }
                 }
             }
 
-            if let myID = social.myID {
+            if preview == nil, let myID = social.myID {
                 let record = HeadToHead.between(myID, friend.id, results: social.results, challenges: social.challenges)
                 if !record.results.isEmpty { together(record, myID: myID) }
             }
@@ -739,23 +759,10 @@ private struct FriendDetailContent: View {
                 HistoryGrid(history: status.history)
             }
 
-            Section {
-                Toggle(isOn: Binding(get: { social.isMuted(friend.id) }, set: { on in Task { await social.setMuted(friend.id, on) } })) {
-                    Label("Mute", systemImage: "bell.slash")
-                }
-                .accessibilityIdentifier("friend.mute")
-            } footer: {
-                Text(social.isMuted(friend.id) && !social.muteCoversPushes
-                     ? "\(status.name)'s goals and streaks are quiet. iCloud wouldn't leave their messages out of your notifications, so those can still show up."
-                     : "No notifications about \(status.name). Their messages still arrive, and they aren't told.")
-            }
-
-            Section {
-                Button("Remove friend", role: .destructive) { confirmRemove = true }
-            }
+            if let preview { previewNotes(status, live: preview == .live) } else { manage(status) }
         }
         .themedForm()
-        .navigationTitle(status.name)
+        .navigationTitle(preview == nil ? status.name : "As Friends See You")
         .navigationBarTitleDisplayMode(.inline)
         .friendProblem($problem)
         .sheet(item: $composing) { kind in
@@ -784,6 +791,40 @@ private struct FriendDetailContent: View {
             }
         } message: {
             Text("You'll stop seeing each other's goals. You can invite them again any time.")
+        }
+    }
+
+    /// The rest of what's in the profile, so the page leaves nothing out.
+    @ViewBuilder
+    private func previewNotes(_ status: FriendStatus, live: Bool) -> some View {
+        let more = status.alsoShared
+        Section {
+            if more.isEmpty { Text("Nothing else").foregroundStyle(Theme.textDim) }
+            ForEach(more, id: \.self) { Text($0).font(.subheadline) }
+        } header: {
+            Text("Also in your profile")
+        } footer: {
+            Text(live ? "Read back from iCloud just now. Posts, workouts you send, and what a coach sees are separate."
+                      : "iCloud couldn't be reached, so this is your last upload. Posts, workouts you send, and what a coach sees are separate.")
+                .accessibilityIdentifier("preview.note")
+        }
+    }
+
+    @ViewBuilder
+    private func manage(_ status: FriendStatus) -> some View {
+        Section {
+            Toggle(isOn: Binding(get: { social.isMuted(friend.id) }, set: { on in Task { await social.setMuted(friend.id, on) } })) {
+                Label("Mute", systemImage: "bell.slash")
+            }
+            .accessibilityIdentifier("friend.mute")
+        } footer: {
+            Text(social.isMuted(friend.id) && !social.muteCoversPushes
+                 ? "\(status.name)'s goals and streaks are quiet. iCloud wouldn't leave their messages out of your notifications, so those can still show up."
+                 : "No notifications about \(status.name). Their messages still arrive, and they aren't told.")
+        }
+
+        Section {
+            Button("Remove friend", role: .destructive) { confirmRemove = true }
         }
     }
 
@@ -1499,6 +1540,13 @@ struct SocialSettingsView: View {
                 Text("Share with friends")
             } footer: {
                 Text("Your daily score always counts toward the leaderboard and challenges. Finished workouts share each one's name, type, and length in the feed, starting from when you turn it on. Food, weight, and progress photos are never shared. Other workout numbers are shared only inside a workout challenge you're in, while it runs, and steps or miles only once you start or join a challenge on them. A coach you've agreed to sees more, listed when you agree.")
+            }
+
+            Section {
+                NavigationLink { ProfilePreviewView(plan: plan, profile: profile) } label: {
+                    Label("See your profile as friends do", systemImage: "eye")
+                }
+                .accessibilityIdentifier("friends.preview")
             }
 
             ShareMilestonesSection(plan: plan, profile: profile, onChange: publish)
