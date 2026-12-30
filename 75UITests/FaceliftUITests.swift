@@ -495,8 +495,7 @@ final class FaceliftUITests: XCTestCase {
         let title = app.textFields["Name (e.g., Upper body, Run)"]
         XCTAssertTrue(title.waitForExistence(timeout: 5))
         title.tap()
-        title.typeText("Arms")
-        app.buttons["Done"].firstMatch.tap()
+        title.typeText("Arms\n")
         addExercise("Dips - Triceps Version")
         addExercise("Hammer Curls")
 
@@ -779,7 +778,12 @@ final class FaceliftUITests: XCTestCase {
             XCTAssertTrue(f.waitForExistence(timeout: 5))
             f.tap(); f.typeText(value)
         }
-        app.toolbars.buttons["Done"].firstMatch.tap()
+        // The number pad has no return key: swipe down above it.
+        let pad = app.keyboards.firstMatch
+        if pad.exists {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
+            XCTAssertTrue(pad.waitForNonExistence(timeout: 3), "swiping down left the keyboard up")
+        }
         next.tap()
         XCTAssertEqual(next.label, "Start Tracking")
         next.tap()
