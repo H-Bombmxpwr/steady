@@ -48,6 +48,11 @@ struct ZoneCopies: Codable, Equatable {
         set { copies[Self.key(id)] = newValue }
     }
 
+    /// Everyone's records, by whose zone they're in.
+    var byOwner: [String: [ZoneRecord]] {
+        Dictionary(copies.compactMap { key, copy in key.firstIndex(of: "/").map { (String(key[..<$0]), copy.all) } }, uniquingKeysWith: +)
+    }
+
     mutating func keepOnly(_ ids: [CKRecordZone.ID]) {
         let wanted = Set(ids.map(Self.key))
         copies = copies.filter { wanted.contains($0.key) }

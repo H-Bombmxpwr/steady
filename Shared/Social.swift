@@ -45,6 +45,11 @@ struct FriendStatus: Codable, Equatable {
     /// What their version does with messages beyond plain text; nil before
     /// it did anything. See `Messages.swift`.
     var chat: Int? = nil
+    /// Only in the copy that goes to iCloud: who this is on Steady's server,
+    /// so friends there find each other without a new invite.
+    var server: ServerCard? = nil
+
+    struct ServerCard: Codable, Equatable { var id: String; var sign: Data; var box: Data }
 
     static let historyDays = 35
 
@@ -489,34 +494,7 @@ struct SentMessage: Codable, Identifiable, Equatable {
     static let most = 400
 }
 
-/// One line of a conversation, from either side.
-struct ThreadLine: Identifiable, Equatable {
-    let id: String
-    let mine: Bool
-    let kind: CheerMessage.Kind
-    let topic: CheerMessage.Topic?
-    let text: String
-    let sentAt: Date
-    var sealed = false
-    var unreadable = false
-    /// The emoji each of us put on it.
-    var myReaction: String? = nil
-    var theirReaction: String? = nil
-
-    /// Both sides in the order they were said, with reactions by message.
-    static func between(_ friendID: String, received: [CheerMessage], sent: [SentMessage],
-                        mine: [String: String] = [:], theirs: [String: String] = [:]) -> [ThreadLine] {
-        (received.filter { $0.fromID == friendID }.map {
-            ThreadLine(id: $0.id, mine: false, kind: $0.kind, topic: $0.topic, text: $0.text, sentAt: $0.sentAt,
-                       sealed: $0.sealed, unreadable: $0.unreadable, myReaction: mine[$0.id], theirReaction: theirs[$0.id])
-        } + sent.filter { $0.to == friendID }.map {
-            ThreadLine(id: $0.id, mine: true, kind: $0.kind, topic: CheerMessage.topic(of: $0.id), text: $0.text, sentAt: $0.sentAt,
-                       sealed: $0.sealedFor != nil, myReaction: mine[$0.id], theirReaction: theirs[$0.id])
-        }).sorted { ($0.sentAt, $0.id) < ($1.sentAt, $1.id) }
-    }
-}
-
-struct CheerMessage: Identifiable, Equatable {
+struct CheerMessage: Identifiable, Equatable, Codable {
     enum Kind: String, CaseIterable, Identifiable, Codable {
         case cheer, nudge, challenge
         var id: String { rawValue }
@@ -534,7 +512,9 @@ struct CheerMessage: Identifiable, Equatable {
 
     /// What a message is about, carried at the front of its record name so
     /// CloudKit's schema doesn't have to know.
-    enum Topic: String, CaseIterable { case reply, workout, session, coach, post }
-    var topic: Topic? { Self.topic(of: id) }
+    enum Topic: String, CaseIterable, Codable { case reply, workout, session, coach, post }
+    /// From the server, which carries it properly.
+    var about: Topic? = nil
+    var topic: Topic? { about ?? Self.topic(of: id) }
     static func topic(of id: String) -> Topic? { Topic.allCases.first { id.hasPrefix($0.rawValue + "-") } }
 }

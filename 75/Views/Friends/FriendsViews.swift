@@ -280,10 +280,9 @@ struct FriendsView: View {
     /// weeks of days.
     @State private var me: FriendStatus?
     @State private var actionProblem: String?
-    /// Its own type: `opened` is a plain string that opens a profile.
-    struct Thread: Hashable { let id: String }
-    @State private var thread: Thread?
+    @State private var thread: Chat?
     @State private var showingMessages = false
+    @State private var showingNews = false
     @State private var received: FriendOffer?
     @State private var reviewingCoach: Friend?
     @State private var endingCoach: String?
@@ -294,7 +293,7 @@ struct FriendsView: View {
                                  results: social.results)
     }
 
-    private enum Sheet: String, Identifiable { case settings, challenge, points, training, invites, post; var id: String { rawValue } }
+    private enum Sheet: String, Identifiable { case settings, challenge, points, training, invites, post, invite; var id: String { rawValue } }
     private enum Page: String, CaseIterable { case feed = "Feed", compete = "Compete", train = "Train" }
     @State private var page = Page.feed
     @State private var reading: FeedItem?
@@ -324,7 +323,7 @@ struct FriendsView: View {
         let today = DayKey.string(Date())
         return PanelList {
             Section {
-                FriendStrip(me: me, photo: social.myPhoto, friends: social.friends, today: today, inviteURL: social.shareURL) { opened = $0 }
+                FriendStrip(me: me, photo: social.myPhoto, friends: social.friends, today: today, onInvite: { sheet = .invite }) { opened = $0 }
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
                 TextTabs("Show", selection: $page, options: Page.allCases.map { ($0, $0.rawValue) })
@@ -337,7 +336,7 @@ struct FriendsView: View {
             if let problem = social.problem {
                 Section {
                     HStack(alignment: .top, spacing: 12) {
-                        Image(systemName: "exclamationmark.icloud").foregroundStyle(Theme.warn)
+                        Image(systemName: "exclamationmark.triangle").foregroundStyle(Theme.warn)
                         Text(problem).font(.footnote)
                         Spacer(minLength: 0)
                         Button("Retry") { Task { await sync(retrySetup: true) } }
@@ -345,6 +344,25 @@ struct FriendsView: View {
                             .buttonStyle(.borderless)
                             .disabled(social.refreshing)
                     }
+                }
+            }
+
+            if social.movedElsewhere { movedRow }
+            if let notice = social.server.notice {
+                Section {
+                    HStack(alignment: .top) {
+                        Text(notice).font(.footnote)
+                        Spacer(minLength: 8)
+                        Button("OK") { social.server.notice = nil }.font(.footnote.weight(.semibold)).buttonStyle(.borderless)
+                    }
+                }
+            }
+            if let news = social.unseenNews {
+                Section {
+                    NavigationLink { NewsView() } label: {
+                        Label { VStack(alignment: .leading, spacing: 2) { Text(news.title).font(.headline); Text("News from Steady").font(.caption).foregroundStyle(Theme.textDim) } } icon: { Image(systemName: "megaphone") }
+                    }
+                    .accessibilityIdentifier("friends.news")
                 }
             }
 
@@ -356,8 +374,9 @@ struct FriendsView: View {
         }
         .themedForm()
         .navigationDestination(item: $opened) { FriendDetailView(plan: plan, friendID: $0) }
-        .navigationDestination(item: $thread) { ConversationView(friendID: $0.id) }
+        .navigationDestination(item: $thread) { ConversationView(chat: $0) }
         .navigationDestination(isPresented: $showingMessages) { MessagesView() }
+        .navigationDestination(isPresented: $showingNews) { NewsView() }
         .keepsFriendsFresh()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -392,6 +411,7 @@ struct FriendsView: View {
             social.markInboxRead()
             await sync()
             social.markInboxRead()
+            await social.checkNews()
             openTapped()
         }
         // Tapped while this screen was already up.
@@ -418,6 +438,7 @@ struct FriendsView: View {
                 case .points: PointsExplainer()
                 case .training: TrainTogetherView(plan: plan)
                 case .post: NewPostView()
+                case .invite: InviteView()
                 case .invites:
                     PanelList {
                         FriendTrainingSection(plan: plan, onOpen: { _ in }, onPlan: {}, onProblem: { actionProblem = $0 },
@@ -457,7 +478,7 @@ struct FriendsView: View {
                 FriendTrainingRows(plan: plan, onOpen: { received = $0 }, onProblem: { actionProblem = $0 }, unansweredOnly: true)
             }
         }
-        MessagesSection(onOpen: { thread = .init(id: $0) }, onAll: { showingMessages = true })
+        MessagesSection(onOpen: { thread = $0 }, onAll: { showingMessages = true })
         if social.friends.isEmpty {
             Section {
                 waiting
@@ -522,6 +543,9 @@ struct FriendsView: View {
     private func openTapped() {
         guard forNotification, let tapped = social.tapped else { return }
         social.tapped = nil
+        if tapped.category == "feedback" { showingNews = true; return }
+        if tapped.category == "friend" || tapped.category == "update" { opened = tapped.chat?.person; return }
+        if let chat = tapped.chat, chat.group != nil { thread = chat; return }
         guard let id = tapped.messageID, let message = social.inbox.first(where: { $0.id == id }) else { return }
         switch message.topic {
         case .workout: received = social.openWorkouts.filter { $0.fromID == message.fromID }.max { $0.createdAt < $1.createdAt }
@@ -529,28 +553,31 @@ struct FriendsView: View {
         case .coach:
             page = CoachAttentionRows.isEmpty ? .train : .feed
         case .post: page = .feed
-        case .reply, nil: if message.kind != .challenge { thread = .init(id: message.fromID) }
+        case .reply, nil: if message.kind != .challenge { thread = .with(message.fromID) } else { page = .compete }
         }
     }
 
-    @ViewBuilder
     private var inviteRow: some View {
-        if let url = social.shareURL {
-            ShareLink(item: url,
-                      subject: Text("Be my Steady friend"),
-                      message: Text("Let's keep each other on track — tap to add me as a friend on Steady.")) {
-                Label("Invite a friend", systemImage: "person.crop.circle.badge.plus")
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        Button { sheet = .invite } label: {
+            Label("Invite a friend", systemImage: "person.crop.circle.badge.plus").frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// Friends moved to the server on another iPhone of mine, and its keys
+    /// aren't in this one's iCloud Keychain.
+    private var movedRow: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Friends is on another phone of yours").font(.headline)
+                Text("Add this one from there to have the same friends and messages. If that phone's gone, start again here. Friends whose Steady is up to date join you by themselves.")
+                    .font(.footnote).foregroundStyle(Theme.textDim)
+                HStack {
+                    NavigationLink("Add this phone") { AddThisPhoneView() }.fixedSize()
+                    Spacer()
+                    Button("Start again") { Task { await social.startAgainHere() } }.buttonStyle(.borderless)
+                }
+                .font(.subheadline.weight(.semibold))
             }
-        } else if social.problem == nil {
-            HStack(spacing: 10) {
-                ProgressView()
-                Text("Setting up your invite link…").foregroundStyle(Theme.textDim)
-            }
-        } else {
-            Label("Your invite link isn't ready. You can still accept a friend's.", systemImage: "link.badge.plus")
-                .font(.footnote)
-                .foregroundStyle(Theme.textDim)
         }
     }
 
@@ -625,6 +652,8 @@ struct FriendDetailContent: View {
     private var social: SocialService { .shared }
     @Environment(\.dismiss) private var dismiss
     @State private var confirmRemove = false
+    @State private var confirmBlock = false
+    @State private var reporting = false
     @State private var sent: String?
     @State private var sending = false
     @State private var problem: String?
@@ -647,8 +676,8 @@ struct FriendDetailContent: View {
                     FriendAvatar(name: status.name, photo: friend.photo, size: 96,
                                  progress: status.todayFraction(today: today))
                     Text(status.name).font(.title2.bold())
-                    if Creator.isCreator(friend.id) { CreatorCard() }
-                    if let streak = status.streak {
+                    if social.isCreator(friend.id) { CreatorCard() }
+                    if let streak = status.streak, streak > 0 {
                         Text("\(streak)-day streak").font(.subheadline).foregroundStyle(Theme.warn)
                     }
                     if let together = social.pairStreaks[friend.id]?.days, together > 1 {
@@ -689,7 +718,7 @@ struct FriendDetailContent: View {
 
             if preview == nil {
                 Section {
-                    NavigationLink { ConversationView(friendID: friend.id) } label: { Label("Message", systemImage: "bubble.left.fill") }
+                    NavigationLink { ConversationView(chat: .with(friend.id)) } label: { Label("Message", systemImage: "bubble.left.fill") }
                         .accessibilityIdentifier("friend.message")
                     if !status.closedAllGoals(today: today) {
                         Button {
@@ -733,7 +762,7 @@ struct FriendDetailContent: View {
         .navigationBarTitleDisplayMode(.inline)
         .friendProblem($problem)
         .sheet(isPresented: $nudging) {
-            NavigationStack { NudgeComposer(friendName: status.name, onSend: nudge) }
+            NavigationStack { NudgeComposer(friend: friend, onSend: nudge) }
             .presentationDetents([.medium, .large])
             .themedRoot()
         }
@@ -755,6 +784,12 @@ struct FriendDetailContent: View {
         } message: {
             Text("You'll stop seeing each other's goals. You can invite them again any time.")
         }
+        .confirmationDialog("Block \(status.name)?", isPresented: $confirmBlock, titleVisibility: .visible) {
+            Button("Block", role: .destructive) { Task { if let failed = await social.block(friend.id) { problem = failed } else { dismiss() } } }
+        } message: {
+            Text("They're removed as a friend and can't add you or message you. They aren't told. You can unblock them in Friends settings.")
+        }
+        .sheet(isPresented: $reporting) { NavigationStack { ReportView(person: friend.id) }.themedRoot() }
     }
 
     /// The rest of what's in the profile, so the page leaves nothing out.
@@ -767,8 +802,8 @@ struct FriendDetailContent: View {
         } header: {
             Text("Also in your profile")
         } footer: {
-            Text(live ? "Read back from iCloud just now. Posts, workouts you send, and what a coach sees are separate."
-                      : "iCloud couldn't be reached, so this is your last upload. Posts, workouts you send, and what a coach sees are separate.")
+            Text(live ? "This is what friends have right now. Posts, workouts you send, and what a coach sees are separate."
+                      : "Steady's server couldn't be reached, so this is your last upload. Posts, workouts you send, and what a coach sees are separate.")
                 .accessibilityIdentifier("preview.note")
         }
     }
@@ -776,7 +811,7 @@ struct FriendDetailContent: View {
     @ViewBuilder
     private func manage(_ status: FriendStatus) -> some View {
         Section {
-            Toggle(isOn: Binding(get: { social.isMuted(friend.id) }, set: { on in Task { await social.setMuted(friend.id, on) } })) {
+            Toggle(isOn: Binding(get: { social.isMuted(friend.id) }, set: { on in Task { if let failed = await social.setMuted(.with(friend.id), on) { problem = failed } } })) {
                 Label("Mute", systemImage: "bell.slash")
             }
             .accessibilityIdentifier("friend.mute")
@@ -788,6 +823,10 @@ struct FriendDetailContent: View {
 
         Section {
             Button("Remove friend", role: .destructive) { confirmRemove = true }
+            if social.server.isFriend(friend.id) {
+                Button("Block \(status.name)", role: .destructive) { confirmBlock = true }.accessibilityIdentifier("friend.block")
+                Button("Report \(status.name)", role: .destructive) { reporting = true }.accessibilityIdentifier("friend.report")
+            }
         }
     }
 
@@ -841,7 +880,8 @@ struct FriendDetailContent: View {
 
 /// Write a friend a nudge.
 private struct NudgeComposer: View {
-    let friendName: String
+    let friend: Friend
+    private var friendName: String { friend.status.name }
     let onSend: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
@@ -864,7 +904,7 @@ private struct NudgeComposer: View {
                 Text("Nudge \(friendName)")
             } footer: {
                 HStack {
-                    Text("Up to \(SocialService.dailyMessageLimit) messages a day per friend.")
+                    Text(SocialService.shared.server.isFriend(friend.id) ? "Up to 5 nudges a day per friend." : "Up to \(SocialService.dailyMessageLimit) messages a day per friend.")
                     Spacer()
                     Text("\(text.count)/\(Self.limit)").monospacedDigit()
                 }
@@ -1370,10 +1410,10 @@ struct FriendsSetupView: View {
             } header: {
                 Text("What friends see")
             } footer: {
-                Text("Friends see how far along you are on each goal you track, your daily score, and anything you post. They don't see your calories, food, water amounts, or weight. Finished workouts share each one's name, type, and length, from now on. A workout challenge shares the numbers it compares, while it runs. All of it goes through your own iCloud, only to people you invite.")
+                Text("Friends see how far along you are on each goal you track, your daily score, and anything you post. They don't see your calories, food, water amounts, or weight. Finished workouts share each one's name, type, and length, from now on. A workout challenge shares the numbers it compares, while it runs. All of it is end-to-end encrypted: it goes through Steady's server, which can't read it, only to people you invite.")
             }
 
-            if SocialService.shared.pendingInvite != nil {
+            if SocialService.shared.isInvited {
                 Section {
                     Label("You've been invited — set up your profile to accept.", systemImage: "envelope.open.fill")
                         .foregroundStyle(Theme.accent)
@@ -1382,6 +1422,12 @@ struct FriendsSetupView: View {
 
             if let error = SocialService.shared.problem {
                 Section { Text(error).foregroundStyle(Theme.warn) }
+            }
+
+            if !SocialService.shared.isInvited {
+                Section { NavigationLink { AddThisPhoneView() } label: { Label("Add this phone", systemImage: "iphone.gen3.badge.plus") }.accessibilityIdentifier("friends.addPhone") } footer: {
+                    Text("Already use Friends on another phone? Bring everyone here with a code from it.")
+                }
             }
 
             Section {
@@ -1436,6 +1482,7 @@ struct SocialSettingsView: View {
     @AppStorage(SocialService.Keys.notifyStreak) private var notifyStreak = true
     @AppStorage(SocialService.Keys.notifyCheers) private var notifyCheers = true
     @AppStorage(SocialService.Keys.notifyNudges) private var notifyNudges = true
+    @AppStorage(SocialService.Keys.hideText) private var hideText = false
 
     private var social: SocialService { .shared }
     private var cleanName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -1506,6 +1553,35 @@ struct SocialSettingsView: View {
             }
 
             Section {
+                Toggle("Hide what messages say", isOn: $hideText).accessibilityIdentifier("friends.hideText")
+            } footer: { Text("Notifications show who it's from and nothing else.") }
+
+            if social.server.state.on {
+                Section {
+                    Toggle("Read receipts", isOn: Binding(get: { social.server.state.lists.me?.receipts ?? true }, set: { on in act { try await social.server.setReceipts(on) } }))
+                        .accessibilityIdentifier("friends.receipts")
+                } header: { Text("Privacy") } footer: { Text("Off means friends don't see when you've read their messages, and you don't see when they have.") }
+                if !social.server.state.lists.blocked.isEmpty {
+                    Section("Blocked") {
+                        ForEach(social.server.state.lists.blocked, id: \.self) { id in
+                            HStack {
+                                Text(social.server.name(of: id))
+                                Spacer()
+                                Button("Unblock") { Task { if let failed = await social.unblock(id) { problem = failed } } }.buttonStyle(.borderless)
+                            }
+                        }
+                    }
+                }
+                Section {
+                    NavigationLink { FriendPhonesView() } label: {
+                        HStack { Label("Your phones", systemImage: "iphone.gen3"); Spacer(); Text("\(social.server.state.lists.me?.devices.count ?? 1)").foregroundStyle(Theme.textDim) }
+                    }
+                    .accessibilityIdentifier("friends.phones")
+                    NavigationLink { NewsView() } label: { Label("News and feedback", systemImage: "megaphone") }.accessibilityIdentifier("friends.newsRow")
+                }
+            }
+
+            Section {
                 Button(role: .destructive) { confirmOff = true } label: {
                     HStack {
                         Text(turningOff ? "Turning off…" : "Turn off Friends")
@@ -1515,7 +1591,7 @@ struct SocialSettingsView: View {
                 }
                 .disabled(turningOff)
             } footer: {
-                Text("Removes your profile from iCloud and stops sharing with everyone.")
+                Text("Deletes your messages, posts, and everything else you share, on all your phones. Your journal stays.")
             }
         }
         .themedForm()
@@ -1545,6 +1621,9 @@ struct SocialSettingsView: View {
         }
         .onChange(of: shareGoals) { _, _ in publish() }
         .onChange(of: shareStreak) { _, _ in publish() }
+        .onChange(of: hideText) { _, _ in social.tellServerAboutPhone() }
+        .onChange(of: notifyClosed) { _, _ in social.tellServerAboutPhone() }
+        .onChange(of: notifyStreak) { _, _ in social.tellServerAboutPhone() }
         .onChange(of: shareWorkoutsSince) { _, _ in publish() }
         .friendProblem($problem)
         .confirmationDialog("Turn off Friends?", isPresented: $confirmOff, titleVisibility: .visible) {
@@ -1556,14 +1635,18 @@ struct SocialSettingsView: View {
                     if problem == nil { dismiss() }
                 }
             }
+            if (social.server.state.lists.me?.devices.count ?? 1) > 1 {
+                Button("Only on this phone", role: .destructive) { Task { problem = await social.leaveHere(); if problem == nil { dismiss() } } }
+            }
         } message: {
-            Text("Every friend will lose access to your goals, and you'll stop seeing theirs.")
+            Text("Every friend will lose access to your goals, and you'll stop seeing theirs. Your messages are deleted from the server. It can't be undone.")
         }
     }
 
     private func publish() { social.publishSoon(plan: plan, profile: profile) }
+    private func act(_ work: @escaping () async throws -> Void) { Task { do { try await work() } catch { problem = SocialService.describe(error) } } }
 
-    /// These two live on iCloud's side. If it can't be told, the switch goes
+    /// These two live on the sender's side. If it can't be told, the switch goes
     /// back, so it never shows something that isn't so.
     private func pushToggle(_ title: String, _ value: Binding<Bool>) -> some View {
         Toggle(title, isOn: Binding(get: { value.wrappedValue }, set: { on in

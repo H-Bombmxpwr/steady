@@ -59,10 +59,16 @@ final class CoachDesk {
         var grants: [String: CoachGrant] = [:]   // by the person coached
         var myPlans: [String: CoachPlan] = [:]   // by the person I coach
         var myGrant: CoachGrant?
-        /// Friends whose zone couldn't be read this time.
-        var failed: Set<String> = []
-        /// Whether my own zone was read.
+        /// Whether my own records were read.
         var hasMine = false
+
+        /// What's here already wins.
+        mutating func merge(_ other: Fetched) {
+            plans.merge(other.plans) { a, _ in a }
+            grants.merge(other.grants) { a, _ in a }
+            myPlans.merge(other.myPlans) { a, _ in a }
+            myGrant = myGrant ?? other.myGrant
+        }
 
         mutating func read(_ data: Data?, from owner: String) {
             guard let data else { return }
@@ -91,6 +97,9 @@ final class CoachDesk {
         var coachName: String?
         /// Offers I passed on, by coach and when they offered.
         var declined: [String: Date] = [:]
+        /// The pair of keys each person's sessions were last sealed between,
+        /// for iCloud.
+        var sealedFor: [String: Data]? = nil
     }
 
     private var state = State()
@@ -100,6 +109,7 @@ final class CoachDesk {
     /// Each person's plan as it was when I started editing, to say what changed.
     @ObservationIgnored private var editing: [String: [CoachSession]] = [:]
     @ObservationIgnored private var saves: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var sealing: Set<String> = []
     private var social: SocialService { .shared }
 
     private init() {
@@ -150,12 +160,17 @@ final class CoachDesk {
     }
 
     /// Their version of Steady can be coached.
-    func canCoach(_ friend: Friend) -> Bool { friend.status.coachKey != nil }
+    func canCoach(_ friend: Friend) -> Bool { friend.status.coachKey != nil || onServer(friend.id) }
+    private func onServer(_ id: String) -> Bool { social.server.isFriend(id) }
 
     func report(for id: String) -> TrainingReport? { state.reports[id] }
     func sessions(for id: String) -> [CoachSession] { state.sessions[id] ?? [] }
 
     private static func offerID(coach: String, _ plan: CoachPlan) -> String { "coach-\(coach)-\(Int(plan.offeredAt.timeIntervalSince1970))" }
+    /// The coach an answer is for, when it answers an offer to coach.
+    static func coach(offering about: String) -> String? {
+        about.firstMatch(of: #/^coach-(.+)-\d+$/#).map { String($0.1) }
+    }
     private static let grantRecord = "coachgrant"
     private static func planRecord(_ athlete: String) -> String { "coachplan-\(athlete)" }
 
@@ -163,10 +178,13 @@ final class CoachDesk {
 
     /// Let a friend coach me: their offer accepted, or asked for myself.
     /// nil when it's done; otherwise what went wrong.
-    func approve(_ friend: Friend, plan: Plan) async -> String? {
+    func approve(_ friend: Friend, plan: Plan, shares: CoachShares = CoachShares()) async -> String? {
         if coach != nil || formerCoach != nil, state.myGrant?.grantedTo != friend.id { plan.endCoaching(keeping: false) }
-        let grant = CoachGrant(grantedTo: friend.id, since: Date())
-        if let problem = await save(grant, named: Self.grantRecord) { return problem }
+        var grant = CoachGrant(grantedTo: friend.id, since: Date())
+        if onServer(friend.id) { grant.shares = shares }
+        var cloud = grant
+        cloud.shares = nil
+        if let problem = await save(grant, cloud: cloud, named: Self.grantRecord) { return problem }
         state.myGrant = grant
         state.coachName = friend.status.name
         state.applied = [:]
@@ -191,6 +209,8 @@ final class CoachDesk {
         let told = coach?.id
         grant.endedAt = Date()
         grant.sealed = nil
+        grant.report = nil
+        grant.shares = nil
         if let problem = await save(grant, named: Self.grantRecord) { return problem }
         state.myGrant = grant
         state.applied = [:]
@@ -202,27 +222,53 @@ final class CoachDesk {
         return nil
     }
 
+    /// What my coach may see besides training. nil without a coach, or with
+    /// one still on iCloud, where health data can't go.
+    var shares: CoachShares? {
+        guard let coach, onServer(coach.id) || SocialService.demo else { return nil }
+        return state.myGrant?.shares ?? CoachShares()
+    }
+    func setShares(_ shares: CoachShares, plan: Plan) async {
+        guard state.myGrant != nil else { return }
+        state.myGrant?.shares = shares
+        lastReport = nil
+        saveCache()
+        await publishReport(plan: plan)
+    }
+
     /// Send my coach how training stands, when it's changed.
     func publishReport(plan: Plan) async {
-        guard !SocialService.demo, let myID = social.myID, let coach, var grant = state.myGrant, let key = coach.status.coachKey else { return }
-        let report = TrainingReport.build(plan: plan, applied: state.applied, shareDistance: Challenge.Kind.offersHealthTotals)
+        guard !SocialService.demo, let myID = social.myID, let coach, var grant = state.myGrant else { return }
+        let onServer = onServer(coach.id)
+        guard let key = onServer ? Data() : coach.status.coachKey else { return }
+        var report = TrainingReport.build(plan: plan, applied: state.applied, shareDistance: Challenge.Kind.offersHealthTotals)
+        let training = report
+        if onServer, let shares = grant.shares, shares.any { report.add(shares, plan: plan) }
         guard report != lastReport || reportedTo != key else { return }
-        grant.sealed = try? SealedNote.seal(report, mine: CoachKey.mine, theirs: key,
-                                            context: CoachGrant.context(coach: coach.id, athlete: myID))
-        guard grant.sealed != nil, await save(grant, named: Self.grantRecord) == nil else { return }
+        grant.report = onServer ? report : nil
+        var cloud = grant
+        cloud.report = nil
+        cloud.shares = nil
+        cloud.sealed = onServer ? nil : try? SealedNote.seal(training, mine: CoachKey.mine, theirs: key,
+                                                             context: CoachGrant.context(coach: social.inCloud(coach.id), athlete: social.inCloud(myID)))
+        guard onServer || cloud.sealed != nil, await save(grant, cloud: cloud, named: Self.grantRecord) == nil else { return }
         state.myGrant = grant
         lastReport = report
         reportedTo = key
     }
 
+    /// What my coach has planned. nil when it's sealed for a key this phone
+    /// doesn't have: their app seals it again when it sees the new one.
+    private func planned(by coach: String) -> [CoachSession]? {
+        guard let myID, let plan = state.plans[coach] else { return nil }
+        if let sessions = plan.sessions { return sessions }
+        return try? plan.sealed?.open([CoachSession].self, mine: CoachKey.mine, context: CoachPlan.context(coach: social.inCloud(coach), athlete: social.inCloud(myID)))
+    }
+
     /// Bring the calendar in line with what my coach has planned.
     private func applyPlan(to plan: Plan) {
-        guard let coach, let myID, let sealed = state.plans[coach.id]?.sealed else { return }
+        guard let coach, let sessions = planned(by: coach.id) else { return }
         state.coachName = coach.status.name
-        // Sealed for a key this phone doesn't have: leave the calendar be. The
-        // coach's app seals it again when it sees the new one.
-        guard let sessions = try? sealed.open([CoachSession].self, mine: CoachKey.mine,
-                                              context: CoachPlan.context(coach: coach.id, athlete: myID)) else { return }
         let before = state.applied
         state.applied = plan.applyCoach(sessions, from: coach.status.name, applied: before, addWorkout: plan.takeCoachWorkout)
         guard state.applied != before else { return }
@@ -254,6 +300,7 @@ final class CoachDesk {
         var plan = state.myPlans[friend.id] ?? CoachPlan(coaching: friend.id, offeredAt: Date())
         plan.endedAt = Date()
         plan.sealed = nil
+        plan.sessions = nil
         if let problem = await save(plan, named: Self.planRecord(friend.id)) { return problem }
         state.myPlans[friend.id] = plan
         state.sessions[friend.id] = nil
@@ -314,16 +361,24 @@ final class CoachDesk {
     private(set) var problem: String?
 
     private func send(_ athlete: String) async -> String? {
-        guard coaches(athlete), let friend = friend(athlete), let key = friend.status.coachKey else { return nil }
-        guard case .success(let me) = await social.readyToShare() else { return "That hasn't been sent yet. It'll go when iCloud is back." }
+        guard coaches(athlete), let friend = friend(athlete) else { return nil }
+        guard case .success(let me) = await social.readyToShare() else { return "That hasn't been sent yet. It'll go when Steady can be reached." }
         var plan = state.myPlans[athlete] ?? CoachPlan(coaching: athlete, offeredAt: Date())
         plan.endedAt = nil
-        do {
-            plan.sealed = try SealedNote.seal(sessions(for: athlete), mine: CoachKey.mine, theirs: key,
-                                              context: CoachPlan.context(coach: me, athlete: athlete))
-        } catch { return "Couldn't seal that for \(friend.status.name)." }
-        if let problem = await save(plan, named: Self.planRecord(athlete)) { return problem }
+        plan.sealed = nil
+        plan.sessions = sessions(for: athlete)
+        var cloud: CoachPlan?
+        if !onServer(athlete), let key = friend.status.coachKey {
+            cloud = plan
+            cloud?.sessions = nil
+            do {
+                cloud?.sealed = try SealedNote.seal(sessions(for: athlete), mine: CoachKey.mine, theirs: key,
+                                                    context: CoachPlan.context(coach: social.inCloud(me), athlete: social.inCloud(athlete)))
+            } catch { return "Couldn't seal that for \(friend.status.name)." }
+        }
+        if let problem = await save(plan, cloud: cloud, named: Self.planRecord(athlete)) { return problem }
         state.myPlans[athlete] = plan
+        if let key = friend.status.coachKey { state.sealedFor = (state.sealedFor ?? [:]).merging([athlete: MessageSeal.pair(mine: CoachKey.mine, theirs: key)]) { _, new in new } }
         saveCache()
         return nil
     }
@@ -343,15 +398,10 @@ final class CoachDesk {
 
     // MARK: Syncing
 
-    func take(_ new: Fetched, myID: String) async {
+    func take(_ new: Fetched, myID: String) {
         self.myID = myID
-        for id in new.failed {
-            // Not read this time isn't gone.
-            if new.plans[id] == nil, let kept = state.plans[id] { state.plans[id] = kept }
-        }
-        let keptPlans = state.plans.filter { new.failed.contains($0.key) }, keptGrants = state.grants.filter { new.failed.contains($0.key) }
-        state.plans = new.plans.filter { $0.value.coaching == myID }.merging(keptPlans) { a, _ in a }
-        state.grants = new.grants.filter { $0.value.grantedTo == myID }.merging(keptGrants) { a, _ in a }
+        state.plans = new.plans.filter { $0.value.coaching == myID }
+        state.grants = new.grants.filter { $0.value.grantedTo == myID }
         if new.hasMine {
             state.myGrant = new.myGrant
             // Mine to write, so what's here is at least as new, unless this
@@ -360,21 +410,26 @@ final class CoachDesk {
         }
 
         for (id, grant) in state.grants {
-            if let sealed = grant.sealed, let report = try? sealed.open(TrainingReport.self, mine: CoachKey.mine,
-                                                                       context: CoachGrant.context(coach: myID, athlete: id)) {
+            if let report = grant.report { state.reports[id] = report }
+            else if let sealed = grant.sealed, let report = try? sealed.open(TrainingReport.self, mine: CoachKey.mine,
+                                                                            context: CoachGrant.context(coach: social.inCloud(myID), athlete: social.inCloud(id))) {
                 state.reports[id] = report
             }
             guard coaches(id) else { continue }
+            if editing[id] == nil, let mine = state.myPlans[id]?.sessions { state.sessions[id] = mine }
             if state.sessions[id] == nil { state.sessions[id] = recover(id) }
             // They have a new phone, or never got this: seal it for the key
             // they have now.
-            let key = friend(id)?.status.coachKey
-            if editing[id] == nil, let key, state.myPlans[id]?.sealed?.to != key || state.myPlans[id]?.sealed?.from != CoachKey.mine.publicKey.rawRepresentation {
-                problem = await send(id)
+            if editing[id] == nil, !onServer(id), CoachKey.ready, let key = friend(id)?.status.coachKey,
+               state.sealedFor?[id] != MessageSeal.pair(mine: CoachKey.mine, theirs: key), sealing.insert(id).inserted {
+                Task {
+                    problem = await send(id)
+                    sealing.remove(id)
+                }
             }
         }
         // No longer coaching them: their training isn't mine to keep.
-        for id in state.reports.keys where !coaches(id) && !new.failed.contains(id) {
+        for id in state.reports.keys where !coaches(id) {
             state.reports[id] = nil
             state.sessions[id] = nil
         }
@@ -384,12 +439,33 @@ final class CoachDesk {
         saveCache()
     }
 
+    /// People have new IDs.
+    func rename(_ ids: [String: String]) {
+        state = SocialService.renamed(state, ids)
+        saveCache()
+    }
+
+    /// Copies what I keep in iCloud to the server, as it's written there.
+    func mirror() {
+        for (id, plan) in state.myPlans {
+            var plan = plan
+            plan.sealed = nil
+            plan.sessions = plan.endedAt == nil ? sessions(for: id) : nil
+            social.server.keep(Self.planRecord(id), plan)
+        }
+        guard var grant = state.myGrant else { return }
+        grant.sealed = nil
+        social.server.keep(Self.grantRecord, grant)
+        // The next publish sends the report.
+        lastReport = nil
+    }
+
     /// What I've planned for someone, on a phone that hasn't seen it: from my
     /// own sealed copy, or failing that from what they've reported.
     private func recover(_ athlete: String) -> [CoachSession] {
         if let myID, let sealed = state.myPlans[athlete]?.sealed,
            let mine = try? sealed.open([CoachSession].self, mine: CoachKey.mine,
-                                       context: CoachPlan.context(coach: myID, athlete: athlete)) { return mine }
+                                       context: CoachPlan.context(coach: social.inCloud(myID), athlete: social.inCloud(athlete))) { return mine }
         guard let report = state.reports[athlete] else { return [] }
         return report.days.flatMap { day in
             day.sessions.compactMap { s in
@@ -412,6 +488,8 @@ final class CoachDesk {
             // Theirs to see no longer. What to do with the sessions is asked
             // on the Friends screen.
             state.myGrant?.sealed = nil
+            state.myGrant?.report = nil
+            state.myGrant?.shares = nil
             if let grant = state.myGrant { _ = await save(grant, named: Self.grantRecord) }
         }
         saveCache()
@@ -432,14 +510,15 @@ final class CoachDesk {
     }
 
     /// nil when it saved; otherwise what went wrong.
-    private func save(_ value: some Encodable, named name: String) async -> String? {
+    private func save(_ value: some Encodable, named name: String) async -> String? { await save(value, cloud: value, named: name) }
+    private func save(_ value: some Encodable, cloud: (any Encodable)?, named name: String) async -> String? {
         switch await social.readyToShare() {
         case .failure(let unready): return unready.reason
         case .success(let id): myID = id
         }
         if SocialService.demo { return nil }
         do {
-            try await social.savePayload(value, named: name)
+            try await social.savePayload(value, cloud: cloud, named: name)
             return nil
         } catch {
             return SocialService.describe(error, during: "saving that")

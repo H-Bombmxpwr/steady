@@ -98,6 +98,48 @@ enum ThreadPrivacy: Equatable {
     }
 }
 
+// MARK: - A conversation
+
+/// One line of a conversation, from either side.
+struct ThreadLine: Identifiable, Equatable {
+    let id: String
+    let mine: Bool
+    let kind: CheerMessage.Kind
+    let topic: CheerMessage.Topic?
+    let text: String
+    let sentAt: Date
+    var sealed = false
+    var unreadable = false
+    /// The emoji each of us put on it.
+    var myReaction: String? = nil
+    var theirReaction: String? = nil
+    /// Who wrote it, in a group.
+    var from: String? = nil
+    var photo: PhotoRef? = nil
+    var edited = false
+    /// When it goes, for one of mine that hasn't yet.
+    var goesAt: Date? = nil
+    /// On its way, or why it won't go.
+    var sending = false
+    var failed: String? = nil
+    /// Went through Steady's server rather than iCloud.
+    var server = false
+    /// Everyone's emoji, in a group.
+    var reactions: [String] = []
+
+    /// Both sides in the order they were said, with reactions by message.
+    static func between(_ friendID: String, received: [CheerMessage], sent: [SentMessage],
+                        mine: [String: String] = [:], theirs: [String: String] = [:]) -> [ThreadLine] {
+        (received.filter { $0.fromID == friendID }.map {
+            ThreadLine(id: $0.id, mine: false, kind: $0.kind, topic: $0.topic, text: $0.text, sentAt: $0.sentAt,
+                       sealed: $0.sealed, unreadable: $0.unreadable, myReaction: mine[$0.id], theirReaction: theirs[$0.id])
+        } + sent.filter { $0.to == friendID }.map {
+            ThreadLine(id: $0.id, mine: true, kind: $0.kind, topic: CheerMessage.topic(of: $0.id), text: $0.text, sentAt: $0.sentAt,
+                       sealed: $0.sealedFor != nil, myReaction: mine[$0.id], theirReaction: theirs[$0.id])
+        }).sorted { ($0.sentAt, $0.id) < ($1.sentAt, $1.id) }
+    }
+}
+
 // MARK: - Reactions
 
 /// An emoji on a message, one from each person.

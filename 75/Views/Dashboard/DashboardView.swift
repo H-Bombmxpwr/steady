@@ -95,6 +95,7 @@ struct MainTabView: View {
             tab = 4
         }
         .onOpenURL { url in
+            if SocialService.shared.open(url) { return }
             // Widget buttons that go to a tab rather than a sheet.
             switch url.host {
             case "day-plan": openDay(DayRequest(date: Date())); return
@@ -162,8 +163,8 @@ struct MainTabView: View {
         // A friend's invite opened before Friends was set up: profile first,
         // then it's accepted.
         .sheet(isPresented: Binding(
-            get: { SocialService.shared.pendingInvite != nil && !SocialService.shared.enabled },
-            set: { if !$0 { SocialService.shared.pendingInvite = nil } }
+            get: { SocialService.shared.isInvited && !SocialService.shared.enabled },
+            set: { if !$0 { SocialService.shared.pendingInvite = nil; SocialService.shared.pendingLink = nil } }
         )) {
             NavigationStack {
                 FriendsSetupView(plan: plan, profile: profile)

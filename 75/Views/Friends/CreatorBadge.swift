@@ -101,7 +101,7 @@ struct PersonName: View {
     var body: some View {
         HStack(spacing: 4) {
             Text(name)
-            if Creator.isCreator(id) { CreatorBadge() }
+            if SocialService.shared.isCreator(id) { CreatorBadge() }
         }
     }
 }
