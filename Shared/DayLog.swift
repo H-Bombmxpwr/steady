@@ -333,6 +333,7 @@ final class DayLog {
                                                 minute: typical % 60,
                                                 second: 0,
                                                 of: Calendar.current.startOfDay(for: date))
+            log.timeIsDefault = true
         }
         foods.append(log)
         try? modelContext?.save()
@@ -354,6 +355,7 @@ final class DayLog {
                 let typical = (log.meal ?? .lunch).typicalMinutesOfDay + offset
                 log.eatenAt = cal.date(bySettingHour: typical / 60, minute: typical % 60,
                                        second: 0, of: cal.startOfDay(for: date))
+                log.timeIsDefault = true
             }
             foods.append(log)
         }
@@ -554,6 +556,9 @@ final class FoodLog {
     /// "when it was logged"; setting this corrects it without touching
     /// `createdAt`, which is still the audit trail.
     var eatenAt: Date? = nil
+    /// True when that time is the meal's planned one, filled in because
+    /// nobody said. It's no evidence of when someone really eats.
+    var timeIsDefault: Bool = false
     /// The meal-planning operation that logged this, when it came from a
     /// planned meal. Links the log to the portion it consumed so a retry
     /// can't log twice and Undo can put the portion back.
@@ -626,6 +631,7 @@ final class FoodLog {
         let c = cal.dateComponents([.hour, .minute], from: time)
         eatenAt = cal.date(bySettingHour: c.hour ?? 12, minute: c.minute ?? 0,
                            second: 0, of: cal.startOfDay(for: day))
+        timeIsDefault = false
     }
 
     var facts: NutritionFacts {

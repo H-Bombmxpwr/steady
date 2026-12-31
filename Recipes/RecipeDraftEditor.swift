@@ -37,12 +37,21 @@ struct RecipeDraftEditor: View {
             PanelForm {
                 if let error { Section { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Theme.danger) }.id("error") }
                 noticeSection
-                basics
-                ingredientSection
-                nutritionSection
-                stepSection
-                detailSection
-                sourceSection
+                if draft.isReference {
+                    referenceBasics
+                    sourceSection
+                    fillInSection
+                } else {
+                    let offered = error != nil || !notices.isEmpty
+                    if offered { referenceOffer }
+                    basics
+                    ingredientSection
+                    if !offered { referenceOffer }
+                    nutritionSection
+                    stepSection
+                    detailSection
+                    sourceSection
+                }
                 if onDelete != nil {
                     Section {
                         Button(role: .destructive) { leaveField(); confirmDelete = true } label: {
@@ -90,6 +99,68 @@ struct RecipeDraftEditor: View {
                 SectionHeader(icon: "eye.fill", title: "Check before saving", tint: Theme.warn)
             }
         }
+    }
+
+    // MARK: Just a reference
+
+    /// A recipe doesn't have to be readable to be worth keeping.
+    @ViewBuilder
+    private var referenceOffer: some View {
+        if !draft.hasIngredients {
+            Section {
+                Button {
+                    leaveField()
+                    withAnimation { draft.becomeReference() }
+                } label: { Label("Save it as a reference instead", icon: "bookmark") }
+                    .accessibilityIdentifier("recipe.asReference")
+            } footer: {
+                Text("For a recipe without its ingredients. Steady keeps the name, link, photo, and text, and you can put it on a meal plan. It adds no calories or groceries until you fill it in.")
+            }
+        }
+    }
+
+    private var referenceBasics: some View {
+        Section {
+            TextField("Name", text: $draft.name)
+                .font(.headline)
+                .textInputAutocapitalization(.words)
+                .submitLabel(.done)
+                .focused($focus, equals: .name)
+                .accessibilityIdentifier("recipe.name")
+            TextField("Link (optional)", text: Binding(get: { draft.sourceURL ?? "" }, set: {
+                guard $0 != draft.sourceURL ?? "" else { return }
+                draft.sourceURL = $0.isEmpty ? nil : $0
+                draft.sourceName = nil
+                draft.imageURL = nil
+            }))
+                .keyboardType(.URL)
+                .textContentType(.URL)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.done)
+                .accessibilityIdentifier("reference.link")
+            TextField("Notes (optional)", text: $draft.summary, axis: .vertical)
+                .lineLimit(2...10)
+                .accessibilityIdentifier("reference.notes")
+            BookRow(chosen: $draft.books, known: books)
+            if let image = draft.imageURL.flatMap(URL.init(string:)) {
+                AsyncImage(url: image) { $0.resizable().scaledToFill() } placeholder: { Theme.surface2 }
+                    .frame(height: 150).frame(maxWidth: .infinity)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .accessibilityHidden(true)
+            }
+        } footer: {
+            Text("Only a name is needed. A reference can go on a meal plan, and adds no calories or groceries.")
+        }
+    }
+
+    private var fillInSection: some View {
+        Section {
+            Button { leaveField(); withAnimation { draft.asReference = false } } label: {
+                Label("Add ingredients and steps", systemImage: "square.and.pencil")
+            }
+            .accessibilityIdentifier("reference.fillIn")
+        } footer: { Text("That makes it a full recipe.") }
     }
 
     private var basics: some View {

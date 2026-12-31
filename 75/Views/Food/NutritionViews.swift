@@ -138,7 +138,7 @@ struct FoodNutritionSheet: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                             Spacer()
-                            Button("Reset") { food.eatenAt = nil }
+                            Button("Reset") { food.eatenAt = nil; food.timeIsDefault = false }
                                 .font(.caption.bold())
                         }
                     }

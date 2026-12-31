@@ -5,10 +5,19 @@ extension XCUIApplication {
     func swipeKeyboardAway(file: StaticString = #filePath, line: UInt = #line) {
         let keys = keyboards.firstMatch
         XCTAssertTrue(keys.waitForExistence(timeout: 3), file: file, line: line)
-        XCTAssertFalse(toolbars.buttons["Done"].exists, "nothing sits over the page", file: file, line: line)
+        XCTAssertFalse(buttons["keyboard.done"].exists, "nothing sits over the page", file: file, line: line)
         let from = windows.firstMatch.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: keys.frame.minY - 140))
         from.press(forDuration: 0.02, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 90)), withVelocity: .fast, thenHoldForDuration: 0)
         XCTAssertTrue(keys.waitForNonExistence(timeout: 3), "a swipe down closes the keyboard", file: file, line: line)
+    }
+}
+
+extension XCUIApplication {
+    /// Tapping anything that isn't a field.
+    func tapKeyboardAway(on element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(keyboards.firstMatch.waitForExistence(timeout: 3), file: file, line: line)
+        element.tap()
+        XCTAssertTrue(keyboards.firstMatch.waitForNonExistence(timeout: 3), "a tap outside closes the keyboard", file: file, line: line)
     }
 }
 
@@ -48,8 +57,7 @@ final class RecipeUITests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap()
         name.typeText("Test Bowl")
-        app.swipeKeyboardAway()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
+        app.tapKeyboardAway(on: app.staticTexts["Makes"].firstMatch.exists ? app.staticTexts["Makes"].firstMatch : app.navigationBars.firstMatch)
 
         app.buttons["recipe.addFood"].tap()
         XCTAssertTrue(app.navigationBars["Food search"].waitForExistence(timeout: 5))
@@ -68,7 +76,12 @@ final class RecipeUITests: XCTestCase {
         if app.menuItems["Select All"].waitForExistence(timeout: 2) { app.menuItems["Select All"].tap() }
         else { amount.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5)) }
         amount.typeText("210")
-        app.swipeKeyboardAway()
+        let done = app.buttons["keyboard.done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 3), "a number pad has no return key")
+        XCTAssertEqual(app.buttons.matching(identifier: "keyboard.done").count, 1)
+        shot("number pad")
+        done.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["325 cal"].waitForExistence(timeout: 3), "half the food is half the calories")
         shot("editor")
         app.buttons["recipe.save"].tap()
@@ -85,6 +98,47 @@ final class RecipeUITests: XCTestCase {
         again.typeText("0")
         app.buttons["recipe.save"].tap()
         XCTAssertTrue(app.staticTexts["3250"].waitForExistence(timeout: 5), "the amount being typed counts")
+    }
+
+    /// Only a name, and it can go on a plan. Then a recipe with nothing in it
+    /// offers to be one.
+    func testReferences() {
+        openLibrary()
+        add("Save a reference")
+        let name = app.textFields["recipe.name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Night Market Noodles")
+        shot("reference")
+        app.buttons["recipe.save"].tap()
+        let row = app.staticTexts["Night Market Noodles"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["REFERENCE"].exists)
+        shot("reference in library")
+        row.tap()
+        XCTAssertTrue(app.buttons["Add to a meal"].waitForExistence(timeout: 5))
+        shot("reference opened")
+        app.buttons["Add to a meal"].tap()
+        XCTAssertTrue(app.navigationBars["Add to a meal"].waitForExistence(timeout: 5))
+        app.buttons["Add"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Night Market Noodles"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+
+        add("Import recipe")
+        let box = field("recipe.input")
+        XCTAssertTrue(box.waitForExistence(timeout: 5))
+        box.tap()
+        box.typeText("Best dinner ever. You have to try this one")
+        app.buttons["recipe.read"].tap()
+        let offer = app.buttons["recipe.asReference"]
+        XCTAssertTrue(offer.waitForExistence(timeout: 10))
+        shot("offer")
+        offer.tap()
+        XCTAssertTrue(app.navigationBars["New reference"].waitForExistence(timeout: 3))
+        shot("became reference")
+        app.buttons["recipe.save"].tap()
+        XCTAssertTrue(app.navigationBars["Saved meals & recipes"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts.matching(identifier: "REFERENCE").count, 2)
     }
 
     /// The suggested book, a new one, the shelf, search, and Delete on the

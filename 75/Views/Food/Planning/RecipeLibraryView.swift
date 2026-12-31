@@ -75,6 +75,7 @@ struct RecipeLibraryView: View {
                     Button { adding = .init(start: .paste) } label: { Label("Import recipe", icon: "link") }
                     Button { adding = .init(start: .byHand) } label: { Label("Create by hand", systemImage: "square.and.pencil") }
                     Button { adding = .init(start: .create) } label: { Label("Create with AI", systemImage: "sparkles") }
+                    Button { adding = .init(start: .reference) } label: { Label("Save a reference", icon: "bookmark") }
                     Divider()
                     Button { bookName = ""; naming = true } label: { Label("New book", icon: "books.vertical") }
                 } label: { Image(systemName: "plus") }
@@ -139,8 +140,8 @@ struct RecipeLibraryView: View {
             Text("Save meals from Add Food or meal ideas, or tap + to import a recipe, write one yourself, or have AI make one.")
                 .font(.footnote).foregroundStyle(.secondary)
         }
-        let recipes = library.filter(\.hasRecipeDetails)
-        let quick = library.filter { !$0.hasRecipeDetails }
+        let recipes = library.filter { $0.hasRecipeDetails || $0.isReference }
+        let quick = library.filter { !$0.hasRecipeDetails && !$0.isReference }
         if !recipes.isEmpty {
             Section {
                 ForEach(recipes) { row($0) }
@@ -194,7 +195,11 @@ struct RecipeLibraryView: View {
                 FoodImage(url: recipe.imageURL).frame(width: 52, height: 52)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(recipe.name).lineLimit(2)
-                    Text(recipe.servingSummary).font(.caption).foregroundStyle(.secondary)
+                    if recipe.isReference {
+                        TagChip(text: "REFERENCE", tint: Theme.textDim)
+                    } else {
+                        Text(recipe.servingSummary).font(.caption).foregroundStyle(.secondary)
+                    }
                     HStack(spacing: 6) {
                         Text(recipe.sourceLabel)
                         if recipe.crockPot { Label("Crock pot", icon: "timer") }
@@ -340,6 +345,8 @@ struct RecipeDetailView: View {
     @State private var stepsDone: Set<Int> = []
     @State private var planning = false
     @State private var editing = false
+    /// Turning a reference into a recipe, rather than editing its name and link.
+    @State private var fillingIn = false
     @State private var cookedSheet = false
     @State private var askingWhy = false
     @State private var reasons: Set<String> = []
@@ -372,6 +379,12 @@ struct RecipeDetailView: View {
         }
     }
 
+    private var editable: RecipeDraft {
+        var draft = RecipeDraft(meal: recipe)
+        if fillingIn { draft.asReference = false }
+        return draft
+    }
+
     private var page: some View {
         PanelForm {
             if recipe.imageURL != nil {
@@ -379,14 +392,20 @@ struct RecipeDetailView: View {
             }
             Section {
                 if let summary = recipe.summary { Text(summary) }
-                HStack {
-                    stat("\(recipe.caloriesPerServing)", "cal")
-                    stat("\(recipe.proteinPerServing) g", "protein")
-                    stat("\(Int(recipe.factsPerServing.carbsGrams.rounded())) g", "carbs")
-                    if recipe.activeMinutes != nil { stat("\(recipe.activeMinutesValue)", "min") }
+                if recipe.isReference {
+                    TagChip(text: "REFERENCE", tint: Theme.textDim)
+                    Text("Kept to look back at. It can go on a meal plan, and adds no calories or groceries until you fill it in.")
+                        .font(.caption).foregroundStyle(.secondary)
+                } else {
+                    HStack {
+                        stat("\(recipe.caloriesPerServing)", "cal")
+                        stat("\(recipe.proteinPerServing) g", "protein")
+                        stat("\(Int(recipe.factsPerServing.carbsGrams.rounded())) g", "carbs")
+                        if recipe.activeMinutes != nil { stat("\(recipe.activeMinutesValue)", "min") }
+                    }
+                    Text("Per portion · makes \(QuantityFormatter.servings(recipe.servings))")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
-                Text("Per portion · makes \(QuantityFormatter.servings(recipe.servings))")
-                    .font(.caption).foregroundStyle(.secondary)
                 if recipe.elapsedMinutes > recipe.activeMinutesValue + 15 {
                     Label("Ready in \(FoodPlanningStore.duration(recipe.elapsedMinutes)), \(recipe.activeMinutesValue) min hands-on.",
                           systemImage: "clock").font(.caption).foregroundStyle(.secondary)
@@ -404,7 +423,7 @@ struct RecipeDetailView: View {
                     if recipe.packable == true { TagChip(text: "PACKS", tint: Theme.supplementTint) }
                     if recipe.makeFresh { TagChip(text: "MAKE FRESH", tint: Theme.accent) }
                     if recipe.crockPot { TagChip(text: "CROCK POT", tint: Theme.warn) }
-                    if recipe.serveRaw != nil { TagChip(text: recipe.serve.label.uppercased(), tint: Theme.textDim) }
+                    if recipe.serveRaw != nil, !recipe.isReference { TagChip(text: recipe.serve.label.uppercased(), tint: Theme.textDim) }
                 }
             }
 
@@ -466,9 +485,10 @@ struct RecipeDetailView: View {
                 }
             } else {
                 Section {
-                    Button { editing = true } label: { Label("Add recipe details", systemImage: "square.and.pencil") }
+                    Button { fillingIn = recipe.isReference; editing = true } label: { Label("Add recipe details", systemImage: "square.and.pencil") }
                 } footer: {
-                    Text("Add what you buy for it to use this for groceries and prep. Until then it logs exactly as saved.")
+                    Text(recipe.isReference ? "Add its ingredients and it becomes a full recipe, on any plan it's already in too."
+                         : "Add what you buy for it to use this for groceries and prep. Until then it logs exactly as saved.")
                 }
                 if let notes = recipe.notes, !notes.isEmpty { Section("Notes") { Text(notes).font(.footnote) } }
             }
@@ -476,11 +496,13 @@ struct RecipeDetailView: View {
             if let storage = recipe.storageNotes, !storage.isEmpty { Section("Storing it") { Text(storage) } }
             if let pack = recipe.packNotes, !pack.isEmpty { Section("Packing it") { Text(pack) } }
 
-            Section("Source") {
-                if let link = recipe.sourceURL.flatMap(URL.init(string:)) {
-                    Link(recipe.sourceLabel, destination: link)
-                } else {
-                    Text(recipe.sourceLabel).foregroundStyle(.secondary)
+            if !recipe.isReference || recipe.sourceURL != nil {
+                Section("Source") {
+                    if let link = recipe.sourceURL.flatMap(URL.init(string:)) {
+                        Link(recipe.sourceLabel, destination: link)
+                    } else {
+                        Text(recipe.sourceLabel).foregroundStyle(.secondary)
+                    }
                 }
             }
 
@@ -510,13 +532,13 @@ struct RecipeDetailView: View {
         .navigationTitle(recipe.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            Button("Edit") { editing = true }.accessibilityIdentifier("recipe.edit")
+            Button("Edit") { fillingIn = false; editing = true }.accessibilityIdentifier("recipe.edit")
         }
         .sheet(isPresented: $planning) {
             NavigationStack { AddRecipeToMealSheet(recipe: recipe, plan: plan, profile: profile) }.themedRoot()
         }
         .sheet(isPresented: $editing) {
-            RecipeSheet(start: .edit(RecipeDraft(meal: recipe)), plan: plan, editing: recipe, onDelete: delete).themedRoot()
+            RecipeSheet(start: .edit(editable), plan: plan, editing: recipe, onDelete: delete).themedRoot()
         }
         .sheet(isPresented: $cookedSheet) {
             CookedThisSheet(recipe: recipe, plan: plan).themedRoot()
@@ -595,8 +617,12 @@ struct AddRecipeToMealSheet: View {
             Picker("Meal", selection: $meal) {
                 ForEach(FoodPlanningContextBuilder.scheduledMeals(plan: plan)) { Text($0.label).tag($0) }
             }
-            PortionStepper(title: "Your portion", servings: $servings, perServingCalories: recipe.caloriesPerServing)
-            if let target = target {
+            if recipe.isReference {
+                Text("A reference has no calories yet, so this meal keeps its full aim.").font(.caption).foregroundStyle(.secondary)
+            } else {
+                PortionStepper(title: "Your portion", servings: $servings, perServingCalories: recipe.caloriesPerServing)
+            }
+            if let target = target, !recipe.isReference {
                 Text("That meal aims for about \(target.calories) cal.").font(.caption).foregroundStyle(.secondary)
             }
             if let error { Text(error).foregroundStyle(Theme.danger) }

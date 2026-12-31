@@ -31,7 +31,7 @@ Along the top is each friend's ring for today. Below it, newest first, are the l
 - finished workouts, for people who share them
 - anything you or a friend posts, with or without a photo
 
-Tap **React** or comment on any of them. The person hears about it once. The menu on each entry hides it from your feed, deletes a post of yours, or reports a friend's post by email.
+Tap **React** or comment on any of them. The person hears about it once. Tap the emoji and count to see who reacted; you see reactions from yourself and your own friends. The menu on each entry hides it from your feed, deletes a post of yours, or reports a friend's post by email.
 
 **Finished workouts** are off until you turn them on in Friends settings. From then on, each one's name, type, and length is shared.
 
@@ -44,13 +44,12 @@ What you log goes to your friends a few seconds after you save it. While Friends
 ## Messages, streaks, and challenges
 
 - **Rings** — a friend's page shows a ring for each goal they track, and their streak.
-- **One-tap cheers** — the clapping hands beside a friend sends a ready-made cheer.
 - **Messages** — the speech bubbles at the top of Friends open every conversation, with a count of what's new, and list the friends you haven't written to yet. **Message** on a friend's page goes straight to theirs. Up to 30 messages a day per friend. Your own side is kept on this phone, so messages you sent from an older version, or before a reinstall, aren't there.
 - **Encrypted messages** — once your friend's version of Steady supports it, messages are encrypted on your phone and only the two of you can open them. Before that they go as plain text. The top of each conversation says which. The notification for an encrypted message says **New message**, not what's in it. Messages you'd already sent are encrypted once your friend updates and you next open Steady. What isn't hidden from Apple's servers: your name, who it's to, when, and whether it's a message, a nudge, or about a workout.
 - **"Can't be opened on this phone yet"** — a message locked to a key this phone doesn't have, usually after moving to a new phone without iCloud Keychain. Your friend's app locks it again for the new key the next time they open Steady, for messages it still has.
 - **Reactions** — press and hold a message and pick one of six. Pick another to change it, or the same one to take it off. They don't count toward the 30, they don't send a notification, and they need a friend whose version shows them.
 - **Nudges** — from the page of a friend who hasn't closed their goals yet. Messages arrive as notifications; nudges and cheers each have their own switch in Friends settings, both on by default.
-- **Notifications** — tap one to open the message, workout, or invite it was about.
+- **Notifications** — tap one to open the message, workout, or invite it was about. Reading a conversation clears that friend's notifications, and opening Friends clears the updates.
 - **Replies** — answer a message from the notification itself (press and hold it) or in the conversation.
 - **Streaks together** — the two-person badge counts the days in a row you *both* closed every goal.
 - **Last week** — on Sundays and Mondays: who led, who improved most, the longest streak, and challenges that finished.

@@ -377,7 +377,7 @@ struct AddLeftoversSheet: View {
             PanelForm {
                 Picker("What", selection: $recipe) {
                     Text("Choose…").tag(SavedMeal?.none)
-                    ForEach(saved.filter(\.inLibrary)) { Text($0.name).tag(Optional($0)) }
+                    ForEach(saved.filter { $0.inLibrary && !$0.isReference }) { Text($0.name).tag(Optional($0)) }
                 }
                 Stepper("Portions: \(QuantityFormatter.servings(portions))", value: $portions, in: 0.5...48, step: 0.5)
                 Stepper("Frozen: \(QuantityFormatter.servings(frozen))", value: $frozen, in: 0...portions, step: 0.5)
@@ -449,7 +449,7 @@ struct PlannedMealDetailView: View {
                                                                       set: { _ in try? store.togglePin(assignment) }))
                 } footer: {
                     let n = assignment.portionNutrition
-                    Text("\(n.calories) cal · \(n.protein) g protein\(assignment.targetCalories > 0 ? " · aim was ~\(assignment.targetCalories) cal" : "")\(n.partial ? ". Only macros are known." : "")")
+                    Text(assignment.isReference ? "A reference. It has no calories until you fill in its recipe." : "\(n.calories) cal · \(n.protein) g protein\(assignment.targetCalories > 0 ? " · aim was ~\(assignment.targetCalories) cal" : "")\(n.partial ? ". Only macros are known." : "")")
                 }
             }
             if let restaurant = assignment.restaurant {

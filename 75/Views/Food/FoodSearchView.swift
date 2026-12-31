@@ -34,7 +34,7 @@ struct FoodSearchView: View {
     @State private var renameText = ""
     @Query(sort: \SavedMeal.createdAt, order: .reverse) private var allSavedMeals: [SavedMeal]
     /// Recipes a meal plan generated stay out of Saved Meals until kept.
-    private var savedMeals: [SavedMeal] { allSavedMeals.filter(\.inLibrary) }
+    private var savedMeals: [SavedMeal] { allSavedMeals.filter { $0.inLibrary && !$0.isReference } }
     @Query(sort: \PreparedBatch.preparedAt, order: .reverse) private var batches: [PreparedBatch]
     @Query(sort: \Plan.createdAt) private var plans: [Plan]
     @Query private var assignments: [MealAssignment]
@@ -96,6 +96,8 @@ struct FoodSearchView: View {
     /// The override came from the "Just now" button, not the wheel.
     @State private var pickedIsNow = false
     @State private var showTimePicker = false
+    /// Where this day's plan has each meal, worked out once on opening.
+    @State private var plannedMinutes: [Meal: Int] = [:]
 
     init(day: DayLog, meal: Meal = .suggested()) {
         self.day = day
@@ -117,11 +119,18 @@ struct FoodSearchView: View {
 
     private var eatenAt: Date { pickedTime ?? usualTime(for: meal) }
 
-    /// The meal's slot in your own schedule ("my usual meal times"), falling
-    /// back to the built-in default hour, on this log's day.
+    private func usualMinutes(for meal: Meal) -> Int {
+        plans.first?.mealSlot(for: meal)?.minutesOfDay ?? meal.typicalMinutesOfDay
+    }
+
+    /// The day's plan has this meal somewhere other than its usual time.
+    private var planMovedMeal: Bool { plannedMinutes[meal].map { $0 != usualMinutes(for: meal) } ?? false }
+
+    /// Where the Day Plan has this meal, then its slot in your own schedule
+    /// ("my usual meal times"), then the built-in hour, on this log's day.
     private func usualTime(for meal: Meal) -> Date {
         let cal = Calendar.current
-        let minutes = plans.first?.mealSlot(for: meal)?.minutesOfDay ?? meal.typicalMinutesOfDay
+        let minutes = plannedMinutes[meal] ?? usualMinutes(for: meal)
         return cal.date(bySettingHour: minutes / 60, minute: minutes % 60,
                         second: 0, of: cal.startOfDay(for: date)) ?? date
     }
@@ -462,6 +471,9 @@ struct FoodSearchView: View {
             }
         }
         .onAppear {
+            if let day, plannedMinutes.isEmpty, let plan = plans.first, let profile = profiles.first {
+                plannedMinutes = plan.plannedMealMinutes(on: day, profile: profile)
+            }
             loadQuickFoods()
             // Opened with a name to look for.
             if !query.isEmpty, results.isEmpty, !searching { matchHistory(); runSearch(immediately: true) }
@@ -687,6 +699,7 @@ struct FoodSearchView: View {
 
     private func add(_ log: FoodLog) {
         day?.addFood(log, meal: meal, at: eatenAt)
+        log.timeIsDefault = pickedTime == nil
     }
 
     /// Logs one food and stays put, cleared for the next search.
@@ -730,11 +743,14 @@ struct FoodSearchView: View {
     private var timeLabel: String {
         let clock = eatenAt.formatted(date: .omitted, time: .shortened)
         if pickedIsNow { return "Just now · \(clock)" }
-        if pickedTime == nil { return "Usual · \(clock)" }
+        if pickedTime == nil { return "\(planMovedMeal ? "From your Day Plan" : "Usual") · \(clock)" }
         return clock
     }
 
     private var timeFooter: String {
+        if pickedTime == nil, planMovedMeal {
+            return "Your Day Plan moved \(meal.label.lowercased()) on this day, so it's logged there. Eating it now? Tap Just now, or set the time you actually ate."
+        }
         if pickedTime == nil {
             return "Logged at your usual \(meal.label.lowercased()) time. Eating it now? Tap Just now — or set the time you actually ate."
         }
@@ -920,7 +936,8 @@ struct FoodSearchView: View {
         do {
             let a = try store.assign(store.choice(for: batch), date: date, meal: meal,
                                      occurrenceKey: "now-\(UUID().uuidString.prefix(8))", label: meal.label, resync: false)
-            try store.log(a, meal: meal, at: eatenAt)
+            let op = try store.log(a, meal: meal, at: eatenAt)
+            day?.foods.filter { $0.planningOpID == op }.forEach { $0.timeIsDefault = pickedTime == nil }
             didAdd(batch.title, names: [batch.title])
         } catch {
             // The search error line isn't on screen here, so this went unseen.

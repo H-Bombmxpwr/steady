@@ -26,7 +26,7 @@ struct FoodPlanningStore {
         var errorDescription: String? {
             switch self {
             case .saveFailed(let why): return "Couldn't save that change — nothing was changed. (\(why))"
-            case .nothingToLog: return "There's nothing in that meal to log."
+            case .nothingToLog: return "There are no calories in that to log. If it's a reference, fill in its recipe, or add what you ate with Add Food."
             }
         }
     }
@@ -166,6 +166,25 @@ struct FoodPlanningStore {
         let source: MealSourceKind = recipe.hasRecipeDetails ? .cook : .saved
         return Choice(source: source, title: recipe.name, nutrition: recipe.servingNutrition,
                       servings: servings, recipe: recipe, sourceURL: recipe.sourceURL, imageURL: recipe.imageURL)
+    }
+
+    /// Meals planned from a reference, once it has been written up: they get
+    /// its numbers, and it joins the groceries and prep.
+    func fillInReferences(to recipe: SavedMeal) throws {
+        guard let uid = recipe.uidRaw, !recipe.isReference else { return }
+        let new = choice(for: recipe)
+        let waiting = allAssignments().filter { $0.recipeUID == uid && $0.isReference && $0.status == .planned }
+        guard !waiting.isEmpty else { return }
+        for a in waiting {
+            a.source = new.source
+            a.title = new.title
+            a.perServing = new.nutrition
+            a.recipeRevision = recipe.revision
+            a.sourceURL = new.sourceURL
+            a.imageURL = new.imageURL
+        }
+        resyncSessions()
+        try commit()
     }
 
     func choice(for batch: PreparedBatch, servings: Double = 1) -> Choice {

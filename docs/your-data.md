@@ -25,8 +25,8 @@ It's included in your **normal iPhone backup** (iCloud or Finder) if you have th
 | Barcode scan | The barcode number | Open Food Facts, then USDA if it isn't there | When you scan |
 | Nutrition label photo | Nothing; it's read on your phone | Nowhere | – |
 | Food search | The words you search for | Open Food Facts, USDA | When you search the food database |
-| Describe Your Meal, worked out on the phone | The names of the foods in it that aren't in your log; not the text you typed | Open Food Facts, USDA | When you tap Build My Meal |
-| AI estimates and recipes *(optional)* | The meal text, food photo, food name, or recipe | Google (Gemini) | When you ask for one, and when a database food has no protein value. A meal you describe goes only if your phone [can't do it itself](ai-features.md#described-meals) or you ask for Gemini |
+| Describe Your Meal, worked out on the phone (if you turn that on, or Gemini can't answer) | The names of the foods in it that aren't in your log; not the text you typed | Open Food Facts, USDA | When you tap Build My Meal |
+| AI estimates and recipes *(optional)* | The meal text, food photo, food name, or recipe | Google (Gemini) | When you ask for one, and when a database food has no protein value. A meal you describe goes unless you [keep it on your phone](ai-features.md#described-meals) |
 | AI meal ideas and plans *(optional)* | Meal targets, food preferences, and recipes you've planned, saved, or rated; for Eat out, an area name such as "Ballard, Seattle" (never coordinates) and foods logged today | Google (Gemini) | When you open or refresh ideas, or tap Plan with AI |
 | AI reviews *(optional)* | Your targets, and food names and totals for the days reviewed | Google (Gemini) | When you ask for one |
 | AI price estimates *(optional)* | Store names and items to buy | Google (Gemini) | When you tap Estimate prices |

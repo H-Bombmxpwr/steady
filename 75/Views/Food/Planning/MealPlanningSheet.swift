@@ -884,7 +884,7 @@ struct RecipePickerView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(recipe.name).foregroundStyle(.primary)
                             let s = PortionFit.servings(for: target.calories, perServing: recipe.caloriesPerServing)
-                            Text("\(QuantityFormatter.servings(s)) portion · \(Int((Double(recipe.caloriesPerServing) * s).rounded())) cal\(recipe.hasRecipeDetails ? " · cook" : " · log as is")")
+                            Text(recipe.isReference ? recipe.servingSummary : "\(QuantityFormatter.servings(s)) portion · \(Int((Double(recipe.caloriesPerServing) * s).rounded())) cal\(recipe.hasRecipeDetails ? " · cook" : " · log as is")")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }

@@ -6,13 +6,13 @@ summary: Which optional features use AI, what each one sends, and how to do with
 # AI features
 
 {.lede}
-These features are optional. Describing a meal can use Apple's model on your phone; the others send a request to Google Gemini.
+These features are optional. They send a request to Google Gemini, except that describing a meal can use Apple's model on your phone instead.
 
 ## What uses AI
 
 | Feature | What it does | Without AI |
 |---|---|---|
-| **Describe Your Meal** | Splits a sentence into foods, [on the phone](#described-meals) where it can | Search, scan a barcode, or enter it yourself |
+| **Describe Your Meal** | Splits a sentence into foods with their nutrition, with Gemini or [on the phone](#described-meals) | Search, scan a barcode, or enter it yourself |
 | **Photo of Food** | Estimates the foods in a picture | The same |
 | **Import recipe**, **Recipe from a Link**, sharing to Steady | Turns a recipe into ingredients and nutrition | Steady reads the text by simple rules, and you match foods; or **Create by hand** |
 | **Create with AI** | Writes a recipe from a description | **Create by hand** |
@@ -39,13 +39,15 @@ While it's on, most requests are sent when you tap the button for that feature. 
 
 ## Described meals
 
-On a phone with Apple Intelligence turned on (iOS 26 or later), **Describe Your Meal** starts on the phone:
+The text goes to Gemini when you tap **Build My Meal**. It judges portions, restaurants, and brands better than a food database does. If Gemini can't answer, your phone [works it out](#when-gemini-is-busy) instead.
+
+To keep the text on your phone, turn on **Describe meals on this phone** in **Settings → Food → AI & Estimates**. It needs Apple Intelligence (iOS 26 or later), and works like this:
 
 1. Apple's on-device model splits what you typed into foods and amounts. The text isn't sent anywhere.
 2. Each food is matched against your own log first. A food that isn't there is looked up by name in USDA and Open Food Facts.
 3. If the result isn't right, you can edit it, or tap **Estimate with Gemini Instead**, which sends the text to Google.
 
-On other phones, the text goes to Gemini when you tap **Build My Meal**. To always use Gemini, turn off **Describe meals on this phone** in **Settings → Food → AI & Estimates**. The meal shortcut in Siri works the same way.
+The meal shortcut in Siri follows the same setting.
 
 ## What is sent
 

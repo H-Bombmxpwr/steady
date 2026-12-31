@@ -29,7 +29,7 @@ extension AIFoodEstimator {
             PromptInfo(
                 id: "describe-on-phone",
                 title: "Describe Your Meal, on this phone",
-                whenUsed: "When you type or dictate a meal and tap Build My Meal, on a phone with Apple Intelligence.",
+                whenUsed: "When you've turned on Describe meals on this phone, or Gemini can't answer.",
                 sends: "Nothing to an AI service. Foods that aren't in your own log are looked up by name in Open Food Facts and USDA.",
                 grounded: false,
                 onPhone: true,
@@ -38,7 +38,7 @@ extension AIFoodEstimator {
             PromptInfo(
                 id: "describe",
                 title: "Describe Your Meal, with Gemini",
-                whenUsed: "When you choose Estimate with Gemini Instead, or tap Build My Meal on a phone without Apple Intelligence.",
+                whenUsed: "When you type or dictate a meal and tap Build My Meal, unless you've turned on Describe meals on this phone.",
                 sends: "Only the meal text you entered.",
                 grounded: true,
                 template: """
@@ -48,7 +48,10 @@ extension AIFoodEstimator {
                 merge two ingredients into one line. Oils, butter, cheeses, sauces, \
                 and dressings each get their own item (feta and cream cheese are two \
                 items; olive oil is never folded into the vegetables it's on). If the \
-                user names an ingredient, it must appear as its own item.
+                user names an ingredient, it must appear as its own item. The \
+                exception is something bought ready-made from a restaurant, store or \
+                brand, like a slice of pizza or a burger: keep that as ONE item with \
+                the whole item's numbers, and list only extras added to it.
                 Meal: "‹your meal description›"
                 Respond with only JSON:
                 {"items": [{"name": "<short item name>", \
@@ -67,7 +70,8 @@ extension AIFoodEstimator {
                 nutrition of each from the portions shown. \(nutritionGuidance)
                 List EVERY distinct component as its own item — never merge two \
                 foods into one line; sauces, dressings, sides, and drinks each get \
-                their own item.
+                their own item. A slice of pizza, a burger or a sandwich is ONE item \
+                with the whole item's numbers.
                 The user adds: "‹your notes, if any›".
                 Respond with only JSON:
                 {"items": [{"name": "<short item name>", \

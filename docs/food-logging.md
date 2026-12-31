@@ -18,13 +18,13 @@ Food is logged into **meals** — breakfast, morning snack, lunch, afternoon sna
 | **Photo of Food** *(optional AI)* | Estimates the foods in a picture | When there's no label and it's hard to describe |
 | **Recipe from a Link** *(optional AI)* | Paste a link, a caption, or the whole recipe; check it, save it, and say how many servings you had | Cooking from a recipe you found online |
 
-A photo or a recipe's text is sent to Google Gemini, and so is a YouTube link. A described meal is worked out on the phone where it can be, and otherwise goes to Gemini too. See [AI features](ai-features.md). The rest don't use AI, except that a database food with no protein value has its protein estimated from its name.
+A photo or a recipe's text is sent to Google Gemini, and so is a YouTube link. A described meal goes to Gemini too, unless you choose to have it worked out on the phone. See [AI features](ai-features.md). The rest don't use AI, except that a database food with no protein value has its protein estimated from its name.
 
 ### Describe Your Meal
 
 Type or hit the microphone and say it: *"two eggs, sourdough toast with butter, and a flat white."* You get back separate items, each with its own calories, protein, nutrition panel, and a note about the portion it assumed. Foods that couldn't be matched are listed so you can add them yourself.
 
-On a phone with Apple Intelligence, the sentence is split up on the phone and the numbers come from your own log, USDA, and Open Food Facts. **Estimate with Gemini Instead** sends it to Google if the result isn't right.
+Gemini does the estimating. If it can't answer, or you've turned on [**Describe meals on this phone**](ai-features.md#described-meals), the sentence is split up on your phone and the numbers come from your own log, USDA, and Open Food Facts.
 
 Tap an item to edit it, or swipe to remove it.
 

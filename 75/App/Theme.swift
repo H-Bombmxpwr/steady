@@ -432,41 +432,54 @@ private struct ThemedRoot: ViewModifier {
         content
             .tint(store.palette.accents.0)
             .preferredColorScheme(store.mode.colorScheme)
-            .background(KeyboardSwipe().accessibilityHidden(true))
+            .background(KeyboardGestures().accessibilityHidden(true))
     }
 }
 
 // MARK: - Keyboard helper
 
 extension View {
-    /// "Done" above the keyboard, only for VoiceOver and Switch Control.
-    /// Everyone else swipes down (`KeyboardSwipe`), and nothing sits on top of
-    /// what they're typing in. Apply once per Form/List with input fields.
-    func keyboardDoneButton() -> some View { modifier(AssistedKeyboardDone()) }
+    /// "Done" above number pads, which have no return key, and above every
+    /// keyboard for VoiceOver and Switch Control. Otherwise a tap outside the
+    /// field or a swipe down closes it (`KeyboardGestures`), and nothing sits
+    /// on top of what's being typed. Apply once per Form/List with fields.
+    func keyboardDoneButton() -> some View { modifier(KeyboardDone()) }
+
+    /// Taps here leave the keyboard up: a message box, where Send is part of
+    /// typing.
+    func keepsKeyboard() -> some View { background(KeyboardKeeper().accessibilityHidden(true)) }
 }
 
-private struct AssistedKeyboardDone: ViewModifier {
+private struct KeyboardDone: ViewModifier {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
+    @State private var onNumberPad = false
 
     func body(content: Content) -> some View {
         content.toolbar {
-            if voiceOver || switchControl {
+            if voiceOver || switchControl || onNumberPad {
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
-                    Button("Done") { Keyboard.dismiss() }
+                    Button("Done") { Keyboard.dismiss() }.accessibilityIdentifier("keyboard.done")
                 }
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { note in
+            let type = (note.object as? UITextField)?.keyboardType
+            onNumberPad = [.numberPad, .decimalPad, .phonePad, .asciiCapableNumberPad].contains(type)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidBeginEditingNotification)) { _ in onNumberPad = false }
     }
 }
 
-/// While the keyboard is up, a swipe down anywhere above it puts it away.
+/// While the keyboard is up, a tap outside the field or a swipe down anywhere
+/// above the keys puts it away.
 ///
-/// One recognizer per window, so it covers every screen and sheet. It goes
-/// ahead of scrolling and of the sheet's own swipe: the first swipe down only
-/// closes the keyboard, and can't take a half-written form with it.
-private struct KeyboardSwipe: UIViewRepresentable {
+/// One pair of recognizers per window, so they cover every screen and sheet.
+/// The swipe goes ahead of scrolling and of the sheet's own swipe: the first
+/// one only closes the keyboard, and can't take a half-written form with it.
+/// The tap takes nothing over: a button under the finger still works.
+private struct KeyboardGestures: UIViewRepresentable {
     func makeUIView(context: Context) -> UIView { Anchor() }
     func updateUIView(_ view: UIView, context: Context) {}
 
@@ -481,7 +494,31 @@ private struct KeyboardSwipe: UIViewRepresentable {
             super.didMoveToWindow()
             guard let window, !(window.gestureRecognizers ?? []).contains(where: { $0 is SwipeDown }) else { return }
             window.addGestureRecognizer(SwipeDown())
+            window.addGestureRecognizer(TapOutside())
         }
+    }
+
+    private final class TapOutside: UITapGestureRecognizer, UIGestureRecognizerDelegate {
+        init() {
+            super.init(target: nil, action: nil)
+            addTarget(self, action: #selector(tapped))
+            delegate = self
+            cancelsTouchesInView = false
+        }
+
+        @objc private func tapped() { Keyboard.dismiss() }
+
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            var view = touch.view
+            while let v = view {
+                // Moving to another field, or Paste in the menu over this one.
+                if v is UITextField || v is UITextView || NSStringFromClass(type(of: v)).contains("EditMenu") { return false }
+                view = v.superview
+            }
+            return !KeyboardKeeper.covers(touch)
+        }
+
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
     }
 
     private final class SwipeDown: UIPanGestureRecognizer, UIGestureRecognizerDelegate {
@@ -523,6 +560,23 @@ private struct KeyboardSwipe: UIViewRepresentable {
             keyboardIsUp && other is UIPanGestureRecognizer
         }
     }
+}
+
+/// Marks an area `KeyboardGestures` leaves alone.
+private struct KeyboardKeeper: UIViewRepresentable {
+    private static let areas = NSHashTable<UIView>.weakObjects()
+
+    static func covers(_ touch: UITouch) -> Bool {
+        areas.allObjects.contains { $0.window != nil && $0.window === touch.window && $0.bounds.contains(touch.location(in: $0)) }
+    }
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        Self.areas.add(view)
+        return view
+    }
+    func updateUIView(_ view: UIView, context: Context) {}
 }
 
 enum Keyboard {

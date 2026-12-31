@@ -6,7 +6,7 @@ summary: The prompts used by Steady's AI features.
 # AI prompts
 
 {.lede}
-The first prompt runs on your phone. The others are sent to Google Gemini. See [AI features](ai-features.md) for what they do and how to turn them off.
+The first prompt runs on your phone, and only when it's asked to or Gemini can't answer. The others are sent to Google Gemini. See [AI features](ai-features.md) for what they do and how to turn them off.
 
 **How to read them**
 
@@ -20,7 +20,7 @@ Each request to Google also carries the API key, the model name, and settings su
 
 ### Describe Your Meal, on the phone
 
-**Used when:** you describe a meal and tap **Build My Meal** on a phone with Apple Intelligence, unless you've turned off **Describe meals on this phone**.
+**Used when:** you describe a meal on a phone with Apple Intelligence and you've turned on **Describe meals on this phone**, or Gemini can't answer.
 
 **Sent:** nothing. Apple's model runs on the phone. Foods that aren't in your log are then looked up by name in USDA and Open Food Facts.
 
@@ -41,7 +41,7 @@ unit: One of: g, oz, lb, cup, tbsp, tsp, slice, piece, scoop, glass, bowl, can, 
 
 ### Describe Your Meal, with Gemini
 
-**Sent when:** you tap **Estimate with Gemini Instead**, or tap **Build My Meal** on a phone that doesn't do it itself.
+**Sent when:** you tap **Build My Meal**, unless you've turned on **Describe meals on this phone**. With that on, it's sent when you tap **Estimate with Gemini Instead**.
 
 **Filled in:** the text you entered.
 
@@ -49,7 +49,7 @@ If a brand or restaurant seems to be named, the same request is also sent a seco
 
 ```text
 Break this meal description into separate food items and estimate the full nutrition of each. {nutrition_guidance}
-List EVERY distinct component or ingredient as its own item — never merge two ingredients into one line. Oils, butter, cheeses, sauces, and dressings each get their own item (feta and cream cheese are two items; olive oil is never folded into the vegetables it's on). If the user names an ingredient, it must appear as its own item.
+List EVERY distinct component or ingredient as its own item — never merge two ingredients into one line. Oils, butter, cheeses, sauces, and dressings each get their own item (feta and cream cheese are two items; olive oil is never folded into the vegetables it's on). If the user names an ingredient, it must appear as its own item. The exception is something bought ready-made from a restaurant, store or brand, like a slice of pizza or a burger: keep that as ONE item with the whole item's numbers, and list only extras added to it.
 Meal: "{your_meal_text}"
 Respond with only JSON:
 {"items": [{"name": "<short item name>", "assumed": "<short: the exact portion you assumed for this item, e.g. '2 tbsp, drizzled over the salad'>", {nutrition_fields}}], "assumed": "<one short sentence: overall assumptions about the meal>"}
@@ -65,7 +65,7 @@ If a brand or restaurant seems to be named, the same request is also sent a seco
 
 ```text
 Identify every distinct food in this photo and estimate the full nutrition of each from the portions shown. {nutrition_guidance}
-List EVERY distinct component as its own item — never merge two foods into one line; sauces, dressings, sides, and drinks each get their own item.«if you add notes: 
+List EVERY distinct component as its own item — never merge two foods into one line; sauces, dressings, sides, and drinks each get their own item. A slice of pizza, a burger or a sandwich is ONE item with the whole item's numbers.«if you add notes: 
 The user adds: "{your_notes}".»
 Respond with only JSON:
 {"items": [{"name": "<short item name>", "assumed": "<short: what you identified and the portion you assumed>", {nutrition_fields}}], "assumed": "<one short sentence: overall assumptions about the plate>"}
@@ -437,7 +437,7 @@ Reply with this JSON exactly: {"ok":"yes"}
 **`{nutrition_guidance}`**
 
 ```text
-Act like a careful nutrition coach. Estimate realistic, typical portion sizes — do NOT inflate them; assume an average adult serving unless the description clearly says otherwise. Base every value on USDA-style nutrition data and aim for the accurate middle of the plausible range, not the high end — most estimates come back too high, so round toward the honest number rather than padding for safety. Include cooking fats and condiments that are actually present, but don't add extras that probably aren't there. When a restaurant, chain, or packaged brand is named — or the dish is clearly from one — search for and use that restaurant's or brand's published nutrition numbers instead of generic estimates, and say so in "assumed".
+Act like a careful nutrition coach. Aim for the most likely number, leaning neither high nor low. For food made at home, assume an average adult serving unless the description says otherwise, and base every value on USDA-style nutrition data. Include the cooking fat, butter, cheese and sauce the dish is normally made with, but don't add extras that probably aren't there. When a restaurant, chain, store café, or packaged brand is named — or the dish is clearly from one — use its published nutrition numbers and the size it actually sells, not a generic serving, and say so in "assumed". Those portions are often far bigger: one slice of Sam's Club or Costco café pizza weighs about 250–270 g and has about 650–700 calories, not the 285 of an ordinary slice. Before answering, check that calories are close to 4 × protein + 4 × carbs + 9 × fat, and that they suit the portion's weight.
 ```
 
 **`{nutrition_fields}`**

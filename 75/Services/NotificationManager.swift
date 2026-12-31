@@ -185,6 +185,7 @@ enum NotificationManager {
     static func updateStreakGuard(todayMet: Bool, streak: Int) {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: ["streak-today", "streak-tomorrow"])
+        if todayMet { center.removeDeliveredNotifications(withIdentifiers: ["streak-today", "streak-tomorrow"]) }
         let d = UserDefaults.standard
         guard d.object(forKey: Keys.streakEnabled) as? Bool ?? true else { return }
         let hour = d.object(forKey: Keys.streakHour) as? Int ?? 20
@@ -209,6 +210,51 @@ enum NotificationManager {
             oneOff(id: "streak-tomorrow", title: "Protect the streak", body: body, at: fire)
         }
     }
+
+    // MARK: - Clearing what's been dealt with
+
+    /// Whether a reminder still sitting in Notification Centre is finished
+    /// with: done, or about a day that's over. Unknown ones are left alone.
+    static func isFinished(_ id: String, plan: Plan, now: Date = Date()) -> Bool {
+        let cal = Calendar.current
+        let today = plan.dayLog(on: now)
+        /// "workout-2026-12-30-<session>" → that day, and what follows it.
+        func dated(_ prefix: String) -> (day: Date, rest: String)? {
+            let tail = id.dropFirst(prefix.count)
+            return DayKey.date(String(tail.prefix(10))).map { ($0, String(tail.dropFirst(11))) }
+        }
+        if id == "weighin" { return today?.weight != nil }
+        if id.hasPrefix("hydration") { return (today?.water ?? 0) >= Double(plan.waterGoalOunces) }
+        if id.hasPrefix("supplement-") { return today?.takenSupplements.contains(String(id.dropFirst("supplement-".count))) ?? false }
+        if id.hasPrefix("workout-"), let (day, key) = dated("workout-") {
+            return day < cal.startOfDay(for: now) || !plan.sessions(on: day).contains { $0.skipKey == key && !$0.completed }
+        }
+        if id.hasPrefix("bedtime-"), let (day, _) = dated("bedtime-") {
+            // Tonight's is still good after midnight.
+            return now.timeIntervalSince(day) > 30 * 3600
+        }
+        return false
+    }
+
+    /// Takes finished reminders out of Notification Centre.
+    @MainActor
+    static func clearFinished(plan: Plan) async {
+        let center = UNUserNotificationCenter.current()
+        let delivered = await center.deliveredNotifications().map(\.request.identifier)
+        guard !delivered.isEmpty else { return }
+        // Water going up answers the nudge, whether or not it's the whole goal.
+        let water = plan.dayLog(on: Date())?.water ?? 0
+        let drank = lastWater.map { water > $0 } ?? false
+        lastWater = water
+        let food = delivered.contains { $0.hasPrefix(FoodNotifications.prefix) }
+            ? plan.modelContext.map { FoodPlanningStore(context: $0, plan: plan) } : nil
+        let done = delivered.filter { id in
+            isFinished(id, plan: plan) || (drank && id.hasPrefix("hydration"))
+                || food.map { FoodNotifications.isFinished(id, store: $0) } ?? false
+        }
+        if !done.isEmpty { center.removeDeliveredNotifications(withIdentifiers: done) }
+    }
+    @MainActor private static var lastWater: Double?
 
     private static func oneOff(id: String, title: String, body: String, at date: Date) {
         let content = UNMutableNotificationContent()

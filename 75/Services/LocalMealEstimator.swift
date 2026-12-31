@@ -108,7 +108,9 @@ enum LocalMealEstimator {
                 return (m.quantity * natural.grams, "\(FoodMeasure.format(m.quantity)) × \(natural.label)")
             }
             if let serving { return (m.quantity * serving.grams, "\(FoodMeasure.format(m.quantity)) × \(serving.label)") }
-            return (m.quantity * 100, "\(FoodMeasure.format(m.quantity)) × 100 g, a guess")
+            // A plate of something is more than 100 g; a rich snack isn't.
+            let guess: Double = food.calories(grams: 100) < 300 ? 150 : 100
+            return (m.quantity * guess, "\(FoodMeasure.format(m.quantity)) × \(Int(guess)) g, a guess")
         }
     }
 
@@ -244,13 +246,14 @@ private struct ParsedFood {
 
 // MARK: - Whichever route can answer
 
-/// What the food screens call. A described meal is split up on this phone when
-/// it can be, and goes to Gemini only when asked to, or on a phone without
-/// Apple's model. Photos always need Gemini.
+/// What the food screens call. A described meal goes to Gemini, which judges
+/// portions and restaurant food better, and is worked out on this phone when
+/// Gemini can't answer, AI is off, or the setting asks for it. Photos always
+/// need Gemini.
 enum MealEstimates {
-    /// Whether described meals start on this phone. On unless turned off.
+    /// Whether described meals start on this phone. Off unless turned on.
     static let onPhoneKey = "ai.meals.onPhone"
-    static var prefersPhone: Bool { UserDefaults.standard.object(forKey: onPhoneKey) as? Bool ?? true }
+    static var prefersPhone: Bool { UserDefaults.standard.object(forKey: onPhoneKey) as? Bool ?? false }
     static var startsOnPhone: Bool { startsOnPhone(ai: AIFoodEstimator.isOn, model: LocalMealEstimator.hasOnDeviceModel, preferred: prefersPhone) }
     static func startsOnPhone(ai: Bool, model: Bool, preferred: Bool) -> Bool { ai && model && preferred }
     /// Whether there's anything to offer when the phone's answer falls short.
@@ -284,7 +287,7 @@ enum MealEstimates {
                 return Result(meal: try await AIFoodEstimator.mealBreakdown(photo: photo, notes: description), note: "Gemini read your photo.")
             }
             return Result(meal: try await AIFoodEstimator.mealBreakdown(description: description, fresh: fresh), note: "Gemini worked this out from your words.")
-        } catch let error as AIFoodEstimator.EstimatorError where error.isBusy {
+        } catch let error as AIFoodEstimator.EstimatorError where error.isBusy || error.isOffline {
             // A photo with no words has nothing to match against a database.
             guard !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 throw PhotoBusy(reason: error)
@@ -293,7 +296,7 @@ enum MealEstimates {
                 try Task.checkCancellation()
                 throw error
             }
-            let why = AIFoodEstimator.isOn ? "Gemini is busy" : "AI is off"
+            let why = !AIFoodEstimator.isOn ? "AI is off" : error.isOffline ? "You're offline" : "Gemini is busy"
             return Result(meal: local, note: photo == nil
                           ? "\(why), so these numbers come from your own foods and public databases. Check the portions."
                           : "\(why), so your photo wasn't read. These numbers match your words to your own foods and public databases. Check the portions.",

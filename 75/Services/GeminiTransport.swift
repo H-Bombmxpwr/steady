@@ -172,6 +172,8 @@ extension AIFoodEstimator.EstimatorError {
         default: false
         }
     }
+
+    var isOffline: Bool { if case .offline = self { true } else { false } }
 }
 
 // MARK: - Estimate cache
@@ -195,11 +197,14 @@ enum EstimateCache {
 
     /// "Two eggs,  toast!" and "two eggs, toast" are the same meal. Commas and
     /// decimals keep their meaning; case, spacing and closing punctuation don't.
+    ///
+    /// The number goes up when the prompts change what an answer would be, so
+    /// answers to the old wording aren't handed out again.
     static func key(_ kind: String, _ text: String, accurate: Bool) -> String {
         let clean = text.lowercased()
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
             .trimmingCharacters(in: CharacterSet(charactersIn: " .!?,"))
-        return "\(kind)|\(accurate ? "a" : "f")|\(clean)"
+        return "2|\(kind)|\(accurate ? "a" : "f")|\(clean)"
     }
 
     static func get(_ key: String, now: Date = Date()) -> Entry? {
@@ -245,7 +250,7 @@ enum BrandHint {
         "wingstop", "raising canes", "jimmy johns", "jersey mikes", "culvers", "whataburger", "sonic",
         "arbys", "papa johns", "pizza hut", "little caesars", "dairy queen", "ihop", "dennys",
         "waffle house", "cheesecake factory", "texas roadhouse", "applebees", "chilis", "outback",
-        "qdoba", "zaxbys", "trader joes", "costco", "quest bar", "clif bar", "kind bar", "chobani", "fairlife"
+        "qdoba", "zaxbys", "trader joes", "costco", "kirkland", "sams club", "members mark", "bjs", "sheetz", "wawa", "buc-ees", "7-eleven", "quest bar", "clif bar", "kind bar", "chobani", "fairlife"
     ]
 
     /// Published numbers exist only for named places and products. "Two eggs

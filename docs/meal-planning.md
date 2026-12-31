@@ -39,7 +39,9 @@ If you log different food at a planned meal, Day Plan asks once whether it was *
 
 ## Day Plan
 
-Days on the calendar, workouts, and the dashboard's Today and Up Next cards open the Day Plan. Reminders, widgets, and the iPhone calendar follow it. A line marks the current time, and the page opens there. To move a meal or workout, hold it and drag; the time changes for that day only, and **Back to the normal day** undoes it. The pencil at the top opens that day's log for water, weight, and photos.
+Days on the calendar, workouts, and the dashboard's Today and Up Next cards open the Day Plan. Reminders, widgets, and the iPhone calendar follow it. A line marks the current time, and the page opens there. To move a meal or workout, hold it and drag; the time changes for that day only, and **Back to the normal day** undoes it. Food you log goes in at the time the plan has for that meal.
+
+If you keep eating a meal at a different time from your schedule, the Day Plan offers to move it. Your schedule only changes if you say so. The pencil at the top opens that day's log for water, weight, and photos.
 
 ## Groceries
 
@@ -51,19 +53,26 @@ One list covers everything still to be made or bought, minus what you have (tap 
 
 ### Adding a recipe
 
-Tap **+** in Saved meals & recipes. There are three ways to start, and all of them end on the same screen, where you can change everything before saving.
+Tap **+** in Saved meals & recipes. There are four ways to start, and you can change everything before saving.
 
 | | What it does | AI |
 |---|---|---|
 | **Import recipe** | Reads a link, a caption, or pasted text, and keeps the recipe as written | Used if it's on; otherwise the text is read by simple rules |
 | **Create by hand** | You type the name and steps, and add foods | None |
 | **Create with AI** | Writes a recipe from a description and lists everything it guessed | Always |
+| **Save a reference** | Keeps a name, with a link and notes if you like, and no ingredients | None |
 
 **Add food** opens **Food search**, the same menu you log food with: search, barcode, recent and saved foods, custom foods, and the optional AI ways. The button says **Add to recipe**, and nothing goes on your day. You can also type an ingredient and match it to a food later.
 
 Amounts are for the whole recipe. Change one and the nutrition follows. **Makes** sets how many servings the batch divides into. An ingredient with no nutrition is listed as missing, not counted as zero.
 
 If a recipe states its own calories, those are used until you change the ingredients. The two are never added together.
+
+### References
+
+Some recipes can't be read: the caption doesn't say what's in it, or the page won't open. When that happens, Steady offers **Save it as a reference**. It keeps the name, the link, the photo if there is one, and the text that was shared. You can also start one yourself from **+**.
+
+References sit with your recipes, marked **Reference**. You can put one on a meal plan. It adds no calories and nothing to your groceries, and the planner never picks one for you. Open it and tap **Add recipe details** to add ingredients, and it becomes a full recipe, including in meals you've already planned with it.
 
 ### Recipe books
 
@@ -87,4 +96,4 @@ iOS decides the order, so put Steady where you can reach it once:
 
 To save now and check later, choose **Save it for later** in **Settings → Food Preferences → Meal planning, allergies & shopping**, under **Sharing recipes to Steady**. Those wait under **To review** in Saved meals & recipes. If you close the share sheet early, the recipe waits there too.
 
-**Instagram, TikTok, and Facebook.** Steady reads the caption that a public post shows in its link preview. Sometimes that's cut short, and private posts don't have one. Steady tells you, keeps the link, and asks you to paste the caption. It can't read comments, so if the recipe is in a pinned comment, copy it and use **Add more text**.
+**Instagram, TikTok, and Facebook.** Steady reads the caption that a public post shows in its link preview. Sometimes that's cut short, and private posts don't have one. Steady tells you, keeps the link, and asks you to paste the caption, or you can save it as a [reference](#references). It can't read comments, so if the recipe is in a pinned comment, copy it and use **Add more text**.

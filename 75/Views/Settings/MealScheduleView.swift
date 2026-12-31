@@ -25,8 +25,14 @@ struct MealScheduleView: View {
         plan.mealSlots.sorted { ($0.orderIndex, $0.minutesOfDay) < ($1.orderIndex, $1.minutesOfDay) }
     }
 
+    @State private var drifts: [EatingRhythm.Drift] = []
+
     var body: some View {
         PanelForm {
+            if !drifts.isEmpty {
+                Section { MealTimeOffers(plan: plan, drifts: drifts) { drifts = plan.mealTimeOffers() } }
+            }
+
             // One section per meal. The controls for a meal used to be stacked
             // inside a single row, which left the toggle sharing its hit area
             // with a date picker and a segmented control — tapping it was a
@@ -56,7 +62,10 @@ struct MealScheduleView: View {
         .themedForm()
         .navigationTitle("Meal Schedule")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { plan.ensureMealSchedule() }
+        .onAppear {
+            plan.ensureMealSchedule()
+            drifts = plan.mealTimeOffers()
+        }
     }
 
     private func save() {
@@ -72,6 +81,70 @@ struct MealScheduleView: View {
         old.forEach { context.delete($0) }
         plan.ensureMealSchedule()
         save()
+    }
+}
+
+// MARK: - When the schedule and the eating disagree
+
+extension Plan {
+    private static let declinedKey = "meals.drift.declined"
+    private static var declined: [String: Int] { UserDefaults.standard.dictionary(forKey: declinedKey) as? [String: Int] ?? [:] }
+
+    /// Meals eaten at much the same time lately, but not the schedule's. One
+    /// that was turned down comes back only if the habit moves again.
+    func mealTimeOffers(now: Date = Date()) -> [EatingRhythm.Drift] {
+        let no = Self.declined
+        return EatingRhythm.drifts(days: days, slots: mealSlots, now: now)
+            .filter { drift in no[drift.meal.rawValue].map { abs($0 - drift.actual) >= 45 } ?? true }
+    }
+
+    func accept(_ drift: EatingRhythm.Drift) {
+        guard let slot = mealSlot(for: drift.meal) else { return }
+        slot.hour = drift.actual / 60
+        slot.minute = drift.actual % 60
+        try? modelContext?.save()
+    }
+
+    func decline(_ drift: EatingRhythm.Drift) {
+        UserDefaults.standard.set(Self.declined.merging([drift.meal.rawValue: drift.actual]) { $1 }, forKey: Self.declinedKey)
+    }
+}
+
+/// "You've been eating lunch around 1:30." Asks; never changes it alone.
+struct MealTimeOffers: View {
+    let plan: Plan
+    let drifts: [EatingRhythm.Drift]
+    let onChange: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            ForEach(drifts) { drift in
+                let new = EatingRhythm.Drift.clock(drift.actual), old = EatingRhythm.Drift.clock(drift.scheduled)
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("You've been eating \(drift.meal.label.lowercased()) around \(new)", systemImage: "clock")
+                        .font(.subheadline.weight(.semibold))
+                    Text("Your schedule says \(old). Move it to \(new) on every day?")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    HStack(spacing: 18) {
+                        Button("Move it") {
+                            plan.accept(drift)
+                            Haptics.success()
+                            withAnimation { onChange() }
+                        }
+                        .bold()
+                        .accessibilityIdentifier("mealtime.move.\(drift.meal.rawValue)")
+                        Button("Keep \(old)") {
+                            plan.decline(drift)
+                            withAnimation { onChange() }
+                        }
+                        .accessibilityIdentifier("mealtime.keep.\(drift.meal.rawValue)")
+                    }
+                    .font(.subheadline)
+                    .buttonStyle(.borderless)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

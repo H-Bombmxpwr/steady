@@ -58,6 +58,28 @@ struct RecipeDraft: Codable, Hashable, Identifiable {
     /// What was guessed.
     var assumptions: [String] = []
 
+    /// Being saved without ingredients or numbers. Optional so drafts shared
+    /// by an older version still open.
+    var asReference: Bool?
+    var isReference: Bool { asReference == true }
+    var hasIngredients: Bool { ingredients.contains { !$0.name.isBlank } }
+
+    /// Keeps whatever there is: the link, the photo and the words.
+    mutating func becomeReference() {
+        asReference = true
+        if trimmedName.isEmpty, let line = sourceText?.split(whereSeparator: \.isNewline).first {
+            name = RecipeTextParser.title(String(line))
+        }
+    }
+
+    /// A typed link opens whether or not it was typed with its "https://".
+    mutating func tidyLink() {
+        let typed = (sourceURL ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !typed.isEmpty else { sourceURL = nil; sourceName = nil; return }
+        sourceURL = typed.contains("://") ? typed : "https://" + typed
+        if sourceName == nil { sourceName = sourceURL.flatMap(URL.init(string:)).map(RecipeImporter.siteName) }
+    }
+
     // MARK: Nutrition
 
     /// Ingredients that should count but have no numbers. Seasonings with no
@@ -167,12 +189,12 @@ struct RecipeDraft: Codable, Hashable, Identifiable {
     /// Why this can't be saved yet, or nil.
     var problem: String? {
         if trimmedName.isEmpty { return "Give it a name." }
-        if !ingredients.contains(where: { !$0.name.isBlank }) { return "Add at least one ingredient." }
+        if !isReference, !hasIngredients { return "Add at least one ingredient, or save it as a reference." }
         return nil
     }
 
     var isEmpty: Bool {
-        trimmedName.isEmpty && ingredients.allSatisfy(\.name.isBlank) && steps.allSatisfy(\.text.isBlank)
+        trimmedName.isEmpty && !hasIngredients && steps.allSatisfy(\.text.isBlank) && summary.isBlank
     }
 
     private var cleanSteps: [String] {
@@ -191,8 +213,10 @@ struct RecipeDraft: Codable, Hashable, Identifiable {
         let meal = SavedMeal(name: trimmedName, servings: servings)
         meal.ensureUID()
         meal.inLibrary = true
-        meal.items.append(item)
-        meal.partialNutrition = total.partial
+        if !isReference {
+            meal.items.append(item)
+            meal.partialNutrition = total.partial
+        }
         write(to: meal)
         return meal
     }
@@ -201,10 +225,10 @@ struct RecipeDraft: Codable, Hashable, Identifiable {
     func apply(to meal: SavedMeal) {
         // The stored foods stay exactly as they were unless the numbers moved.
         let before = MeasuredNutrition(savedTotal: meal), after = total
-        if abs(before.calories - after.calories) >= 0.5 || abs(before.protein - after.protein) >= 0.5 || before.facts != after.facts {
+        if isReference != meal.items.isEmpty || abs(before.calories - after.calories) >= 0.5 || abs(before.protein - after.protein) >= 0.5 || before.facts != after.facts {
             for old in meal.items { meal.modelContext?.delete(old) }
-            meal.items = [item]
-            meal.partialNutrition = after.partial
+            meal.items = isReference ? [] : [item]
+            meal.partialNutrition = !isReference && after.partial
         }
         meal.name = trimmedName
         meal.servings = min(48, max(0.25, servings))
@@ -214,7 +238,7 @@ struct RecipeDraft: Codable, Hashable, Identifiable {
     }
 
     private func write(to meal: SavedMeal) {
-        meal.ingredients = ingredients.filter { !$0.name.isBlank }
+        meal.ingredients = isReference ? [] : ingredients.filter { !$0.name.isBlank }
         meal.steps = cleanSteps
         meal.summary = summary.isBlank ? nil : summary
         meal.activeMinutes = activeMinutes
@@ -228,7 +252,7 @@ struct RecipeDraft: Codable, Hashable, Identifiable {
         meal.packNotes = packNotes.isBlank ? nil : packNotes
         meal.tags = tags
         meal.books = books
-        meal.origin = origin
+        meal.origin = isReference && (sourceURL != nil || sourceText != nil) ? .imported : origin
         meal.sourceName = sourceName
         meal.sourceURL = sourceURL
         meal.imageURL = imageURL
@@ -257,6 +281,7 @@ struct RecipeDraft: Codable, Hashable, Identifiable {
         sourceURL = meal.sourceURL
         imageURL = meal.imageURL
         sourceText = meal.origin == .imported ? meal.notes : nil
+        if meal.isReference { asReference = true }
         ingredients = meal.ingredients
         let saved = MeasuredNutrition(savedTotal: meal)
         if ingredients.isEmpty {

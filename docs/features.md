@@ -26,7 +26,7 @@ You can switch modes at any time without losing anything you've logged.
 
 See [Food logging](food-logging.md) and [AI features](ai-features.md).
 
-- **Six ways to log** — scan a barcode, search a 3-million-product database, or re-log a saved meal; or, with [optional AI](ai-features.md), describe a meal, photograph it, or import a recipe. On a phone with Apple Intelligence, a described meal is split up on the phone.
+- **Six ways to log** — scan a barcode, search a 3-million-product database, or re-log a saved meal; or, with [optional AI](ai-features.md), describe a meal, photograph it, or import a recipe. A described meal can be worked out on the phone instead of by Gemini.
 - **Recipe books** — sort saved meals and recipes into books, with one suggested by where each recipe came from.
 - **Label scanning** — when a barcode isn't in Open Food Facts or USDA's list, photograph the label. It's read on your phone, and Steady knows that barcode next time.
 - **Your own carb and fat goals**, net carbs if you like, and different goals by day of the week.
@@ -67,7 +67,7 @@ See [Friends](friends.md). Opt-in, over your own iCloud, only with people you in
 - **A feed** of closed goals, streaks, badges, challenge wins, and posts, with reactions and comments.
 - **Coaching** — a friend you accept can plan workouts on your calendar and see how they went.
 - **See each other's rings** for the goals you each track, and your streaks.
-- **Conversations, cheers, and nudges** — write your own message or pick a suggestion; they arrive as notifications, or as a banner if you're in the app.
+- **Conversations and nudges** — write a friend a message; they arrive as notifications, or as a banner if you're in the app.
 - **A weekly leaderboard** scored on the share of your *own* goals you hit, so different targets compete fairly.
 - **Challenges** — most goal points, most perfect days, most workout minutes, most workouts, most weight lifted, most miles, most steps, or a **lift PR** on one exercise. They can repeat every week or month, with past winners kept.
 - **Train together** — send a friend a workout, or invite them to a session that lands on both Day Plans.

@@ -477,7 +477,7 @@ struct FriendsView: View {
         Section("Today") {
             ForEach(social.friends) { friend in
                 Button { opened = friend.id } label: {
-                    FriendRow(friend: friend, today: today) { actionProblem = $0 }
+                    FriendRow(friend: friend, today: today)
                 }
                 .buttonStyle(.plain)
             }
@@ -563,11 +563,7 @@ struct FriendsView: View {
 private struct FriendRow: View {
     let friend: Friend
     let today: String
-    let onProblem: (String) -> Void
     private var social: SocialService { .shared }
-
-    private enum Cheer { case idle, sending, sent }
-    @State private var cheer = Cheer.idle
 
     var body: some View {
         let status = friend.status
@@ -595,39 +591,9 @@ private struct FriendRow: View {
                 }
             }
             Spacer(minLength: 0)
-            Button(action: send) {
-                Image(icon: cheer == .sent ? "checkmark" : "hands.clap.fill")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(cheer == .sent ? Theme.onAccent : Theme.accent)
-                    .contentTransition(.symbolEffect(.replace))
-                    .frame(width: 44, height: 44)
-                    .background(Circle().fill(cheer == .sent ? Theme.accent : Theme.accent.opacity(0.14)))
-                    .opacity(cheer == .sending ? 0.5 : 1)
-            }
-            .buttonStyle(.borderless)
-            .disabled(cheer != .idle || !social.canMessage(friend))
-            .accessibilityLabel("Cheer \(status.name) on")
         }
         .padding(.vertical, 2)
         .contentShape(Rectangle())
-    }
-
-    /// One tap, one of the ready-made cheers. Your own words are on their page.
-    private func send() {
-        cheer = .sending
-        Haptics.tap()
-        Task {
-            let problem = await social.send(.cheer, text: CheerMessage.cheers.randomElement() ?? "👏", to: friend.id)
-            if let problem {
-                cheer = .idle
-                onProblem(problem)
-            } else {
-                withAnimation(.snappy) { cheer = .sent }
-                Haptics.success()
-                try? await Task.sleep(for: .seconds(3))
-                withAnimation(.snappy) { cheer = .idle }
-            }
-        }
     }
 }
 
@@ -662,7 +628,7 @@ struct FriendDetailContent: View {
     @State private var sent: String?
     @State private var sending = false
     @State private var problem: String?
-    @State private var composing: CheerMessage.Kind?
+    @State private var nudging = false
     @State private var training = false
     @State private var challenging: Rematch?
 
@@ -727,7 +693,7 @@ struct FriendDetailContent: View {
                         .accessibilityIdentifier("friend.message")
                     if !status.closedAllGoals(today: today) {
                         Button {
-                            composing = .nudge
+                            nudging = true
                         } label: {
                             Label("Nudge", systemImage: "hand.point.right.fill")
                         }
@@ -766,12 +732,8 @@ struct FriendDetailContent: View {
         .navigationTitle(preview == nil ? status.name : "As Friends See You")
         .navigationBarTitleDisplayMode(.inline)
         .friendProblem($problem)
-        .sheet(item: $composing) { kind in
-            NavigationStack {
-                MessageComposer(kind: kind, friendName: status.name) { text in
-                    send(kind, text)
-                }
-            }
+        .sheet(isPresented: $nudging) {
+            NavigationStack { NudgeComposer(friendName: status.name, onSend: nudge) }
             .presentationDetents([.medium, .large])
             .themedRoot()
         }
@@ -867,20 +829,18 @@ struct FriendDetailContent: View {
         .frame(maxWidth: .infinity)
     }
 
-    private func send(_ kind: CheerMessage.Kind, _ text: String) {
+    private func nudge(_ text: String) {
         Task {
             sending = true
-            problem = await social.send(kind, text: text, to: friend.id)
+            problem = await social.send(.nudge, text: text, to: friend.id)
             sending = false
             sent = problem == nil ? "Sent “\(text)”" : nil
         }
     }
 }
 
-/// Write your own cheer or nudge; the presets sit underneath as suggestions
-/// to tap (and then tweak) when words won't come.
-private struct MessageComposer: View {
-    let kind: CheerMessage.Kind
+/// Write a friend a nudge.
+private struct NudgeComposer: View {
     let friendName: String
     let onSend: (String) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -889,22 +849,19 @@ private struct MessageComposer: View {
 
     static let limit = 140
 
-    private var presets: [String] {
-        kind == .nudge ? CheerMessage.nudges : CheerMessage.cheers
-    }
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         PanelForm {
             Section {
-                TextField(presets.first ?? "", text: $text, axis: .vertical)
+                TextField("Your message", text: $text, axis: .vertical)
                     .lineLimit(2...5)
                     .focused($focused)
                     .onChange(of: text) { _, new in
                         if new.count > Self.limit { text = String(new.prefix(Self.limit)) }
                     }
             } header: {
-                Text(kind == .nudge ? "Nudge \(friendName)" : "Cheer on \(friendName)")
+                Text("Nudge \(friendName)")
             } footer: {
                 HStack {
                     Text("Up to \(SocialService.dailyMessageLimit) messages a day per friend.")
@@ -912,22 +869,10 @@ private struct MessageComposer: View {
                     Text("\(text.count)/\(Self.limit)").monospacedDigit()
                 }
             }
-
-            Section("Or start from one of these") {
-                ForEach(presets, id: \.self) { preset in
-                    Button {
-                        text = preset
-                        focused = true
-                    } label: {
-                        Text(preset)
-                            .foregroundStyle(text == preset ? Theme.accent : .secondary)
-                    }
-                }
-            }
         }
         .themedForm()
         .keyboardDoneButton()
-        .navigationTitle(kind == .nudge ? "Nudge" : "Cheer")
+        .navigationTitle("Nudge")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
