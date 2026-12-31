@@ -156,6 +156,7 @@ struct GroupEditView: View {
                                 Spacer()
                                 Image(systemName: chosen.contains(friend.id) ? "checkmark.circle.fill" : "circle").foregroundStyle(chosen.contains(friend.id) ? Theme.accent : Theme.textDim)
                             }
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(chosen.contains(friend.id) ? .isSelected : [])

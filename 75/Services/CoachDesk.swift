@@ -179,7 +179,8 @@ final class CoachDesk {
     /// Let a friend coach me: their offer accepted, or asked for myself.
     /// nil when it's done; otherwise what went wrong.
     func approve(_ friend: Friend, plan: Plan, shares: CoachShares = CoachShares()) async -> String? {
-        if coach != nil || formerCoach != nil, state.myGrant?.grantedTo != friend.id { plan.endCoaching(keeping: false) }
+        // Anything an earlier coach left, even one from before Friends was turned off.
+        if state.myGrant?.grantedTo != friend.id { plan.endCoaching(keeping: false) }
         var grant = CoachGrant(grantedTo: friend.id, since: Date())
         if onServer(friend.id) { grant.shares = shares }
         var cloud = grant

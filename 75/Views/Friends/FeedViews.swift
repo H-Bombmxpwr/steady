@@ -384,7 +384,7 @@ struct NewPostView: View {
                 }
                 PhotosPicker(selection: $pick, matching: .images) { Label(image == nil ? "Add a photo" : "Choose another", systemImage: "photo") }
             } footer: {
-                Text("All your friends on Steady can see this. It's kept in your iCloud for 90 days, or until you delete it. Where and when a photo was taken is left out, and your progress photos are never offered here.")
+                Text("All your friends on Steady can see this. It's encrypted, and kept for 90 days, or until you delete it. Where and when a photo was taken is left out, and your progress photos are never offered here.")
             }
         }
         .themedForm()

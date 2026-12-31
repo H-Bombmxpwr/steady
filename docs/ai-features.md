@@ -77,7 +77,7 @@ A shorter list is in the app, under **Settings → Food → AI & Estimates**. It
 
 ## Who receives it
 
-Requests go from your phone to Google. Steady has no server, and the developer doesn't see them.
+Requests go from your phone to Google. They don't go through Steady's server, and the developer doesn't see them.
 
 Google's terms for its free service allow it to use what's submitted to improve its products, and allow people to review it after it's been separated from the account and key. They ask you not to submit sensitive or personal information. Paid keys have different terms. See the [Gemini API terms](https://ai.google.dev/gemini-api/terms) and Google's [Privacy Policy](https://policies.google.com/privacy).
 

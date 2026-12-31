@@ -92,4 +92,23 @@ final class FriendSealTests: XCTestCase {
         XCTAssertEqual(FriendServer.checkedChain(ana, [first], [first, second])?.count, 2)
         XCTAssertNil(FriendServer.checkedChain(ana, [PublicKeys(sign: text("people", "ben", "sign"), box: text("people", "ben", "box"))], nil))
     }
+
+    /// A push as the server builds it for Apple, opened as the notification
+    /// extension does, with keys kept where the extension looks for them.
+    func testAPushOpensOnThePhone() throws {
+        let ana = FriendSecrets.new(), ben = FriendSecrets.new(), id = Seal.newID()
+        let anaBox = try XCTUnwrap(ana.boxKeys.last), benBox = try XCTUnwrap(ben.boxKeys.last)
+        let made = try Seal.item(JSONEncoder().encode(MessageBody(text: "Run at 6?", name: "Ana")), owner: ana.person, item: id, mine: anaBox,
+                                 people: [ana.person: anaBox.publicKey.rawRepresentation, ben.person: benBox.publicKey.rawRepresentation])
+        let wrap = try XCTUnwrap(made.keys[ben.person])
+        let push = try XCTUnwrap(FriendPush(["aps": [:], "steady": ["c": "message", "i": id, "f": ana.person, "b": made.box.b64, "k": wrap.b64]]))
+        let trusted = [ana.person: [anaBox.publicKey.rawRepresentation.b64]]
+        let body = try JSONDecoder().decode(MessageBody.self, from: XCTUnwrap(push.open(ben, keys: trusted)))
+        XCTAssertEqual(body.shown, "Run at 6?")
+        XCTAssertEqual(body.headline(from: "Ana", group: nil), "Ana")
+        XCTAssertEqual(body.headline(from: "Ana", group: "Runners"), "Ana in Runners")
+        // From someone this phone doesn't know, it stays "New message".
+        XCTAssertNil(push.open(ben, keys: [:]))
+        XCTAssertNil(FriendPush(["aps": [:]]))
+    }
 }

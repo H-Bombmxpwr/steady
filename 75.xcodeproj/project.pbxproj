@@ -803,7 +803,7 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "To keep a Steady calendar in step with your day plan. Steady only reads and changes the calendar it makes.";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Take progress photos and snap a photo of your food for AI nutrition estimates.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Take progress photos, scan a friend's invite code, and snap a photo of your food for AI nutrition estimates.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Unlock your private progress photos with Face ID.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "To read steps, sleep, resting heart rate and heart rate variability, weigh-ins, and workouts with their calories, distance, heart rate, and route maps from your devices (including Garmin via Apple Health), for your stats and to check off planned sessions. Setup can also read your height, birth date, and sex so you don't type them.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "To save your logged weight, water, nutrition, and workouts to Apple Health.";
@@ -846,7 +846,7 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "To keep a Steady calendar in step with your day plan. Steady only reads and changes the calendar it makes.";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Take progress photos and snap a photo of your food for AI nutrition estimates.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Take progress photos, scan a friend's invite code, and snap a photo of your food for AI nutrition estimates.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Unlock your private progress photos with Face ID.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "To read steps, sleep, resting heart rate and heart rate variability, weigh-ins, and workouts with their calories, distance, heart rate, and route maps from your devices (including Garmin via Apple Health), for your stats and to check off planned sessions. Setup can also read your height, birth date, and sex so you don't type them.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "To save your logged weight, water, nutrition, and workouts to Apple Health.";
@@ -1122,7 +1122,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = NotifyExtension/NotifyExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7.1;
+				CURRENT_PROJECT_VERSION = 7.0;
 				DEVELOPMENT_TEAM = U3PXY283T3;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = NotifyExtension/Info.plist;
@@ -1150,7 +1150,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = NotifyExtension/NotifyExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7.1;
+				CURRENT_PROJECT_VERSION = 7.0;
 				DEVELOPMENT_TEAM = U3PXY283T3;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = NotifyExtension/Info.plist;

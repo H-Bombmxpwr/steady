@@ -264,7 +264,7 @@ struct SendWorkoutView: View {
             } header: {
                 Text("What they get")
             } footer: {
-                Text("Steady shows it only to the friends you pick. It's kept in the iCloud space all your friends can read, and removed after a month or two.")
+                Text("Only the friends you pick are shown it, and it's removed after a month or two." + SendWorkoutCloud.note)
             }
         }
         .themedForm()
@@ -342,7 +342,7 @@ struct TrainTogetherView: View {
             } header: {
                 Text("Invite")
             } footer: {
-                Text("It goes on your Day Plan as soon as someone says yes, and on theirs when they do. Steady shows it only to the friends you pick, but it's kept in the iCloud space all your friends can read.")
+                Text("It goes on your Day Plan as soon as someone says yes, and on theirs when they do. Only the friends you pick are shown it." + SendWorkoutCloud.note)
             }
         }
         .themedForm()
@@ -471,5 +471,12 @@ extension View {
         } message: {
             Text(problem.wrappedValue ?? "")
         }
+    }
+}
+
+/// True only until every friend has moved over from iCloud.
+enum SendWorkoutCloud {
+    @MainActor static var note: String {
+        SocialService.shared.cloudMatters ? " While some of your friends are still on iCloud, a copy is kept there, where all of them could read it." : ""
     }
 }

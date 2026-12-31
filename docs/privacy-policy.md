@@ -5,18 +5,18 @@ summary: What Steady stores, what leaves your phone, and when.
 
 # Privacy Policy — Steady
 
-**Effective 30 December 2026**
+**Effective 31 December 2026**
 
-Steady ("the app") is a personal health and fitness tracker for iPhone. Your data is stored on your device. There is no Steady account or server.
+Steady ("the app") is a personal health and fitness tracker for iPhone. Your log is stored on your device. The optional Friends feature uses a server of ours, which can't read what you share.
 
 ---
 
 ## The short version
 
-- **We do not collect your data.** There is no Steady server. Nothing you log is transmitted to the developer.
-- **No accounts, no analytics, no advertising, no tracking**, and no third-party analytics or ad SDKs are embedded in the app.
+- **Your log stays on your device.** The only thing that uses a server of ours is Friends, if you turn it on, and what you share there is encrypted so that we can't read it.
+- **No sign-up, no analytics, no advertising, no tracking**, and no third-party analytics or ad SDKs are embedded in the app.
 - A handful of features talk to outside services, and **only when you use them** — see [Optional network features](#optional-network-features).
-- Friends is opt-in and runs on **your own iCloud account**; nothing about it reaches us.
+- Friends is opt-in and **end-to-end encrypted**. See [Friends](#friends).
 - Your Health data is never used for advertising and is never sold. It leaves your phone only if you choose to send your weight to your own Intervals.icu account, start or join a workout, steps, or miles challenge with friends, share finished workouts, accept a friend as your coach, or save a backup somewhere else.
 - **Cycle tracking is never sent anywhere** — not to us, not to Apple Health, not to any AI feature. The one way it leaves your device is inside a backup you make. See [Cycle tracking](#cycle-tracking).
 
@@ -32,15 +32,35 @@ Everything you log — weight, food, water, workouts, fasting windows, supplemen
 
 **Your Gemini API key**, if you choose to add one, is stored in the app's own preferences on the device and is sent only to Google, only as the authentication header for your own requests.
 
-To delete everything, use **Erase All Data** in Settings or delete the app. We hold nothing to delete. Backups you saved elsewhere, and a Friends profile you haven't turned off, stay in your own storage until you remove them.
+To delete everything, use **Erase All Data** in Settings or delete the app. Turn Friends off first if you use it: that deletes what our server holds. Backups you saved elsewhere stay there until you remove them.
 
-**Friends (optional).** If you turn on Friends, a small profile is stored in **your own iCloud account** via Apple's CloudKit and shared only with people who accept your invite: your chosen name, an optional profile photo, today's progress as percentages on the goals you track, your streak, and five weeks of daily scores. While you take part in a workout challenge, and for seven days after it ends, the participants also see the workout figures that challenge compares (daily workout minutes, workout count, and weight × reps, or your heaviest sets of one chosen exercise). Daily steps from Apple Health and daily miles from recorded workouts are shared the same way, but only in a challenge on them that you start or tap **Join** on. If you share a badge, send a workout, or invite a friend to train, that is stored there too: the badge's name; the workout's name, length, exercises, sets, and reps (your weights and notes only if you include them); or the session's name, time, and length, with your friends' answers. Steady shows a workout or invite only to the friends you picked, though it sits in the same iCloud space all your friends have access to. Cheers, replies, nudges, and invites you send, and your reactions to messages, are stored in the app's CloudKit public database, addressed to an anonymous iCloud identifier, along with your chosen name and the time. When your friend's version of Steady supports it, the text is encrypted on your phone so that only the two of you can read it, and each conversation says whether it is. Text sent to an older version is not encrypted, and could in principle be read by someone else using the app's iCloud database. No calories, food, body weight, progress photos, or cycle data are ever shared, and no Apple Health data beyond the workout, steps, and miles details described here.
+---
 
-Posts, comments, and reactions in the feed are visible to all your friends and kept for 90 days or until you delete them; location and time are removed from a photo before it's sent. If you turn on sharing finished workouts, each one's name, type, and length is shared from then on. If you accept a friend as your coach, they can see your training calendar from four weeks back to six weeks ahead (each workout's name, type, time, length, and whether it was done, and rest days), and for workouts they set, the sets, reps, weights, time, distance, and how hard you said it felt. Coaching data is encrypted so that only the two of you can read it, and stops when either of you ends it.
+## Friends
 
-If you report a post, your mail app opens a message to the developer with the post's text and author, which you can edit or discard.
+Friends is off until you turn it on. It uses a server we run at steady.hxr.life, hosted by Railway in the United States.
 
-Turning Friends off deletes your shared profile and ends all sharing. Messages and reactions you've already sent stay with the friends you sent them to; deleting the app alone does not remove data already in your iCloud account. We (the developer) have no server and no access to any of this.
+**What we can't read.** Your name, photo, messages, pictures, posts, goals, streak, workouts, and anything you share with a coach are encrypted on your phone. Only the people you share them with hold the keys.
+
+**What the server holds.** A random ID and public keys for you and each of your phones, whether each is an iPhone or Android, your list of friends, groups, and blocked people, read positions, notification choices and the notification address Apple or Google gave your phone, the encrypted items themselves, and the time, size, and kind of each. Requests also carry your IP address, which is used to limit abuse and is not stored with your account.
+
+**Your keys** are made on your phone and kept in the iOS Keychain. If you use iCloud Keychain, Apple syncs them to your other devices, end-to-end encrypted.
+
+**What friends see.** Your chosen name, an optional photo, today's progress as percentages on the goals you track, your streak, five weeks of daily scores, and what you post. While you take part in a workout challenge, and for seven days after, the people in it also see the figures it compares (daily workout minutes, workout count, and weight × reps, or your heaviest sets of one chosen exercise). Daily steps from Apple Health and daily miles from recorded workouts are shared only in a challenge on them that you start or tap **Join** on. Badges, sent workouts, and training invites are shared when you choose to. If you turn on sharing finished workouts, each one's name, type, and length is shared from then on. Location and time are removed from a photo before it's sent.
+
+**Coaching.** A friend you accept as your coach sees your training calendar from four weeks back to six weeks ahead (each workout's name, type, time, length, and whether it was done, and rest days), and for workouts they set, the sets, reps, weights, time, distance, and how hard you said it felt. Planned meals, food eaten, and sleep are shared only if you turn on each one, only through our server, and only encrypted. It stops when you turn it off or either of you ends it.
+
+**Never shared:** body weight, progress photos, cycle data, heart rate, or routes.
+
+**Notifications.** Apple's push service, or Google's Firebase Cloud Messaging for a friend's Android phone, carries the signal that wakes the phone. The message inside stays encrypted, and your phone opens it.
+
+**Reports and feedback.** If you report someone or write to us in the app, we receive what you send in readable form, and use it only to deal with that.
+
+**How long.** Messages, photos, and posts are deleted after 90 days, and posts sooner if you delete them. Turning Friends off deletes your account and everything in it from the server at once. Copies in our hosting backups go as those expire. Deleting the app alone doesn't.
+
+**Friends who haven't updated.** Until a friend from an older version updates, Steady keeps sharing with them the way it did, through Apple's CloudKit: your profile sits in your own iCloud account, readable by friends you accepted there, and messages to them go through the app's iCloud database, encrypted when their version supports it. Workouts and invites you send are readable by all your friends there. Food and sleep are never put in iCloud. We have no access to your iCloud.
+
+We don't sell or share any of this, or use it for advertising.
 
 ---
 
@@ -55,8 +75,8 @@ With your permission, Steady:
 
 Health data is read and written on your device, for the purpose of showing you your own statistics. **It is never used for advertising or marketing, never sold, and never disclosed to any third party**, with exceptions you control:
 
-- In a workout challenge, or a steps or miles challenge you start or join, the friends in it see the daily totals it compares, stored in your own iCloud account.
-- If you share finished workouts or accept a coach, the workouts they can see include ones read from Apple Health.
+- In a workout challenge, or a steps or miles challenge you start or join, the friends in it see the daily totals it compares, encrypted so that only they can.
+- If you share finished workouts or accept a coach, the workouts they can see include ones read from Apple Health. A coach sees your sleep only if you turn that on for them.
 - If you connect Intervals.icu and turn on *Send food, water and weight*, weigh-ins, including ones read from Apple Health, go to your own account there.
 - A backup holds everything in the app, including what was read from Apple Health, and goes to the place you save it.
 
@@ -154,13 +174,13 @@ Steady only offers cycle tracking when your profile makes it relevant, and asks 
 | Permission | Why |
 | --- | --- |
 | Apple Health | Read steps, sleep, resting heart rate, heart rate variability, weigh-ins, and workouts with their calories, distance, heart rate, and route maps; read your height, birth date, and sex to fill in setup; write your logged weight, water, nutrition, and workouts |
-| Camera | Progress photos, barcode scanning, reading nutrition labels, and food photos if you use AI estimates |
+| Camera | Progress photos, barcode scanning, scanning a friend's invite code, reading nutrition labels, and food photos if you use AI estimates |
 | Microphone & Speech Recognition | Dictating a meal description, if you use AI estimates |
 | Face ID | Unlocking your private progress photos and, if you use it, your cycle log |
 | Photos (add only) | Saving a progress photo to your library when you choose to export one |
 | Calendar (full access) | Keeping a calendar named "Steady" in step with your plan, if you turn that on. iOS requires full access for an app to update its own events; Steady reads and changes only the calendar it created |
 | Location (while using the app) | Looking up local temperature and humidity for athlete-mode hydration targets; finding restaurants or grocery stores near you when you ask. Never in the background, never stored (a store you choose keeps its name and address) |
-| Notifications | Reminders you schedule yourself and the end of a rest between sets, all scheduled on your phone; if you use Friends, messages from friends, delivered by Apple's iCloud |
+| Notifications | Reminders you schedule yourself and the end of a rest between sets, all scheduled on your phone; if you use Friends, messages from friends, delivered by Apple's push service with their contents encrypted |
 
 Each of these is optional. Denying one turns off only that feature.
 
@@ -194,4 +214,4 @@ If this policy changes, the revised version will be posted at this URL with an u
 
 Questions about this policy or about the app:
 
-**hunter.baisden@gmail.com**
+**[support@hxr.life](mailto:support@hxr.life)**

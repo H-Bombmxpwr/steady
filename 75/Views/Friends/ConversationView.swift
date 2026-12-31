@@ -264,7 +264,10 @@ struct ConversationView: View {
         }
     }
     private func under(_ line: ThreadLine, last: Bool) -> String? {
-        if let at = line.goesAt { return "Goes \(Self.day(at)) at \(at.formatted(date: .omitted, time: .shortened))" }
+        if let at = line.goesAt {
+            let day = Self.day(at)
+            return "Goes \(["Today", "Tomorrow"].contains(day) ? day.lowercased() : day) at \(at.formatted(date: .omitted, time: .shortened))"
+        }
         if line.sending { return "Sending…" }
         var words: [String] = line.edited ? ["Edited"] : []
         if last {

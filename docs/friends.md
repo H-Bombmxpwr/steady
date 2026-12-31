@@ -6,17 +6,19 @@ summary: A feed, challenges, shared training, and coaching with friends who use 
 # Friends
 
 {.lede}
-Friends is opt-in, and nothing goes to iCloud until you turn it on. Friends see how far along you are on your goals and what you choose to share. They don't see what you ate, how much, or what you weigh.
+Friends is opt-in, works between iPhone and Android, and sends nothing until you turn it on. Friends see how far along you are on your goals and what you choose to share. They don't see what you ate, how much, or what you weigh.
 
 ## Your daily goals
 
-Under **Settings → Goals & Targets** you choose which goals count: calories, protein, water, progress photo, workout (on days you've scheduled one), supplements (on days one is due), and [sleep](tracking-and-stats.md#sleep) (off until you turn it on). Turn off any you don't want. Your daily score, streak, calendar, and what friends see all count only the goals that are on. Sleep is the exception: friends don't see it, and the score they see leaves it out. At least one goal always stays on.
+Under **Settings → Goals & Targets** you choose which goals count: calories, protein, water, progress photo, workout (on days you've scheduled one), supplements (on days one is due), and [sleep](tracking-and-stats.md) (off until you turn it on). Turn off any you don't want. Your daily score, streak, calendar, and what friends see all count only the goals that are on. Sleep is the exception: friends don't see it, and the score they see leaves it out. At least one goal always stays on.
 
 ## Adding friends
 
 1. Open the **Friends** card on your dashboard and set up a name and an optional photo.
-2. Tap **Invite a friend** and send the link however you like (iMessage, AirDrop, anything).
-3. When they open it and tap **Accept**, you're friends both ways — their app sends their own invite back to yours automatically.
+2. Tap **Invite a friend**, then **Make an invite**. Send the link however you like, or let them scan the code. It works once, for one person, for a week, on iPhone or Android.
+3. When they accept, you're friends both ways.
+
+**Already have friends from an older version?** They move over by themselves once both of you have updated and opened Steady. Until then they stay where they were, through iCloud, and everything keeps working. Messages you already have stay on your phone.
 
 Friends works across all modes. Everyone is scored against their own targets.
 
@@ -39,23 +41,27 @@ A post goes to all your friends and stays for 90 days, or until you delete it. W
 
 ## How fast it updates
 
-What you log goes to your friends a few seconds after you save it. While Friends or a conversation is open, Steady looks for anything new about every 15 seconds. With Steady closed, iOS decides when it may check, which can take a while. Changes made from a widget or the watch go out when you next open Steady.
+What you log goes to your friends a few seconds after you save it. While Steady is open, messages and anything else new arrive at once. With it closed, they arrive as notifications. Changes made from a widget or the watch go out when you next open Steady.
 
 ## Messages, streaks, and challenges
 
 - **Rings** — a friend's page shows a ring for each goal they track, and their streak.
-- **Messages** — the speech bubbles at the top of Friends open every conversation, with a count of what's new, and list the friends you haven't written to yet. **Message** on a friend's page goes straight to theirs. Up to 30 messages a day per friend. Your own side is kept on this phone, so messages you sent from an older version, or before a reinstall, aren't there.
-- **Encrypted messages** — once your friend's version of Steady supports it, messages are encrypted on your phone and only the two of you can open them. Before that they go as plain text. The top of each conversation says which. The notification for an encrypted message says **New message**, not what's in it. Messages you'd already sent are encrypted once your friend updates and you next open Steady. What isn't hidden from Apple's servers: your name, who it's to, when, and whether it's a message, a nudge, or about a workout.
-- **"Can't be opened on this phone yet"** — a message locked to a key this phone doesn't have, usually after moving to a new phone without iCloud Keychain. Your friend's app locks it again for the new key the next time they open Steady, for messages it still has.
-- **Reactions** — press and hold a message and pick one of six. Pick another to change it, or the same one to take it off. They don't count toward the 30, they don't send a notification, and they need a friend whose version shows them.
-- **Nudges** — from the page of a friend who hasn't closed their goals yet. Messages arrive as notifications; nudges and cheers each have their own switch in Friends settings, both on by default.
-- **Notifications** — tap one to open the message, workout, or invite it was about. Reading a conversation clears that friend's notifications, and opening Friends clears the updates.
+- **Messages** — the speech bubbles at the top of Friends open every conversation, with a count of what's new, and list the friends you haven't written to yet. **Message** on a friend's page goes straight to theirs. You can send photos. Messages are kept for 90 days.
+- **Groups** — tap the new-group button in Messages. Up to 20 people, who don't all have to be friends with each other. Everyone in it sees each other's name and photo, and nothing else. Someone who joins later sees only what's written after that.
+- **Edit and unsend** — press and hold a message you sent. You can change it for 15 minutes, and unsend it any time.
+- **Send later** — write a message and tap the clock. It goes at that time even if your phone is off, and you can change or stop it until then.
+- **Read receipts and typing** — you see when a message is read and when someone is writing. **Friends settings → Read receipts** turns receipts off, both ways.
+- **Encryption** — messages are encrypted on your phone, and only the people in the conversation can open them. Steady's server passes them on without being able to read them. A friend who hasn't updated yet is still reached through iCloud, and the top of the conversation says how it's protected.
+- **Reactions** — press and hold a message and pick one of six. Pick another to change it, or the same one to take it off. They don't send a notification.
+- **Nudges** — from the page of a friend who hasn't closed their goals yet, up to 5 a day for each friend. Messages arrive as notifications; nudges and cheers each have their own switch in Friends settings, both on by default.
+- **Notifications** — tap one to open the message, workout, or invite it was about. Reading a conversation clears that friend's notifications, and opening Friends clears the updates. **Hide what messages say** in Friends settings leaves only who it's from.
 - **Replies** — answer a message from the notification itself (press and hold it) or in the conversation.
 - **Streaks together** — the two-person badge counts the days in a row you *both* closed every goal.
 - **Last week** — on Sundays and Mondays: who led, who improved most, the longest streak, and challenges that finished.
 - **Your record together** — a friend's page keeps score of the challenges you were both in, with a **Rematch** button to run one again.
 - **Badges** — the best ones a friend has chosen to share are on their page. Choose yours in Friends settings, one at a time or as you earn them. Weight badges can't be shared.
 - **Mute** — at the bottom of a friend's page. Nothing notifies you about them, their messages still arrive, and they aren't told.
+- **Block and report** — also at the bottom of a friend's page. Someone you block can't add you again and isn't told. A report sends what you're reporting to the developer, who can't read it otherwise.
 - **This week** — a leaderboard where each day is worth up to 100 points: the share of your own goals you hit.
 - **Challenges** — pick friends, a length (rest of the week, 7, 14, or 30 days), and what to compete on: *most goal points* or *most perfect days*, or a workout challenge — *most workout minutes*, *most workouts*, *most weight lifted* (weight × reps), or a *lift PR* on one exercise you choose. *Most miles* counts workouts recorded by a watch or phone, and *most steps* comes from Apple Health; both share nothing of yours until you start one or tap **Join**. Swipe a challenge to leave it.
 - **Repeating challenges** — set one to start again every week or month. Past winners stay on it. A round is recorded when you open Steady within a few days of it ending.
@@ -73,9 +79,11 @@ A friend can plan your workouts. They offer from your page in Friends, and it st
 
 **What a coach can do.** Put workouts on your calendar, and change, move, or remove the ones they set. They go straight on your calendar with your coach's name. You can move or skip any of them. A coach can't touch workouts anyone else put there, or anything you've logged.
 
-**What a coach sees.** Your training calendar, from four weeks back to six weeks ahead: each workout's name, type, time, and length, whether it was done or skipped, and your rest days. For workouts they set, also your sets, reps, and weights, time and distance, and how hard it felt with a note, if you say. Not your food, weight, heart rate, calories, or photos.
+**What a coach sees.** Your training calendar, from four weeks back to six weeks ahead: each workout's name, type, time, and length, whether it was done or skipped, and your rest days. For workouts they set, also your sets, reps, and weights, time and distance, and how hard it felt with a note, if you say. Not your weight, heart rate, or photos.
 
-What you send each other is encrypted so only the two of you can read it, and kept in your own iCloud accounts. It updates soon after either of you changes something.
+**What you can add.** Three switches, all off until you turn them on: *planned meals* for the next two weeks, *food eaten* over the last two weeks with calories and macros, and *sleep* over the last two weeks. They're on the page where you agree, and later under **Friends → Train**, in the menu beside your coach. A coach can ask to see them. Both of you need this version.
+
+What you send each other is encrypted so only the two of you can read it. It updates soon after either of you changes something.
 
 Either of you can end it under **Friends → Train**. Workouts you've done stay, and you choose whether to keep the ones still planned.
 
@@ -85,17 +93,25 @@ What's shared: your name, your photo if you add one, today's progress (as percen
 
 In a workout challenge, the people in it see the numbers it compares — daily workout minutes, workout count, and weight × reps for the totals challenges, or just your heaviest sets of the chosen exercise for a lift PR. That stops a week after it ends. Steps and miles are shared only in a challenge on them that you started or joined.
 
-Workouts and invites you send are shown only to the friends you picked, but they're kept in the same iCloud space all your friends can read, so keep anything private out of the name.
+Workouts and invites you send can be opened only by the friends you picked. While some of your friends are still on iCloud, a copy is also kept in the iCloud space all of them can read, so keep anything private out of the name until they've updated.
 
 Finished workouts and coaching share the details listed above, once you turn them on.
 
-**See your profile as friends do**, in Friends settings, loads your profile back from iCloud and shows the page your friends get, with a list of anything else in it.
+**See your profile as friends do**, in Friends settings, loads your profile back and shows the page your friends get, with a list of anything else in it.
 
-What's never shared: calories, food, body weight, measurements, progress photos, or cycle data.
+What's never shared with friends: calories, food, body weight, measurements, progress photos, or cycle data. A coach sees food only if you turn that on.
 
-It's shared through your own iCloud account, only with people who accept your invite. **Remove friend** stops sharing both ways. **Turn off Friends** deletes your shared profile from iCloud and removes everyone's access. If iCloud can't be reached, Friends stays on and says so.
+**Remove friend** stops sharing both ways. **Turn off Friends** deletes your account from Steady's server, with everything you shared, and your profile from iCloud.
 
-## For developers: one-time CloudKit setup
+## Your keys and your phones
+
+There's no sign-in. A key made on your phone is what makes you *you*, and it's kept in your iCloud Keychain, so a new iPhone with the same Apple Account has your friends. To use a second phone, or move between iPhone and Android, open Friends on the new one, choose **Add this phone**, and scan its code from **Friends settings → Your phones** on the old one. Turn off a phone you've lost in the same place.
+
+## For developers
+
+Friends runs on [SteadyServer](https://steady.hxr.life). A DEBUG build uses another one if the `FRIENDS_SERVER` environment variable names it, such as `http://localhost:8099`. `75Tests/FriendServerTests` runs against one too; see the note at the top of it.
+
+### CloudKit setup, for friends who haven't moved yet
 
 The app uses the container `iCloud.com.hunter.seventyfivehard`.
 

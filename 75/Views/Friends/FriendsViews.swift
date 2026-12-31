@@ -1111,7 +1111,7 @@ private struct ChallengesSection: View {
                     ChallengeRow(challenge: challenge.round(on: today), people: people, myID: myID, today: today,
                                  past: challenge.repeats == nil ? [] : social.results.filter { $0.challengeID == challenge.id })
                     if social.needsMyAnswer(challenge) {
-                        Text("Joining shares your daily \(challenge.kind == .steps ? "steps from Apple Health" : "distance from recorded workouts") with everyone in it, for the days of the challenge. They're stored in your iCloud.")
+                        Text("Joining shares your daily \(challenge.kind == .steps ? "steps from Apple Health" : "distance from recorded workouts") with everyone in it, for the days of the challenge, and nobody else.")
                             .font(.caption).foregroundStyle(Theme.textDim)
                         HStack {
                             Button("Join") { join(challenge) }.buttonStyle(.borderedProminent)
@@ -1296,7 +1296,7 @@ struct NewChallengeView: View {
                     Text(kind.detail)
                     if kind.isWorkout {
                         Text(kind.asksToJoin
-                             ? "Starting it shares your daily \(kind == .steps ? "steps" : "distance") with everyone in it, for the days of the challenge. They're stored in your iCloud. Friends share theirs only if they join, and need this version of Steady to see it."
+                             ? "Starting it shares your daily \(kind == .steps ? "steps" : "distance") with everyone in it, for the days of the challenge, and nobody else. Friends share theirs only if they join, and need this version of Steady to see it."
                              : kind == .liftPR
                              ? "While it runs, everyone in it sees each other's heaviest sets of this exercise — no other workout numbers."
                              : "While it runs, everyone in it sees each other's daily workout totals — minutes, workouts, and weight lifted.")

@@ -492,7 +492,7 @@ final class SocialService {
 
     /// Whether anyone needs the iCloud side. Trouble there is only worth
     /// mentioning when someone does.
-    private var cloudMatters: Bool { usesCloud && (!server.state.on || !onlyInCloud.isEmpty) }
+    var cloudMatters: Bool { usesCloud && (!server.state.on || !onlyInCloud.isEmpty) }
 
     /// Three independent stages, so a problem in one never blocks the others:
     /// 1. **Identity** (signed into iCloud) — all that's needed to accept
