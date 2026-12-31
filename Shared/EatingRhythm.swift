@@ -127,6 +127,51 @@ enum EatingRhythm {
         .sorted { $0.averageMinutesOfDay < $1.averageMinutesOfDay }
     }
 
+    // MARK: - Drifting from the schedule
+
+    /// A meal that keeps happening well away from its time in the schedule.
+    struct Drift: Identifiable, Equatable {
+        let meal: Meal
+        let scheduled: Int
+        /// To the nearest quarter of an hour.
+        let actual: Int
+        var id: String { meal.rawValue }
+        static func clock(_ minutes: Int) -> String {
+            (Calendar.current.date(from: DateComponents(hour: minutes / 60, minute: minutes % 60)) ?? Date())
+                .formatted(date: .omitted, time: .shortened)
+        }
+    }
+
+    /// Worth mentioning only when it's most days lately, much the same time
+    /// each day, and three quarters of an hour or more off.
+    ///
+    /// Food logged without a time takes the schedule's own, which says nothing
+    /// either way, so those days count against "most" and not towards a time.
+    static func drifts(days: [DayLog], slots: [MealSlot], now: Date = Date()) -> [Drift] {
+        let cal = Calendar.current
+        guard let from = cal.date(byAdding: .day, value: -21, to: cal.startOfDay(for: now)) else { return [] }
+        let recent = days.filter { $0.date >= from && $0.date <= now && $0.wakeMinutesOfDay == nil }
+        let active = slots.filter(\.enabled).sorted { $0.minutesOfDay < $1.minutesOfDay }
+        let found = active.compactMap { slot -> Drift? in
+            let eaten = recent.map { (date: $0.date, foods: $0.foods(for: slot.meal)) }.filter { !$0.foods.isEmpty }
+            // Filled-in times from before they were marked are the schedule's
+            // or the meal's typical one; a day logged later has no real time.
+            let filledIn = [slot.minutesOfDay, slot.meal.typicalMinutesOfDay]
+            let times = eaten.compactMap { day in
+                day.foods.filter { !$0.timeIsDefault && cal.isDate($0.occurredAt, inSameDayAs: day.date) }
+                    .map(\.minutesOfDay).filter { !filledIn.contains($0) }.min()
+            }.sorted()
+            guard times.count >= 5, times.count * 2 >= eaten.count else { return nil }
+            let middle = times[times.count / 2]
+            let swing = times.reduce(0) { $0 + abs($1 - middle) } / times.count
+            guard swing <= 45, abs(middle - slot.minutesOfDay) >= 45 else { return nil }
+            return Drift(meal: slot.meal, scheduled: slot.minutesOfDay, actual: min((middle + 7) / 15 * 15, 23 * 60 + 45))
+        }
+        // Lunch can't be offered a time after dinner's.
+        let new = active.map { slot in found.first { $0.meal == slot.meal }?.actual ?? slot.minutesOfDay }
+        return zip(new, new.dropFirst()).allSatisfy { $0 < $1 } ? found : []
+    }
+
     // MARK: - Energy across the clock
 
     /// Calories by time of day, split by macro, averaged per logging day so a

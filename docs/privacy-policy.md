@@ -5,7 +5,7 @@ summary: What Steady stores, what leaves your phone, and when.
 
 # Privacy Policy — Steady
 
-**Effective 27 December 2026**
+**Effective 30 December 2026**
 
 Steady ("the app") is a personal health and fitness tracker for iPhone. Your data is stored on your device. There is no Steady account or server.
 
@@ -70,9 +70,9 @@ Apart from the features below, the app makes no network requests:
 
 ### Optional AI features (Google Gemini)
 
-Steady can be used without AI, and **Use AI** in Settings turns every AI request off. On a phone with Apple Intelligence, a meal you describe is split into foods by Apple's model on the phone, and the text isn't sent; foods that aren't in your log are looked up by name in the databases below. You can turn that off, or ask for Gemini instead, and phones without Apple Intelligence use Gemini.
+Steady can be used without AI, and **Use AI** in Settings turns every AI request off. A meal you describe is sent to Gemini unless you turn on **Describe meals on this phone**, which needs Apple Intelligence. With that on, Apple's model splits the text into foods on the phone and the text isn't sent; foods that aren't in your log are looked up by name in the databases below.
 
-When you use a feature that needs Gemini — describing a meal in those cases, photographing a plate, importing or sharing a recipe, opening meal ideas, or requesting a review of your eating — the content that feature needs is sent to Google's Gemini API: the meal text, image, or link; for reviews, your calorie and protein targets and the names and nutrition totals of the foods logged over the period reviewed; and, for reviews and restaurant ideas, only if you have enabled blood work, the bare marker values. When a food from the database has no protein value, its name is sent automatically to estimate one. Asking for restaurant ideas sends the names of foods logged that day and a neighbourhood name (for example, "Ballard, Seattle"), never coordinates — or whatever area you type instead.
+When you use a feature that needs Gemini — describing a meal, photographing a plate, importing or sharing a recipe, opening meal ideas, or requesting a review of your eating — the content that feature needs is sent to Google's Gemini API: the meal text, image, or link; for reviews, your calorie and protein targets and the names and nutrition totals of the foods logged over the period reviewed; and, for reviews and restaurant ideas, only if you have enabled blood work, the bare marker values. When a food from the database has no protein value, its name is sent automatically to estimate one. Asking for restaurant ideas sends the names of foods logged that day and a neighbourhood name (for example, "Ballard, Seattle"), never coordinates — or whatever area you type instead.
 
 **Meal planning.** When you ask the AI to plan meals or suggest something to cook or buy, it receives each chosen meal's date, label, and calorie and macro target, and any training near it; which mode you use; how often you cook and your work-lunch setup; your store names, exclusions, allergies, and diet; anything you type as a request; dishes you've planned, saved, or rated; and recipes from the bundled catalog. It never receives your weight, food log, Apple Health data, or location. The full text of every request is published in [AI prompts](ai-prompts.md). Importing a recipe, or sharing one to Steady, sends the recipe text or caption; for a YouTube video, the link. Create with AI sends what you typed, and your exclusions, allergies, and diet. Estimating grocery prices sends your store names and the items on your list. Planned meals, prepared food, purchases, and your stores' saved names and addresses stay on your device.
 

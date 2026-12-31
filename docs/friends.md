@@ -49,7 +49,7 @@ What you log goes to your friends a few seconds after you save it. While Friends
 - **"Can't be opened on this phone yet"** — a message locked to a key this phone doesn't have, usually after moving to a new phone without iCloud Keychain. Your friend's app locks it again for the new key the next time they open Steady, for messages it still has.
 - **Reactions** — press and hold a message and pick one of six. Pick another to change it, or the same one to take it off. They don't count toward the 30, they don't send a notification, and they need a friend whose version shows them.
 - **Nudges** — from the page of a friend who hasn't closed their goals yet. Messages arrive as notifications; nudges and cheers each have their own switch in Friends settings, both on by default.
-- **Notifications** — tap one to open the message, workout, or invite it was about.
+- **Notifications** — tap one to open the message, workout, or invite it was about. Reading a conversation clears that friend's notifications, and opening Friends clears the updates.
 - **Replies** — answer a message from the notification itself (press and hold it) or in the conversation.
 - **Streaks together** — the two-person badge counts the days in a row you *both* closed every goal.
 - **Last week** — on Sundays and Mondays: who led, who improved most, the longest streak, and challenges that finished.

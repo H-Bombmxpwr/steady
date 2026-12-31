@@ -70,6 +70,15 @@ enum FoodNotifications {
         return result.filter { (cal.date(from: $0.date) ?? .distantPast) > now }
     }
 
+    /// Cooked, or for a day or an evening that's gone.
+    static func isFinished(_ id: String, store: FoodPlanningStore) -> Bool {
+        let cal = store.calendar, bits = id.split(separator: ".")
+        guard id.hasPrefix(prefix), bits.count >= 3, let seconds = TimeInterval(bits[2]) else { return false }
+        let day = Date(timeIntervalSince1970: seconds)
+        if !cal.isDate(day, inSameDayAs: store.now()) { return day < store.now() }
+        return bits[1] == "cook" && !store.openSessions().contains { cal.isDate($0.plannedDate, inSameDayAs: day) }
+    }
+
     static func reschedule(store: FoodPlanningStore, lines: [GroceryLine]) {
         let reminders = store.prefs.remindersOn ? make(store: store, lines: lines) : []
         let center = UNUserNotificationCenter.current()

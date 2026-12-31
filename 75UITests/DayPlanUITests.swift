@@ -40,6 +40,22 @@ final class DayPlanUITests: XCTestCase {
                       "the Day Plan tab opened on nothing")
     }
 
+    /// Lunch keeps happening at 2:30: the plan asks, and moves it only then.
+    func testOffersToMoveAMealThatDrifted() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-resetStore", "-seedDemo", "-seedLateLunch"]
+        app.launch()
+        XCTAssertTrue(app.buttons["quick.food"].waitForExistence(timeout: 15))
+        app.tabBars.buttons["Day Plan"].tap()
+        let move = app.buttons["mealtime.move.lunch"]
+        XCTAssertTrue(move.waitForExistence(timeout: 10))
+        shot("meal time offer")
+        move.tap()
+        XCTAssertTrue(move.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '2:30'")).firstMatch.waitForExistence(timeout: 5))
+        shot("lunch moved")
+    }
+
     /// Five tabs, and the last one is Workouts every time — no system "More"
     /// list, and no picker asking which screen you meant.
     func testLastTabIsAlwaysWorkouts() {

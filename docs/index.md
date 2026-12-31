@@ -22,7 +22,7 @@ Steady is a nutrition and fitness tracker for iPhone. It logs food, workouts, we
 
 **Tracks lifting and plans training.** Log sets with a rest timer, chart each lift, and plan workouts on a calendar. A friend can coach you. See [Workouts & fueling](workouts-and-fueling.md) and [Friends](friends.md).
 
-**Can use AI, optionally.** You can describe a meal, which is worked out on the phone where it can be, or have Google Gemini estimate one from a description or photo. The [prompts](ai-prompts.md) are published here, and you can turn AI off in Settings. See [AI features](ai-features.md).
+**Can use AI, optionally.** Google Gemini can estimate a meal from a description or photo, or a description can be worked out on your phone. The [prompts](ai-prompts.md) are published here, and you can turn AI off in Settings. See [AI features](ai-features.md).
 
 ## Where to start
 

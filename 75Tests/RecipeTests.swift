@@ -288,6 +288,64 @@ final class RecipeTests: XCTestCase {
         XCTAssertEqual(meal.ingredientsWithoutNutrition, ["mystery sauce"])
     }
 
+    // MARK: References
+
+    func testAReferenceNeedsOnlyAName() throws {
+        var d = RecipeDraft()
+        d.asReference = true
+        XCTAssertNotNil(d.problem)
+        d.name = "That noodle place's noodles"
+        XCTAssertNil(d.problem)
+        d.sourceURL = "example.com/noodles"
+        d.tidyLink()
+        let meal = try RecipeSheet.save(d, in: context)
+        XCTAssertTrue(meal.isReference)
+        XCTAssertEqual(meal.sourceURL, "https://example.com/noodles")
+        XCTAssertEqual(meal.totalCalories, 0)
+        XCTAssertTrue(meal.makeLogs(servings: 1, meal: .dinner).isEmpty)
+        XCTAssertTrue(RecipeDraft(meal: meal).isReference, "opens as one again")
+    }
+
+    func testAnUnreadableShareBecomesAReference() async throws {
+        let (i, _) = importer([.text(#"{"isRecipe":false}"#)])
+        var d = try await run(i, "Best dinner of my life!!\nYou have to try this one, I make it every single week and everyone asks me for it. Save it for later.").draft
+        XCTAssertEqual(d.name, "")
+        d.becomeReference()
+        XCTAssertFalse(d.name.isEmpty, "its first line, to change")
+        let meal = try RecipeSheet.save(d, in: context)
+        XCTAssertTrue(meal.isReference)
+        XCTAssertTrue(meal.notes?.contains("every single week") == true)
+        // Drafts from before there were references still open.
+        let old = try JSONDecoder().decode(RecipeDraft.self, from: JSONEncoder().encode(RecipeDraft()))
+        XCTAssertFalse(old.isReference)
+    }
+
+    func testAPlannedReferenceAddsNothingUntilItsFilledIn() throws {
+        let plan = Plan(startDate: Date(), startingWeight: 170, goalWeight: 170, paceLbsPerWeek: 0, proteinTargetGrams: 150)
+        context.insert(plan)
+        var d = RecipeDraft()
+        d.asReference = true
+        d.name = "Noodles"
+        let meal = try RecipeSheet.save(d, in: context)
+        let store = FoodPlanningStore(context: context, plan: plan)
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: Date()))!
+        let planned = try store.assign(store.choice(for: meal), date: tomorrow, meal: .dinner, occurrenceKey: "slot-dinner", label: "Dinner")
+        XCTAssertTrue(planned.isReference)
+        XCTAssertTrue(store.demand().isEmpty)
+        XCTAssertThrowsError(try store.log(planned))
+
+        var full = RecipeDraft(meal: meal)
+        full.asReference = false
+        XCTAssertNotNil(full.problem)
+        full.add([food("Noodles", 400, grams: 100)])
+        _ = try RecipeSheet.save(full, to: meal, in: context)
+        XCTAssertFalse(meal.isReference)
+        XCTAssertEqual(meal.totalCalories, 400)
+        XCTAssertFalse(planned.isReference)
+        XCTAssertEqual(planned.perServing.calories, 400)
+        XCTAssertFalse(store.demand().isEmpty, "now it needs shopping for")
+    }
+
     func testOnlyANameAndAnIngredientAreNeeded() throws {
         var d = RecipeDraft()
         XCTAssertNotNil(d.problem)

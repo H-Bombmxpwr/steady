@@ -48,6 +48,21 @@ extension Plan {
         }
     }
 
+    /// When the Day Plan has each meal on `day`: the usual times, after a late
+    /// start, training, or a drag has moved them. Walks the whole day, so work
+    /// it out once per screen.
+    func plannedMealMinutes(on day: DayLog, profile: UserProfile, now: Date = Date()) -> [Meal: Int] {
+        let targets = CalorieEngine.targets(profile: profile, plan: self, on: day.date)
+        let built = MealPlanEngine.plan(for: day.date, day: day, plan: self, profile: profile, targets: targets, now: now)
+        var minutes = Dictionary(built.meals.filter { !$0.isSynthetic }.map { ($0.meal, $0.minutesOfDay) }, uniquingKeysWith: { a, _ in a })
+        // A late start drops the meals before it. Eaten anyway, they weren't
+        // eaten asleep.
+        if let wake = day.wakeMinutesOfDay {
+            for meal in Meal.allCases where minutes[meal] == nil { minutes[meal] = max(wake, mealMinutes(meal)) }
+        }
+        return minutes
+    }
+
     /// When to be in bed for a full night before the next day's first thing.
     /// Counted in minutes after midnight of `date`, so 22:30 is 1350.
     func bedtime(after date: Date, profile: UserProfile) -> (minutes: Int, reason: String)? {

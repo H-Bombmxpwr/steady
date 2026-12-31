@@ -28,6 +28,41 @@ final class EatingRhythmTests: XCTestCase {
         day.foods.append(food)
     }
 
+    // MARK: - Drifting from the schedule
+
+    private var slots: [MealSlot] { [MealSlot(meal: .breakfast, hour: 8), MealSlot(meal: .lunch, hour: 12), MealSlot(meal: .dinner, hour: 18)] }
+
+    private func drift(_ days: [DayLog]) -> [EatingRhythm.Drift] { EatingRhythm.drifts(days: days, slots: slots) }
+
+    func testASteadyLateLunchIsOffered() {
+        let days = (1...6).map { day(-$0) }
+        for (i, d) in days.enumerated() { add(d, "Lunch", hour: 13, minute: 25 + i) }
+        XCTAssertEqual(drift(days), [.init(meal: .lunch, scheduled: 12 * 60, actual: 13 * 60 + 30)])
+        XCTAssertEqual(drift(Array(days.prefix(4))), [], "four days isn't a habit")
+    }
+
+    func testDefaultTimesAndOddDaysAreNoEvidence() {
+        let days = (1...12).map { day(-$0) }
+        // Most of these were never given a time.
+        for (i, d) in days.enumerated() {
+            add(d, "Lunch", hour: i < 5 ? 14 : 12)
+            if i >= 5 { d.foods.last?.timeIsDefault = true }
+        }
+        XCTAssertEqual(drift(days), [])
+        let wandering = (1...6).map { day(-$0) }
+        for (i, d) in wandering.enumerated() { add(d, "Lunch", hour: 11 + i) }
+        XCTAssertEqual(drift(wandering), [], "no one time to offer")
+        let late = (1...6).map { day(-$0) }
+        for d in late { add(d, "Lunch", hour: 14); d.setWake(hour: 11, minute: 0) }
+        XCTAssertEqual(drift(late), [], "late starts are their own thing")
+    }
+
+    func testMealsAreNeverOfferedOutOfOrder() {
+        let days = (1...6).map { day(-$0) }
+        for d in days { add(d, "Lunch", hour: 19) }
+        XCTAssertEqual(drift(days), [], "after dinner")
+    }
+
     // MARK: - Per-meal timing
 
     func testAMealsAverageTimeComesFromWhenItWasEaten() {

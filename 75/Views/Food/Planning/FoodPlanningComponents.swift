@@ -142,8 +142,12 @@ struct RetryRow: View {
 }
 
 extension MealAssignment {
+    /// Planned from a recipe that hasn't been filled in.
+    var isReference: Bool { source == .saved && recipeUID != nil && perServing.calories == 0 && perServing.protein == 0 }
+
     /// "1 portion · 610 cal · 40 g protein"
     var portionLine: String {
+        if isReference { return "Reference · no calories yet" }
         let n = portionNutrition
         let portion = servings == 1 ? "1 portion" : "\(QuantityFormatter.servings(servings)) portions"
         return "\(portion) · \(n.calories) cal · \(n.protein) g protein"

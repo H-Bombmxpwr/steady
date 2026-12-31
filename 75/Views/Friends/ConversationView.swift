@@ -298,6 +298,7 @@ struct ConversationView: View {
         }
         .padding(.vertical, 10)
         .background(.bar)
+        .keepsKeyboard()
     }
 
     private func send(answering: Bool) {

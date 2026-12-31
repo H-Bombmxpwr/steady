@@ -216,6 +216,36 @@ final class FaceliftTests: XCTestCase {
         XCTAssertTrue(NotificationManager.workoutReminders(plan: plan, lead: 30).isEmpty)
     }
 
+    func testFinishedRemindersAreCleared() {
+        let plan = makePlan()
+        let cal = Calendar.current, today = cal.startOfDay(for: Date()), noon = today.addingTimeInterval(12 * 3600)
+        let yesterday = cal.date(byAdding: .day, value: -1, to: today)!
+        func finished(_ id: String) -> Bool { NotificationManager.isFinished(id, plan: plan, now: noon) }
+        let day = ensureDay(plan: plan, date: today)
+        XCTAssertFalse(finished("weighin"))
+        day.weight = 170
+        XCTAssertTrue(finished("weighin"))
+
+        XCTAssertFalse(finished("hydration1"))
+        day.addWater(Double(plan.waterGoalOunces))
+        XCTAssertTrue(finished("hydration1"))
+
+        XCTAssertFalse(finished("supplement-Vitamin D"))
+        day.takenSupplements.append("Vitamin D")
+        XCTAssertTrue(finished("supplement-Vitamin D"))
+
+        plan.plannedWorkouts.append(PlannedWorkout(date: today, name: "Tempo Run", minutes: 45, hour: 18, minute: 0, category: .cardio, intensity: .hard))
+        let key = plan.sessions(on: today)[0].skipKey
+        XCTAssertFalse(finished("workout-\(DayKey.string(today))-\(key)"))
+        day.setWorkoutSkipped(key, true)
+        XCTAssertTrue(finished("workout-\(DayKey.string(today))-\(key)"))
+        XCTAssertTrue(finished("workout-\(DayKey.string(yesterday))-anything"), "that day's over")
+
+        XCTAssertFalse(finished("bedtime-\(DayKey.string(today))"))
+        XCTAssertTrue(finished("bedtime-\(DayKey.string(yesterday))"))
+        XCTAssertFalse(finished("friend.reply.failed"), "not a reminder")
+    }
+
     func testRecoveryNeedsABaseline() {
         let today = Calendar.current.startOfDay(for: Date())
         func days(_ values: [Double]) -> [Date: Double] {

@@ -154,6 +154,9 @@ struct SeventyFiveHardApp: App {
                 day.foods.append(FoodLog(name: "Chicken bowl", calories: 650,
                                          proteinGrams: 45, grams: 420, source: "custom",
                                          meal: .lunch))
+                if CommandLine.arguments.contains("-seedLateLunch"), let half = Calendar.current.date(bySettingHour: 14, minute: 30, second: 0, of: day.date) {
+                    day.foods.last?.setEatenTime(half, onDayOf: day.date)
+                }
                 day.foods.append(FoodLog(name: "Yogurt + berries", calories: 220,
                                          proteinGrams: 18, grams: 250, source: "custom",
                                          meal: .breakfast))
@@ -500,6 +503,7 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
 
 struct RootRouterView: View {
     @Environment(\.modelContext) private var context
+    @Environment(\.scenePhase) private var scenePhase
     @Query(sort: \Plan.createdAt, order: .forward) private var plans: [Plan]
     @Query(sort: \UserProfile.createdAt, order: .forward) private var profiles: [UserProfile]
 
@@ -556,6 +560,10 @@ struct RootRouterView: View {
                 // screen it came from.
                 .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave).receive(on: RunLoop.main)) { _ in
                     SocialService.shared.logChanged(plan: plan, profile: profile)
+                    Task { await NotificationManager.clearFinished(plan: plan) }
+                }
+                .onChange(of: scenePhase, initial: true) { _, phase in
+                    if phase == .active { Task { await NotificationManager.clearFinished(plan: plan) } }
                 }
         } else {
             OnboardingView()

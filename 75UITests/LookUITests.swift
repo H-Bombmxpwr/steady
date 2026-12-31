@@ -47,7 +47,7 @@ final class LookUITests: XCTestCase {
         app.typeText("https://example.com/cal.ics")
         app.buttons["intervals.connectCalendar"].tap()
         XCTAssertTrue(app.staticTexts["intervals.message"].waitForExistence(timeout: 5), "another site's link is turned down")
-        app.swipeKeyboardAway()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "tapping Connect closed it")
         app.buttons["intervals.key"].tap()
         XCTAssertTrue(app.secureTextFields["intervals.keyField"].waitForExistence(timeout: 5))
         sleep(2)

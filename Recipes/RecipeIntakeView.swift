@@ -8,6 +8,8 @@ struct RecipeIntakeView: View {
         /// An existing recipe: a link, a caption or the text itself.
         case paste
         case byHand
+        /// A name and maybe a link, with no ingredients.
+        case reference
         /// Made up by the AI from a description.
         case create
         /// Something already shared, read straight away.
@@ -61,6 +63,7 @@ struct RecipeIntakeView: View {
         switch start {
         case .paste: break
         case .byHand: phase = .review; draft.suggestBook(from: books)
+        case .reference: phase = .review; draft.asReference = true
         case .create: mode = .create
         case .shared(let text): phase = .working; input = text
         case .edit(let existing): phase = .review; draft = existing
@@ -75,9 +78,9 @@ struct RecipeIntakeView: View {
     private var isEditing: Bool { if case .edit = start { true } else { false } }
 
     private var title: String {
-        if isEditing { return "Edit recipe" }
+        if isEditing { return draft.isReference ? "Edit reference" : "Edit recipe" }
         switch phase {
-        case .review: return "New recipe"
+        case .review: return draft.isReference ? "New reference" : "New recipe"
         case .entry, .working: return mode == .create ? "Create with AI" : "Import recipe"
         }
     }
@@ -115,6 +118,7 @@ struct RecipeIntakeView: View {
         }
         .interactiveDismissDisabled(phase == .working || hasWork)
         .task { if case .shared = start, reading == nil, phase == .working { read() } }
+        .task(id: draft.isReference ? draft.sourceURL : nil) { await findPhoto() }
         .onDisappear { reading?.cancel() }
     }
 
@@ -219,6 +223,8 @@ struct RecipeIntakeView: View {
                 if let onLater { Button { onLater() } label: { Label("Save it for later", systemImage: "tray.and.arrow.down") } }
                 Button { byHand() } label: { Label("Fill it in by hand", systemImage: "square.and.pencil") }
                     .accessibilityIdentifier("recipe.byHand")
+                Button { byHand(); draft.becomeReference() } label: { Label("Save it as a reference", icon: "bookmark") }
+                    .accessibilityIdentifier("recipe.asReference")
                 if mode == .keep, problem.wantsCaption {
                     Button {
                         mode = .create
@@ -279,6 +285,20 @@ struct RecipeIntakeView: View {
         phase = .review
     }
 
+    /// The page's own picture, once its link has stopped changing. Nothing's
+    /// said when there isn't one.
+    private func findPhoto() async {
+        guard draft.isReference, draft.imageURL == nil, draft.sourceURL != nil else { return }
+        do { try await Task.sleep(for: .milliseconds(800)) } catch { return }
+        var tidy = draft
+        tidy.tidyLink()
+        let before = draft.sourceURL
+        guard let link = tidy.sourceURL.flatMap(URL.init(string:)), link.host?.contains(".") == true,
+              let page = try? await importer.fetch(RecipeImporter.secure(link)),
+              !Task.isCancelled, draft.isReference, draft.sourceURL == before, draft.imageURL == nil else { return }
+        draft.imageURL = RecipePage.image(in: String(decoding: page, as: UTF8.self))
+    }
+
     private func addText() {
         input = draft.sourceText ?? ""
         keptLink = draft.sourceURL.flatMap(URL.init(string:))
@@ -299,6 +319,7 @@ struct RecipeIntakeView: View {
         // before the draft is read.
         Keyboard.dismiss()
         Task { @MainActor in
+            if draft.isReference { draft.tidyLink(); if draft.sourceURL != nil { draft.suggestBook(from: books) } }
             if let missing = draft.problem { saveError = missing; return }
             do {
                 try onSave(draft)

@@ -8,7 +8,7 @@ struct AISettingsView: View {
     @AppStorage(AIFoodEstimator.apiKeyKey) private var geminiKey = ""
     @AppStorage(AIFoodEstimator.accurateModelKey) private var accurateModel = false
     @AppStorage(AIFoodEstimator.onKey) private var aiOn = true
-    @AppStorage(MealEstimates.onPhoneKey) private var mealsOnPhone = true
+    @AppStorage(MealEstimates.onPhoneKey) private var mealsOnPhone = false
     @FocusState private var keyFocused: Bool
 
     // A live check, because the shape of a key says nothing about whether
@@ -32,7 +32,7 @@ struct AISettingsView: View {
                         .accessibilityIdentifier("ai.meals.onPhone")
                         .disabled(!aiOn)
                 } footer: {
-                    Text("Apple's on-device model splits what you type into foods, and the text stays on this phone. Foods that aren't in your own log are looked up by name in Open Food Facts and USDA. Off sends the text to Gemini instead.")
+                    Text("Apple's on-device model splits what you type into foods, and the text stays on this phone. Foods that aren't in your own log are looked up by name in Open Food Facts and USDA. Off sends the text to Gemini, which is better at portions, restaurants and brands. If Gemini can't answer, this phone does it.")
                 }
             }
 

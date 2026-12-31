@@ -235,6 +235,43 @@ final class MealPlanEngineTests: XCTestCase {
         XCTAssertEqual(breakfast?.isLocked, true)
     }
 
+    /// 30 December: dinner skipped, then logged at 7:30 with lifting at 7:45,
+    /// showed as Skipped and again as Pre-Session Fuel, with its food in both.
+    func testSkippedThenEatenDinnerIsNotAlsoPreSessionFuel() {
+        let p = plan(), day = DayLog(date: noon)
+        p.mealSlots.forEach { $0.enabled = true }
+        for meal in Meal.allCases where !p.mealSlots.contains(where: { $0.meal == meal }) {
+            p.mealSlots.append(MealSlot(meal: meal, hour: meal.typicalMinutesOfDay / 60))
+        }
+        func at(_ h: Int, _ m: Int) -> Date { Calendar.current.date(bySettingHour: h, minute: m, second: 0, of: noon)! }
+        day.setSkipped(.dinner, true)
+        for calories in [225, 150, 100, 80] {
+            let food = FoodLog(name: "Food \(calories)", calories: calories, proteinGrams: 10, meal: .dinner)
+            food.setEatenTime(at(19, 30), onDayOf: noon)
+            day.foods.append(food)
+        }
+        let lifting = TrainingSession(id: "lift", name: "Strength", minutes: 60, hour: 19, minute: 45, category: .strength, intensity: .moderate)
+        for sessions in [[lifting], [session(at: 7), lifting]] {
+            let meals = build(day: day, plan: p, targets: targets(), sessions: sessions, now: at(19, 32)).meals
+            XCTAssertEqual(meals.filter { $0.eatenCalories == 555 }.map(\.meal), [.dinner], "counted once")
+            XCTAssertEqual(meals.first { $0.meal == .dinner }?.skipped, false)
+            XCTAssertFalse(meals.contains(where: \.isSynthetic))
+        }
+    }
+
+    // MARK: - Logging at the plan's time
+
+    func testFoodIsLoggedWhereTheDayPlanHasTheMeal() {
+        let p = plan(), day = DayLog(date: Calendar.current.startOfDay(for: noon)), me = profile()
+        let usual = p.mealMinutes(.lunch)
+        XCTAssertEqual(p.plannedMealMinutes(on: day, profile: me, now: noon)[.lunch], usual)
+        day.setMovedTime(DayLog.moveKey(.lunch), to: usual + 90)
+        XCTAssertEqual(p.plannedMealMinutes(on: day, profile: me, now: noon)[.lunch], usual + 90)
+        XCTAssertEqual(p.mealMinutes(.lunch), usual, "the schedule itself stays put")
+        day.setWake(hour: 11, minute: 0)
+        XCTAssertGreaterThanOrEqual(p.plannedMealMinutes(on: day, profile: me, now: noon)[.breakfast] ?? 0, 11 * 60, "not before getting up")
+    }
+
     // MARK: - Reallocation
 
     func testSkippingAMealMovesItsFoodToTheRest() {

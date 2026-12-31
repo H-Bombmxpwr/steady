@@ -153,6 +153,7 @@ final class SavedMeal {
 
     /// "Serves 4 · 520 cal each"
     var servingSummary: String {
+        if isReference { return "Reference · no calories yet" }
         let each = "\(caloriesPerServing) cal · \(proteinPerServing) g protein each"
         guard servings > 1 else { return "\(totalCalories) cal · \(totalProtein) g protein" }
         return "Serves \(servings.formatted()) · \(each)"

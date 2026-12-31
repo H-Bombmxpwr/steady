@@ -174,7 +174,7 @@ Four built in:
 - *"What's next in Steady?"* — the next meal or workout on your Day Plan
 - *"Open today in Steady"*
 
-The meal shortcut works like [Describe Your Meal](ai-features.md#described-meals): on the phone where it can be, otherwise with Gemini, and without AI if you've turned it off.
+The meal shortcut works like [Describe Your Meal](ai-features.md#described-meals): with Gemini, on the phone if you've chosen that, and without AI if you've turned it off.
 
 ## Live Activity
 
@@ -197,6 +197,8 @@ These are all local, scheduled on your phone. Messages from [friends](friends.md
 | **Streak at risk** | Late in the day, only if you haven't logged anything yet |
 | **Rest over** | When your rest between sets ends, if you've left the app |
 | **Supplements** | On your daily or weekly schedule |
+
+Reminders leave Notification Center once they're done: the weigh-in after you log your weight, water after you log some, a supplement after you check it off, and a workout after you finish or skip it.
 
 The rest timer is set under **Training & Health**, and the others are individually switchable in **Settings → Notifications**.
 

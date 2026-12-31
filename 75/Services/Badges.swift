@@ -164,7 +164,7 @@ struct Milestone: Identifiable, Equatable {
 
         if let context = plan.modelContext {
             let meals = (try? context.fetch(FetchDescriptor<SavedMeal>())) ?? []
-            out["recipes"] = Double(meals.filter { $0.inLibrary && $0.isRecipe }.count)
+            out["recipes"] = Double(meals.filter { $0.inLibrary && $0.isRecipe && !$0.isReference }.count)
             out["cooked"] = Double((try? context.fetchCount(FetchDescriptor<PrepSession>(predicate: #Predicate { $0.completedAt != nil }))) ?? 0)
             out["planned"] = Double((try? context.fetchCount(FetchDescriptor<MealPlanWindow>())) ?? 0)
         }

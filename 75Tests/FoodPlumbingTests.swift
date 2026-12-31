@@ -88,6 +88,7 @@ final class FoodPlumbingTests: XCTestCase {
     func testOnlyNamedPlacesAreLookedUp() {
         XCTAssertTrue(BrandHint.namesBrand("Chipotle chicken bowl"))
         XCTAssertTrue(BrandHint.namesBrand("a mcdonald's cheeseburger"))
+        XCTAssertTrue(BrandHint.namesBrand("slice of sam's club pepperoni pizza"))
         XCTAssertTrue(BrandHint.namesBrand("a slider from Dave's Hot Chicken"))
         XCTAssertFalse(BrandHint.namesBrand("Two scrambled eggs, sourdough toast with butter"))
         XCTAssertFalse(BrandHint.namesBrand("eggs and I had toast"))
@@ -121,13 +122,13 @@ final class FoodPlumbingTests: XCTestCase {
         XCTAssertEqual(meal.origin, .databases)
     }
 
-    /// Text goes to Google only without Apple's model, or when asked to.
-    func testDescribedMealsStartOnThePhone() {
+    /// Gemini first, unless the setting says the phone.
+    func testDescribedMealsStartWithGemini() {
         XCTAssertTrue(MealEstimates.startsOnPhone(ai: true, model: true, preferred: true))
         XCTAssertFalse(MealEstimates.startsOnPhone(ai: true, model: false, preferred: true))
         XCTAssertFalse(MealEstimates.startsOnPhone(ai: true, model: true, preferred: false))
         XCTAssertFalse(MealEstimates.startsOnPhone(ai: false, model: true, preferred: true), "off is off, on the phone too")
-        XCTAssertTrue(MealEstimates.prefersPhone, "the default")
+        XCTAssertFalse(MealEstimates.prefersPhone, "the default")
         XCTAssertEqual(AIFoodEstimator.promptCatalog.filter(\.onPhone).map(\.id), ["describe-on-phone"])
         XCTAssertTrue(AIFoodEstimator.promptCatalog[0].template.hasPrefix(LocalMealEstimator.modelInstructions))
     }

@@ -236,7 +236,7 @@ struct LogPlannedMealSheet: View {
                     DatePicker("Time", selection: $time, displayedComponents: .hourAndMinute)
                 } footer: {
                     let n = assignment.perServing.scaled(by: servings)
-                    Text("Logs \(n.calories) cal and \(n.protein) g protein as normal, editable food.\(assignment.batchID != nil ? " The portion comes out of your leftovers." : "")\(n.partial ? " Only macros are known for this dish." : "")")
+                    Text(assignment.isReference ? "This is a reference, so it has no calories to log. Fill in its recipe first, or add what you ate with Add Food." : "Logs \(n.calories) cal and \(n.protein) g protein as normal, editable food.\(assignment.batchID != nil ? " The portion comes out of your leftovers." : "")\(n.partial ? " Only macros are known for this dish." : "")")
                 }
                 if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
             }
@@ -257,6 +257,7 @@ struct LogPlannedMealSheet: View {
                         }
                     }
                     .bold()
+                    .disabled(assignment.isReference)
                     .accessibilityIdentifier("plan.confirmLog")
                 }
             }

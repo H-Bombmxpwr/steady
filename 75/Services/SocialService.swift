@@ -1184,6 +1184,13 @@ final class SocialService {
     }
 
     func markInboxRead() {
+        clearNotifications { note, request in
+            // Updates about friends. Messages wait for their conversation.
+            if request.identifier.hasPrefix("social-") { return true }
+            guard let note else { return false }
+            guard let id = (note as? CKQueryNotification)?.recordID?.recordName else { return true }
+            return note.subscriptionID == "handshakes" || CheerMessage.topic(of: id) == .post
+        }
         guard latestUnread != nil else { return }
         seenOnOpening = max(seenOnOpening, seenInboxAt)
         seenInboxAt = Date()
@@ -1448,10 +1455,26 @@ final class SocialService {
     var unreadMessages: Int { threads.filter { !muted.contains($0.id) }.map(\.unreadCount).reduce(0, +) }
 
     func markRead(_ friendID: String) {
+        let theirs = Set(inbox.filter { $0.fromID == friendID }.map(\.id))
+        clearNotifications { note, _ in
+            (note as? CKQueryNotification)?.recordID.map { theirs.contains($0.recordName) } ?? false
+        }
         guard let newest = inbox.first(where: { $0.fromID == friendID })?.sentAt, newest > readAt[friendID] ?? .distantPast else { return }
         readAt[friendID] = newest
         guard !Self.demo else { return }
         defaults.set(readAt, forKey: Keys.readAt)
+    }
+
+    /// Takes notifications that have been read out of Notification Centre.
+    private func clearNotifications(where read: @escaping (CKNotification?, UNNotificationRequest) -> Bool) {
+        guard !Self.demo else { return }
+        Task {
+            let center = UNUserNotificationCenter.current()
+            let done = await center.deliveredNotifications().map(\.request).filter {
+                read(CKNotification(fromRemoteNotificationDictionary: $0.content.userInfo), $0)
+            }
+            if !done.isEmpty { center.removeDeliveredNotifications(withIdentifiers: done.map(\.identifier)) }
+        }
     }
 
     // MARK: Muting

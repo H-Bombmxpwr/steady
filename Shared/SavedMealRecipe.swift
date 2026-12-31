@@ -29,6 +29,11 @@ extension SavedMeal {
     /// adds the details.
     var hasRecipeDetails: Bool { ingredientsData != nil && !ingredients.isEmpty }
 
+    /// A recipe kept to look back at: a name, and maybe a link, a photo and
+    /// some words. It can go on a plan, and adds nothing to calories or
+    /// groceries until someone fills it in.
+    var isReference: Bool { items.isEmpty && !hasRecipeDetails }
+
     var serve: ServeStyle {
         get { serveRaw.flatMap(ServeStyle.init(rawValue:)) ?? .either }
         set { serveRaw = newValue.rawValue }

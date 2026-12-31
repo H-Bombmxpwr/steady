@@ -205,7 +205,7 @@ struct MealIdeasView: View {
 
     /// Saved meals that fit this meal best, closest first.
     private var readyChoices: [SavedMeal] {
-        let library = savedMeals.filter(\.inLibrary)
+        let library = savedMeals.filter { $0.inLibrary && !$0.isReference }
             .filter { FoodRecommendationPolicy.accepts(name: $0.name, calories: $0.caloriesPerServing,
                                                        label: mealLabel, ingredients: $0.ingredients.map(\.name)) }
             .filter { !restrictions.isEmpty ? restrictions.conflict(in: [$0.name]) == nil : true }

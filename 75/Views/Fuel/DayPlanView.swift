@@ -93,6 +93,7 @@ struct DayPlanView: View {
         let targets: DailyTargets
         let plan: MealPlanEngine.DayPlan
         var bedtime: Bedtime?
+        var mealTimes: [EatingRhythm.Drift] = []
     }
 
     @State private var cache: PlanCache?
@@ -200,7 +201,8 @@ struct DayPlanView: View {
         guard force || cache?.key != key else { return }
         let t = computeTargets()
         cache = PlanCache(key: key, targets: t, plan: computePlan(targets: t),
-                          bedtime: date >= Calendar.current.startOfDay(for: Date()) ? plan.bedtime(on: date, profile: profile, sleep: isToday ? .saved : SleepWeek(wakes: SleepWeek.saved.wakes)) : nil)
+                          bedtime: date >= Calendar.current.startOfDay(for: Date()) ? plan.bedtime(on: date, profile: profile, sleep: isToday ? .saved : SleepWeek(wakes: SleepWeek.saved.wakes)) : nil,
+                          mealTimes: isToday ? plan.mealTimeOffers() : [])
     }
 
     private var isToday: Bool { Calendar.current.isDateInToday(date) }
@@ -221,6 +223,7 @@ struct DayPlanView: View {
                 }
                 .overlay(alignment: .bottom) { if !dropDays.isEmpty { DayDropBar(days: dropDays, drop: dayDrop) } }
                 .refreshesAllData(plan: plan, profile: profile) { refreshCache(force: true) }
+                .keyboardDoneButton()
                 .onAppear {
                     refreshCache()
                     if request == nil { scrollToNow(plan: dayPlan, proxy: proxy) }
@@ -387,6 +390,12 @@ struct DayPlanView: View {
                 if !tasks.isEmpty {
                     FoodTasksCard(items: tasks, onAct: act, onOpenPrep: { foodDestination = .prep })
                 }
+            }
+
+            if let offers = cache?.mealTimes, !offers.isEmpty {
+                MealTimeOffers(plan: plan, drifts: offers) { refreshCache(force: true) }
+                    .padding(14)
+                    .panel(radius: 14)
             }
 
             NightRow(plan: plan, date: date, showsRecovery: profile.mode == .athlete)

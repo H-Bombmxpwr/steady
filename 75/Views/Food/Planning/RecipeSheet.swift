@@ -37,6 +37,9 @@ struct RecipeSheet: View {
             try context.save()
             draft.apply(to: existing)
             do { try context.save() } catch { context.rollback(); throw error }
+            if let plan = try? context.fetch(FetchDescriptor<Plan>(sortBy: [SortDescriptor(\.createdAt)])).first {
+                try? FoodPlanningStore(context: context, plan: plan).fillInReferences(to: existing)
+            }
             return existing
         }
         let meal = draft.makeSavedMeal()
