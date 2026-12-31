@@ -10,7 +10,6 @@ struct FriendStrip: View {
     let photo: Data?
     let friends: [Friend]
     let today: String
-    let onInvite: () -> Void
     let open: (String) -> Void
 
     var body: some View {
@@ -24,17 +23,6 @@ struct FriendStrip: View {
                         .accessibilityLabel("\(friend.status.name), \(Int(progress * 100)) percent of today's goals")
                         .accessibilityIdentifier("face.\(friend.status.name)")
                 }
-                Button(action: onInvite) {
-                    VStack(spacing: 5) {
-                        Image(systemName: "plus").font(.title3.weight(.semibold)).foregroundStyle(Theme.accent)
-                            .frame(width: 64, height: 64)
-                            .background(Circle().strokeBorder(Theme.accent.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [4, 4])))
-                        Text("Invite").font(.caption).foregroundStyle(Theme.textDim)
-                    }
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Invite a friend")
-                .accessibilityIdentifier("friends.invite")
             }
             .padding(.horizontal, 4).padding(.vertical, 6)
         }

@@ -323,7 +323,7 @@ struct FriendsView: View {
         let today = DayKey.string(Date())
         return PanelList {
             Section {
-                FriendStrip(me: me, photo: social.myPhoto, friends: social.friends, today: today, onInvite: { sheet = .invite }) { opened = $0 }
+                FriendStrip(me: me, photo: social.myPhoto, friends: social.friends, today: today) { opened = $0 }
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
                 TextTabs("Show", selection: $page, options: Page.allCases.map { ($0, $0.rawValue) })
@@ -391,14 +391,11 @@ struct FriendsView: View {
                 .accessibilityIdentifier("friends.messages")
             }
             ToolbarItem(placement: .topBarTrailing) {
-                // Pull-to-refresh does the same; this is the one people find.
-                Button { Task { await sync(retrySetup: true) } } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .symbolEffect(.rotate, isActive: social.refreshing)
-                }
-                .disabled(social.refreshing)
-                .accessibilityLabel("Refresh friends")
-                .accessibilityIdentifier("friends.refresh")
+                // Up here so it's in reach however many friends there are.
+                // Pulling down refreshes.
+                Button { sheet = .invite } label: { Image(systemName: "person.badge.plus") }
+                    .accessibilityLabel("Invite a friend")
+                    .accessibilityIdentifier("friends.invite")
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { sheet = .settings } label: { Image(systemName: "gearshape") }

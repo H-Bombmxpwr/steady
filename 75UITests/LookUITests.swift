@@ -72,6 +72,23 @@ final class LookUITests: XCTestCase {
         shot("bedtime setting")
     }
 
+    /// In the bar, not after everyone's faces, and pulling down still refreshes.
+    func testInvitingIsAlwaysInReach() {
+        launch("-seedFriends")
+        let card = app.buttons["friends.card"]
+        for _ in 0..<8 where !(card.exists && card.isHittable) { app.swipeUp(velocity: .slow) }
+        card.tap()
+        let invite = app.navigationBars.buttons["friends.invite"]
+        XCTAssertTrue(invite.waitForExistence(timeout: 8))
+        app.swipeUp()
+        XCTAssertTrue(invite.isHittable, "it scrolled away")
+        app.swipeDown(); app.swipeDown()
+        shot("friends bar")
+        invite.tap()
+        XCTAssertTrue(app.staticTexts["Invite a friend"].waitForExistence(timeout: 5) || app.staticTexts["INVITE A FRIEND"].exists)
+        shot("friends invite")
+    }
+
     /// One switch sets the rest, and changing one of them makes it a mix.
     func testDefaultSystemSetsTheRest() {
         launch()
