@@ -356,7 +356,7 @@ enum MealPlanEngine {
         macros.calories = max(0, macros.calories - Double(duringCarbs) * 4)
 
         // --- Which slots are in play
-        var entries = buildEntries(day: day, plan: plan, blocks: blocks)
+        var entries = buildEntries(day: day, plan: plan, blocks: blocks, isToday: isToday)
         guard !entries.isEmpty else {
             return DayPlan(date: date,
                            items: (blocks + skippedBlocks)
@@ -596,9 +596,18 @@ enum MealPlanEngine {
         }
     }
 
+    /// The first food in a meal that says when it was eaten. A filled-in time
+    /// is only the schedule's guess, so it doesn't hold the meal in place.
+    private static func firstTimedFood(_ meal: Meal, on day: DayLog) -> FoodLog? {
+        guard day.calories(for: meal) > 0 else { return nil }
+        return day.foods(for: meal).first {
+            !$0.timeIsDefault && Calendar.current.isDate($0.occurredAt, inSameDayAs: day.date)
+        }
+    }
+
     /// Slots → entries, dropping anything that fell before the day started
     /// and inserting synthetic meals where workout fuel has nowhere to go.
-    private static func buildEntries(day: DayLog, plan: Plan, blocks: [SessionBlock]) -> [Entry] {
+    private static func buildEntries(day: DayLog, plan: Plan, blocks: [SessionBlock], isToday: Bool) -> [Entry] {
         let baseLead = max(15, plan.preSessionLeadMinutes)
         let slots = plan.activeMealSlots
         var entries: [Entry] = slots.map {
@@ -630,6 +639,18 @@ enum MealPlanEngine {
             guard let to = day.movedTime(DayLog.moveKey(entries[i].meal)) else { continue }
             if to != entries[i].minutesOfDay { entries[i].shiftedFrom = entries[i].minutesOfDay }
             entries[i].minutesOfDay = to
+            entries[i].pinned = true
+        }
+
+        // A time set on the food says when the meal was, on any day and
+        // however small the change. Food only stamped when it was logged says
+        // so too once the day is over; today, `lockPastMeals` reads those.
+        for i in entries.indices where !entries[i].skipped {
+            guard let food = firstTimedFood(entries[i].meal, on: day) else { continue }
+            let off = abs(food.minutesOfDay - entries[i].minutesOfDay)
+            guard food.timeWasAdjusted || (!isToday && off >= 20) else { continue }
+            if off > 0 { entries[i].shiftedFrom = entries[i].shiftedFrom ?? entries[i].minutesOfDay }
+            entries[i].minutesOfDay = food.minutesOfDay
             entries[i].pinned = true
         }
 
@@ -1042,7 +1063,6 @@ enum MealPlanEngine {
     /// get pushed along to keep their distance.
     private static func lockPastMeals(_ entries: inout [Entry], day: DayLog,
                                       nowMinutes: Int, blocks: [SessionBlock]) {
-        let calendar = Calendar.current
         for i in entries.indices where !entries[i].skipped {
             guard entries[i].minutesOfDay < nowMinutes else { continue }
             let facts = day.facts(for: entries[i].meal)
@@ -1057,10 +1077,7 @@ enum MealPlanEngine {
             // When it actually went in, if that's knowable. `occurredAt` is
             // the corrected time when the log was stamped late, so a meal
             // eaten at one and logged at three sits at one.
-            if let first = day.foods(for: entries[i].meal).first,
-               calendar.isDate(first.occurredAt, inSameDayAs: day.date) {
-                let c = calendar.dateComponents([.hour, .minute], from: first.occurredAt)
-                let actual = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+            if let actual = firstTimedFood(entries[i].meal, on: day)?.minutesOfDay {
                 if abs(actual - entries[i].minutesOfDay) >= 20 {
                     entries[i].shiftedFrom = entries[i].minutesOfDay
                     entries[i].minutesOfDay = actual

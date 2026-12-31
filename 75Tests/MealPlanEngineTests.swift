@@ -811,6 +811,48 @@ final class MealPlanEngineTests: XCTestCase {
                        "the row should follow the corrected time, not the log's timestamp")
     }
 
+    private func lunch(on day: DayLog, at hour: Int, _ minute: Int, filledIn: Bool = false) {
+        let food = FoodLog(name: "Lunch", calories: 700, proteinGrams: 40, meal: .lunch)
+        food.setEatenTime(Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: day.date)!, onDayOf: day.date)
+        food.timeIsDefault = filledIn
+        day.foods.append(food)
+    }
+
+    private func lunchTime(_ day: DayLog, _ p: Plan, now: Date? = nil) -> Int? {
+        build(day: day, plan: p, targets: targets(), now: now).meals.first { $0.meal == .lunch }?.minutesOfDay
+    }
+
+    func testAChangedMealTimeShowsOnAnEarlierDay() {
+        let day = DayLog(date: Calendar.current.date(byAdding: .day, value: -1, to: noon)!)
+        lunch(on: day, at: 14, 10)
+        XCTAssertEqual(lunchTime(day, plan()), 14 * 60 + 10)
+        // Dragged first, then corrected on the meal itself.
+        day.setMovedTime(DayLog.moveKey(.lunch), to: 15 * 60)
+        XCTAssertEqual(lunchTime(day, plan()), 14 * 60 + 10)
+    }
+
+    func testAChangedMealTimeShowsTodayBeforeItsUsualHourAndWhenSmall() {
+        let early = DayLog(date: noon)
+        lunch(on: early, at: 11, 30)
+        XCTAssertEqual(lunchTime(early, plan(), now: noon), 11 * 60 + 30)
+        let nudged = DayLog(date: noon)
+        lunch(on: nudged, at: 12, 40)
+        let two = Calendar.current.date(bySettingHour: 14, minute: 0, second: 0, of: noon)!
+        XCTAssertEqual(lunchTime(nudged, plan(), now: two), 12 * 60 + 40)
+    }
+
+    /// Logged without a time, then the schedule moves: the filled-in time
+    /// isn't when it was eaten, so the row goes with the schedule.
+    func testAFilledInTimeFollowsTheSchedule() {
+        let p = plan(), four = Calendar.current.date(bySettingHour: 16, minute: 0, second: 0, of: noon)!
+        p.mealSlots.forEach { if $0.meal == .lunch { $0.hour = 13; $0.minute = 30 } }
+        for offset in [0, -1] {
+            let day = DayLog(date: Calendar.current.date(byAdding: .day, value: offset, to: noon)!)
+            lunch(on: day, at: 12, 30, filledIn: true)
+            XCTAssertEqual(lunchTime(day, p, now: four), 13 * 60 + 30)
+        }
+    }
+
     /// Resetting the correction puts it back on the timestamp — the override is
     /// the only thing that moved.
     func testClearingTheCorrectionFallsBackToWhenItWasLogged() {
