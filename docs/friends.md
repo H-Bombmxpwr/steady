@@ -14,7 +14,7 @@ Under **Settings → Goals & Targets** you choose which goals count: calories, p
 
 ## Adding friends
 
-1. Open the **Friends** card on your dashboard and set up a name and an optional photo.
+1. Open the **Friends** card on your dashboard and set up a name and an optional photo. After picking a photo, drag and pinch to choose the part friends see.
 2. Tap the **add friend** button at the top of Friends, then **Make an invite**. Send the link however you like, or let them scan the code. It works once, for one person, for a week, on iPhone or Android.
 3. When they accept, you're friends both ways.
 

@@ -89,6 +89,42 @@ final class LookUITests: XCTestCase {
         shot("friends invite")
     }
 
+    /// Pick, zoom, move, use, with a photo from the simulator's own library.
+    func testCroppingAProfilePhoto() {
+        launch("-seedFriends")
+        let card = app.buttons["friends.card"]
+        for _ in 0..<8 where !(card.exists && card.isHittable) { app.swipeUp(velocity: .slow) }
+        card.tap()
+        app.buttons["Friends settings"].tap()
+        let change = app.buttons["Change profile photo"].firstMatch
+        XCTAssertTrue(change.waitForExistence(timeout: 5))
+        func pickOne() {
+            change.tap()
+            let picture = app.images.matching(NSPredicate(format: "identifier == 'PXGGridLayout-Info' OR label BEGINSWITH 'Photo'")).firstMatch
+            XCTAssertTrue(picture.waitForExistence(timeout: 20), "no photos to pick from")
+            sleep(1)
+            picture.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
+        pickOne()
+        let photo = app.scrollViews["crop.photo"]
+        XCTAssertTrue(photo.waitForExistence(timeout: 10), "picking didn't ask how to crop it")
+        sleep(1)
+        shot("crop opened")
+        photo.pinch(withScale: 2.5, velocity: 2)
+        photo.swipeDown()
+        sleep(1)
+        XCTAssertTrue(photo.exists, "dragging it closed the page")
+        shot("crop moved")
+        app.buttons["crop.use"].tap()
+        XCTAssertTrue(app.buttons["Remove photo"].waitForExistence(timeout: 5), "the photo wasn't kept")
+        shot("crop used")
+        // The same one again, and changing your mind.
+        pickOne()
+        XCTAssertTrue(photo.waitForExistence(timeout: 10), "the same photo can't be picked twice")
+        app.buttons["crop.cancel"].tap()
+        XCTAssertTrue(change.waitForExistence(timeout: 5))
+    }
+
     /// One switch sets the rest, and changing one of them makes it a mix.
     func testDefaultSystemSetsTheRest() {
         launch()

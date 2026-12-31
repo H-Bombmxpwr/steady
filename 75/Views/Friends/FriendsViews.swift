@@ -1369,6 +1369,7 @@ struct FriendsSetupView: View {
     @State private var name = SocialService.shared.name
     @State private var photo: Data?
     @State private var pick: PhotosPickerItem?
+    @State private var problem: String?
     @State private var working = false
     @AppStorage(SocialService.Keys.shareGoals) private var shareGoals = true
     @AppStorage(SocialService.Keys.shareStreak) private var shareStreak = true
@@ -1447,13 +1448,8 @@ struct FriendsSetupView: View {
         }
         .themedForm()
         .keyboardDoneButton()
-        .onChange(of: pick) { _, item in
-            Task {
-                if let data = try? await item?.loadTransferable(type: Data.self) {
-                    photo = SocialService.avatarJPEG(data)
-                }
-            }
-        }
+        .cropsPhoto($pick, problem: $problem) { photo = SocialService.avatarJPEG($0) }
+        .friendProblem($problem)
     }
 }
 
@@ -1511,7 +1507,6 @@ struct SocialSettingsView: View {
                     if social.myPhoto != nil {
                         Button("Remove photo", role: .destructive) {
                             social.setPhoto(nil)
-                            pick = nil
                             publish()
                         }
                         .font(.footnote)
@@ -1600,16 +1595,9 @@ struct SocialSettingsView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
-        .onChange(of: pick) { _, item in
-            Task {
-                guard let item else { return }
-                if let data = try? await item.loadTransferable(type: Data.self) {
-                    social.setPhoto(data)
-                    publish()
-                } else {
-                    problem = "That photo couldn't be loaded. Try another one."
-                }
-            }
+        .cropsPhoto($pick, problem: $problem) {
+            social.setPhoto($0)
+            publish()
         }
         .onChange(of: name) { _, _ in
             guard !cleanName.isEmpty else { return }
