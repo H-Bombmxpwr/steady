@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// My own page, as friends get it: loaded back from iCloud and drawn by the
+/// My own page, as friends get it: as it was sent to them, and drawn by the
 /// same screen that draws theirs.
 struct ProfilePreviewView: View {
     let plan: Plan
@@ -15,14 +15,14 @@ struct ProfilePreviewView: View {
                 FriendDetailContent(plan: plan, friend: loaded, preview: live ? .live : .lastUpload)
             } else if failed {
                 ContentUnavailableView {
-                    Label("Nothing to show yet", systemImage: "icloud.slash")
+                    Label("Nothing to show yet", systemImage: "wifi.slash")
                 } description: {
-                    Text(SocialService.shared.problem ?? "Your profile hasn't reached iCloud. Check your connection.")
+                    Text(SocialService.shared.problem ?? "Your profile hasn't been sent yet. Check your connection.")
                 } actions: {
                     Button("Try Again") { Task { await load() } }
                 }
             } else {
-                ProgressView("Loading what's in iCloud…")
+                ProgressView("Loading…")
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -186,7 +186,7 @@ The [rest timer](workouts-and-fueling.md#logging-sets) has its own, which starts
 
 ## Notifications
 
-These are all local, scheduled on your phone. Messages from [friends](friends.md) arrive through Apple's iCloud.
+These are all local, scheduled on your phone. Messages from [friends](friends.md) arrive through Apple's push service, encrypted.
 
 | Notification | When |
 |---|---|

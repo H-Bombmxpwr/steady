@@ -13,9 +13,12 @@ final class FriendFeed {
     struct Fetched {
         var posts: [String: [FeedPost]] = [:]
         var answers: [String: FeedAnswers] = [:]
-        var failed: Set<String> = []
         var hasMine = false
 
+        mutating func merge(_ other: Fetched) {
+            posts.merge(other.posts) { mine, more in mine + more.filter { p in !mine.contains { $0.id == p.id } } }
+            answers.merge(other.answers) { a, _ in a }
+        }
         mutating func readPost(_ data: Data, from owner: String) {
             if let post = try? JSONDecoder().decode(FeedPost.self, from: data) { posts[owner, default: []].append(post) }
         }
@@ -35,6 +38,8 @@ final class FriendFeed {
 
     private var state = State()
     @ObservationIgnored private var saving: Task<Void, Never>?
+    /// An answer of mine is still on its way up.
+    @ObservationIgnored private var unsent = false
     @ObservationIgnored private let photos = NSCache<NSString, UIImage>()
     private var social: SocialService { .shared }
     private static let answersRecord = "feed"
@@ -132,6 +137,7 @@ final class FriendFeed {
         mine.prune()
         state.answers[me] = mine
         saveCache()
+        unsent = true
         guard !SocialService.demo else { return }
         saving?.cancel()
         saving = Task {
@@ -148,7 +154,10 @@ final class FriendFeed {
     private func upload(telling text: String?, about item: FeedItem) async {
         guard let me = social.myID, let mine = state.answers[me] else { return }
         guard case .success = await social.readyToShare() else { return problem = "That hasn't been sent. Check your connection and try again." }
-        do { try await social.savePayload(mine, named: Self.answersRecord) } catch {
+        do {
+            try await social.savePayload(mine, named: Self.answersRecord)
+            if state.answers[me] == mine { unsent = false }
+        } catch {
             return problem = SocialService.describe(error, during: "sending that")
         }
         // One notification for each thing, however often I come back to it.
@@ -178,7 +187,7 @@ final class FriendFeed {
         return image
     }
 
-    private static func jpeg(_ image: UIImage) -> Data? {
+    static func jpeg(_ image: UIImage) -> Data? {
         let longest = max(image.size.width, image.size.height)
         guard longest > 0 else { return nil }
         let scale = min(1, 1440 / longest)
@@ -200,22 +209,27 @@ final class FriendFeed {
 
     // MARK: Syncing
 
-    func take(_ new: Fetched, myID: String) async {
+    func take(_ new: Fetched, myID: String) {
         var posts = new.posts, answers = new.answers
         // Not read this time isn't gone.
-        for id in new.failed {
-            posts[id] = state.posts[id]
-            answers[id] = state.answers[id]
-        }
         if !new.hasMine { posts[myID] = state.posts[myID] }
-        // Mine is written here first, so an answer still on its way up isn't lost.
-        if let mine = state.answers[myID] { answers[myID] = mine }
+        // The server's copy is this phone's own, so it's right unless an
+        // answer hasn't been put there yet. iCloud's can lag behind.
+        if let mine = state.answers[myID], unsent || !social.server.state.on || answers[myID] == nil { answers[myID] = mine }
+        guard posts != state.posts || answers != state.answers else { return }
         state.posts = posts
         state.answers = answers
         saveCache()
 
         let old = Date().addingTimeInterval(-Double(FeedPost.keepDays) * 86400)
-        for post in posts[myID] ?? [] where post.at < old { _ = await delete(post) }
+        let gone = (posts[myID] ?? []).filter { $0.at < old }
+        if !gone.isEmpty { Task { for post in gone { _ = await delete(post) } } }
+    }
+
+    /// People have new IDs, which are in posts' and answers' names too.
+    func rename(_ ids: [String: String]) {
+        state = SocialService.renamed(state, ids)
+        saveCache()
     }
 
     func forget(_ id: String) {

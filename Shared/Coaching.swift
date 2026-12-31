@@ -71,8 +71,10 @@ struct CoachPlan: Codable, Equatable {
     var coaching: String
     var offeredAt: Date
     var endedAt: Date?
-    /// `[CoachSession]`
+    /// `[CoachSession]`, in iCloud.
     var sealed: SealedNote?
+    /// The same on the server, where the whole record is sealed.
+    var sessions: [CoachSession]?
 
     static func context(coach: String, athlete: String) -> String { "plan|\(coach)|\(athlete)" }
 }
@@ -85,8 +87,11 @@ struct CoachGrant: Codable, Equatable {
     var grantedTo: String
     var since: Date
     var endedAt: Date?
-    /// `TrainingReport`
+    /// `TrainingReport`, in iCloud.
     var sealed: SealedNote?
+    /// The same on the server, where the whole record is sealed.
+    var report: TrainingReport?
+    var shares: CoachShares?
 
     /// Still on, as far as both sides have said. Whichever spoke last counts,
     /// so coaching that ended can start again.
@@ -96,6 +101,14 @@ struct CoachGrant: Codable, Equatable {
     }
 
     static func context(coach: String, athlete: String) -> String { "report|\(coach)|\(athlete)" }
+}
+
+/// What a coach may see besides training. Each is off until it's turned on.
+struct CoachShares: Codable, Equatable {
+    var meals = false
+    var food = false
+    var sleep = false
+    var any: Bool { meals || food || sleep }
 }
 
 /// What a coach sees: the training calendar, and how the sessions they set went.
@@ -137,6 +150,23 @@ struct TrainingReport: Codable, Equatable {
     var days: [Day]
     /// Each of the coach's sessions that has come through, by its `rev`.
     var applied: [String: Int] = [:]
+
+    // Only when they've turned it on, and never in iCloud, which isn't
+    // allowed to hold health data (App Review 5.1.3).
+    struct PlannedMeal: Codable, Equatable { var day: String; var meal: String; var name: String }
+    struct EatenFood: Codable, Equatable { var name: String; var meal: String?; var calories: Int; var protein: Int }
+    struct EatenDay: Codable, Equatable {
+        var day: String
+        var calories: Int, protein: Int
+        var carbs: Double, fat: Double
+        var goalCalories: Int, goalProtein: Int
+        var foods: [EatenFood]
+    }
+    static let foodBack = 14, foodAhead = 14
+    var planned: [PlannedMeal]?
+    var eaten: [EatenDay]?
+    /// Hours by the day they woke up.
+    var sleep: [String: Double]?
 
     /// `shareDistance` is off where recorded miles mustn't go to iCloud.
     static func build(plan: Plan, applied: [String: Int] = [:], shareDistance: Bool = true, now: Date = Date()) -> TrainingReport {

@@ -14,6 +14,7 @@ struct CoachingSection: View {
     private var desk: CoachDesk { .shared }
     private var social: SocialService { .shared }
     @State private var working = false
+    @State private var showingShares = false
 
     var body: some View {
         Section {
@@ -27,11 +28,13 @@ struct CoachingSection: View {
                     }
                     Spacer(minLength: 0)
                     Menu {
+                        if desk.shares != nil { Button("What \(coach.status.name) sees") { showingShares = true } }
                         Button("End coaching", role: .destructive) { onEnd(coach.status.name) }
                     } label: { Image(systemName: "ellipsis").frame(width: 36, height: 36) }
                         .accessibilityLabel("Coaching options")
                         .accessibilityIdentifier("coach.options")
                 }
+                .sheet(isPresented: $showingShares) { NavigationStack { CoachSharesView(plan: plan, coach: coach.status.name) }.themedRoot() }
             }
             ForEach(desk.coached) { friend in
                 NavigationLink { CoachCalendarView(plan: plan, friend: friend) } label: {
@@ -166,6 +169,8 @@ struct ApproveCoachView: View {
     let onProblem: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var working = false
+    @State private var shares = CoachShares()
+    private var onServer: Bool { SocialService.shared.server.isFriend(friend.id) || SocialService.demo }
     private var name: String { friend.status.name }
 
     var body: some View {
@@ -185,11 +190,16 @@ struct ApproveCoachView: View {
             Section {
                 row("list.bullet", "Your training calendar: every workout's name, type, time, and length, whether it was done or skipped, and your rest days, from four weeks back to six weeks ahead.")
                 row("chart.bar", "For workouts they set: your sets, reps, and weights, your time and distance, and how hard it felt if you say.")
-                row("eye.slash", "Not your food, weight, heart rate, calories, photos, or anything else.")
+                row("eye.slash", onServer ? "Not your weight, heart rate, or photos, or anything else you don't turn on below." : "Not your food, weight, heart rate, calories, photos, or anything else.")
             } header: {
                 Text("What \(name) can see")
             } footer: {
-                Text("It's encrypted so that only the two of you can read it, and kept in your own iCloud. You can end this any time under Friends, Train.")
+                Text("It's encrypted so that only the two of you can read it. You can end this any time under Friends, Train.")
+            }
+            if onServer {
+                Section { CoachSharesRows(shares: $shares) } header: { Text("Also show them") } footer: {
+                    Text("All off unless you turn them on. You can change these any time under Friends, Train.")
+                }
             }
             if let coach = CoachDesk.shared.coach, coach.id != friend.id {
                 Section { Label("This replaces \(coach.status.name) as your coach. Their upcoming workouts come off your calendar.", systemImage: "arrow.triangle.swap") }
@@ -204,7 +214,7 @@ struct ApproveCoachView: View {
                 Button("Agree") {
                     working = true
                     Task {
-                        let problem = await CoachDesk.shared.approve(friend, plan: plan)
+                        let problem = await CoachDesk.shared.approve(friend, plan: plan, shares: shares)
                         working = false
                         if let problem { onProblem(problem) } else { Haptics.success() }
                         dismiss()
@@ -233,6 +243,8 @@ struct CoachCalendarView: View {
     @State private var drag = SessionDrag()
     @State private var confirmEnd = false
     @State private var problem: String?
+    @State private var tab = TrainingReport.Tab.training
+    @State private var asked = false
     private var desk: CoachDesk { .shared }
     private let cal = Calendar.current
 
@@ -250,6 +262,11 @@ struct CoachCalendarView: View {
         let first = days.first?.date ?? week, last = days.last?.date ?? week
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
+                let report = desk.report(for: friend.id), tabs = report?.tabs ?? [.training]
+                if tabs.count > 1 { TextTabs("Show", selection: $tab, options: tabs.map { ($0, $0.rawValue) }).accessibilityIdentifier("coach.tabs") }
+                if tab == .food, tabs.contains(.food), let report { CoachFoodView(report: report) }
+                else if tab == .sleep, let sleep = report?.sleep { CoachSleepView(sleep: sleep) }
+                else {
                 PeriodHeader(title: "\(first.formatted(.dateTime.month(.abbreviated).day())) – \(last.formatted(.dateTime.month(.abbreviated).day()))",
                              canGoBack: first > (cal.date(byAdding: .day, value: -TrainingReport.daysBack, to: today) ?? today),
                              canGoForward: last < (cal.date(byAdding: .day, value: TrainingReport.daysAhead, to: today) ?? today)) { by in
@@ -271,6 +288,14 @@ struct CoachCalendarView: View {
                 }
                 Text("Workouts you set can be changed until they're done. “On its way” means \(friend.status.name)'s phone hasn't picked up your last change yet.")
                     .font(.caption2).foregroundStyle(Theme.textDim)
+                if report != nil, tabs.count < 3, SocialService.shared.server.isFriend(friend.id) {
+                    Button(asked ? "Asked \(friend.status.name)" : "Ask to see their meals and sleep") {
+                        asked = true
+                        Task { problem = await SocialService.shared.send(.cheer, text: "Could I see your meals and sleep too? You choose what, under Friends, Train 🍽️", to: friend.id, topic: .coach) }
+                    }
+                    .font(.footnote.weight(.semibold)).disabled(asked).accessibilityIdentifier("coach.askMeals")
+                }
+                }
             }
             .padding()
             .sessionDragArea(drag)

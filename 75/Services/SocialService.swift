@@ -15,10 +15,22 @@ struct Friend: Identifiable, Codable, Equatable {
     var zoneName: String
 }
 
-/// Friends over CloudKit sharing. Opt-in: nothing touches iCloud until the
-/// person sets up a profile under Friends.
+/// Friends. Opt-in: nothing leaves the phone until the person sets up a
+/// profile under Friends.
 ///
-/// How it fits together:
+/// Two ways of reaching people, shown as one list:
+/// - **Steady's server** (`FriendServer`), for everyone on a version that has
+///   it, iPhone or Android. Everything it carries is sealed on the phone.
+/// - **iCloud**, for friends whose iPhone hasn't updated. It goes away in a
+///   later release, and nobody new starts on it.
+///
+/// People have a different ID in each. Everything outside the iCloud code uses
+/// the server's once there is one: `aliases` turns one into the other, and
+/// `here`/`inCloud` do it for whole payloads. A friend moves over by
+/// themselves: each iPhone puts its server ID in the status its friends read
+/// in iCloud, and `moveOver` asks the server to make them friends there.
+///
+/// How the iCloud side fits together:
 /// - **My status** is one `Status` record in a private zone ("Social"), and
 ///   that zone is shared with a zone-wide `CKShare` whose link is the invite.
 ///   The share is read-only, so friends can see it and not change it.
@@ -72,6 +84,17 @@ final class SocialService {
         /// Offers already acted on here, so a workout you've since deleted
         /// from your plan or library doesn't come back.
         static let handledOffers = "social.offers.handled"
+        static let usesCloud = "social.cloud"
+        /// Whose records were copied from my iCloud zone to the server.
+        static let mirrored = "social.mirrored"
+        /// Goals closed and streaks friends have been told about.
+        static let told = "social.told"
+        static let hideText = "social.notify.hideText"
+        static let pushToken = "social.push.token"
+        /// Off on a phone that only reads and writes, so two phones don't
+        /// both say how the day's going.
+        static let sharesHere = "social.sharesHere"
+        static let seenNews = "social.news.seen"
     }
 
     private enum RecordType {
@@ -89,7 +112,17 @@ final class SocialService {
 
     private(set) var enabled = false
     private(set) var accountAvailable: Bool?
-    private(set) var myID: String?
+    /// Who I am to my friends: on the server, or in iCloud until I'm there.
+    var myID: String? { Self.demo ? "me" : server.state.me ?? cloudID ?? cacheOwnerID.map(here) }
+    private(set) var cloudID: String?
+    let server: FriendServer
+    /// iCloud ID to server ID, for me and friends who have moved over.
+    private var aliases: [String: String] = [:]
+    /// Friends reachable only through iCloud.
+    private(set) var onlyInCloud: Set<String> = []
+    /// Another iPhone with this Apple ID has moved Friends to the server, and
+    /// its keys aren't on this one.
+    private(set) var movedElsewhere = false
     private(set) var shareURL: URL?
     private(set) var friends: [Friend] = []
     private(set) var challenges: [Challenge] = []
@@ -112,7 +145,7 @@ final class SocialService {
     /// come from one of them.
     private var friendKeys: [String: [Data]] = [:]
     /// The conversation on screen, which needs no banner.
-    @ObservationIgnored var reading: String?
+    @ObservationIgnored var reading: Chat?
     /// Messages sent since this was counted, for the badge.
     private(set) var sentCount = 0
     /// Friends whose notifications are off.
@@ -134,12 +167,17 @@ final class SocialService {
         let id = UUID()
         /// The `Cheer` record, when the notification was for a message.
         var messageID: String?
+        /// From the server: the conversation it was in, and what it was.
+        var chat: Chat?
+        var category: String?
     }
     var tapped: Tapped?
 
     /// Ignores notifications that aren't about friends.
     func opened(_ request: UNNotificationRequest) {
-        if let note = CKNotification(fromRemoteNotificationDictionary: request.content.userInfo) {
+        if let push = FriendPush(request.content.userInfo) {
+            tapped = Tapped(messageID: push.item, chat: push.group.map(Chat.inGroup) ?? push.from.map(Chat.with), category: push.category)
+        } else if let note = CKNotification(fromRemoteNotificationDictionary: request.content.userInfo) {
             tapped = Tapped(messageID: (note as? CKQueryNotification)?.recordID?.recordName)
         } else if request.identifier.hasPrefix("social-") {
             tapped = Tapped()
@@ -149,7 +187,7 @@ final class SocialService {
     /// The newest message not yet seen on the Friends screen — the dashboard
     /// card previews it.
     var latestUnread: CheerMessage? {
-        inbox.first { $0.sentAt > seenInboxAt && !muted.contains($0.fromID) }
+        inbox.first { $0.sentAt > seenInboxAt && !isMuted($0.fromID) }
     }
 
     /// People who accepted my invite but whose share I haven't joined yet,
@@ -166,15 +204,25 @@ final class SocialService {
     var problem: String? { lastError ?? setupProblem }
     /// Whether this phone belongs to whoever made Steady. Remembered from the
     /// last sign-in, so it holds with no signal.
-    var isCreator: Bool { Creator.isCreator(myID ?? cacheOwnerID) }
+    var isCreator: Bool { Creator.isCreator(Self.demo ? "me" : cloudID ?? cacheOwnerID) }
+    /// Whether a friend made Steady. That's known by an iCloud ID, which the
+    /// server's friends give with their status.
+    func isCreator(_ id: String?) -> Bool {
+        guard let id else { return false }
+        if id == myID { return isCreator }
+        return Creator.isCreator(inCloud(id)) || server.record(id, "status", StatusRecord.self)?.cloudID.map(Creator.isCreator) == true
+    }
     /// A friend's invite that arrived before this person set up a profile.
     var pendingInvite: CKShare.Metadata?
+    /// The same, for an invite through the server.
+    var pendingLink: InviteLink?
+    var isInvited: Bool { pendingInvite != nil || pendingLink != nil }
     /// The outcome of opening an invite link, shown as an alert so it's
     /// never silent: who you're now friends with, or exactly what failed.
     var inviteResult: String?
 
     var unreadCount: Int {
-        inbox.filter { $0.sentAt > seenInboxAt && !muted.contains($0.fromID) }.count
+        inbox.filter { $0.sentAt > seenInboxAt && !isMuted($0.fromID) }.count
     }
     /// Stored here, not read from defaults, so the unread badge clears the
     /// moment it changes.
@@ -186,6 +234,8 @@ final class SocialService {
     private(set) var name = ""
 
     @ObservationIgnored private let defaults = UserDefaults.standard
+    /// Whether I have, or ever had, friends in iCloud. Nobody new does.
+    private(set) var usesCloud = false
     @ObservationIgnored private lazy var container = CKContainer(identifier: Self.containerID)
     @ObservationIgnored private var publicDB: CKDatabase { container.publicCloudDatabase }
     @ObservationIgnored private var privateDB: CKDatabase { container.privateCloudDatabase }
@@ -209,20 +259,48 @@ final class SocialService {
     @ObservationIgnored private var cachedProfile: FriendStatus?
     @ObservationIgnored private var cacheOwnerID: String?
     @ObservationIgnored private var photoDirty = false
+    /// Messages friends sent through iCloud. They stay here after that's over.
+    @ObservationIgnored private var cloudInbox: [CheerMessage] = []
+    private struct CloudFace: Codable { var name: String; var tag: String?; var photo: Data? }
+    /// By iCloud ID: a name and photo, and the zone they share with me.
+    @ObservationIgnored private var cloudFaces: [String: CloudFace] = [:]
+    @ObservationIgnored private var cloudZones: [String: String] = [:]
+    /// What the last sync with iCloud found, by person.
+    @ObservationIgnored private var cloudFound: [String: Found] = [:]
+    @ObservationIgnored private var avatars: [String: Data] = [:]
+    @ObservationIgnored private var fetchingAvatars: Set<String> = []
+    @ObservationIgnored private var combining = false
+    @ObservationIgnored private var cacheTask: Task<Void, Never>?
+    /// Friends I've removed. Their iCloud profile, if it's still there, mustn't
+    /// bring them back.
+    @ObservationIgnored private var removedIDs: Set<String> {
+        get { Set(defaults.stringArray(forKey: "social.removed") ?? []) }
+        set { defaults.set(Array(newValue), forKey: "social.removed") }
+    }
     /// Friends whose invite we accepted but who don't have our link yet.
     @ObservationIgnored private var pendingHandshakes: Set<String> {
         get { Set(defaults.stringArray(forKey: "social.handshakes.pending") ?? []) }
         set { defaults.set(Array(newValue), forKey: "social.handshakes.pending") }
     }
 
+    /// Where Friends lives. A build run from Xcode can use a server on this Mac.
+    private static var origin: String {
+        #if DEBUG
+        if let local = ProcessInfo.processInfo.environment["FRIENDS_SERVER"] { return local }
+        #endif
+        return "https://steady.hxr.life"
+    }
+
     private init() {
+        server = FriendServer(origin: Self.origin, folder: Self.cacheURL.deletingLastPathComponent().appendingPathComponent("friends"))
         defaults.register(defaults: [
             Keys.shareGoals: true,
             Keys.shareStreak: true,
             Keys.notifyClosed: true,
             Keys.notifyStreak: true,
             Keys.notifyCheers: true,
-            Keys.notifyNudges: true
+            Keys.notifyNudges: true,
+            Keys.sharesHere: true
         ])
         enabled = defaults.bool(forKey: Keys.enabled)
         name = defaults.string(forKey: Keys.name) ?? ""
@@ -236,7 +314,13 @@ final class SocialService {
         #if DEBUG
         if Self.demo { seedDemo(); return }
         #endif
+        // Everyone who had Friends before the server did had it in iCloud.
+        usesCloud = defaults.object(forKey: Keys.usesCloud) as? Bool ?? enabled
+        server.load()
+        server.changed = { [weak self] in self?.combineSoon() }
+        server.came = { [weak self] in self?.arrived($0) }
         loadCache()
+        combine()
     }
 
     #if DEBUG
@@ -247,7 +331,6 @@ final class SocialService {
     private func seedDemo() {
         enabled = true
         name = "Sam"
-        myID = "me"
         shareURL = URL(string: "https://www.icloud.com/share/demo")
         let cal = Calendar.current
         let people: [(String, [Double], Int, Double)] = [("Riley", [1, 1, 1, 1], 21, 0.95), ("Jo", [1, 0.6, 1, 0.2], 4, 0.7),
@@ -297,6 +380,7 @@ final class SocialService {
         // Riley's up to date; everyone else is on the version before.
         friends[0].status.chat = FriendStatus.chatAnnounces
         inbox[0].sealed = true
+        cloudInbox = inbox
         sent[0].sealedFor = Data()
         theirReactions = ["f0": ["s1": "🔥"]]
         friends[0].status.moments = [
@@ -311,61 +395,137 @@ final class SocialService {
 
     // MARK: Setup
 
-    /// First run: profile in, zone and invite link created, subscriptions on.
+    /// First run: this phone's keys made, and profile in.
     func enable(name: String, photo: Data?) async {
         setName(name)
         if let photo { setPhoto(photo) }
+        defaults.set(usesCloud, forKey: Keys.usesCloud)
+        if !server.state.on, let problem = await startServer() {
+            lastError = problem
+            return
+        }
+        lastError = nil
         defaults.set(true, forKey: Keys.enabled)
         enabled = true
+        combine()
+        if UIApplication.shared.applicationState == .active { server.connect() }
         await setUp(retry: true)
+        if let link = pendingLink {
+            pendingLink = nil
+            await accept(link)
+        }
         if let invite = pendingInvite {
             pendingInvite = nil
             await accept(invite)
         }
     }
 
+    /// Signs up, or in, on the server. nil when it worked.
+    private func startServer() async -> String? {
+        do {
+            try await server.turnOn()
+            server.setProfile(name: name, avatar: myPhoto)
+            movedElsewhere = false
+            tellServerAboutPhone()
+            return nil
+        } catch { return Self.describe(error) }
+    }
+
+    /// After another phone gave this one its keys.
+    func joinedOtherPhone() async {
+        if let them = server.state.me, let status = server.status(of: them) { setName(status.name) }
+        movedElsewhere = false
+        defaults.set(usesCloud, forKey: Keys.usesCloud)
+        defaults.set(true, forKey: Keys.enabled)
+        enabled = true
+        if let me = server.state.me, let ref = server.avatar(of: me), let photo = await server.photo(ref) { myPhoto = photo }
+        server.setProfile(name: name, avatar: myPhoto)
+        tellServerAboutPhone()
+        server.connect()
+        await refresh(fresh: true)
+    }
+
+    /// The keys on another phone are gone for good: be someone new here.
+    func startAgainHere() async {
+        movedElsewhere = false
+        lastError = await startServer()
+        await refresh(fresh: true)
+    }
+
     func setName(_ newName: String) {
         name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !Self.demo else { return }
         defaults.set(name, forKey: Keys.name)
+        if server.state.on, !name.isEmpty { server.setProfile(name: name, avatar: myPhoto) }
     }
 
     func setPhoto(_ data: Data?) {
         myPhoto = data.flatMap(Self.avatarJPEG)
         photoDirty = true
+        if server.state.on { server.setProfile(name: name, avatar: myPhoto) }
         saveCache()
     }
 
-    /// Idempotent: safe to call on every launch. Three independent stages,
-    /// so a problem in one never blocks the others:
+    /// Idempotent: safe to call on every launch.
+    func setUp(retry: Bool = false) async {
+        guard enabled, !Self.demo else { return }
+        if usesCloud { await setUpCloud(retry: retry) }
+        guard server.load(), !server.state.on, !server.state.removed, !name.isEmpty else { return }
+        // Someone who had Friends before it had a server. Nothing to ask: the
+        // same people see the same things.
+        if usesCloud, !server.hasKeys {
+            // Without a look at my own iCloud there's no telling whether
+            // another phone of mine got here first.
+            guard cloudID != nil else { return }
+            do { movedElsewhere = try await myCloudCard() != nil } catch { return }
+        }
+        if !movedElsewhere, let problem = await startServer() { print("[Friends] server: \(problem)") }
+    }
+
+    /// Who my own status in iCloud says I am on the server.
+    private func myCloudCard() async throws -> FriendStatus.ServerCard? {
+        do {
+            let record = try await privateDB.record(for: CKRecord.ID(recordName: Self.statusRecordName, zoneID: Self.zoneID))
+            return (record["payload"] as? Data).flatMap { try? JSONDecoder().decode(FriendStatus.self, from: $0) }?.server
+        } catch where Self.isMissing(error) { return nil }
+    }
+
+    /// Whether anyone needs the iCloud side. Trouble there is only worth
+    /// mentioning when someone does.
+    var cloudMatters: Bool { usesCloud && (!server.state.on || !onlyInCloud.isEmpty) }
+
+    /// Three independent stages, so a problem in one never blocks the others:
     /// 1. **Identity** (signed into iCloud) — all that's needed to accept
     ///    invites, see friends, and send cheers.
     /// 2. **Hosting** (your zone + invite link) — writes to *your* iCloud, so
     ///    it fails when your storage is full; friends just can't see you yet.
     /// 3. **Subscriptions** (push) — without them, friends update on refresh.
-    func setUp(retry: Bool = false) async {
-        guard enabled, !Self.demo else { return }
+    private func setUpCloud(retry: Bool) async {
         var problem: String?
-        if myID == nil {
+        if cloudID == nil {
             do {
                 let status = try await container.accountStatus()
                 accountAvailable = status == .available
                 guard status == .available else {
-                    lastError = "Sign in to iCloud in Settings to use Friends."
+                    if cloudMatters { setupProblem = "Sign in to iCloud in Settings to reach friends who haven't updated Steady." }
                     return
                 }
                 let id = try await container.userRecordID().recordName
-                myID = id
+                cloudID = id
                 // A different iCloud identity than the cache was written for
                 // (another account, or Development ↔ Production): start clean.
                 if let previous = cacheOwnerID, previous != id {
                     print("[Friends] iCloud identity changed — clearing cached friends")
-                    friends = []; challenges = []
-                    offers = []; answers = [:]; pairStreaks = [:]; results = []
-                    forgetMessages()
+                    cloudInbox = []
+                    aliases = [:]
+                    if !server.state.on {
+                        friends = []; challenges = []
+                        offers = []; answers = [:]; pairStreaks = [:]; results = []
+                        forgetMessages()
+                        CoachDesk.shared.reset()
+                        FriendFeed.shared.reset()
+                    }
                     zones = ZoneCopies()
-                    CoachDesk.shared.reset()
-                    FriendFeed.shared.reset()
                     lastPublished = nil
                     cachedProfile = nil
                     setUpDone = false
@@ -377,7 +537,7 @@ final class SocialService {
                 cacheOwnerID = id
                 saveCache()
             } catch {
-                lastError = Self.describe(error, during: "connecting to iCloud")
+                if cloudMatters { setupProblem = Self.describe(error, during: "connecting to iCloud") }
                 return
             }
         }
@@ -398,7 +558,7 @@ final class SocialService {
         } catch {
             problem = problem ?? Self.describe(error, during: "turning on friend notifications")
         }
-        setupProblem = problem
+        setupProblem = cloudMatters ? problem : nil
     }
 
     private func ensureShare() async throws -> CKShare {
@@ -431,7 +591,7 @@ final class SocialService {
     }
 
     private func ensureSubscriptions() async throws {
-        guard let myID else { return }
+        guard let myID = cloudID else { return }
         let version = defaults.integer(forKey: Keys.subscriptionsVersion)
 
         // Friends' zones changing: wake up quietly and diff.
@@ -464,7 +624,8 @@ final class SocialService {
     /// on its own switch in Friends settings. Filtering by `kind` needs a
     /// QUERYABLE index on `Cheer.kind` in the CloudKit schema.
     func updateCheerSubscription() async throws {
-        guard !Self.demo, let myID else { return }
+        tellServerAboutPhone()
+        guard !Self.demo, usesCloud, let myID = cloudID else { return }
         var covered = try await subscribe(to: Self.plainPushes, myID: myID)
         // Until iCloud takes these, friends aren't told to seal what they
         // send here: it would arrive without a sound.
@@ -607,25 +768,38 @@ final class SocialService {
     }
 
     private func performPublish(plan: Plan, profile: UserProfile) async {
-        if !setUpDone { await setUp() }
-        guard setUpDone, let myID, CoachKey.ready else { return }   // can't host (e.g. storage full)
+        if !server.state.on || usesCloud && !setUpDone { await setUp() }
+        guard let myID, server.state.on || setUpDone else { return }
         await loadSteps()
         var status = FriendStatus.build(plan: plan, profile: profile, name: name,
                                         shareGoals: defaults.bool(forKey: Keys.shareGoals),
                                         shareStreak: defaults.bool(forKey: Keys.shareStreak),
                                         challenges: joinedChallenges, myID: myID,
                                         steps: steps, milestones: sharedMilestones, badgeDates: BadgeBook.dates,
-                                        coachKey: CoachKey.mine.publicKey.rawRepresentation, workoutsSince: workoutsSince)
+                                        workoutsSince: workoutsSince)
+        // The other phone's day is the one friends see.
+        guard defaults.bool(forKey: Keys.sharesHere) else {
+            myStatus = server.status(of: myID) ?? status
+            return
+        }
+        myStatus = status
+        if server.state.on { keepStatus(status) }
+        await CoachDesk.shared.publishReport(plan: plan)
+
+        // The rest is for friends still on iCloud, and for telling them where
+        // I've gone.
+        guard usesCloud, setUpDone, let cloudID, CoachKey.ready else { return }
+        status.coachKey = CoachKey.mine.publicKey.rawRepresentation
         status.chat = defaults.bool(forKey: Keys.announcesSealed) ? FriendStatus.chatAnnounces : FriendStatus.chatOpens
         status.photoTag = myPhoto.map { SHA256.hash(data: $0).prefix(8).map { String(format: "%02x", $0) }.joined() }
-        myStatus = status
-        await CoachDesk.shared.publishReport(plan: plan)
+        if let me = server.state.me, server.state.on, let keys = server.firstKeys() { status.server = .init(id: me, sign: keys.sign, box: keys.box) }
+        guard cloudMatters || status.server != lastPublished?.server else { return }
         guard !status.sameContent(as: lastPublished) || photoDirty else { return }
         let photo = myPhoto
 
         let record = CKRecord(recordType: RecordType.status,
                               recordID: CKRecord.ID(recordName: Self.statusRecordName, zoneID: Self.zoneID))
-        record["ownerID"] = myID as CKRecordValue
+        record["ownerID"] = cloudID as CKRecordValue
         record["payload"] = (try? JSONEncoder().encode(status)) as CKRecordValue?
         var photoFile: URL?
         if let photo {
@@ -645,8 +819,30 @@ final class SocialService {
             if myPhoto == photo { photoDirty = false }
             saveCache()
         } catch {
-            lastError = Self.describe(error)
+            if cloudMatters { lastError = Self.describe(error) }
         }
+    }
+
+    /// My status on the server, and news in it that friends hear about.
+    private func keepStatus(_ status: FriendStatus) {
+        guard let me = server.state.me else { return }
+        let before = server.status(of: me)
+        guard !status.sameContent(as: before) else { return }
+        server.keep("status", StatusRecord(status: status, cloudID: cloudID ?? cacheOwnerID))
+        let today = DayKey.string(Date())
+        var told = defaults.stringArray(forKey: Keys.told) ?? []
+        for event in SocialEvent.diff(old: before, new: status, today: today) {
+            let news: NewsBody, key: String
+            switch event {
+            case .closedAllGoals: news = NewsBody(name: name, event: NewsBody.closed); key = "closed-\(today)"
+            case .streakMilestone(_, let days): news = NewsBody(name: name, event: NewsBody.streak, days: days); key = "streak-\(days)"
+            }
+            // Once each, even when a goal is opened and closed again.
+            guard !told.contains(key) else { continue }
+            told.append(key)
+            server.tell(news)
+        }
+        defaults.set(Array(told.suffix(60)), forKey: Keys.told)
     }
 
     /// Finished workouts friends may see are the ones from here on.
@@ -732,7 +928,12 @@ final class SocialService {
             return (Friend(id: "me", status: status, photo: nil, zoneName: "Social"), true)
         }
         await publish(plan: plan, profile: profile)
-        guard let id = myID ?? cacheOwnerID else { return nil }
+        guard let id = myID else { return nil }
+        if server.state.on {
+            // What's sealed for friends is what's kept here, once it's gone.
+            let live = (try? await server.refresh()) != nil
+            return server.status(of: id).map { (Friend(id: id, status: $0, photo: myPhoto, zoneName: ""), live) }
+        }
         let recordID = CKRecord.ID(recordName: Self.statusRecordName, zoneID: Self.zoneID)
         if let record = try? await privateDB.record(for: recordID),
            let status = (record["payload"] as? Data).flatMap({ try? JSONDecoder().decode(FriendStatus.self, from: $0) }) {
@@ -781,6 +982,8 @@ final class SocialService {
     /// Look again if nothing has since `pollEvery` ago. Two screens asking at
     /// once is still one look.
     func poll() async {
+        // The server says when there's something new; iCloud has to be asked.
+        guard cloudMatters || !server.connected else { return }
         guard Date().timeIntervalSince(refreshedAt) >= Self.pollEvery - 1 else { return }
         await refresh(quiet: true)
     }
@@ -798,183 +1001,396 @@ final class SocialService {
     }
 
     private func performRefresh(retrySetup: Bool, quiet: Bool) async {
-        // Seeing friends needs only an iCloud identity, not a working invite
-        // link of your own. A step that failed is tried again here, or its
-        // message would outlive the problem until the next launch.
-        if myID == nil || (!quiet && (!setUpDone || setupProblem != nil)) { await setUp(retry: retrySetup) }
-        guard let myID else { return }
+        // A step that failed is tried again here, or its message would
+        // outlive the problem until the next launch.
+        if !server.state.on || usesCloud && (cloudID == nil || (!quiet && (!setUpDone || setupProblem != nil))) { await setUp(retry: retrySetup) }
+        var problem: String?
+        if server.state.on {
+            do { try await server.refresh() } catch { problem = Self.describe(error) }
+        }
+        if usesCloud {
+            if let trouble = await refreshCloud(quiet: quiet), cloudMatters { problem = problem ?? trouble }
+            await moveOver()
+        }
+        combine()
+        // One that fails while nobody asked is tried again before long.
+        if problem == nil || !quiet { lastError = problem }
+        if !quiet, server.state.on { server.tidyPhotos() }
+    }
 
+    // MARK: Fetching from iCloud
+
+    /// Everything friends in iCloud share, into `zones`. nil when it worked.
+    private func refreshCloud(quiet: Bool) async -> String? {
+        guard let cloudID else { return nil }
         do {
-            if !quiet { await processHandshakes(myID: myID) }
+            if !quiet { await processHandshakes(myID: cloudID) }
             if !quiet, let shareURL {
                 for ownerID in pendingHandshakes {
-                    if (try? await sendHandshake(to: ownerID, myID: myID, shareURL: shareURL)) != nil {
+                    if (try? await sendHandshake(to: ownerID, myID: cloudID, shareURL: shareURL)) != nil {
                         pendingHandshakes.remove(ownerID)
                     }
                 }
             }
-
-            var fetched: [Friend] = []
-            var allChallenges: [Challenge] = []
-            var allOffers: [FriendOffer] = []
-            var allAnswers: [String: [String: FriendReply.Answer]] = [:]
-            var coaching = CoachDesk.Fetched()
-            var feed = FriendFeed.Fetched()
-            let previous = Dictionary(friends.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
             let copiesBefore = self.zones
-            let zones = try await sharedDB.allRecordZones().filter { $0.zoneID.ownerName != myID }
-            self.zones.ownerID = myID
+            let zones = try await sharedDB.allRecordZones().filter { $0.zoneID.ownerName != cloudID }
+            self.zones.ownerID = cloudID
             self.zones.keepOnly(zones.map(\.zoneID) + [Self.zoneID])
-            // All at once: ten friends take as long as the slowest one.
-            var loaded: [CKRecordZone.ID: Result<[ZoneRecord], Error>] = [:]
-            await withTaskGroup(of: (CKRecordZone.ID, Result<[ZoneRecord], Error>).self) { group in
+            cloudZones = Dictionary(zones.map { ($0.zoneID.ownerName, $0.zoneID.zoneName) }, uniquingKeysWith: { a, _ in a })
+            // All at once: ten friends take as long as the slowest one. One
+            // friend's zone failing keeps what was last seen of it.
+            await withTaskGroup(of: Void.self) { group in
                 for zone in zones {
                     let id = zone.zoneID
                     group.addTask { [self] in
-                        do { return (id, .success(try await allRecords(in: id, of: sharedDB))) }
-                        catch { return (id, .failure(error)) }
-                    }
-                }
-                for await (id, result) in group { loaded[id] = result }
-            }
-            for zone in zones {
-                // One friend's zone failing must not take everyone else's
-                // with it: keep what we last saw for them and carry on.
-                let records: [ZoneRecord]
-                do {
-                    records = try loaded[zone.zoneID]?.get() ?? []
-                } catch {
-                    print("[Friends] couldn't load \(zone.zoneID.ownerName): \(error)")
-                    let owner = zone.zoneID.ownerName
-                    if let kept = previous[owner] { fetched.append(kept) }
-                    allOffers += offers.filter { $0.fromID == owner }
-                    coaching.failed.insert(owner)
-                    feed.failed.insert(owner)
-                    for (id, given) in answers { if let a = given[owner] { allAnswers[id, default: [:]][owner] = a } }
-                    continue
-                }
-                // A friend who hasn't published yet still shows up — by the
-                // name on their iCloud share if we can read it — rather than
-                // not at all.
-                let hasStatus = records.contains { record in
-                    record.type == RecordType.status && record.payload
-                        .flatMap { try? JSONDecoder().decode(FriendStatus.self, from: $0) } != nil
-                }
-                if !hasStatus {
-                    let share = try? await sharedDB.record(
-                        for: CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zone.zoneID)) as? CKShare
-                    let name = share?.owner.userIdentity.nameComponents
-                        .map { PersonNameComponentsFormatter.localizedString(from: $0, style: .short) }
-                        .flatMap { $0.isEmpty ? nil : $0 }
-                    fetched.append(previous[zone.zoneID.ownerName] ?? Friend(
-                        id: zone.zoneID.ownerName,
-                        status: FriendStatus(name: name ?? "Friend", day: "", goals: [], streak: nil,
-                                             history: [:], updatedAt: .distantPast),
-                        photo: nil, zoneName: zone.zoneID.zoneName))
-                }
-                for record in records {
-                    switch record.type {
-                    case RecordType.status:
-                        guard let data = record.payload else { continue }
-                        guard let status = try? JSONDecoder().decode(FriendStatus.self, from: data) else {
-                            feed.readPost(data, from: zone.zoneID.ownerName)
-                            continue
-                        }
-                        let before = previous[zone.zoneID.ownerName]
-                        var photo = before?.photo
-                        if status.photoTag == nil || photo == nil || status.photoTag != before?.status.photoTag {
-                            photo = await self.photo(of: CKRecord.ID(recordName: record.name, zoneID: zone.zoneID), in: sharedDB) ?? (status.photoTag == nil ? nil : photo)
-                        }
-                        fetched.append(Friend(id: zone.zoneID.ownerName, status: status,
-                                              photo: photo, zoneName: zone.zoneID.zoneName))
-                    case RecordType.challenge:
-                        if let c = Self.decodeChallenge(record), c.participantIDs.contains(myID) {
-                            allChallenges.append(c)
-                        } else if let offer: FriendOffer = Self.payload(record), offer.fromID == zone.zoneID.ownerName,
-                                  offer.to.contains(myID) {
-                            allOffers.append(offer)
-                        } else if let reply: FriendReply = Self.payload(record) {
-                            allAnswers[reply.about, default: [:]][zone.zoneID.ownerName] = reply.answer
-                        } else {
-                            coaching.read(record.payload, from: zone.zoneID.ownerName)
-                            feed.readAnswers(record.payload, from: zone.zoneID.ownerName)
-                        }
-                    default: break
+                        do { _ = try await allRecords(in: id, of: sharedDB) } catch { print("[Friends] couldn't load \(id.ownerName): \(error)") }
                     }
                 }
             }
-            var mine: [(CKRecord.ID, FriendReply)] = []
-            // With no zone of my own yet there are no challenges in it, and
-            // that must not stop friends from showing.
-            for record in setUpDone ? try await allRecords(in: Self.zoneID, of: privateDB) : [] {
-                guard record.type == RecordType.challenge else {
-                    if record.type == RecordType.status, let data = record.payload { feed.readPost(data, from: myID) }
-                    continue
-                }
-                if let c = Self.decodeChallenge(record) { allChallenges.append(c) }
-                else if let offer: FriendOffer = Self.payload(record) { allOffers.append(offer) }
-                else if let reply: FriendReply = Self.payload(record) {
-                    allAnswers[reply.about, default: [:]][myID] = reply.answer
-                    mine.append((CKRecord.ID(recordName: record.name, zoneID: Self.zoneID), reply))
-                } else {
-                    coaching.readMine(record.payload)
-                    feed.readAnswers(record.payload, from: myID)
-                }
-            }
+            // With no zone of my own yet there's nothing in it, and that must
+            // not stop friends from showing.
+            if setUpDone { _ = try await allRecords(in: Self.zoneID, of: privateDB) }
+            for zone in zones { await fetchFace(zone.zoneID) }
             if self.zones != copiesBefore { self.zones.save(to: Self.zonesURL) }
-            if setUpDone { await tidy(offers: allOffers.filter { $0.fromID == myID }, replies: mine, challenges: allChallenges) }
-            // Whoever left a challenge is out of it for everyone.
-            allChallenges = allChallenges.compactMap { challenge in
-                var c = challenge
-                c.participantIDs.removeAll { allAnswers[c.id]?[$0] == .no }
-                return c.participantIDs.contains(myID) ? c : nil
-            }
+            readCloud()
+            if setUpDone { await tidy() }
 
             // Who has joined my share but isn't in my list yet?
             if !quiet, setUpDone, let share = try? await ensureShare() {
-                let friendIDs = Set(fetched.map(\.id))
                 waitingOn = share.participants
                     .filter { $0.role != .owner && $0.acceptanceStatus == .accepted }
-                    .filter { $0.userIdentity.userRecordID.map { !friendIDs.contains($0.recordName) } ?? true }
+                    .filter { $0.userIdentity.userRecordID.map { cloudZones[$0.recordName] == nil } ?? true }
                     .map { p in
                         p.userIdentity.nameComponents
                             .map { PersonNameComponentsFormatter.localizedString(from: $0, style: .short) }
                             .flatMap { $0.isEmpty ? nil : $0 } ?? "Someone"
                     }
             }
-
-            postEvents(old: friends, new: fetched)
-            friends = fetched.sorted { $0.status.name.localizedCaseInsensitiveCompare($1.status.name) == .orderedAscending }
-            challenges = allChallenges.sorted { $0.start > $1.start }
-            offers = allOffers.filter { $0.isCurrent() }.sorted { $0.createdAt > $1.createdAt }
-            answers = allAnswers
-            updateTogether(myID: myID)
-            applyAcceptedSessions(myID: myID)
-            coaching.hasMine = setUpDone
-            await CoachDesk.shared.take(coaching, myID: myID)
-            feed.hasMine = setUpDone
-            await FriendFeed.shared.take(feed, myID: myID)
             noteKeys()
-            let before = Set(inbox.map(\.id))
             // Extras: messages show whether or not these came.
-            async let reactions = try? fetchReactions(myID: myID)
-            inbox = try await fetchInbox(myID: myID)
+            async let reactions = try? fetchReactions(myID: cloudID)
+            let before = Set(cloudInbox.map(\.id))
+            let found = try await fetchInbox(myID: cloudID)
+            let ids = Set(found.map(\.id))
+            // What's no longer in iCloud stays here.
+            cloudInbox = (found + cloudInbox.filter { !ids.contains($0.id) }).sorted { $0.sentAt > $1.sentAt }
             if let found = await reactions { theirReactions = found }
-            // Something new while the app is open: banner it in the app.
-            let bannered = defaults.object(forKey: "social.banner.last") as? Date ?? .distantPast
-            if UIApplication.shared.applicationState == .active,
-               let newest = inbox.first(where: { !before.contains($0.id) && $0.sentAt > bannered && !muted.contains($0.fromID) && $0.fromID != reading }),
-               !before.isEmpty || Date().timeIntervalSince(newest.sentAt) < 120 {
-                banner = newest
-                defaults.set(newest.sentAt, forKey: "social.banner.last")
-            }
-            lastError = nil
-            saveCache()
-            if !quiet { await sealAgain(myID: myID) }
-        } catch {
-            let words = Self.describe(error)
-            if !quiet { lastError = words }
+            if let newest = found.first(where: { !before.contains($0.id) }), !before.isEmpty || Date().timeIntervalSince(newest.sentAt) < 120 { show(newest) }
+            if !quiet { await sealAgain(myID: cloudID) }
+            return nil
+        } catch { return Self.describe(error) }
+    }
+
+    /// A name and photo for a zone's owner, when there's a new one to fetch.
+    private func fetchFace(_ zone: CKRecordZone.ID) async {
+        let owner = zone.ownerName
+        guard let record = zones[zone]?.all.first(where: { $0.name == Self.statusRecordName }),
+              let status = record.payload.flatMap({ try? JSONDecoder().decode(FriendStatus.self, from: $0) }) else {
+            // Not published yet: by the name on their iCloud share.
+            guard cloudFaces[owner] == nil else { return }
+            let share = try? await sharedDB.record(for: CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zone)) as? CKShare
+            let name = share?.owner.userIdentity.nameComponents
+                .map { PersonNameComponentsFormatter.localizedString(from: $0, style: .short) }.flatMap { $0.isEmpty ? nil : $0 }
+            if let name { cloudFaces[owner] = CloudFace(name: name) }
+            return
         }
+        let had = cloudFaces[owner]
+        guard had?.tag != status.photoTag || had?.photo == nil && status.photoTag != nil else { return }
+        let photo = status.photoTag == nil ? nil : await photo(of: CKRecord.ID(recordName: Self.statusRecordName, zoneID: zone), in: sharedDB)
+        if photo != nil || status.photoTag == nil { cloudFaces[owner] = CloudFace(name: status.name, tag: status.photoTag, photo: photo) }
+    }
+
+    /// What people share, from either place, in the server's IDs.
+    private struct Found {
+        var friends: [Friend] = []
+        var challenges: [Challenge] = []
+        var offers: [FriendOffer] = []
+        var answers: [String: [String: FriendReply.Answer]] = [:]
+        var coaching = CoachDesk.Fetched()
+        var feed = FriendFeed.Fetched()
+
+        /// What's here already wins.
+        mutating func fill(from other: Found) {
+            friends += other.friends.filter { f in !friends.contains { $0.id == f.id } }
+            challenges += other.challenges.filter { c in !challenges.contains { $0.id == c.id } }
+            offers += other.offers.filter { o in !offers.contains { $0.id == o.id } }
+            for (id, given) in other.answers { answers[id, default: [:]].merge(given) { a, _ in a } }
+            coaching.merge(other.coaching)
+            feed.merge(other.feed)
+        }
+    }
+
+    /// Sorts out `zones`: one part per person.
+    private func readCloud() {
+        cloudFound = [:]
+        guard let cloudID = cloudID ?? cacheOwnerID else { return }
+        for (owner, records) in zones.byOwner {
+            let mine = owner == CKCurrentUserDefaultName || owner == cloudID
+            let person = here(mine ? cloudID : owner)
+            var found = Found()
+            var status: FriendStatus?
+            for record in records {
+                guard let raw = record.payload else { continue }
+                let data = here(raw)
+                switch record.type {
+                case RecordType.status:
+                    if record.name == Self.statusRecordName { status = try? JSONDecoder().decode(FriendStatus.self, from: data) } else { found.feed.readPost(data, from: person) }
+                case RecordType.challenge:
+                    if let c: Challenge = Self.read(data) { found.challenges.append(c) }
+                    else if let offer: FriendOffer = Self.read(data) { if offer.fromID == person { found.offers.append(offer) } }
+                    else if let reply: FriendReply = Self.read(data) { found.answers[reply.about, default: [:]][person] = reply.answer }
+                    else {
+                        // Sealed with the iCloud IDs, so it's opened with them.
+                        if mine { found.coaching.readMine(data) } else { found.coaching.read(data, from: person) }
+                        found.feed.readAnswers(data, from: person)
+                    }
+                default: break
+                }
+            }
+            if !mine {
+                let face = cloudFaces[owner]
+                found.friends = [Friend(id: person, status: status ?? FriendStatus(name: face?.name ?? "Friend", day: "", goals: [], streak: nil, history: [:], updatedAt: .distantPast),
+                                        photo: face?.photo, zoneName: cloudZones[owner] ?? "Social")]
+            }
+            cloudFound[person] = found
+        }
+    }
+
+    private static func read<T: Decodable>(_ data: Data) -> T? { try? JSONDecoder().decode(T.self, from: data) }
+
+    /// The same from the server, for everyone on it and me.
+    private func readServer() -> [String: Found] {
+        guard let me = server.state.me, server.state.on else { return [:] }
+        // What friends wrote before they'd met everyone here names some people
+        // by their iCloud ID.
+        var known = Dictionary(server.friendIDs.compactMap { id in server.record(id, "status", StatusRecord.self)?.cloudID.map { ($0, id) } }, uniquingKeysWith: { a, _ in a })
+        known.merge(aliases) { _, mine in mine }
+        server.others = known
+        var all: [String: Found] = [:]
+        for id in server.friendIDs {
+            var found = Found()
+            let status = server.status(of: id)
+            let photo = server.avatar(of: id).flatMap { avatar($0) }
+            found.friends = [Friend(id: id, status: status ?? FriendStatus(name: server.name(of: id), day: "", goals: [], streak: nil, history: [:], updatedAt: .distantPast),
+                                    photo: photo ?? friends.first { $0.id == id }?.photo, zoneName: "")]
+            all[id] = found
+        }
+        all[me] = Found()
+        for (owner, c) in server.records("challenge-", Challenge.self) where c.creatorID == owner { all[owner]?.challenges.append(c) }
+        for (owner, o) in server.records("offer-", FriendOffer.self) where o.fromID == owner { all[owner]?.offers.append(o) }
+        for (owner, r) in server.records("reply-", FriendReply.self) { all[owner]?.answers[r.about, default: [:]][owner] = r.answer }
+        for (owner, p) in server.records("coachplan-", CoachPlan.self) {
+            if owner == me { all[me]?.coaching.myPlans[p.coaching] = p } else if p.coaching == me { all[owner]?.coaching.plans[owner] = p }
+        }
+        for (owner, g) in server.records("coachgrant", CoachGrant.self) {
+            if owner == me { all[me]?.coaching.myGrant = g } else if g.grantedTo == me { all[owner]?.coaching.grants[owner] = g }
+        }
+        for (owner, p) in server.records("post-", PostRecord.self) { all[owner]?.feed.posts[owner, default: []].append(p.post) }
+        for (owner, a) in server.records("feed", FeedAnswers.self) { all[owner]?.feed.answers[owner] = a }
+        return all
+    }
+
+    /// A small photo from the server, fetched the first time it's asked for.
+    private func avatar(_ ref: PhotoRef) -> Data? {
+        if let data = avatars[ref.id] { return data }
+        guard fetchingAvatars.insert(ref.id).inserted else { return nil }
+        Task {
+            avatars[ref.id] = await server.photo(ref)
+            fetchingAvatars.remove(ref.id)
+            if avatars[ref.id] != nil { combineSoon() }
+        }
+        return nil
+    }
+
+    /// Once for a run of changes.
+    private func combineSoon() {
+        guard !combining else { return }
+        combining = true
+        Task { combining = false; combine() }
+    }
+
+    /// Puts the two together into what the screens show.
+    private func combine() {
+        guard enabled, !Self.demo, let myID else { return }
+        let there = readServer()
+        // My own things come from the server once they've been copied to it.
+        let moved = server.state.on && (!usesCloud || defaults.string(forKey: Keys.mirrored) == myID)
+        var parts: [String: Found] = there
+        var cloudOnly: Set<String> = []
+        for (person, found) in cloudFound {
+            if person == myID { if !moved { parts[person, default: Found()].fill(from: found) }; continue }
+            if there[person] == nil { cloudOnly.insert(person); parts[person] = found; continue }
+            // They've moved, but their first records haven't arrived.
+            if server.status(of: person) == nil { parts[person] = found }
+        }
+        onlyInCloud = cloudOnly
+        if there[myID] == nil, parts[myID] == nil { parts[myID] = Found() }
+
+        var all = Found()
+        for (person, found) in parts {
+            var found = found
+            found.challenges.removeAll { !$0.participantIDs.contains(myID) }
+            found.offers.removeAll { person != myID && !$0.to.contains(myID) }
+            all.fill(from: found)
+        }
+        // Whoever left a challenge is out of it for everyone.
+        var seen: Set<String> = []
+        all.challenges = all.challenges.compactMap { challenge in
+            var c = challenge
+            c.participantIDs.removeAll { all.answers[c.id]?[$0] == .no && $0 != c.creatorID }
+            return c.participantIDs.contains(myID) && seen.insert(c.id).inserted ? c : nil
+        }
+
+        // Friends on the server say so themselves when they close a goal.
+        postEvents(old: friends.filter { cloudOnly.contains($0.id) }, new: all.friends.filter { cloudOnly.contains($0.id) })
+        let sorted = all.friends.sorted { $0.status.name.localizedCaseInsensitiveCompare($1.status.name) == .orderedAscending }
+        if sorted != friends { friends = sorted }
+        let challenges = all.challenges.sorted { ($0.start, $0.id) > ($1.start, $1.id) }
+        if challenges != self.challenges { self.challenges = challenges }
+        let offers = all.offers.filter { $0.isCurrent() }.sorted { $0.createdAt > $1.createdAt }
+        if offers != self.offers { self.offers = offers }
+        if all.answers != answers { answers = all.answers }
+        updateTogether(myID: myID)
+        applyAcceptedSessions(myID: myID)
+        // A part that isn't known yet isn't the same as an empty one.
+        let known = server.state.on && moved ? server.state.lists.me != nil : cloudFound[myID] != nil && setUpDone
+        all.coaching.hasMine = known
+        all.feed.hasMine = known
+        CoachDesk.shared.take(all.coaching, myID: myID)
+        FriendFeed.shared.take(all.feed, myID: myID)
+
+        let fromServer = server.friendIDs.flatMap { id in
+            server.messages(in: .with(id)).filter { $0.owner == id }.map { line -> CheerMessage in
+                let body = server.body(of: line)
+                return CheerMessage(id: line.id, fromID: id, fromName: server.name(of: id), kind: CheerMessage.Kind(rawValue: body?.kind ?? "") ?? .cheer,
+                                    text: body?.shown ?? Self.unreadable(line), sentAt: line.at, sealed: true, unreadable: body == nil,
+                                    about: body?.topic.flatMap(CheerMessage.Topic.init))
+            }
+        }
+        let people = Set(friends.map(\.id))
+        let inbox = (cloudInbox.filter { people.contains($0.fromID) } + fromServer).sorted { ($0.sentAt, $0.id) > ($1.sentAt, $1.id) }
+        if inbox != self.inbox { self.inbox = inbox }
+        saveCacheSoon()
+    }
+
+    static func unreadable(_ item: FriendItem) -> String {
+        item.why == SealProblem.newer.rawValue ? "Update Steady to see this" : MessageSeal.unreadable
+    }
+
+    /// Something from the server that this phone hadn't seen.
+    private func arrived(_ fresh: FriendServer.Fresh) {
+        combine()
+        guard UIApplication.shared.applicationState == .active else { return }
+        for id in fresh.newFriends where !(aliases.values.contains(id)) { inviteResult = "You and \(server.name(of: id)) are now friends. 🎉" }
+        let day = Date().addingTimeInterval(-86400)
+        guard let item = fresh.items.filter({ $0.at > day }).max(by: { $0.at < $1.at }) else { return }
+        let name = server.name(of: item.owner)
+        if item.category == "update" {
+            guard let news = item.read(NewsBody.self), !isMuted(item.owner), defaults.bool(forKey: news.event == NewsBody.streak ? Keys.notifyStreak : Keys.notifyClosed) else { return }
+            return show(CheerMessage(id: item.id, fromID: item.owner, fromName: name, kind: .cheer, text: news.title, sentAt: item.at))
+        }
+        guard let body = server.body(of: item) else { return }
+        let who = item.group.flatMap { server.groupName($0) }.map { "\(name) in \($0)" } ?? name
+        show(CheerMessage(id: item.id, fromID: item.owner, fromName: who, kind: CheerMessage.Kind(rawValue: body.kind) ?? .cheer, text: body.shown, sentAt: item.at,
+                          sealed: true, about: body.topic.flatMap(CheerMessage.Topic.init)), in: item.group.map(Chat.inGroup))
+    }
+
+    /// Something new while the app is open: banner it in the app.
+    private func show(_ message: CheerMessage, in chat: Chat? = nil) {
+        let chat = chat ?? .with(message.fromID)
+        let last = defaults.object(forKey: "social.banner.last") as? Date ?? .distantPast
+        guard UIApplication.shared.applicationState == .active, message.sentAt > last, chat != reading,
+              chat.group != nil ? !server.isMuted(chat) : !isMuted(message.fromID) else { return }
+        banner = message
+        defaults.set(message.sentAt, forKey: "social.banner.last")
+    }
+
+    // MARK: Moving to the server
+
+    /// The server's ID for someone's iCloud one, once there is one.
+    func here(_ cloudID: String) -> String { aliases[cloudID] ?? cloudID }
+    func inCloud(_ id: String) -> String { aliases.first { $0.value == id }?.key ?? id }
+    /// The same for everything in a payload. IDs are long random strings, so
+    /// they can't turn up as anything else.
+    private func here(_ data: Data) -> Data { Self.swap(data, aliases) }
+    private func inCloud(_ data: Data) -> Data { Self.swap(data, Dictionary(aliases.map { ($1, $0) }, uniquingKeysWith: { a, _ in a })) }
+    static func swap(_ data: Data, _ ids: [String: String]) -> Data {
+        guard !ids.isEmpty, var text = String(data: data, encoding: .utf8) else { return data }
+        var changed = false
+        for (from, to) in ids where text.contains(from) { text = text.replacingOccurrences(of: from, with: to); changed = true }
+        return changed ? Data(text.utf8) : data
+    }
+
+    /// Me, and every friend whose iCloud status says who they are here.
+    private func moveOver() async {
+        guard server.state.on, let me = server.state.me, let cloudID else { return }
+        if aliases[cloudID] != me { rename([cloudID: me]) }
+        await mirror()
+        for (owner, records) in zones.byOwner where owner != CKCurrentUserDefaultName && owner != cloudID {
+            guard let data = records.first(where: { $0.name == Self.statusRecordName })?.payload,
+                  let status = try? JSONDecoder().decode(FriendStatus.self, from: data), let card = status.server, !removedIDs.contains(owner), !removedIDs.contains(card.id),
+                  aliases[owner] != card.id || !server.isFriend(card.id) else { continue }
+            if !server.isFriend(card.id) {
+                guard (try? await server.link(card.id, sign: card.sign, box: card.box, name: status.name)) == true else { continue }
+                _ = try? await server.refresh()
+            }
+            guard server.isFriend(card.id) else { continue }
+            let old = aliases[owner]
+            rename([old ?? owner: card.id], cloud: owner)
+            // They started again on a new phone, so who they were is gone.
+            if let old, old != card.id, server.isFriend(old) { try? await server.remove(old) }
+            if muted.remove(owner) != nil || muted.remove(card.id) != nil {
+                defaults.set(muted.sorted(), forKey: Keys.muted)
+                try? await server.mute(.with(card.id), true)
+            }
+        }
+    }
+
+    static func renamed<T: Codable>(_ value: T, _ ids: [String: String]) -> T {
+        guard let data = try? JSONEncoder().encode(value) else { return value }
+        return (try? JSONDecoder().decode(T.self, from: swap(data, ids))) ?? value
+    }
+
+    /// Everything kept under the old ID goes under the new one.
+    private func rename(_ ids: [String: String], cloud: String? = nil) {
+        for (old, new) in ids { aliases[cloud ?? old] = new }
+        func moved<T: Codable>(_ value: T) -> T { Self.renamed(value, ids) }
+        friends = moved(friends); challenges = moved(challenges); offers = moved(offers); answers = moved(answers)
+        pairStreaks = moved(pairStreaks); results = moved(results); sent = moved(sent); myReactions = moved(myReactions)
+        theirReactions = moved(theirReactions); friendKeys = moved(friendKeys); cloudInbox = moved(cloudInbox)
+        readAt = moved(readAt); muted = moved(muted)
+        defaults.set(readAt, forKey: Keys.readAt)
+        defaults.set(muted.sorted(), forKey: Keys.muted)
+        CoachDesk.shared.rename(ids)
+        FriendFeed.shared.rename(ids)
+        server.renameMine { Self.swap($0, ids) }
+        readCloud()
+        saveCache()
+    }
+
+    /// Copies what I keep in iCloud to the server, once.
+    private func mirror() async {
+        guard let me = server.state.me, setUpDone, defaults.string(forKey: Keys.mirrored) != me, let records = zones[Self.zoneID]?.all else { return }
+        for record in records {
+            guard let raw = record.payload else { continue }
+            let data = here(raw)
+            if record.type == RecordType.status {
+                guard record.name != Self.statusRecordName, let post: FeedPost = Self.read(data) else { continue }
+                let photo = post.hasPhoto ? await photo(of: CKRecord.ID(recordName: record.name, zoneID: Self.zoneID), in: privateDB) : nil
+                keepPost(post, photo: photo)
+            } else if let c: Challenge = Self.read(data) { server.keep("challenge-\(c.id)", c) }
+            else if let o: FriendOffer = Self.read(data) { server.keep("offer-\(o.id)", o) }
+            else if let r: FriendReply = Self.read(data) { server.keep("reply-\(r.about)", r) }
+            else if let a: FeedAnswers = Self.read(data) { server.keep("feed", a) }
+        }
+        CoachDesk.shared.mirror()
+        defaults.set(me, forKey: Keys.mirrored)
+    }
+
+    private func keepPost(_ post: FeedPost, photo: Data?) {
+        let size = photo.flatMap(UIImage.init)?.size ?? .zero
+        let ref = photo.map { server.newPhoto($0, width: Int(size.width), height: Int(size.height)) }
+        server.keep("post-\(post.id)", PostRecord(post: post, photo: ref), photo: ref)
     }
 
     /// Streaks with friends, and challenges that have finished.
@@ -996,12 +1412,15 @@ final class SocialService {
     }
 
     /// My own old offers and answers, once nobody needs them.
-    private func tidy(offers: [FriendOffer], replies: [(CKRecord.ID, FriendReply)], challenges: [Challenge]) async {
-        let now = Date()
-        let live = Set(challenges.map(\.id))
-        let stale = offers.filter { ($0.endsAt ?? $0.createdAt).addingTimeInterval(FriendOffer.keepDays * 86400) < now }
-            .map { CKRecord.ID(recordName: "offer-\($0.id)", zoneID: Self.zoneID) }
-            + replies.filter { !live.contains($0.1.about) && $0.1.at.addingTimeInterval(90 * 86400) < now }.map(\.0)
+    private func tidy() async {
+        let now = Date(), records = zones[Self.zoneID]?.all ?? []
+        let live = Set(challenges.map { inCloud($0.id) })
+        let stale = records.filter { record in
+            guard let data = record.payload else { return false }
+            if let o: FriendOffer = Self.read(data) { return (o.endsAt ?? o.createdAt).addingTimeInterval(FriendOffer.keepDays * 86400) < now }
+            if let r: FriendReply = Self.read(data) { return !live.contains(r.about) && r.at.addingTimeInterval(90 * 86400) < now }
+            return false
+        }.map { CKRecord.ID(recordName: $0.name, zoneID: Self.zoneID) }
         guard !stale.isEmpty else { return }
         try? await Self.save([], deleting: stale, in: privateDB)
     }
@@ -1054,18 +1473,20 @@ final class SocialService {
 
     /// The photo on someone's post, or mine.
     func postPhoto(_ post: FeedPost, from owner: String) async -> Data? {
-        let mine = owner == myID
-        guard mine || friends.contains(where: { $0.id == owner }) else { return nil }
-        let zone = mine ? Self.zoneID
-            : CKRecordZone.ID(zoneName: friends.first { $0.id == owner }?.zoneName ?? "Social", ownerName: owner)
+        if let ref = server.record(owner, "post-\(post.id)", PostRecord.self)?.photo { return await server.photo(ref) }
+        let mine = owner == myID, cloudOwner = inCloud(owner)
+        guard usesCloud, mine || cloudZones[cloudOwner] != nil else { return nil }
+        let zone = mine ? Self.zoneID : CKRecordZone.ID(zoneName: cloudZones[cloudOwner] ?? "Social", ownerName: cloudOwner)
         return await photo(of: CKRecord.ID(recordName: "post-\(post.id)", zoneID: zone), in: mine ? privateDB : sharedDB)
     }
 
-    /// A post is a `Status` record under its own name, the one type here
-    /// that can hold a photo. Older versions skip what isn't a status.
+    /// In iCloud a post is a `Status` record under its own name, the one type
+    /// here that can hold a photo. Older versions skip what isn't a status.
     func save(_ post: FeedPost, photo: Data?) async throws {
+        if server.state.on { keepPost(post, photo: photo) }
+        guard cloudMatters else { return }
         let record = CKRecord(recordType: RecordType.status, recordID: CKRecord.ID(recordName: "post-\(post.id)", zoneID: Self.zoneID))
-        record["ownerID"] = (myID ?? "") as CKRecordValue
+        record["ownerID"] = (cloudID ?? "") as CKRecordValue
         record["payload"] = try JSONEncoder().encode(post) as CKRecordValue
         var file: URL?
         if let photo {
@@ -1095,7 +1516,7 @@ final class SocialService {
     }
 
     private func fetchInbox(myID: String) async throws -> [CheerMessage] {
-        let friendIDs = Set(friends.map(\.id))
+        let friendIDs = Set(cloudZones.keys)
         // Opening costs a little each, so only the ones that will show.
         return try await cheers(to: myID)
             .filter { friendIDs.contains($0["fromID"] as? String ?? "") }
@@ -1103,10 +1524,12 @@ final class SocialService {
             .prefix(300)
             .map { r in
                 let from = r["fromID"] as? String ?? ""
-                return CheerMessage.read(id: r.recordID.recordName, from: from, name: r["fromName"] as? String ?? "A friend",
-                                         kind: r["kind"] as? String ?? "", text: r["text"] as? String ?? "",
-                                         sentAt: r.creationDate ?? .distantPast, to: myID,
-                                         mine: CoachKey.mine, trusted: friendKeys[from] ?? [])
+                // Sealed with the iCloud IDs; kept with the ones used here.
+                let m = CheerMessage.read(id: r.recordID.recordName, from: from, name: r["fromName"] as? String ?? "A friend",
+                                          kind: r["kind"] as? String ?? "", text: r["text"] as? String ?? "",
+                                          sentAt: r.creationDate ?? .distantPast, to: myID,
+                                          mine: CoachKey.mine, trusted: friendKeys[here(from)] ?? [])
+                return CheerMessage(id: m.id, fromID: here(from), fromName: m.fromName, kind: m.kind, text: m.text, sentAt: m.sentAt, sealed: m.sealed, unreadable: m.unreadable)
             }
     }
 
@@ -1116,16 +1539,20 @@ final class SocialService {
             let id = r.recordID.recordName
             guard let from = r["fromID"] as? String, let about = MessageReaction.message(in: id, by: from),
                   let body = MessageSeal.open(r["text"] as? String ?? "", from: from, to: myID, id: id,
-                                              mine: CoachKey.mine, trusted: friendKeys[from] ?? []),
+                                              mine: CoachKey.mine, trusted: friendKeys[here(from)] ?? []),
                   MessageReaction.valid(body.text) else { continue }
-            out[from, default: [:]][about] = body.text
+            out[here(from), default: [:]][about] = body.text
         }
         return out
     }
 
+    /// What someone's iCloud profile says, which is also what says how to seal
+    /// for them there.
+    private func cloudStatus(_ id: String) -> FriendStatus? { cloudFound[id]?.friends.first?.status ?? (server.isFriend(id) ? nil : friends.first { $0.id == id }?.status) }
+
     /// Remember each friend's key, and the few before it.
     private func noteKeys() {
-        for friend in friends {
+        for friend in cloudFound.values.flatMap(\.friends) {
             guard let key = friend.status.coachKey, friendKeys[friend.id]?.last != key else { continue }
             friendKeys[friend.id] = Array(((friendKeys[friend.id] ?? []).filter { $0 != key } + [key]).suffix(5))
         }
@@ -1137,7 +1564,7 @@ final class SocialService {
     private func sealAgain(myID: String) async {
         guard CoachKey.ready else { return }
         let mine = CoachKey.mine
-        for friend in friends where friend.status.canReact {
+        for friend in cloudFound.values.flatMap(\.friends) where friend.status.canReact && !server.isFriend(friend.id) {
             guard let key = friend.status.coachKey else { continue }
             let pair = MessageSeal.pair(mine: mine, theirs: key)
             if friend.status.canSeal {
@@ -1167,7 +1594,7 @@ final class SocialService {
         for message in old {
             switch found[CKRecord.ID(recordName: message.id)] {
             case .success(let record):
-                record["text"] = try MessageSeal.seal(.init(kind: message.kind.rawValue, text: message.text), from: myID, to: friendID,
+                record["text"] = try MessageSeal.seal(.init(kind: message.kind.rawValue, text: message.text), from: myID, to: inCloud(friendID),
                                                       id: message.id, mine: mine, theirs: theirs) as CKRecordValue
                 record["kind"] = MessageSeal.kind(for: message.kind) as CKRecordValue
                 records.append(record)
@@ -1187,6 +1614,7 @@ final class SocialService {
         clearNotifications { note, request in
             // Updates about friends. Messages wait for their conversation.
             if request.identifier.hasPrefix("social-") { return true }
+            if let push = FriendPush(request.content.userInfo) { return push.category == "update" || push.category == "friend" }
             guard let note else { return false }
             guard let id = (note as? CKQueryNotification)?.recordID?.recordName else { return true }
             return note.subscriptionID == "handshakes" || CheerMessage.topic(of: id) == .post
@@ -1203,7 +1631,7 @@ final class SocialService {
         let notifyClosed = defaults.bool(forKey: Keys.notifyClosed)
         let notifyStreak = defaults.bool(forKey: Keys.notifyStreak)
         let previous = Dictionary(old.map { ($0.id, $0.status) }, uniquingKeysWith: { a, _ in a })
-        for friend in new where !muted.contains(friend.id) {
+        for friend in new where !isMuted(friend.id) {
             for event in SocialEvent.diff(old: previous[friend.id], new: friend.status, today: today) {
                 // Named, not hashed: `hashValue` differs on every launch, so
                 // the same event could notify twice.
@@ -1229,16 +1657,51 @@ final class SocialService {
 
     // MARK: Invites
 
-    /// Someone opened my friend's invite link on this device.
+    /// A link that adds one friend, good for a week.
+    func invite() async -> Result<URL, Unready> {
+        if Self.demo { return .success(URL(string: "https://steady.hxr.life/i/demo")!) }
+        if !server.state.on { await setUp(retry: true) }
+        do { return .success(try await server.invite()) } catch { return .failure(Unready(reason: Self.describe(error))) }
+    }
+
+    /// A link into Steady: an invite, or a code for adding a phone. False when
+    /// it's neither.
+    @discardableResult
+    func open(_ url: URL) -> Bool {
+        guard let link = InviteLink.parse(url.absoluteString) else { return false }
+        Task { await accept(link) }
+        return true
+    }
+
+    /// An invite through the server, from a link or a code.
+    func accept(_ link: InviteLink) async {
+        guard enabled else { return pendingLink = link }
+        if !server.state.on { await setUp(retry: true) }
+        guard server.state.on else {
+            inviteResult = problem ?? "Couldn't reach Steady's server to accept this invite. Open the link again in a moment."
+            return
+        }
+        do {
+            let person = try await server.accept(link)
+            removedIDs.remove(person)
+            removedIDs.remove(inCloud(person))
+            combine()
+            inviteResult = "You and \(server.name(of: person)) are now friends. 🎉"
+        } catch { inviteResult = Self.describe(error, during: "accepting the invite") }
+    }
+
+    /// Someone opened my friend's iCloud invite link on this device.
     func accept(_ metadata: CKShare.Metadata) async {
         guard enabled else {
             pendingInvite = metadata   // Friends shows the profile setup first
             return
         }
+        // Someone who hasn't updated, so this needs iCloud after all.
+        if !usesCloud { usesCloud = true; defaults.set(true, forKey: Keys.usesCloud) }
         print("[Friends] invite opened: participantStatus=\(metadata.participantStatus.rawValue)")
-        if myID == nil || !setUpDone { await setUp(retry: true) }
-        guard let myID else {
-            inviteResult = lastError ?? "Couldn't reach iCloud to accept this invite. Try opening the link again."
+        if cloudID == nil || !setUpDone { await setUp(retry: true) }
+        guard let myID = cloudID else {
+            inviteResult = problem ?? "Couldn't reach iCloud to accept this invite. Try opening the link again."
             return
         }
         let ownerID = metadata.ownerIdentity.userRecordID?.recordName
@@ -1268,6 +1731,7 @@ final class SocialService {
                 do {
                     try await sendHandshake(to: ownerID, myID: myID, shareURL: shareURL)
                     pendingHandshakes.remove(ownerID)
+                    removedIDs.remove(ownerID)
                 } catch {
                     pendingHandshakes.insert(ownerID)
                     lastError = Self.describe(error, during: "sharing back with your friend")
@@ -1277,7 +1741,7 @@ final class SocialService {
             }
         }
         await refresh(fresh: true)
-        inviteResult = friends.contains { $0.id == ownerID }
+        inviteResult = friends.contains { $0.id == ownerID.map(here) }
             ? "You and \(ownerName) are now friends. 🎉"
             : "Invite accepted — \(ownerName) will show up in Friends as soon as their app syncs."
     }
@@ -1320,8 +1784,8 @@ final class SocialService {
 
     // MARK: Cheers & nudges
 
-    /// Cheers and nudges together, per friend per day — plenty for a real
-    /// conversation, a ceiling on spam.
+    /// Messages to a friend on iCloud, per day. Through the server there's no
+    /// limit on messages, and five nudges.
     static let dailyMessageLimit = 30
 
     /// Messages sent to this friend today.
@@ -1331,7 +1795,7 @@ final class SocialService {
     }
 
     func canMessage(_ friend: Friend) -> Bool {
-        messagesSentToday(to: friend.id) < Self.dailyMessageLimit
+        server.isFriend(friend.id) || messagesSentToday(to: friend.id) < Self.dailyMessageLimit
     }
 
     /// nil when it went; otherwise what to tell the person.
@@ -1345,16 +1809,28 @@ final class SocialService {
             keep(SentMessage(id: id, to: friendID, kind: kind, text: text, sentAt: Date(), sealedFor: sealed ? Data() : nil))
             return nil
         }
-        if myID == nil { await setUp() }
-        guard let myID else { return problem ?? "Couldn't reach iCloud. Try again in a moment." }
+        if server.isFriend(friendID) {
+            let id = server.send(text, to: .with(friendID), kind: kind.rawValue, topic: topic?.rawValue)
+            if kind != .challenge { countSent() }
+            // A message shows in the conversation while it's on its way, and
+            // says so if it can't go. A nudge has nowhere to say it.
+            guard kind == .nudge else { return nil }
+            _ = try? await server.refresh()
+            guard let failed = server.state.outbox.first(where: { $0.id == id })?.failed else { return nil }
+            server.discard(id)
+            return failed
+        }
+        if cloudID == nil { await setUp() }
+        guard let myID = cloudID else { return problem ?? "Couldn't reach iCloud. Try again in a moment." }
         guard messagesSentToday(to: friendID) < Self.dailyMessageLimit else {
             return "That's \(Self.dailyMessageLimit) messages to them today — save some for tomorrow."
         }
+        let address = inCloud(friendID)
         var sealedFor: Data?
         var written = (kind: kind.rawValue, text: text)
-        if let status = friends.first(where: { $0.id == friendID })?.status, status.canSeal, let key = status.coachKey {
+        if let status = cloudStatus(friendID), status.canSeal, let key = status.coachKey {
             // Never as plain text instead: the conversation says it's encrypted.
-            guard CoachKey.ready, let sealed = try? MessageSeal.seal(.init(kind: kind.rawValue, text: text), from: myID, to: friendID,
+            guard CoachKey.ready, let sealed = try? MessageSeal.seal(.init(kind: kind.rawValue, text: text), from: myID, to: address,
                                                                      id: id, mine: CoachKey.mine, theirs: key) else {
                 return "Couldn't encrypt that, so it wasn't sent. Try again in a moment."
             }
@@ -1362,7 +1838,7 @@ final class SocialService {
             sealedFor = MessageSeal.pair(mine: CoachKey.mine, theirs: key)
         }
         let record = CKRecord(recordType: RecordType.cheer, recordID: CKRecord.ID(recordName: id))
-        record["to"] = friendID as CKRecordValue
+        record["to"] = address as CKRecordValue
         record["fromID"] = myID as CKRecordValue
         record["fromName"] = name as CKRecordValue
         record["kind"] = written.kind as CKRecordValue
@@ -1383,26 +1859,75 @@ final class SocialService {
     private func keep(_ message: SentMessage) {
         sent = Array((sent + [message]).suffix(SentMessage.most))
         // A challenge's note is the app talking.
-        if message.kind != .challenge { sentCount += 1 }
+        if message.kind != .challenge { countSent() }
         guard !Self.demo else { return }
-        defaults.set(sentCount, forKey: Keys.sentCount)
         saveCache()
+    }
+    private func countSent() {
+        sentCount += 1
+        if !Self.demo { defaults.set(sentCount, forKey: Keys.sentCount) }
+    }
+
+    /// Write to a friend on the server or a group. It shows in the
+    /// conversation at once and goes when it can.
+    func write(_ text: String, to chat: Chat, answering: Bool = false, photo: UIImage? = nil, at: Date? = nil) -> String? {
+        var ref: PhotoRef?
+        if let photo {
+            // Drawn again, which leaves behind where and when it was taken.
+            guard let jpeg = FriendFeed.jpeg(photo), let size = UIImage(data: jpeg)?.size else { return "That photo couldn't be read. Try another one." }
+            ref = server.newPhoto(jpeg, width: Int(size.width), height: Int(size.height))
+        }
+        server.send(text, to: chat, topic: answering ? CheerMessage.Topic.reply.rawValue : nil, photo: ref, at: at)
+        countSent()
+        return nil
     }
 
     // MARK: Conversations
 
-    func conversation(with friendID: String) -> [ThreadLine] {
-        ThreadLine.between(friendID, received: inbox, sent: sent, mine: myReactions.mapValues(\.emoji), theirs: theirReactions[friendID] ?? [:])
+    func conversation(with friendID: String) -> [ThreadLine] { conversation(in: .with(friendID)) }
+
+    /// Everything said: through iCloud, then through the server.
+    func conversation(in chat: Chat) -> [ThreadLine] {
+        var lines: [ThreadLine] = []
+        if let person = chat.person {
+            lines = ThreadLine.between(person, received: Self.demo ? inbox : cloudInbox, sent: sent, mine: myReactions.mapValues(\.emoji), theirs: theirReactions[person] ?? [:])
+        }
+        guard let me = server.state.me else { return lines }
+        lines += server.messages(in: chat).map { item in
+            let body = server.body(of: item), given = server.reactions(to: item.id)
+            var line = ThreadLine(id: item.id, mine: item.owner == me, kind: CheerMessage.Kind(rawValue: body?.kind ?? "") ?? .cheer, topic: body?.topic.flatMap(CheerMessage.Topic.init),
+                                  text: body?.text ?? Self.unreadable(item), sentAt: item.at, sealed: true, unreadable: body == nil, myReaction: given[me], server: true)
+            line.from = chat.group != nil && item.owner != me ? item.owner : nil
+            line.photo = body?.photo
+            line.edited = item.edited != nil
+            line.goesAt = item.scheduled && item.at > Date() ? item.at : nil
+            if chat.group != nil { line.reactions = given.filter { $0.key != me }.map(\.value).sorted() } else { line.theirReaction = given.first { $0.key != me }?.value }
+            return line
+        }
+        lines += server.state.outbox.filter { $0.chat == chat && $0.category != "update" }.map { o in
+            let body = try? JSONDecoder().decode(MessageBody.self, from: o.content)
+            var line = ThreadLine(id: o.id, mine: true, kind: CheerMessage.Kind(rawValue: body?.kind ?? "") ?? .cheer, topic: body?.topic.flatMap(CheerMessage.Topic.init),
+                                  text: body?.text ?? "", sentAt: max(o.at ?? o.made, o.made), sealed: true, server: true)
+            line.photo = body?.photo
+            line.goesAt = o.at
+            line.sending = o.failed == nil
+            line.failed = o.failed
+            return line
+        }
+        return lines.sorted { ($0.sentAt, $0.id) < ($1.sentAt, $1.id) }
     }
 
     /// Put an emoji on a message, or take mine off. nil when it went.
-    func react(_ emoji: String?, to message: String, with friendID: String) async -> String? {
+    func react(_ emoji: String?, to line: ThreadLine, in chat: Chat) async -> String? {
+        let message = line.id
+        if line.server { server.react(emoji, to: message); return nil }
+        guard let friendID = chat.person else { return nil }
         let before = myReactions[message]
         if Self.demo {
             myReactions[message] = emoji.map { SentReaction(to: friendID, emoji: $0) }
             return nil
         }
-        guard let myID, CoachKey.ready, let status = friends.first(where: { $0.id == friendID })?.status,
+        guard let myID = cloudID, CoachKey.ready, let status = cloudStatus(friendID),
               status.canReact, let key = status.coachKey else { return "Couldn't send that reaction. Try again in a moment." }
         // Shown at once, and put back if it didn't go.
         myReactions[message] = emoji.map { SentReaction(to: friendID, emoji: $0, sealedFor: MessageSeal.pair(mine: CoachKey.mine, theirs: key)) }
@@ -1421,45 +1946,63 @@ final class SocialService {
         saveCache()
         return problem
     }
+    /// Whether a message can be reacted to: its writer's version has to show it.
+    func canReact(to line: ThreadLine, in chat: Chat) -> Bool {
+        line.server ? !line.sending && line.failed == nil && line.goesAt == nil : chat.person.flatMap(cloudStatus)?.canReact == true
+    }
 
     private func saveReaction(_ emoji: String?, on message: String, to friendID: String, theirs: Data, myID: String) async throws {
         let id = CKRecord.ID(recordName: MessageReaction.recordName(by: myID, on: message))
         guard let emoji else { return try await Self.save([], deleting: [id], in: publicDB) }
         let record = CKRecord(recordType: RecordType.cheer, recordID: id)
-        record["to"] = MessageReaction.address(friendID) as CKRecordValue
+        let address = inCloud(friendID)
+        record["to"] = MessageReaction.address(address) as CKRecordValue
         record["fromID"] = myID as CKRecordValue
         record["kind"] = MessageReaction.kind as CKRecordValue
-        record["text"] = try MessageSeal.seal(.init(kind: MessageReaction.kind, text: emoji), from: myID, to: friendID,
+        record["text"] = try MessageSeal.seal(.init(kind: MessageReaction.kind, text: emoji), from: myID, to: address,
                                               id: id.recordName, mine: CoachKey.mine, theirs: theirs) as CKRecordValue
         try await Self.save([record], in: publicDB, savePolicy: .allKeys)
     }
 
     private func forgetMessages() {
-        inbox = []; sent = []
+        inbox = []; cloudInbox = []; sent = []
         myReactions = [:]; theirReactions = [:]; friendKeys = [:]
     }
 
-    /// Everyone there's something said with, the latest first.
+    /// Every group, and everyone there's something said with, the latest first.
     var threads: [MessageThread] {
-        friends.compactMap { friend in
-            let lines = conversation(with: friend.id)
+        let people = friends.compactMap { friend -> MessageThread? in
+            let lines = conversation(with: friend.id).filter { $0.goesAt == nil }
             guard let last = lines.last else { return nil }
             // Never opened: new if it came since Friends was last looked at.
-            let read = readAt[friend.id] ?? seenOnOpening
-            return MessageThread(friend: friend, last: last, unreadCount: lines.filter { !$0.mine && $0.sentAt > read }.count)
+            let read = readAt[friend.id] ?? seenOnOpening, chat = Chat.with(friend.id)
+            let old = lines.filter { !$0.mine && !$0.server && $0.sentAt > read }.count
+            return MessageThread(chat: chat, name: friend.status.name, friend: friend, last: last, unreadCount: old + server.unread(in: chat))
         }
-        .sorted { $0.last.sentAt > $1.last.sentAt }
+        let groups = server.state.lists.groups.map { g -> MessageThread in
+            let chat = Chat.inGroup(g.id)
+            return MessageThread(chat: chat, name: server.groupName(g.id) ?? "Group", last: conversation(in: chat).last { $0.goesAt == nil }, unreadCount: server.unread(in: chat))
+        }
+        return (people + groups).sorted { ($0.last?.sentAt ?? .distantFuture) > ($1.last?.sentAt ?? .distantFuture) }
+    }
+    func chatName(_ chat: Chat) -> String {
+        if let group = chat.group { return server.groupName(group) ?? "Group" }
+        return friends.first { $0.id == chat.person }?.status.name ?? chat.person.map(server.name) ?? "Friend"
     }
 
     /// For the Messages button. Muted friends don't ask for attention.
-    var unreadMessages: Int { threads.filter { !muted.contains($0.id) }.map(\.unreadCount).reduce(0, +) }
+    var unreadMessages: Int { threads.filter { !isMuted($0.chat) }.map(\.unreadCount).reduce(0, +) }
 
-    func markRead(_ friendID: String) {
-        let theirs = Set(inbox.filter { $0.fromID == friendID }.map(\.id))
-        clearNotifications { note, _ in
-            (note as? CKQueryNotification)?.recordID.map { theirs.contains($0.recordName) } ?? false
+    func markRead(_ chat: Chat) {
+        let theirs = Set(inbox.filter { $0.fromID == chat.person }.map(\.id))
+        clearNotifications { note, request in
+            if let push = FriendPush(request.content.userInfo) {
+                return push.category != "update" && push.group == chat.group && (chat.group != nil || push.from == chat.person)
+            }
+            return (note as? CKQueryNotification)?.recordID.map { theirs.contains($0.recordName) } ?? false
         }
-        guard let newest = inbox.first(where: { $0.fromID == friendID })?.sentAt, newest > readAt[friendID] ?? .distantPast else { return }
+        server.markRead(chat)
+        guard let friendID = chat.person, let newest = (Self.demo ? inbox : cloudInbox).first(where: { $0.fromID == friendID })?.sentAt, newest > readAt[friendID] ?? .distantPast else { return }
         readAt[friendID] = newest
         guard !Self.demo else { return }
         defaults.set(readAt, forKey: Keys.readAt)
@@ -1479,10 +2022,18 @@ final class SocialService {
 
     // MARK: Muting
 
-    func isMuted(_ friendID: String) -> Bool { muted.contains(friendID) }
+    func isMuted(_ friendID: String) -> Bool { muted.contains(friendID) || server.isMuted(.with(friendID)) }
+    func isMuted(_ chat: Chat) -> Bool { chat.group != nil ? server.isMuted(chat) : isMuted(chat.person ?? "") }
 
-    /// Their messages still arrive; nothing announces them.
-    func setMuted(_ friendID: String, _ on: Bool) async {
+    /// Their messages still arrive; nothing announces them. nil when it's set.
+    func setMuted(_ chat: Chat, _ on: Bool) async -> String? {
+        if chat.group != nil || server.isFriend(chat.person ?? "") {
+            do { try await server.mute(chat, on); return nil } catch { return Self.describe(error) }
+        }
+        if let person = chat.person { await setMuted(person, on) }
+        return nil
+    }
+    private func setMuted(_ friendID: String, _ on: Bool) async {
         if on { muted.insert(friendID) } else { muted.remove(friendID) }
         guard !Self.demo else { return }
         defaults.set(muted.sorted(), forKey: Keys.muted)
@@ -1498,15 +2049,18 @@ final class SocialService {
     /// nil when it started; otherwise what went wrong.
     func createChallenge(kind: Challenge.Kind, exercise: String? = nil, with friendIDs: [String],
                          start: Date, end: Date, repeats: Challenge.Repeat? = nil) async -> String? {
-        if !setUpDone { await setUp(retry: true) }
-        guard let myID, setUpDone else { return problem ?? "Couldn't reach iCloud. Try again in a moment." }
+        let myID: String
+        switch await readyToShare() {
+        case .failure(let unready): return unready.reason
+        case .success(let id): myID = id
+        }
         let challenge = Challenge(id: UUID().uuidString, creatorID: myID,
                                   participantIDs: [myID] + friendIDs, kind: kind,
                                   start: DayKey.string(start), end: DayKey.string(end), createdAt: Date(),
                                   exercise: kind == .liftPR ? exercise : nil, repeats: repeats)
         do {
-            try await savePayload(challenge, named: challenge.id)
-            challenges.insert(challenge, at: 0)
+            try await savePayload(challenge, named: "challenge-\(challenge.id)")
+            if !challenges.contains(where: { $0.id == challenge.id }) { challenges.insert(challenge, at: 0) }
             let span = repeats.map { $0.label.lowercased() } ?? "\(start.formatted(.dateTime.month(.abbreviated).day()))–\(end.formatted(.dateTime.month(.abbreviated).day()))"
             for id in friendIDs {
                 // The challenge exists either way; they'll see it on their
@@ -1523,7 +2077,7 @@ final class SocialService {
     func deleteChallenge(_ challenge: Challenge) async -> String? {
         guard challenge.creatorID == myID else { return "Only whoever started a challenge can delete it." }
         do {
-            try await Self.save([], deleting: [CKRecord.ID(recordName: challenge.id, zoneID: Self.zoneID)], in: privateDB)
+            try await deletePayload(named: "challenge-\(challenge.id)")
             challenges.removeAll { $0.id == challenge.id }
             saveCache()
             return nil
@@ -1532,31 +2086,38 @@ final class SocialService {
         }
     }
 
-    private static func decodeChallenge(_ record: ZoneRecord) -> Challenge? {
-        payload(record)
-    }
-
-    private static func payload<T: Decodable>(_ record: ZoneRecord) -> T? {
-        record.payload.flatMap { try? JSONDecoder().decode(T.self, from: $0) }
-    }
-
-    /// Put something in my zone for friends to read. See the note at the top
-    /// on why everything here shares one record type.
-    func savePayload(_ value: some Encodable, named name: String) async throws {
-        let record = CKRecord(recordType: RecordType.challenge, recordID: CKRecord.ID(recordName: name, zoneID: Self.zoneID))
-        record["payload"] = try JSONEncoder().encode(value) as CKRecordValue
+    /// Something for friends to read: on the server, in iCloud for anyone
+    /// still there, or both. `cloud` is iCloud's version when it isn't the
+    /// same. See the note at the top on why everything there shares one
+    /// record type.
+    func savePayload(_ value: some Encodable, named name: String) async throws { try await savePayload(value, cloud: value, named: name) }
+    func savePayload(_ value: some Encodable, cloud: (any Encodable)?, named name: String) async throws {
+        if server.state.on { server.keep(name, value) }
+        guard cloudMatters, let cloud else { return }
+        let record = CKRecord(recordType: RecordType.challenge, recordID: cloudRecord(name))
+        record["payload"] = inCloud(try JSONEncoder().encode(cloud)) as CKRecordValue
         try await Self.save([record], in: privateDB, savePolicy: .allKeys)
     }
 
     func deletePayload(named name: String) async throws {
-        try await Self.save([], deleting: [CKRecord.ID(recordName: name, zoneID: Self.zoneID)], in: privateDB)
+        server.drop(name)
+        guard usesCloud, setUpDone else { return }
+        do { try await Self.save([], deleting: [cloudRecord(name)], in: privateDB) } catch { if cloudMatters { throw error } }
+    }
+    /// Challenges came first there, and are named by their ID alone.
+    private func cloudRecord(_ name: String) -> CKRecord.ID {
+        let name = name.hasPrefix("challenge-") ? String(name.dropFirst(10)) : name
+        return CKRecord.ID(recordName: String(decoding: inCloud(Data(name.utf8)), as: UTF8.self), zoneID: Self.zoneID)
     }
 
-    /// My iCloud identity, once my zone is ready to write to; otherwise what's wrong.
+    /// Who I am to friends, once there's somewhere to write; otherwise what's
+    /// wrong.
     func readyToShare() async -> Result<String, Unready> {
         if Self.demo { return .success("me") }
-        if !setUpDone { await setUp(retry: true) }
-        guard let myID, setUpDone else { return .failure(Unready(reason: problem ?? "Couldn't reach iCloud. Try again in a moment.")) }
+        if !server.state.on && !setUpDone || cloudMatters && !setUpDone { await setUp(retry: true) }
+        guard let myID, server.state.on || setUpDone else {
+            return .failure(Unready(reason: problem ?? "Couldn't reach Steady's server. Try again in a moment."))
+        }
         return .success(myID)
     }
     struct Unready: Error { let reason: String }
@@ -1581,8 +2142,11 @@ final class SocialService {
             offers.insert(offer, at: 0)
             return nil
         }
-        if !setUpDone { await setUp(retry: true) }
-        guard let myID, setUpDone else { return problem ?? "Couldn't reach iCloud. Try again in a moment." }
+        let myID: String
+        switch await readyToShare() {
+        case .failure(let unready): return unready.reason
+        case .success(let id): myID = id
+        }
         offer.fromID = myID
         offer.fromName = name
         do {
@@ -1590,7 +2154,7 @@ final class SocialService {
         } catch {
             return Self.describe(error, during: "sending that")
         }
-        offers.insert(offer, at: 0)
+        if !offers.contains(where: { $0.id == offer.id }) { offers.insert(offer, at: 0) }
         saveCache()
         let text = offer.startsAt.map { "Train together? \(offer.name), \(Self.when($0)) 🤝" } ?? "Sent you a workout: \(offer.name) 🏋️"
         // It's already in their Friends screen if a push doesn't go.
@@ -1612,8 +2176,11 @@ final class SocialService {
             applyAcceptedSessions(myID: "me")
             return nil
         }
-        if !setUpDone { await setUp(retry: true) }
-        guard let myID, setUpDone else { return problem ?? "Couldn't reach iCloud. Try again in a moment." }
+        let myID: String
+        switch await readyToShare() {
+        case .failure(let unready): return unready.reason
+        case .success(let id): myID = id
+        }
         do {
             try await savePayload(FriendReply(about: id, answer: answer, at: Date()), named: "reply-\(id)")
         } catch {
@@ -1666,7 +2233,7 @@ final class SocialService {
     func withdraw(_ offer: FriendOffer) async -> String? {
         if !Self.demo {
             do {
-                try await Self.save([], deleting: [CKRecord.ID(recordName: "offer-\(offer.id)", zoneID: Self.zoneID)], in: privateDB)
+                try await deletePayload(named: "offer-\(offer.id)")
             } catch { return Self.describe(error, during: "taking that back") }
         }
         offers.removeAll { $0.id == offer.id }
@@ -1718,6 +2285,12 @@ final class SocialService {
 
     /// nil when it went. The push names the message; who sent it is looked up.
     func reply(toPush userInfo: [AnyHashable: Any], text: String) async -> String? {
+        if let push = FriendPush(userInfo) {
+            guard let chat = push.group.map(Chat.inGroup) ?? push.from.map(Chat.with) else { return "Open Friends to reply." }
+            let id = server.send(text, to: chat, topic: CheerMessage.Topic.reply.rawValue)
+            do { try await server.refresh() } catch { return "Your reply will go when Steady can reach its server." }
+            return server.state.outbox.first { $0.id == id }?.failed
+        }
         guard let note = CKNotification(fromRemoteNotificationDictionary: userInfo) as? CKQueryNotification,
               let id = note.recordID else { return "Open Friends to reply." }
         do {
@@ -1730,60 +2303,119 @@ final class SocialService {
 
     // MARK: Removing
 
-    /// Unfriend both ways: leave their share, and take them off mine.
-    /// nil when done; otherwise what went wrong, and they stay on the list.
+    /// Unfriend both ways. nil when done; otherwise what went wrong, and they
+    /// stay on the list.
     func remove(_ friend: Friend) async -> String? {
-        do {
-            let theirZone = CKRecordZone.ID(zoneName: friend.zoneName, ownerName: friend.id)
-            // Mine first: that's the half that stops them seeing you. Done the
-            // other way round, a failure here left them watching unseen.
-            if setUpDone {
-                let share = try await ensureShare()
-                let them = share.participants.filter { $0.userIdentity.userRecordID?.recordName == friend.id }
-                if !them.isEmpty {
-                    them.forEach(share.removeParticipant)
-                    try await Self.save([share], in: privateDB)
-                }
+        let owner = inCloud(friend.id), onServer = server.isFriend(friend.id)
+        if let zone = cloudZones[owner] {
+            // Leave their share, and take them off mine.
+            do { try await removeFromCloud(CKRecordZone.ID(zoneName: zone, ownerName: owner)) } catch {
+                // The server is where they'd be reached, so iCloud being out
+                // of reach doesn't keep them.
+                if !onServer { return Self.describe(error, during: "removing \(friend.status.name)") }
             }
-            try await Self.deleteZones([theirZone], in: sharedDB)
-            pendingHandshakes.remove(friend.id)
-            await CoachDesk.shared.forget(friend.id)
-            FriendFeed.shared.forget(friend.id)
-            friends.removeAll { $0.id == friend.id }
-            zones[theirZone] = nil
-            zones.save(to: Self.zonesURL)
-            saveCache()
-            return nil
-        } catch {
-            return Self.describe(error, during: "removing \(friend.status.name)")
         }
+        removedIDs.formUnion([owner, friend.id])
+        if onServer {
+            do { try await server.remove(friend.id) } catch {
+                removedIDs.subtract([owner, friend.id])
+                return Self.describe(error, during: "removing \(friend.status.name)")
+            }
+        }
+        await forget(friend.id, owner: owner)
+        return nil
     }
 
-    /// Turn Friends off entirely: deleting the zone deletes the share, so
-    /// every friend loses access at once.
+    /// Unfriend them, and nothing of theirs gets here again. They aren't told.
+    func block(_ person: String) async -> String? {
+        do { try await server.block(person) } catch { return Self.describe(error, during: "blocking them") }
+        let owner = inCloud(person)
+        if let zone = cloudZones[owner] { try? await removeFromCloud(CKRecordZone.ID(zoneName: zone, ownerName: owner)) }
+        removedIDs.formUnion([owner, person])
+        await forget(person, owner: owner)
+        return nil
+    }
+    func unblock(_ person: String) async -> String? {
+        do { try await server.unblock(person) } catch { return Self.describe(error) }
+        removedIDs.subtract([inCloud(person), person])
+        return nil
+    }
+
+    private func removeFromCloud(_ theirZone: CKRecordZone.ID) async throws {
+        // Mine first: that's the half that stops them seeing you. Done the
+        // other way round, a failure here left them watching unseen.
+        if setUpDone {
+            let share = try await ensureShare()
+            let them = share.participants.filter { $0.userIdentity.userRecordID?.recordName == theirZone.ownerName }
+            if !them.isEmpty {
+                them.forEach(share.removeParticipant)
+                try await Self.save([share], in: privateDB)
+            }
+        }
+        try await Self.deleteZones([theirZone], in: sharedDB)
+        pendingHandshakes.remove(theirZone.ownerName)
+        zones[theirZone] = nil
+        zones.save(to: Self.zonesURL)
+        cloudZones[theirZone.ownerName] = nil
+    }
+
+    private func forget(_ id: String, owner: String) async {
+        await CoachDesk.shared.forget(id)
+        FriendFeed.shared.forget(id)
+        friends.removeAll { $0.id == id }
+        aliases[owner] = nil
+        cloudFound[id] = nil
+        cloudFaces[owner] = nil
+        combine()
+        saveCache()
+    }
+
+    /// Turn Friends off entirely: what's on the server and in iCloud goes,
+    /// so every friend loses access at once.
     ///
     /// Returns what went wrong, if that couldn't be done. Friends then stays
     /// on: saying "off" while your goals were still shared would be a lie.
     func disable() async -> String? {
         guard !Self.demo else { return "Demo friends can't be turned off." }
         await refreshTask?.value
-        do {
-            try await Self.deleteZones([Self.zoneID], in: privateDB)
-            for zone in (try? await sharedDB.allRecordZones()) ?? [] {
-                _ = try? await sharedDB.modifyRecordZones(saving: [], deleting: [zone.zoneID])
+        if usesCloud {
+            do {
+                try await Self.ignoringMissing { try await Self.deleteZones([Self.zoneID], in: privateDB) }
+                for zone in (try? await sharedDB.allRecordZones()) ?? [] {
+                    _ = try? await sharedDB.modifyRecordZones(saving: [], deleting: [zone.zoneID])
+                }
+                _ = try? await publicDB.modifySubscriptions(saving: [], deleting: ["handshakes"] + (Self.plainPushes + Self.sealedPushes).map(\.id))
+                _ = try? await sharedDB.modifySubscriptions(saving: [], deleting: ["shared-db"])
+            } catch where server.state.on && (error as? CKError)?.code == .notAuthenticated {
+                // Signed out of iCloud since: nothing there to reach.
+            } catch {
+                return "Friends is still on. " + Self.describe(error, during: "removing your profile from iCloud")
             }
-            _ = try? await publicDB.modifySubscriptions(saving: [], deleting: ["handshakes"] + (Self.plainPushes + Self.sealedPushes).map(\.id))
-            _ = try? await sharedDB.modifySubscriptions(saving: [], deleting: ["shared-db"])
-        } catch {
-            return "Friends is still on. " + Self.describe(error, during: "removing your profile from iCloud")
         }
-        defaults.set(false, forKey: Keys.enabled)
+        if server.state.me != nil {
+            do { try await server.turnOff() } catch { return "Friends is still on. " + Self.describe(error) }
+        }
+        turnedOff()
+        return nil
+    }
+
+    /// Off on this iPhone. My other phones, and my friends, stay as they are.
+    func leaveHere() async -> String? {
+        do { try await server.leave() } catch { return Self.describe(error) }
+        turnedOff()
+        return nil
+    }
+
+    private func turnedOff() {
+        server.disconnect()
+        for key in [Keys.enabled, Keys.usesCloud, Keys.mirrored, Keys.subscriptionsVersion, Keys.announcesSealed, "social.removed"] { defaults.removeObject(forKey: key) }
         enabled = false
-        defaults.removeObject(forKey: Keys.subscriptionsVersion)
-        defaults.removeObject(forKey: Keys.announcesSealed)
+        usesCloud = false
         friends = []; challenges = []
         offers = []; answers = [:]; pairStreaks = [:]; results = []
         forgetMessages()
+        aliases = [:]; onlyInCloud = []; movedElsewhere = false
+        cloudFound = [:]; cloudFaces = [:]; cloudZones = [:]; avatars = [:]
         zones = ZoneCopies()
         zones.save(to: Self.zonesURL)
         CoachDesk.shared.reset()
@@ -1792,13 +2424,62 @@ final class SocialService {
         waitingOn = []; lastError = nil; setupProblem = nil
         setUpDone = false
         saveCache()
-        return nil
     }
+
+    // MARK: News
+
+    /// The newest thing Steady has to say, until it's been opened.
+    private(set) var unseenNews: Announcement?
+    @ObservationIgnored private var newsAt = Date.distantPast
+    func checkNews() async {
+        guard server.state.on, newsAt < Date().addingTimeInterval(-3600), let newest = try? await server.announcements().first else { return }
+        newsAt = Date()
+        unseenNews = Int(newest.id) > defaults.integer(forKey: Keys.seenNews) ? newest : nil
+    }
+    func sawNews(_ newest: Announcement?) {
+        unseenNews = nil
+        if let newest { defaults.set(Int(newest.id), forKey: Keys.seenNews) }
+    }
+
+    // MARK: Settings the server needs
+
+    /// Where to send this phone's notifications, and which. The rest is for
+    /// the notification extension.
+    func tellServerAboutPhone() {
+        guard !Self.demo, server.state.on else { return }
+        #if DEBUG
+        let sandbox = true
+        #else
+        let sandbox = false
+        #endif
+        let closed = defaults.bool(forKey: Keys.notifyClosed), streaks = defaults.bool(forKey: Keys.notifyStreak)
+        server.setDevice(token: defaults.string(forKey: Keys.pushToken), sandbox: sandbox, messages: defaults.bool(forKey: Keys.notifyCheers),
+                         nudges: defaults.bool(forKey: Keys.notifyNudges), updates: closed || streaks)
+        var handoff = FriendsHandoff.load()
+        let was = handoff
+        handoff.hideText = defaults.bool(forKey: Keys.hideText)
+        handoff.closed = closed
+        handoff.streaks = streaks
+        if handoff != was { handoff.save() }
+    }
+    func gotPushToken(_ token: Data) {
+        defaults.set(token.map { String(format: "%02x", $0) }.joined(), forKey: Keys.pushToken)
+        tellServerAboutPhone()
+    }
+
+    /// Steady came to the front, or went away. While it's connected the server
+    /// sends it no notifications.
+    func appeared() { if enabled, !Self.demo { server.connect() } }
+    func disappeared() { server.disconnect() }
 
     // MARK: Remote notifications
 
     /// A CloudKit push (friend changed, handshake, cheer): refresh.
     static func handleRemoteNotification(_ userInfo: [AnyHashable: Any]) async -> Bool {
+        if FriendPush(userInfo) != nil {
+            guard shared.enabled else { return false }
+            return (try? await shared.server.refresh()) != nil
+        }
         guard CKNotification(fromRemoteNotificationDictionary: userInfo) != nil else { return false }
         await shared.refresh(fresh: true)
         return true
@@ -1823,6 +2504,10 @@ final class SocialService {
         var sent: [SentMessage]? = nil
         var reactions: [String: SentReaction]? = nil
         var friendKeys: [String: [Data]]? = nil
+        var inbox: [CheerMessage]? = nil
+        var aliases: [String: String]? = nil
+        var faces: [String: CloudFace]? = nil
+        var zoneNames: [String: String]? = nil
     }
 
     private static var zonesURL: URL { cacheURL.deletingLastPathComponent().appendingPathComponent("social-zones.json") }
@@ -1852,14 +2537,31 @@ final class SocialService {
         cachedProfile = cache.lastPublished
         myPhoto = cache.photo
         cacheOwnerID = cache.ownerID
+        cloudInbox = cache.inbox ?? []
+        inbox = cloudInbox
+        aliases = cache.aliases ?? [:]
+        cloudZones = cache.zoneNames ?? Dictionary(friends.filter { !$0.zoneName.isEmpty }.map { ($0.id, $0.zoneName) }, uniquingKeysWith: { a, _ in a })
+        cloudFaces = cache.faces ?? Dictionary(friends.map { ($0.id, CloudFace(name: $0.status.name, tag: $0.status.photoTag, photo: $0.photo)) }, uniquingKeysWith: { a, _ in a })
+        readCloud()
+    }
+
+    /// Once for a run of changes: it's the whole file each time.
+    private func saveCacheSoon() {
+        guard cacheTask == nil else { return }
+        cacheTask = Task {
+            try? await Task.sleep(for: .seconds(2))
+            cacheTask = nil
+            saveCache()
+        }
     }
 
     private func saveCache() {
         guard !Self.demo else { return }
         // Before the first upload of a launch, what's up there is still the last one.
         let cache = Cache(friends: friends, challenges: challenges, lastPublished: lastPublished ?? cachedProfile,
-                          photo: myPhoto, ownerID: myID ?? cacheOwnerID,
-                          offers: offers, answers: answers, pairStreaks: pairStreaks, results: results, sent: sent, reactions: myReactions, friendKeys: friendKeys)
+                          photo: myPhoto, ownerID: cloudID ?? cacheOwnerID,
+                          offers: offers, answers: answers, pairStreaks: pairStreaks, results: results, sent: sent, reactions: myReactions, friendKeys: friendKeys,
+                          inbox: cloudInbox, aliases: aliases, faces: cloudFaces, zoneNames: cloudZones)
         try? JSONEncoder().encode(cache).write(to: Self.cacheURL, options: .atomic)
     }
 
@@ -1884,6 +2586,8 @@ final class SocialService {
     /// bare "CKErrorDomain error N" is useless for figuring out what broke.
     static func describe(_ error: Error, during step: String? = nil) -> String {
         print("[Friends] \(step ?? "error"): \(error)")
+        if let problem = error as? ServerProblem { return problem.words }
+        if error is URLError { return "You're offline, or Steady's server can't be reached. Friends will update when it can." }
         guard let ck = error as? CKError else { return error.localizedDescription }
         switch ck.code {
         case .notAuthenticated: return "Sign in to iCloud in Settings to use Friends."
@@ -1901,11 +2605,15 @@ final class SocialService {
     }
 }
 
-/// A friend and the last thing said between you.
+/// A friend or a group, and the last thing said.
 struct MessageThread: Identifiable {
-    let friend: Friend
-    let last: ThreadLine
+    let chat: Chat
+    let name: String
+    /// nil for a group.
+    var friend: Friend?
+    /// nil for a group nobody has written in.
+    var last: ThreadLine?
     let unreadCount: Int
     var unread: Bool { unreadCount > 0 }
-    var id: String { friend.id }
+    var id: String { chat.key }
 }

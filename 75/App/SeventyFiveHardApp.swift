@@ -491,7 +491,8 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
                                 willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         // A friend's cheer or nudge while the app is open: skip the system
         // banner and show our own once the message has been fetched.
-        if CKNotification(fromRemoteNotificationDictionary: notification.request.content.userInfo) != nil {
+        let userInfo = notification.request.content.userInfo
+        if FriendPush(userInfo) != nil || CKNotification(fromRemoteNotificationDictionary: userInfo) != nil {
             await SocialService.shared.refresh()
             return []
         }
@@ -563,7 +564,13 @@ struct RootRouterView: View {
                     Task { await NotificationManager.clearFinished(plan: plan) }
                 }
                 .onChange(of: scenePhase, initial: true) { _, phase in
-                    if phase == .active { Task { await NotificationManager.clearFinished(plan: plan) } }
+                    if phase == .active {
+                        SocialService.shared.appeared()
+                        Task { await NotificationManager.clearFinished(plan: plan) }
+                    } else if phase == .background {
+                        // Its last words go first; from here on, notifications do.
+                        SocialService.shared.disappeared()
+                    }
                 }
         } else {
             OnboardingView()

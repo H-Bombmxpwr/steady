@@ -101,7 +101,7 @@ The policy is written and sitting in `docs/` as a small Jekyll site. Once Pages 
 
 Both are required — Support URL for the App Store listing, Privacy Policy URL before external TestFlight testing.
 
-`docs/` is a full documentation site, not just a policy page: an overview, getting started, how the adaptive budget works, food logging, AI setup and exactly what it sends, workouts and fueling, tracking and stats, integrations, photos and data handling, and a support/FAQ page. Point testers at the site root and most "how does this work?" questions answer themselves.
+`docs/` is a full documentation site, not just a policy page: an overview, getting started, how the adaptive budget works, food logging, AI setup and exactly what it sends, workouts and fueling, tracking and stats, integrations, and photos and data handling. Point testers at the site root and most "how does this work?" questions answer themselves.
 
 ### Turning it on
 

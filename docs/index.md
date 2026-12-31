@@ -6,7 +6,7 @@ summary: Steady is a nutrition and fitness tracker for iPhone that stores your l
 # Steady
 
 {.lede}
-Steady is a nutrition and fitness tracker for iPhone. It logs food, workouts, weight, water, and sleep, and works out daily targets from them. The log is stored on your phone. There is no account and no server.
+Steady is a nutrition and fitness tracker for iPhone. It logs food, workouts, weight, water, and sleep, and works out daily targets from them. The log is stored on your phone. There is no sign-up. The only part that uses a server is [Friends](friends.md), which is optional and end-to-end encrypted.
 
 ## What it does
 
@@ -41,7 +41,7 @@ Steady is a nutrition and fitness tracker for iPhone. It logs food, workouts, we
 | Make or restore a backup | [Backup and restore](your-data.md#backup-and-restore) |
 | See the full feature list | [Features](features.md) |
 | See what leaves your phone | [Your data & privacy](your-data.md) |
-| Fix something that isn't working | [Support & FAQ](support.md) |
+| Ask something, or report a problem | [support@hxr.life](mailto:support@hxr.life) |
 | Build and test Steady yourself | [Development](development.md) |
 
 Requires **iOS 18 or later**. iPhone only.
@@ -64,7 +64,6 @@ Tracking & stats <tracking-and-stats>
 Friends <friends>
 Integrations <integrations>
 Your data & privacy <your-data>
-Support & FAQ <support>
 Privacy policy <privacy-policy>
 Development <development>
 ```

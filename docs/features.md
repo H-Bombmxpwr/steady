@@ -61,7 +61,7 @@ See [Workouts & fueling](workouts-and-fueling.md).
 
 ## Friends
 
-See [Friends](friends.md). Opt-in, over your own iCloud, only with people you invite.
+See [Friends](friends.md). Opt-in, end-to-end encrypted, on iPhone and Android, only with people you invite.
 
 - **Invite by link** — friendships are mutual, and work across all three modes.
 - **A feed** of closed goals, streaks, badges, challenge wins, and posts, with reactions and comments.
@@ -109,7 +109,7 @@ See [Integrations](integrations.md).
 
 ## Privacy
 
-No account, no analytics, no advertising, and no Steady server. [Your data & privacy](your-data.md) lists what leaves your phone and when.
+No sign-up, no analytics, and no advertising. Only Friends uses a server, and it can't read what you share. [Your data & privacy](your-data.md) lists what leaves your phone and when.
 
 Requires **iOS 18 or later**. iPhone only.
 

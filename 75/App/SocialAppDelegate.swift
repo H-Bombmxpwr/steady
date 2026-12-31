@@ -15,6 +15,10 @@ final class SocialAppDelegate: NSObject, UIApplicationDelegate {
         return true
     }
 
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        SocialService.shared.gotPushToken(deviceToken)
+    }
+
     func application(_ application: UIApplication,
                      didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
         await SocialService.handleRemoteNotification(userInfo) ? .newData : .noData
@@ -36,6 +40,12 @@ final class SocialSceneDelegate: NSObject, UIWindowSceneDelegate {
         if let metadata = connectionOptions.cloudKitShareMetadata {
             Task { @MainActor in await SocialService.shared.accept(metadata) }
         }
+        if let url = connectionOptions.userActivities.first(where: { $0.activityType == NSUserActivityTypeBrowsingWeb })?.webpageURL { SocialService.shared.open(url) }
+    }
+
+    /// An invite link to steady.hxr.life, opened while running.
+    func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+        if userActivity.activityType == NSUserActivityTypeBrowsingWeb, let url = userActivity.webpageURL { SocialService.shared.open(url) }
     }
 
     /// Invite link opened while running.

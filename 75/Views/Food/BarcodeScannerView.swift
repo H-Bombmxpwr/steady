@@ -4,11 +4,14 @@ import AVFoundation
 /// Camera barcode scanner for packaged foods (EAN-13/EAN-8/UPC-E/Code128).
 /// A center reticle shows where to aim; only codes inside it are read.
 struct BarcodeScannerView: UIViewControllerRepresentable {
+    /// QR codes for Friends, rather than what's on packets.
+    var forFriends = false
     let onCode: (String) -> Void
 
     func makeUIViewController(context: Context) -> ScannerViewController {
         let vc = ScannerViewController()
         vc.onCode = onCode
+        vc.forFriends = forFriends
         return vc
     }
 
@@ -16,6 +19,7 @@ struct BarcodeScannerView: UIViewControllerRepresentable {
 
     final class ScannerViewController: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
         var onCode: ((String) -> Void)?
+        var forFriends = false
         private let session = AVCaptureSession()
         private let output = AVCaptureMetadataOutput()
         private var preview: AVCaptureVideoPreviewLayer?
@@ -44,7 +48,7 @@ struct BarcodeScannerView: UIViewControllerRepresentable {
             guard session.canAddOutput(output) else { return }
             session.addOutput(output)
             output.setMetadataObjectsDelegate(self, queue: .main)
-            output.metadataObjectTypes = [.ean13, .ean8, .upce, .code128]
+            output.metadataObjectTypes = forFriends ? [.qr] : [.ean13, .ean8, .upce, .code128]
 
             let preview = AVCaptureVideoPreviewLayer(session: session)
             preview.videoGravity = .resizeAspectFill
@@ -66,9 +70,9 @@ struct BarcodeScannerView: UIViewControllerRepresentable {
             // Horizontal "laser" line to line the barcode up against.
             laserLayer.backgroundColor = UIColor.systemRed.withAlphaComponent(0.8).cgColor
             laserLayer.cornerRadius = 1
-            view.layer.addSublayer(laserLayer)
+            if !forFriends { view.layer.addSublayer(laserLayer) }
 
-            hintLabel.text = "Center the barcode in the frame"
+            hintLabel.text = forFriends ? "Center the code in the frame" : "Center the barcode in the frame"
             hintLabel.textColor = .white
             hintLabel.font = .preferredFont(forTextStyle: .subheadline)
             hintLabel.textAlignment = .center
@@ -87,7 +91,7 @@ struct BarcodeScannerView: UIViewControllerRepresentable {
 
         private func showUnavailable() {
             let label = UILabel()
-            label.text = "Camera unavailable.\nAllow camera access for Steady in Settings, or use Search or Custom Food instead."
+            label.text = "Camera unavailable.\nAllow camera access for Steady in Settings, or " + (forFriends ? "paste a friend's link instead." : "use Search or Custom Food instead.")
             label.numberOfLines = 0
             label.textAlignment = .center
             label.textColor = .white
@@ -104,7 +108,7 @@ struct BarcodeScannerView: UIViewControllerRepresentable {
         /// Scan window: centered, a bit above the middle, barcode-shaped.
         private var scanRect: CGRect {
             let width = min(view.bounds.width * 0.78, 340)
-            let height = width * 0.5
+            let height = forFriends ? width : width * 0.5
             return CGRect(x: (view.bounds.width - width) / 2,
                           y: (view.bounds.height - height) / 2 - 40,
                           width: width, height: height)

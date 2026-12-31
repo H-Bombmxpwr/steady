@@ -1,0 +1,85 @@
+{
+  "people": {
+    "ana": {
+      "id": "pgKvH10IXV2-oTB0FDYaew",
+      "signSecret": "il/9VKo6Q1mJD/EKh4P6x+Y5DxIVDPJjlTPAYzOX6iY=",
+      "sign": "At5XNCM33Pei99eioJYL6BSAiIUj0NjOn5Z/oMh+tHA=",
+      "boxSecret": "2ve1CRLH4iMFcTsB6tUgzxLhRyX3JZr/qc7RT1MvcwE=",
+      "box": "mq4nkqZqWvoqR1tToFHMb+tgpPGyQUFPzaiNTr831xs="
+    },
+    "ben": {
+      "id": "nF8hbfCMRDmS1mUmDpMKkg",
+      "signSecret": "7nvBFL0VR8jQS8NKJxkTQ/XrrvxVRzOCMZmRkmLcqoc=",
+      "sign": "kM+63dOWUVEbHvTN23es6kEieMHfWfFXIA7eowzIfzs=",
+      "boxSecret": "O7XTdZIY/cDrE7p/tDBP3UJkuby+O4xjR+q+/jyMORI=",
+      "box": "EmF8M6jWEFVz1Rrh7L7e9dXgI9ttym1o/SBGcVdQbQM="
+    },
+    "cy": {
+      "id": "lWdFLtCaw9TaiFAnh8f_iA",
+      "signSecret": "/BpQqN6ZumfloVmjqJ7eoFokLhZrBgz4U+7Rrg5BK/8=",
+      "sign": "NTvoiYYGVuV8eRG+CxBS2hxdmVyD0bUyuEIRtQdmHSQ=",
+      "boxSecret": "aGEfxWRUuaFxV32sw9RFZCSifhDXAYVUjt4zHzQw6kk=",
+      "box": "hR+/kZpr+NvRsHPgyVldFoBthfkQ0JatqZ9FMR16IQg="
+    }
+  },
+  "item": {
+    "id": "UE0pBryDC5umiWmDGhIXcQ",
+    "owner": "pgKvH10IXV2-oTB0FDYaew",
+    "content": "{\"text\":\"Nice ride this morning! 🚴 “Zoë”\"}",
+    "key": "FRzTlD4n9TTZgJftYHSB4VcrY04+7ZY7XMDCeCKdv+w=",
+    "nonce": "zVBxbAartUeKKUFm",
+    "wrapNonce": "d+79Irz+iMf4JQKa",
+    "box": "zVBxbAartUeKKUFmaCsznhsWOiZe4zz0aEQ1mdGUfd1HyVIBrCmFnKo5/G3U2pqoEUZdKLX+mYTWjNi5IqVRD5us4qZUdaPFl/YZlMq/",
+    "keys": {
+      "pgKvH10IXV2-oTB0FDYaew": "AZquJ5Kmalr6KkdbU6BRzG/rYKTxskFBT82ojU6/N9cbmq4nkqZqWvoqR1tToFHMb+tgpPGyQUFPzaiNTr831xt37v0ivP6Ix/glApoh1W7ky2BSOV828CEpthLtCQdLXtkgbzEoXAuCO7DImEupBp5F3t9gUQ1pnfJSPcI=",
+      "nF8hbfCMRDmS1mUmDpMKkg": "AZquJ5Kmalr6KkdbU6BRzG/rYKTxskFBT82ojU6/N9cbEmF8M6jWEFVz1Rrh7L7e9dXgI9ttym1o/SBGcVdQbQN37v0ivP6Ix/glApqxzHlrjS733n/R4a86p7Sg+ysMxxDiq7GkxmLfAtBAs7M6Rp9eI3IqFTh9ACWjg5A=",
+      "lWdFLtCaw9TaiFAnh8f_iA": "AZquJ5Kmalr6KkdbU6BRzG/rYKTxskFBT82ojU6/N9cbhR+/kZpr+NvRsHPgyVldFoBthfkQ0JatqZ9FMR16IQh37v0ivP6Ix/glApqow6aKXxDd+X7DCTSlRWCuTFLBIz+XHH+QTP/I7CueIkgtsUj0FK5FhIavNRQUjCU="
+    }
+  },
+  "blob": {
+    "id": "f2xlgYaefuqfidwQ0ZuCKA",
+    "content": "not really a photo",
+    "key": "XhLKtLV/gOdO3T5wSDLGnjJD435Fw0Nt1hf+YySibSc=",
+    "nonce": "pgb5dCJo278r/HTY",
+    "box": "pgb5dCJo278r/HTYciArONcVLzMti8xykIHKlH+qw4lCuoWVcgJjmgrch4Fl9Q=="
+  },
+  "device": {
+    "id": "uEfY6yLHa2TYtPmsT7nseQ",
+    "signSecret": "zTAKfWlIwctmV5v5h6OU9IEC0aqurn/I9X3xvFAWxYQ=",
+    "sign": "1jY2d/qvOF00++xvdEDTgO3+63K+eLJAU/A/Oc25oRc=",
+    "boxSecret": "TXNciZ6PUSMJOXtbk3oqaFhEvyZagTngCafqiNyUF3I=",
+    "box": "yZ3uK70zYW1COrTPUCJY6limQzoW2W3cZsXllwynTnk=",
+    "sig": "Cnda8d9yz+vg9kTHLrWCHjWcrZEHx9dE/EfsypxXZRzobYvijuGwjVb8OM9brUVzKnOk6ucBak74ZuIaukL2Bw=="
+  },
+  "request": {
+    "method": "PATCH",
+    "path": "/v1/friends/nF8hbfCMRDmS1mUmDpMKkg?x=1",
+    "body": "{\"muted\":true}",
+    "time": 1798700000000,
+    "nonce": "IY0v25NXLtS4EPJuE-LAfg",
+    "authorization": "Steady uEfY6yLHa2TYtPmsT7nseQ.1798700000000.IY0v25NXLtS4EPJuE-LAfg.0PM9YN42ecu-Ls96il3C4ojjBs9bLybmZhWKbyBHVilOB68fG0YKQhZ9XU670ywrUGNOM2w49a4zIwgkjlgZDw"
+  },
+  "invite": {
+    "code": "SAtlg6kUGCn223XtrZNF3g==",
+    "hash": "VqfJYzDvnuKZyZWffPeTfz9LWhpqmPZ/8n5/RK9VuOM=",
+    "secret": "/92rpztJ4JGBAq+vtuP1Wg==",
+    "link": "https://steady.hxr.life/i/SAtlg6kUGCn223XtrZNF3g#s=_92rpztJ4JGBAq-vtuP1Wg&k=ELa70Qn9LB8w0CBNncqRUQ&n=Zo%C3%AB%20%26%20Ana",
+    "acceptedBy": "nF8hbfCMRDmS1mUmDpMKkg",
+    "proof": "QnTcZ7UpXGpUfFW95aQWVOGujF81+eWwawP92746DfU=",
+    "hello": {
+      "name": "Ben",
+      "nonce": "z1lJLDiOh6AGijYw",
+      "box": "z1lJLDiOh6AGijYwsWgEG6ULd14ERBHlbFpiC1cWjODoJSjp0mtf1kaM"
+    }
+  },
+  "rotation": {
+    "n": 1,
+    "signSecret": "+Fbl7maDIGXfHD4B/VVd6VU1I4w3PN9gtqEucDeekFo=",
+    "sign": "P5qdpveW7DeKXVMX+FmUg5QTcVCo+2nDPnRhg6opRMI=",
+    "boxSecret": "J7AT1FGy2mekkcvgEqj8uIxQuIuv3+nyzi0npWDBNTc=",
+    "box": "C9gO1G3ePxO3i2QnnjaKIAyTIRZBT2J2C+yX9CiIlCM=",
+    "sig": "iAlA/i4W4mESdKDJbNCx9gu3cN5j7eQBPk+MwngGzRW/krV81hV0r6K1yk3dt9irWQieWuX0yh6IiDjvUlG4AA==",
+    "nonce": "n5BgvyYYulCUJP/T",
+    "forDevice": "AQvYDtRt3j8Tt4tkJ542iiAMkyEWQU9idgvsl/QoiJQjn5BgvyYYulCUJP/TQ6EIU8ywXRH3uyFqBII0mRp2uqbmbvZ3AI5RVftDs0sVf/Qd53m2EIVn5KJqlIpb0uJeVS94kMo/1FpwqhQt4Qz31cmBjoUPLd9rbwwkI9A="
+  }
+}

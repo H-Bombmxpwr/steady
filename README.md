@@ -9,11 +9,11 @@ A private nutrition and fitness tracker for iPhone.
 [Documentation](https://h-bombmxpwr.github.io/steady/) ·
 [Features](https://h-bombmxpwr.github.io/steady/features.html) ·
 [Privacy](https://h-bombmxpwr.github.io/steady/your-data.html) ·
-[Support](https://h-bombmxpwr.github.io/steady/support.html)
+[Support](mailto:support@hxr.life)
 
 </div>
 
-Steady logs food, workouts, weight, water, and sleep, and works out daily targets from them. The log is stored on the phone. There is no account, no analytics, and no server.
+Steady logs food, workouts, weight, water, and sleep, and works out daily targets from them. The log is stored on the phone. There is no sign-up and there are no analytics. Friends is optional and goes through [SteadyServer](https://steady.hxr.life), end-to-end encrypted.
 
 ## Modes
 
