@@ -24,6 +24,20 @@ final class FriendsUITests: XCTestCase {
         return app
     }
 
+    /// 2.1 (16) crashed on every launch for anyone with a reaction or a coach
+    /// saved: reading them asked for `SocialService.shared` while it was
+    /// still being made.
+    private func assertOpens(_ extra: String...) {
+        let app = XCUIApplication()
+        app.launchArguments = ["-resetStore", "-seedDemo", "-seedSavedFriends"] + extra
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Day Plan"].waitForExistence(timeout: 20), "the app didn't open")
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    func testOpensWithASavedReaction() { assertOpens() }
+    func testOpensWithASavedCoach() { assertOpens("-seedSavedCoach") }
+
     private func scrollTo(_ element: XCUIElement, in app: XCUIApplication) {
         for _ in 0..<8 where !(element.exists && element.isHittable) {
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))

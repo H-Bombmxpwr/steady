@@ -63,6 +63,9 @@ struct SeventyFiveHardApp: App {
         if CommandLine.arguments.contains("-seedRoute") {
             Self.seedRecordedRun()
         }
+        if CommandLine.arguments.contains("-seedSavedFriends") {
+            SocialService.seedSaved()
+        }
         #endif
     }
 

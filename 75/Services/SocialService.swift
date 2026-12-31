@@ -320,13 +320,23 @@ final class SocialService {
         server.changed = { [weak self] in self?.combineSoon() }
         server.came = { [weak self] in self?.arrived($0) }
         loadCache()
-        combine()
+        // Not `combine()`: the feed and coaching it fills ask for `shared`,
+        // which doesn't exist until this returns. Asking crashes the app.
+        combineSoon()
     }
 
     #if DEBUG
     /// `-seedFriends`: made-up friends and no iCloud, for UI tests and for
     /// working on the screen. Saves nothing.
     static let demo = ProcessInfo.processInfo.arguments.contains("-seedFriends")
+
+    /// `-seedSavedFriends`: what a phone that already uses Friends has on it
+    /// when the app opens, which is before this class exists.
+    static func seedSaved() {
+        try? JSONEncoder().encode(Cache(friends: [], challenges: [], ownerID: "_me")).write(to: cacheURL, options: .atomic)
+        UserDefaults.standard.register(defaults: [Keys.enabled: true, Keys.usesCloud: false])
+        if CommandLine.arguments.contains("-seedSavedCoach") { CoachDesk.seedSaved() } else { FriendFeed.seedSaved(me: "_me") }
+    }
 
     private func seedDemo() {
         enabled = true

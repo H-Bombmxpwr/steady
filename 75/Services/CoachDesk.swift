@@ -539,6 +539,10 @@ final class CoachDesk {
 
     #if DEBUG
     /// Riley (f0) has offered to coach me; I coach Jo (f1).
+    static func seedSaved() {
+        try? JSONEncoder().encode(State(myGrant: CoachGrant(grantedTo: "f1", since: Date()))).write(to: cacheURL, options: .atomic)
+    }
+
     func seedDemo(plan: Plan) {
         guard SocialService.demo, state.grants.isEmpty else { return }
         myID = "me"

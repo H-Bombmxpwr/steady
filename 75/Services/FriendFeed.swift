@@ -255,6 +255,13 @@ final class FriendFeed {
     }
 
     #if DEBUG
+    /// A reaction kept from before this launch.
+    static func seedSaved(me: String) {
+        var mine = FeedAnswers()
+        mine.react("🔥", to: "f1|post-p1")
+        try? JSONEncoder().encode(State(answers: [me: mine])).write(to: cacheURL, options: .atomic)
+    }
+
     private func seedDemo() {
         let post = FeedPost(postID: "p1", text: "First 5K without stopping. Knees held up!", at: Date().addingTimeInterval(-2400), hasPhoto: false)
         state.posts = ["f1": [post]]
