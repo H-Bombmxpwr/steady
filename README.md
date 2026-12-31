@@ -7,6 +7,7 @@
 A private nutrition and fitness tracker for iPhone.
 
 [Documentation](https://h-bombmxpwr.github.io/steady/) ·
+[Key features](https://h-bombmxpwr.github.io/steady/key-features.html) ·
 [Features](https://h-bombmxpwr.github.io/steady/features.html) ·
 [Privacy](https://h-bombmxpwr.github.io/steady/your-data.html) ·
 [Support](mailto:support@hxr.life)

@@ -54,6 +54,9 @@ struct SeventyFiveHardApp: App {
         if CommandLine.arguments.contains("-seedHealth") {
             Self.seedGeneralHealthData()
         }
+        if let who = DocsSeed.asked {
+            DocsSeed.fill(who, ModelContext(PersistenceController.shared.container))
+        }
         if CommandLine.arguments.contains("-seedPlanned") {
             Self.seedPlannedLunch()
         }

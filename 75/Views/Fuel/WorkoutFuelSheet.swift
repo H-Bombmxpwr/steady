@@ -49,7 +49,7 @@ struct WorkoutFuelSheet: View {
     /// Fuel used before that isn't one of the three buttons.
     private var recent: [FoodLog] {
         var seen = Set(QuickFuel.allCases.map(\.rawValue))
-        return Array(earlier.filter { seen.insert($0.name).inserted }.prefix(5))
+        return Array(earlier.filter { seen.insert($0.name).inserted }.prefix(8))
     }
 
     var body: some View {
@@ -110,6 +110,10 @@ struct WorkoutFuelSheet: View {
                         .buttonStyle(.plain)
                         .accessibilityHint("Adds it again")
                     }
+                    NavigationLink { CustomFuelView(onAdd: add) } label: {
+                        Label("Your own numbers", systemImage: "square.and.pencil")
+                    }
+                    .accessibilityIdentifier("fuel.custom")
                     NavigationLink {
                         FoodSearchView(addingTo: "workout") { logs in logs.forEach { day.addFuel($0, for: session) } }
                     } label: {
@@ -118,7 +122,7 @@ struct WorkoutFuelSheet: View {
                 } header: {
                     SectionHeader(icon: "plus", title: "Add", tint: Theme.accent)
                 } footer: {
-                    Text("Gel, Chews and Drink mix start with typical numbers for one serving. Change one below to match its label, and the button uses your numbers from then on.")
+                    Text("The three buttons start with typical numbers for one serving. Brands differ, so use Your own numbers to type in what the label says. It stays in this list to tap next time.")
                 }
 
                 if !foods.isEmpty {
@@ -150,7 +154,7 @@ struct WorkoutFuelSheet: View {
         HStack {
             Text(food.name).lineLimit(1).foregroundStyle(Color.primary)
             Spacer()
-            Text("\(Int(food.carbsGrams.rounded())) g carbs · \(food.calories) cal").font(.caption).foregroundStyle(Color.secondary)
+            Text("\(Int(food.carbsGrams.rounded())) g carbs · \(Int(food.sodiumMg.rounded())) mg sodium").font(.caption).foregroundStyle(Color.secondary)
         }
     }
 
@@ -171,5 +175,65 @@ struct WorkoutFuelSheet: View {
                                              sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
         fetch.fetchLimit = 60
         earlier = (try? context.fetch(fetch)) ?? []
+    }
+}
+
+/// A gel, chew or drink by its label.
+private struct CustomFuelView: View {
+    @Environment(\.dismiss) private var dismiss
+    let onAdd: (FoodLog) -> Void
+
+    @State private var name = ""
+    @State private var carbs: Double?
+    @State private var sodium: Double?
+    @State private var calories: Double?
+
+    private var fuel: FoodLog { .fuel(name: name, carbs: carbs, sodium: sodium, calories: calories) }
+    private var hasNumbers: Bool { [carbs, sodium, calories].contains { ($0 ?? 0) > 0 } }
+
+    var body: some View {
+        PanelForm {
+            Section {
+                TextField("Name, such as the brand and flavor", text: $name)
+                    .textInputAutocapitalization(.words)
+                    .accessibilityIdentifier("fuel.custom.name")
+            }
+            Section {
+                field("Carbs", $carbs, "g", "carbs")
+                field("Sodium", $sodium, "mg", "sodium")
+                field("Calories", $calories, "cal", "calories", placeholder: carbs == nil ? "0" : "\(FoodLog.fuel(name: "", carbs: carbs, sodium: nil, calories: nil).calories)")
+            } header: {
+                Text("In one serving")
+            } footer: {
+                Text("Leave calories blank to have them worked out from the carbs.")
+            }
+        }
+        .themedForm()
+        .keyboardDoneButton()
+        .navigationTitle("Your Own Numbers")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Add") {
+                    onAdd(fuel)
+                    dismiss()
+                }
+                .disabled(!hasNumbers)
+                .accessibilityIdentifier("fuel.custom.add")
+            }
+        }
+    }
+
+    private func field(_ label: String, _ value: Binding<Double?>, _ unit: String, _ id: String, placeholder: String = "0") -> some View {
+        HStack {
+            Text(label)
+            Spacer()
+            TextField(placeholder, value: value, format: .number)
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.trailing)
+                .accessibilityLabel(label)
+                .accessibilityIdentifier("fuel.custom.\(id)")
+            Text(unit).foregroundStyle(.secondary).frame(width: 30, alignment: .leading)
+        }
     }
 }

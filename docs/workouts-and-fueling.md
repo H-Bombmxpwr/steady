@@ -105,7 +105,8 @@ Fluid advice is capped at about what a person can absorb, 34 oz an hour. If you 
 
 *Athlete mode.* Tap **Add fuel** under a session on the dashboard or in the day log, or tap the session on the Day Plan and choose it there.
 
-- **Gel**, **Chews**, and **Drink mix** log one serving in a tap. They start with typical label values: 25, 24, and 21 g of carbs. Tap a logged one to match it to its label, and the button uses your numbers from then on.
+- **Gel**, **Chews**, and **Drink mix** log one serving in a tap. They start with typical label values: 25, 24, and 21 g of carbs. Tap a logged one to change it, and the button uses your numbers from then on.
+- **Your own numbers** takes a name, carbs, sodium, and calories from the label, for one serving. Each one you add stays in the list to tap next time, so you can keep several brands.
 - Anything else you've used during a workout is listed below them. **Search or scan a food** opens the usual food search and barcode scanner.
 - The top of the screen shows the carbs you've taken against the session's target, such as *45 of 90 g carbs*, with sodium and calories.
 

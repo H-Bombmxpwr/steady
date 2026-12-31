@@ -138,6 +138,9 @@ final class CropScrollView: UIScrollView, UIScrollViewDelegate {
     private let full: CGSize
     private var laidOut = CGSize.zero
     private var side: CGFloat = 0
+    /// The last crop at this size: turning the phone moves the scroll before
+    /// there's a chance to read it.
+    private var settled: CGRect?
 
     static func side(in size: CGSize) -> CGFloat { max(1, min(size.width, size.height) - 40) }
 
@@ -176,8 +179,8 @@ final class CropScrollView: UIScrollView, UIScrollViewDelegate {
         guard bounds.size != laidOut, bounds.width > 0, bounds.height > 0, full.width > 0, full.height > 0 else { return }
         // The middle to begin with; after that, whatever was there before the
         // screen turned.
-        let keep = crop
-        laidOut = bounds.size
+        let keep = settled ?? crop
+        settled = nil
         side = Self.side(in: bounds.size)
         let fit = side / min(full.width, full.height)
         contentInset = UIEdgeInsets(top: (bounds.height - side) / 2, left: (bounds.width - side) / 2,
@@ -186,7 +189,13 @@ final class CropScrollView: UIScrollView, UIScrollViewDelegate {
         maximumZoomScale = fit * 6
         zoomScale = side / keep.width
         contentOffset = CGPoint(x: keep.minX * zoomScale - contentInset.left, y: keep.minY * zoomScale - contentInset.top)
+        laidOut = bounds.size
+        settled = crop
     }
+
+    private func settle() { if bounds.size == laidOut { settled = crop } }
+    func scrollViewDidScroll(_ scrollView: UIScrollView) { settle() }
+    func scrollViewDidZoom(_ scrollView: UIScrollView) { settle() }
 
     func viewForZooming(in scrollView: UIScrollView) -> UIView? { photo }
 }

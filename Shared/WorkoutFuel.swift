@@ -74,6 +74,20 @@ struct FuelTaken {
     }
 }
 
+extension FoodLog {
+    /// One serving of a fuel, from its label. Without calories, they're worked
+    /// out from the carbs, which is nearly all there is in one.
+    static func fuel(name: String, carbs: Double?, sodium: Double?, calories: Double?) -> FoodLog {
+        func within(_ x: Double?, _ most: Double) -> Double { min(most, max(0, x ?? 0)) }
+        var facts = NutritionFacts()
+        facts.carbsGrams = within(carbs, 1_000)
+        facts.sodiumMg = within(sodium, 20_000)
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return FoodLog(name: clean.isEmpty ? "Workout fuel" : clean, calories: Int(within(calories ?? facts.carbsGrams * 4, 10_000).rounded()),
+                       proteinGrams: 0, facts: facts)
+    }
+}
+
 /// The one-tap fuels. Typical label values for one serving; what someone
 /// changes them to is what the button logs next time.
 enum QuickFuel: String, CaseIterable, Identifiable {

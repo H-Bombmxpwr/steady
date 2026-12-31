@@ -103,6 +103,33 @@ final class AthleteModeUITests: XCTestCase {
         attach("fuel-day-plan")
     }
 
+    /// Brands differ: carbs and sodium off the label, kept to tap again.
+    func testFuelWithYourOwnNumbers() throws {
+        let app = launch("-seedAthlete")
+        let add = app.buttons["session.fuel"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        add.tap()
+        let own = app.buttons["fuel.custom"]
+        XCTAssertTrue(own.waitForExistence(timeout: 5))
+        own.tap()
+        let done = app.buttons["fuel.custom.add"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        XCTAssertFalse(done.isEnabled, "nothing typed yet")
+        for (field, text) in [("name", "Big Gel"), ("carbs", "40"), ("sodium", "230")] {
+            app.textFields["fuel.custom.\(field)"].tap()
+            app.typeText(text)
+        }
+        attach("fuel-custom")
+        done.tap()
+        XCTAssertTrue(app.staticTexts["230 mg sodium · 160 cal"].waitForExistence(timeout: 5), "the label's numbers weren't logged")
+        // It's in the list now, for the next one.
+        let again = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Big Gel'")).firstMatch
+        XCTAssertTrue(again.waitForExistence(timeout: 5))
+        attach("fuel-custom-added")
+        again.tap()
+        XCTAssertTrue(app.staticTexts["460 mg sodium · 320 cal"].waitForExistence(timeout: 5))
+    }
+
     /// Scrolling reaches hydration, the week, and the locked cycle card.
     func testAthleteDashboardCards() throws {
         let app = launch("-seedAthlete")

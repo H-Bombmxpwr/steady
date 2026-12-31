@@ -137,6 +137,16 @@ swift scripts/icons/make-icons.swift icons.png
 
 `Shared/Icons.swift` says which name uses which drawing. In code, use `Image(icon:)` and `Label(_:icon:)`. They fall back to Apple's symbol when Steady has no drawing for a name.
 
+## Retake the pictures
+
+The pictures in [Key features](key-features.md) are of invented people, from `75/App/DocsSeed.swift`. After changing how a screen looks, run:
+
+```bash
+scripts/docs-screenshots.sh "iPhone 18 Pro"
+```
+
+It fills the app with that data in a simulator, takes each picture, and saves them to `docs/images`. It erases what the app has in that simulator.
+
 ## Build the docs
 
 ```bash

@@ -86,6 +86,20 @@ final class WorkoutFuelTests: XCTestCase {
 
     /// The plan already takes the session's carbs out of the meals, so logging
     /// them can't take them out twice, or push the session later.
+    func testFuelOffALabel() {
+        let gel = FoodLog.fuel(name: " Big Gel ", carbs: 40, sodium: 230, calories: nil)
+        XCTAssertEqual(gel.name, "Big Gel")
+        XCTAssertEqual(gel.calories, 160)
+        XCTAssertEqual(gel.carbsGrams, 40)
+        XCTAssertEqual(gel.sodiumMg, 230)
+        XCTAssertEqual(FoodLog.fuel(name: "x", carbs: 40, sodium: nil, calories: 170).calories, 170)
+        // Salt tablets have no carbs, and typing mistakes don't crash.
+        let salt = FoodLog.fuel(name: "", carbs: nil, sodium: 1e300, calories: -5)
+        XCTAssertEqual(salt.name, "Workout fuel")
+        XCTAssertEqual(salt.calories, 0)
+        XCTAssertEqual(salt.sodiumMg, 20_000)
+    }
+
     func testLoggingFuelDoesNotChangeTheMeals() {
         plan.schedule.append(WorkoutScheduleEntry(weekday: cal.component(.weekday, from: today), name: "Ride", minutes: 120, hour: 8, minute: 0))
         let profile = UserProfile(birthDate: cal.date(byAdding: .year, value: -30, to: Date())!, heightInches: 70, sex: .male, activityLevel: .moderate, mode: .athlete)

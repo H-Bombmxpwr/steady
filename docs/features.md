@@ -5,6 +5,8 @@ summary: A list of what Steady does, including logging, goals, training, friends
 
 # Features
 
+Everything, as a list. For the main ones in pictures, see [Key features](key-features.md).
+
 ## Three modes
 
 Chosen in setup. See [Modes](modes.md).
