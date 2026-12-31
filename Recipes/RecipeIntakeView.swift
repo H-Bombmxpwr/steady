@@ -51,6 +51,7 @@ struct RecipeIntakeView: View {
          saveTitle: String = "Save", onLater: (() -> Void)? = nil, onDelete: (() -> Void)? = nil, onSave: @escaping (RecipeDraft) throws -> Void, onCancel: @escaping () -> Void) {
         self.start = start
         self.importer = importer
+        self.importer.system = system
         self.system = system
         self.picker = picker
         self.books = books

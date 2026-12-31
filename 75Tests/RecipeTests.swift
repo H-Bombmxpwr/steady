@@ -51,6 +51,83 @@ final class RecipeTests: XCTestCase {
         try await i.draft(from: try await i.read(text), mode: mode)
     }
 
+    // MARK: Cups or grams
+
+    private let bread = #"{"isRecipe":true,"name":"Bread","servings":4,"ingredients":[{"name":"flour","quantity":1.5,"unit":"cup","original":"1 1/2 cups flour","nutrition":{"calories":680,"protein":20,"carbs":140,"fat":2,"fiber":5}},{"name":"oats","quantity":80,"unit":"g","original":"1 cup oats","nutrition":{"calories":300,"protein":10,"carbs":54,"fat":5,"fiber":8}},{"name":"turkey","quantity":1,"unit":"lb","original":"1 lb turkey","nutrition":{"calories":1200,"protein":120,"carbs":0,"fat":70,"fiber":0}}],"steps":["Bake."],"nutrition":{"calories":545,"protein":38,"carbs":49,"fat":19,"fiber":3}}"#
+
+    private func amounts(_ d: RecipeDraft, _ system: FoodUnitSystem) -> [String] {
+        d.ingredients.map { QuantityFormatter.string($0.quantity ?? 0, $0.unit, in: system) }
+    }
+
+    func testCupsStayCupsForSomeoneOnUSUnits() async throws {
+        var (i, ai) = importer([.text(bread)])
+        i.system = .us
+        let r = try await run(i, caption)
+        XCTAssertEqual(ai.calls, 1)
+        // The oats came back weighed anyway, and go back to what was written.
+        XCTAssertEqual(amounts(r.draft, .us), ["1½ cups", "1 cup", "1 lb"])
+        XCTAssertEqual(r.draft.ingredientTotal.calories, 2180, accuracy: 0.5, "the same food either way")
+        let source = RecipeImporter.Source(text: "x")
+        let none = FoodRestrictions(avoid: [], allergies: [], diets: [])
+        XCTAssertFalse(RecipeImporter.prompt(source, mode: .keep, restrictions: none, system: .us).contains("weigh solids in g"))
+        XCTAssertTrue(RecipeImporter.prompt(source, mode: .keep, restrictions: none, system: .metric).contains("weigh solids in g"))
+        XCTAssertTrue(String(decoding: RecipeImporter.schema(.us), as: UTF8.self).contains("tbsp"))
+        XCTAssertFalse(String(decoding: RecipeImporter.schema(.metric), as: UTF8.self).contains("tbsp"))
+    }
+
+    func testAnOldImportGoesBackToCupsUnlessItWasChanged() {
+        var old = RecipeIngredient(name: "flour", quantity: 120, unit: .grams, originalText: "1 cup flour, sifted",
+                                   food: MeasuredNutrition(calories: 440, protein: 12, facts: NutritionFacts(), per: 120, source: "ai"))
+        XCTAssertEqual(old.measured(in: .metric), old)
+        let cups = old.measured(in: .us)
+        XCTAssertEqual(QuantityFormatter.string(cups.quantity!, cups.unit, in: .us), "1 cup")
+        XCTAssertEqual(cups.nutrition?.calories ?? 0, 440, accuracy: 0.01)
+        old.quantity = 200
+        XCTAssertEqual(old.measured(in: .us), old, "an amount someone changed is theirs")
+        old.quantity = 120; old.originalText = "120 g flour"
+        XCTAssertEqual(old.measured(in: .us), old)
+    }
+
+    /// Most old imports lost the line, but kept the text it came from.
+    func testAnOldImportFindsItsLineInTheSourceText() {
+        func ai(_ name: String, _ grams: Double) -> RecipeIngredient {
+            RecipeIngredient(name: name, quantity: grams, unit: .grams,
+                             food: MeasuredNutrition(calories: 100, protein: 1, facts: NutritionFacts(), per: grams, source: "ai"))
+        }
+        let text = "Pancakes\nIngredients:\n2 cups all-purpose flour\n1 tbsp butter\n1/2 cup peanut butter\n1 lb bacon\n1 cup dark chocolate\n1 cup milk chocolate\nInstructions:\nMix."
+        let items = [ai("flour", 240), ai("butter", 14), ai("peanut butter", 128), ai("bacon", 454), ai("chocolate", 170)]
+        let shown = items.measured(in: .us, from: text).map { QuantityFormatter.string($0.quantity!, $0.unit, in: .us) }
+        XCTAssertEqual(shown, ["2 cups", "1 tbsp", "½ cup", "1 lb", "6 oz"], "two chocolates, so it's left as it was")
+        XCTAssertEqual(items.measured(in: .metric, from: text), items)
+    }
+
+    /// Setup writes the units down, which mustn't cost a backup's allergies.
+    func testABackupStillBringsItsAllergiesAfterSetup() throws {
+        func plan() -> Plan { let p = Plan(startDate: Date(), startingWeight: 170, goalWeight: 160, paceLbsPerWeek: 1, proteinTargetGrams: 150); context.insert(p); return p }
+        let old = plan(), new = plan(), mine = plan()
+        old.updateFoodPlanning { $0.allergies = ["peanut"]; $0.unitSystem = .us }
+        let backup = FoodBackup.export(plan: old, context: context)
+        new.updateFoodPlanning { $0.unitSystem = .metric }
+        _ = try backup.restore(into: new, context: context)
+        XCTAssertEqual(new.foodPlanning.allergies, ["peanut"])
+        XCTAssertEqual(new.foodPlanning.unitSystem, .metric, "the units just picked stay")
+        mine.updateFoodPlanning { $0.allergies = ["shellfish"] }
+        _ = try backup.restore(into: mine, context: context)
+        XCTAssertEqual(mine.foodPlanning.allergies, ["shellfish"], "preferences already set are kept")
+    }
+
+    func testKitchenAmounts() {
+        func us(_ ml: Double) -> String { QuantityFormatter.string(ml, .milliliters, in: .us) }
+        XCTAssertEqual(us(4.92892), "1 tsp"); XCTAssertEqual(us(14.7868), "1 tbsp"); XCTAssertEqual(us(59.147), "¼ cup")
+        XCTAssertEqual(us(236.588), "1 cup"); XCTAssertEqual(us(4 * 236.588), "4 cups")
+        for m in KitchenMeasure.allCases {
+            XCTAssertEqual(m.shown(3 * m.factor), 3)
+            if m != .count { XCTAssertEqual(RecipeAmount.unit(m.rawValue)?.unit, m.base) }
+        }
+        XCTAssertEqual(KitchenMeasure.natural(236.588, .milliliters, in: .us), .cup)
+        XCTAssertEqual(KitchenMeasure.natural(236.588, .milliliters, in: .metric), .ml)
+    }
+
     // MARK: Replies, good and bad
 
     func testImportKeepsTheRecipesOwnNumbersAndWording() async throws {

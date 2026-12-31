@@ -38,6 +38,12 @@ final class UnitSettings {
 
     private func save(_ key: String, _ value: String) { defaults?.set(value, forKey: key) }
 
+    /// Nil when some are metric and some aren't.
+    var isMetric: Bool? {
+        let all = [weight == .kg, length == .cm, distance == .km, volume == .ml, temperature == .c]
+        return all.allSatisfy { $0 } ? true : all.contains(true) ? nil : false
+    }
+
     func use(metric: Bool) {
         weight = metric ? .kg : .lb
         length = metric ? .cm : .inches

@@ -108,6 +108,15 @@ final class UnitsTests: XCTestCase {
         XCTAssertEqual(fresh.weight, .kg, "a choice already made is kept")
     }
 
+    func testOneSystemOrAMix() {
+        let units = UnitSettings(defaults: nil, system: .us)
+        XCTAssertEqual(units.isMetric, false)
+        units.use(metric: true)
+        XCTAssertEqual(units.isMetric, true)
+        units.distance = .mi
+        XCTAssertNil(units.isMetric)
+    }
+
     func testSplitsByTheKilometer() {
         XCTAssertGreaterThan(WorkoutRecording.sample(minutes: 40).splits(every: 1 / 1.609344).count, WorkoutRecording.sample(minutes: 40).splits().count)
     }

@@ -82,7 +82,7 @@ See [Tracking & stats](tracking-and-stats.md).
 - **Badges** for streaks, training, daily goals, cooking, and friends, with how far you are from the next.
 - **Charts** for everything you track, over today, 7 days, 30 days, 90 days, the year so far, all time, or a custom range.
 - **A shareable review** of whichever range you pick — weight, streaks, workouts, wins.
-- **Metric or US units**, set separately for weight, water, distance, height, and temperature.
+- **Metric or US units**, with one switch for everything, or set separately for weight, water, distance, height, temperature, and recipes.
 - **Face ID-protected progress photos**, side-by-side compare, and an on-device timelapse.
 
 ## iPhone features

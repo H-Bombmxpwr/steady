@@ -381,6 +381,7 @@ struct RecipeDetailView: View {
 
     private var editable: RecipeDraft {
         var draft = RecipeDraft(meal: recipe)
+        draft.ingredients = draft.ingredients.measured(in: system, from: recipe.notes)
         if fillingIn { draft.asReference = false }
         return draft
     }
@@ -448,7 +449,7 @@ struct RecipeDetailView: View {
                 Section {
                     Stepper("For \(QuantityFormatter.servings(shownPortions)) portions", value: Binding(get: { shownPortions }, set: { portions = $0 }),
                             in: 0.5...48, step: 0.5)
-                    ForEach(recipe.ingredients) { item in
+                    ForEach(recipe.ingredients.measured(in: system, from: recipe.notes)) { item in
                         HStack {
                             VStack(alignment: .leading) {
                                 Text(item.name)

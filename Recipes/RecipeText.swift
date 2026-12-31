@@ -122,6 +122,58 @@ enum RecipeAmount {
     }
 }
 
+extension RecipeIngredient {
+    /// Steady used to weigh everything solid, so "1 cup flour" was kept as
+    /// 120 g. For someone who measures in cups this goes back to what the
+    /// recipe said, as long as the amount is still the one it came with. The
+    /// calories are for the same amount of food, so they don't move.
+    func measured(in system: FoodUnitSystem) -> RecipeIngredient {
+        guard system == .us, unit == .grams, let quantity, quantity > 0, let food, food.source == "ai",
+              let per = food.per, abs(per - quantity) <= quantity * 0.005,
+              let written = originalText.flatMap(RecipeAmount.ingredient), written.unit == .milliliters,
+              let volume = written.quantity, volume > 0,
+              // Lighter than herbs or heavier than honey: one of them is wrong.
+              (0.04...2).contains(quantity / volume) else { return self }
+        var item = self
+        item.unit = .milliliters
+        item.quantity = volume
+        item.food?.per = volume
+        item.food?.grams = food.grams ?? quantity
+        return item
+    }
+}
+
+extension [RecipeIngredient] {
+    private static let lines = NSCache<NSString, NSArray>()
+
+    /// The same for a whole recipe. Imports used to lose an ingredient's own
+    /// line, so it's looked for in the text the recipe was read from.
+    func measured(in system: FoodUnitSystem, from text: String?) -> [RecipeIngredient] {
+        guard system == .us else { return self }
+        let lost = contains { $0.originalText == nil && $0.unit == .grams && $0.food?.source == "ai" }
+        guard lost, let text, !text.isBlank else { return map { $0.measured(in: system) } }
+        let written: [RecipeIngredient]
+        if let kept = Self.lines.object(forKey: text as NSString) as? [RecipeIngredient] { written = kept } else {
+            written = RecipeTextParser.parse(text).ingredients
+            Self.lines.setObject(written as NSArray, forKey: text as NSString)
+        }
+        let words = written.map { Set(FoodWords.of($0.name)) }
+        return map { item in
+            guard item.originalText == nil else { return item.measured(in: system) }
+            let name = Set(FoodWords.of(item.name))
+            guard !name.isEmpty else { return item }
+            // One line it could be, or it stays as it is.
+            let same = written.indices.filter { words[$0] == name }
+            let near = same.isEmpty ? written.indices.filter { words[$0].isSuperset(of: name) } : same
+            guard near.count == 1 else { return item }
+            var found = item
+            found.originalText = written[near[0]].originalText
+            let measured = found.measured(in: system)
+            return measured == found ? item : measured
+        }
+    }
+}
+
 // MARK: - Reading a recipe without AI
 
 /// Finds the recipe in a caption by its shape: a title, a list, some steps.

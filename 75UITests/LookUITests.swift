@@ -72,6 +72,24 @@ final class LookUITests: XCTestCase {
         shot("bedtime setting")
     }
 
+    /// One switch sets the rest, and changing one of them makes it a mix.
+    func testDefaultSystemSetsTheRest() {
+        launch()
+        openSettings("Goals & Targets")
+        let system = app.buttons["units.system"].firstMatch
+        for _ in 0..<6 where !(system.exists && system.isHittable) { app.swipeUp() }
+        system.tap()
+        app.buttons["Metric"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["units.food"].firstMatch.waitForExistence(timeout: 5))
+        shot("units metric")
+        XCTAssertTrue(app.buttons["units.food"].firstMatch.label.contains("g and ml") || app.staticTexts["g and ml"].exists)
+        XCTAssertTrue(app.staticTexts["kg"].exists || app.buttons["units.weight"].firstMatch.label.contains("kg"))
+        system.tap()
+        app.buttons["US"].firstMatch.tap()
+        shot("units us")
+        XCTAssertTrue(app.buttons["units.food"].firstMatch.label.contains("cups and oz") || app.staticTexts["cups and oz"].exists)
+    }
+
     func testConversationAndProfile() {
         launch("-seedFriends", "-seedCreator")
         let card = app.buttons["friends.card"]

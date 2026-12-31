@@ -97,7 +97,7 @@ struct FoodPlanningSettingsView: View {
                     TextField("Optional", value: $prefs.weeklyBudget, format: .currency(code: Money.localCode))
                         .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                 }
-                Picker("Units", selection: $prefs.unitSystem) {
+                Picker("Recipe and grocery units", selection: $prefs.unitSystem) {
                     ForEach(FoodUnitSystem.allCases) { Text($0.label).tag($0) }
                 }
             } header: {

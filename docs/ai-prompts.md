@@ -351,6 +351,12 @@ unit is exactly "g", "ml" or "count".
 
 **Filled in:** the recipe's text: what you pasted, the page's recipe, or the post's caption. If a page has no recipe marked up in it, that's the text of the page, up to 20,000 characters. A description of the reply's fields is attached, matching the JSON at the end of the prompt.
 
+The unit rule below is for metric. With recipes set to US units, it's this instead:
+
+```text
+unit is exactly "cup", "tbsp", "tsp", "oz", "lb", "g", "ml" or "count". Keep the measure the recipe uses: 1 cup of flour is quantity 1, unit "cup", never a weight. Turn fluid ounces, pints and quarts into cups. Where the recipe gives no measure, or you choose the amount, use cups, tbsp, tsp, oz or lb. Count whole items.
+```
+
 The book you save it in isn't sent.
 
 ```text

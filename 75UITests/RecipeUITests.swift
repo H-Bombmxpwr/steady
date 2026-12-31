@@ -75,14 +75,14 @@ final class RecipeUITests: XCTestCase {
         amount.press(forDuration: 1)
         if app.menuItems["Select All"].waitForExistence(timeout: 2) { app.menuItems["Select All"].tap() }
         else { amount.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5)) }
-        amount.typeText("210")
+        amount.typeText("8")   // ounces, on a US phone
         let done = app.buttons["keyboard.done"].firstMatch
         XCTAssertTrue(done.waitForExistence(timeout: 3), "a number pad has no return key")
         XCTAssertEqual(app.buttons.matching(identifier: "keyboard.done").count, 1)
         shot("number pad")
         done.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["325 cal"].waitForExistence(timeout: 3), "half the food is half the calories")
+        XCTAssertTrue(app.staticTexts["351 cal"].waitForExistence(timeout: 3), "8 oz of a 420 g bowl")
         shot("editor")
         app.buttons["recipe.save"].tap()
         XCTAssertTrue(app.navigationBars["Saved meals & recipes"].waitForExistence(timeout: 5))
@@ -97,7 +97,7 @@ final class RecipeUITests: XCTestCase {
         again.tap()
         again.typeText("0")
         app.buttons["recipe.save"].tap()
-        XCTAssertTrue(app.staticTexts["3250"].waitForExistence(timeout: 5), "the amount being typed counts")
+        XCTAssertTrue(app.staticTexts["3510"].waitForExistence(timeout: 5), "the amount being typed counts")
     }
 
     /// Only a name, and it can go on a plan. Then a recipe with nothing in it

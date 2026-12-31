@@ -42,7 +42,7 @@ enum SharedSettings {
     }
 
     private static let unitsKey = "recipes.units"
-    static var units: FoodUnitSystem { store.string(forKey: unitsKey).flatMap { FoodUnitSystem(rawValue: $0) } ?? .metric }
+    static var units: FoodUnitSystem { store.string(forKey: unitsKey).flatMap { FoodUnitSystem(rawValue: $0) } ?? FoodPlanningPreferences().unitSystem }
 
     /// The recipe books there are, so the share sheet can offer them.
     static let booksKey = "recipes.books"

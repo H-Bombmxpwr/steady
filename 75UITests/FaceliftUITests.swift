@@ -16,7 +16,8 @@ final class FaceliftUITests: XCTestCase {
         }
     }
 
-    private func launch(_ args: String...) {
+    private func launch(_ args: String...) { launch(args) }
+    private func launch(_ args: [String]) {
         app.launchArguments = ["-resetStore"] + args
         app.launch()
         XCTAssertTrue(app.buttons["quick.food"].waitForExistence(timeout: 15), "no quick log row")
@@ -140,8 +141,8 @@ final class FaceliftUITests: XCTestCase {
         }
     }
 
-    private func openFriends(_ page: String? = nil) {
-        launch("-seedDemo", "-seedFriends")
+    private func openFriends(_ page: String? = nil, _ extra: String...) {
+        launch(["-seedDemo", "-seedFriends"] + extra)
         let card = app.buttons["friends.card"]
         for _ in 0..<5 where !(card.exists && card.frame.maxY < app.frame.height * 0.85) { app.swipeUp(velocity: .slow) }
         // On the faces: they used to sit in a scroll view that ate the tap.
@@ -245,6 +246,42 @@ final class FaceliftUITests: XCTestCase {
         jos.press(forDuration: 1)
         XCTAssertTrue(app.buttons["Copy"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["react.💪"].exists)
+    }
+
+    /// A long conversation opens on its newest message, every time, and stays
+    /// there while the keyboard comes up and a message goes.
+    func testALongConversationOpensAtTheEnd() {
+        openFriends(nil, "-seedLongChat")
+        app.buttons["friends.messages"].tap()
+        let row = app.buttons["messages.Casey"]
+        let newest = app.descendants(matching: .any)["bubble.long150"].firstMatch
+        let field = app.descendants(matching: .any)["conversation.text"].firstMatch
+        func atTheEnd(_ when: String, _ bubble: XCUIElement) {
+            XCTAssertTrue(bubble.waitForExistence(timeout: 5), "the newest message isn't there \(when)")
+            Thread.sleep(forTimeInterval: 1)
+            let gap = field.frame.minY - bubble.frame.maxY
+            XCTAssertTrue((0...60).contains(gap), "\(when), the newest message is \(gap) above the text box")
+        }
+        for time in 1...3 {
+            XCTAssertTrue(row.waitForExistence(timeout: 5))
+            row.tap()
+            atTheEnd("on opening it, time \(time)", newest)
+            if time == 1 { keepScreenshot("friends-long-conversation") }
+            if time < 3 { app.navigationBars.buttons.element(boundBy: 0).tap() }
+        }
+        field.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        atTheEnd("with the keyboard up", newest)
+
+        // Reading back isn't interrupted, and sending comes back to the end.
+        app.swipeDown(velocity: .fast)
+        app.swipeDown(velocity: .fast)
+        Thread.sleep(forTimeInterval: 6)
+        XCTAssertFalse(newest.exists && newest.isHittable, "it jumped back while reading older messages")
+        field.tap()
+        field.typeText("On my way")
+        app.buttons["conversation.send"].tap()
+        atTheEnd("after sending", app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'bubble.' AND label CONTAINS 'On my way'")).firstMatch)
     }
 
     func testMyProfileAsFriendsSeeIt() {

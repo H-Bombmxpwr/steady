@@ -71,6 +71,8 @@ struct RecipeImporter: Sendable {
     var video: @Sendable (String) async throws -> AIFoodEstimator.RecipeBreakdown = { try await AIFoodEstimator.recipeBreakdown(url: $0) }
     var restrictions = FoodRestrictions(avoid: [], allergies: [], diets: [])
     var seconds: TimeInterval = 45
+    /// What the amounts come back in.
+    var system = FoodUnitSystem.metric
 
     // MARK: Reading
 
@@ -278,11 +280,11 @@ struct RecipeImporter: Sendable {
     // MARK: The AI's part
 
     private func ask(_ source: Source, mode: Mode, deadline: Deadline) async throws -> (RecipeDraft, [String]) {
-        let prompt = Self.prompt(source, mode: mode, restrictions: restrictions)
-        let client = client
+        let prompt = Self.prompt(source, mode: mode, restrictions: restrictions, system: system)
+        let client = client, schema = Self.schema(system)
         func send(_ text: String, _ temperature: Double) async throws -> String {
             try await deadline.run {
-                try await client.generate(FoodAIRequest(prompt: text, temperature: temperature, interactive: true, schema: Self.schema, deadline: deadline)).text
+                try await client.generate(FoodAIRequest(prompt: text, temperature: temperature, interactive: true, schema: schema, deadline: deadline)).text
             }
         }
         let first = try await send(prompt, mode == .create ? 0.6 : 0)
@@ -304,7 +306,8 @@ struct RecipeImporter: Sendable {
                 if let again, best == nil || left.count < faults.count { best = again; faults = left }
             } catch { try Task.checkCancellation() }
         }
-        guard let best, !best.ingredients.isEmpty else { throw FoodAIError.unusable }
+        guard var best, !best.ingredients.isEmpty else { throw FoodAIError.unusable }
+        best.ingredients = best.ingredients.measured(in: system, from: source.text)
         return (best, faults.contains(Self.noNumbers) ? ["Nutrition is missing for some ingredients. Match a food to each one, or type the numbers in."] : [])
     }
 
@@ -415,8 +418,14 @@ struct RecipeImporter: Sendable {
         }
     }
 
-    static func prompt(_ source: Source, mode: Mode, restrictions: FoodRestrictions) -> String {
+    static func prompt(_ source: Source, mode: Mode, restrictions: FoodRestrictions, system: FoodUnitSystem = .metric) -> String {
         let task: String
+        let units = system == .us
+            ? """
+            unit is exactly "cup", "tbsp", "tsp", "oz", "lb", "g", "ml" or "count". Keep the measure the recipe uses: 1 cup of flour is quantity 1, unit "cup", never a weight. \
+            Turn fluid ounces, pints and quarts into cups. Where the recipe gives no measure, or you choose the amount, use cups, tbsp, tsp, oz or lb. Count whole items.
+            """
+            : "unit is exactly \"g\", \"ml\" or \"count\": weigh solids in g, measure liquids in ml, count whole items."
         switch mode {
         case .keep:
             task = """
@@ -441,7 +450,7 @@ struct RecipeImporter: Sendable {
         \(source.text)
         TEXT>>>
         Rules:
-        - quantity is for the whole recipe. unit is exactly "g", "ml" or "count": weigh solids in g, measure liquids in ml, count whole items.
+        - quantity is for the whole recipe. \(units)
         - name is the ingredient as sold, singular, with no preparation words. Put those in note.
         - category is produce, protein, dairy, grains, canned, frozen, spices or other.
         - Each ingredient's nutrition is for its full amount in the whole recipe, estimated honestly. Seasonings with no amount get zeros.
@@ -453,15 +462,16 @@ struct RecipeImporter: Sendable {
     }
 
     /// The same shape as a JSON Schema, which Gemini 3 models hold replies to.
-    static let schema: Data = {
+    static func schema(_ system: FoodUnitSystem) -> Data {
+        let units = system == .us ? KitchenMeasure.allCases.map(\.rawValue) : ["g", "ml", "count"]
         func type(_ name: String, orNull: Bool = false) -> [String: Any] { ["type": orNull ? [name, "null"] : name] }
         let nutrition: [String: Any] = ["type": "object", "properties": ["calories": type("number"), "protein": type("number"), "carbs": type("number"),
                                                                          "fat": type("number"), "fiber": type("number")],
                                         "required": ["calories", "protein", "carbs", "fat", "fiber"]]
         let ingredient: [String: Any] = ["type": "object", "properties": [
-            "name": type("string"), "quantity": type("number", orNull: true), "unit": ["type": "string", "enum": ["g", "ml", "count"]],
+            "name": type("string"), "quantity": type("number", orNull: true), "unit": ["type": "string", "enum": units],
             "category": ["type": "string", "enum": GroceryCategory.allCases.map(\.rawValue)], "note": type("string"), "original": type("string"),
-            "nutrition": nutrition], "required": ["name", "quantity", "unit", "category", "nutrition"]]
+            "nutrition": nutrition], "required": ["name", "quantity", "unit", "category", "original", "nutrition"]]
         let recipe: [String: Any] = ["type": "object", "properties": [
             "isRecipe": type("boolean"), "name": type("string"), "summary": type("string"), "servings": type("integer"),
             "ingredients": ["type": "array", "items": ingredient], "steps": ["type": "array", "items": type("string")], "nutrition": nutrition,
@@ -471,5 +481,5 @@ struct RecipeImporter: Sendable {
             // Anything not required gets left out, ingredients included.
             "required": ["isRecipe", "name", "summary", "servings", "ingredients", "steps", "nutrition", "activeMinutes", "totalMinutes", "assumptions"]]
         return (try? JSONSerialization.data(withJSONObject: recipe)) ?? Data()
-    }()
+    }
 }

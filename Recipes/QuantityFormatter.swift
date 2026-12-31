@@ -24,10 +24,13 @@ enum QuantityFormatter {
     }
 
     private static func usVolume(_ ml: Double) -> String {
-        if ml < 14.8 { return "\(fraction(ml / 4.92892, minimum: 0.25)) tsp" }
+        // Just under a tablespoon, so that one isn't shown as 3 tsp.
+        if ml < 14.7 { return "\(fraction(ml / 4.92892, minimum: 0.25)) tsp" }
         if ml < 59 { return "\(fraction(ml / 14.7868, minimum: 0.5)) tbsp" }
-        if ml >= 946 { return "\(trim(ml / 946.353)) qt" }
-        return "\(fraction(ml / 236.588, minimum: 0.25)) cup"
+        // Nobody measures flour in quarts, so not until there's a lot.
+        if ml >= 1890 { return "\(trim(ml / 946.353)) qt" }
+        let cups = fraction(ml / 236.588, minimum: 0.25)
+        return "\(cups) \(["¼", "⅓", "½", "⅔", "¾", "1"].contains(cups) ? "cup" : "cups")"
     }
 
     private static func trim(_ value: Double) -> String {
@@ -51,5 +54,42 @@ enum QuantityFormatter {
     /// "1.5 servings" without trailing noise.
     static func servings(_ value: Double) -> String {
         value.formatted(.number.precision(.fractionLength(0...2)))
+    }
+}
+
+/// What an amount is typed in. Underneath it's always grams, millilitres or a
+/// count.
+enum KitchenMeasure: String, CaseIterable, Identifiable {
+    case cup, tbsp, tsp, oz, lb, g, ml, count
+    var id: String { rawValue }
+
+    var base: FoodBaseUnit {
+        switch self {
+        case .cup, .tbsp, .tsp, .ml: .milliliters
+        case .oz, .lb, .g: .grams
+        case .count: .count
+        }
+    }
+    /// How much of `base` one of these is.
+    var factor: Double { RecipeAmount.unit(rawValue)?.factor ?? 1 }
+
+    /// To the hundredth, which is as far as the field shows.
+    func shown(_ quantity: Double) -> Double { (quantity / factor * 100).rounded() / 100 }
+
+    static func natural(_ quantity: Double?, _ unit: FoodBaseUnit, in system: FoodUnitSystem) -> KitchenMeasure {
+        switch unit {
+        case .count: return .count
+        case .grams:
+            guard system == .us else { return .g }
+            return (quantity ?? 0) >= 453 ? .lb : .oz
+        case .milliliters:
+            guard system == .us else { return .ml }
+            guard let quantity, quantity > 0 else { return .cup }
+            return quantity < 14.7 ? .tsp : quantity < 59 ? .tbsp : .cup
+        }
+    }
+
+    static func choices(in system: FoodUnitSystem) -> [KitchenMeasure] {
+        system == .us ? allCases : [.g, .ml, .count, .cup, .tbsp, .tsp, .oz, .lb]
     }
 }

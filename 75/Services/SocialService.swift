@@ -393,6 +393,16 @@ final class SocialService {
         cloudInbox = inbox
         sent[0].sealedFor = Data()
         theirReactions = ["f0": ["s1": "🔥"]]
+        // `-seedLongChat`: weeks of messages with Casey, some a word and some a
+        // paragraph, for checking where a conversation opens.
+        if ProcessInfo.processInfo.arguments.contains("-seedLongChat") {
+            for i in 1...150 {
+                let words = String(repeating: "Legs are still sore from that one. ", count: [1, 9, 2, 14, 1, 1, 5][i % 7]) + "(\(i))"
+                let at = Date().addingTimeInterval(-Double(151 - i) * 9000)
+                if i % 3 == 0 { sent.append(SentMessage(id: "long\(i)", to: "f2", kind: .cheer, text: words, sentAt: at)) }
+                else { inbox.append(CheerMessage(id: "long\(i)", fromID: "f2", fromName: "Casey", kind: .cheer, text: words, sentAt: at)) }
+            }
+        }
         friends[0].status.moments = [
             FeedMoment(id: "workout-1", kind: FeedMoment.workout, at: Date().addingTimeInterval(-5400), name: "Push Day", number: 52, category: "strength"),
             FeedMoment(id: "streak-21", kind: FeedMoment.streak, at: Date().addingTimeInterval(-90000), number: 21)]

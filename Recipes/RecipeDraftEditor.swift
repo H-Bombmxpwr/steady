@@ -30,6 +30,8 @@ struct RecipeDraftEditor: View {
     @State private var picking: RecipeFoodPicker.Request?
     @State private var typingNumbers = false
     @State private var reveal: UUID?
+    /// Kept once an amount is touched, so the unit doesn't change under it.
+    @State private var measures: [UUID: KitchenMeasure] = [:]
     @State private var confirmDelete = false
 
     var body: some View {
@@ -197,7 +199,7 @@ struct RecipeDraftEditor: View {
                     .accessibilityIdentifier("recipe.addFood")
             }
             Button {
-                let new = RecipeIngredient(name: "", quantity: nil, unit: .grams)
+                let new = RecipeIngredient(name: "", quantity: nil, unit: system == .us ? .milliliters : .grams)
                 draft.ingredients.append(new)
                 reveal = new.id
                 focus = .ingredient(new.id)
@@ -214,6 +216,7 @@ struct RecipeDraftEditor: View {
 
     private func row(_ item: Binding<RecipeIngredient>) -> some View {
         let value = item.wrappedValue
+        let measure = measure(value)
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 TextField("Ingredient", text: item.name)
@@ -243,9 +246,12 @@ struct RecipeDraftEditor: View {
                 .accessibilityLabel("Options for \(value.name.isBlank ? "ingredient" : value.name)")
             }
             HStack(spacing: 8) {
-                TextField("Amount", value: Binding(get: { value.quantity }, set: {
-                    guard item.wrappedValue.quantity != $0 else { return }
-                    item.wrappedValue.quantity = $0
+                TextField("Amount", value: Binding(get: { value.quantity.map(measure.shown) }, set: {
+                    // What's shown is rounded, so leaving the field alone
+                    // mustn't write it back.
+                    guard item.wrappedValue.quantity.map(measure.shown) != $0 else { return }
+                    measures[value.id] = measure
+                    item.wrappedValue.quantity = $0.map { $0 * measure.factor }
                     draft.ingredientsChanged()
                 }), format: .number.precision(.fractionLength(0...2)))
                     .keyboardType(.decimalPad)
@@ -256,17 +262,22 @@ struct RecipeDraftEditor: View {
                     .focused($focus, equals: .amount(value.id))
                     .accessibilityLabel("Amount of \(value.name.isBlank ? "ingredient" : value.name)")
                     .accessibilityIdentifier("recipe.amount")
-                if value.food == nil {
-                    Picker("Unit", selection: item.unit) {
-                        Text("g").tag(FoodBaseUnit.grams)
-                        Text("ml").tag(FoodBaseUnit.milliliters)
-                        Text("count").tag(FoodBaseUnit.count)
+                if value.food == nil || value.unit != .count {
+                    // With a food behind it, its numbers are for a weight or
+                    // for a volume, so only the same kind is offered, and the
+                    // amount stays what it was. Without one, the number stays.
+                    Picker("Unit", selection: Binding(get: { measure }, set: { new in
+                        measures[value.id] = new
+                        guard value.food == nil else { return }
+                        item.wrappedValue.quantity = value.quantity.map { measure.shown($0) * new.factor }
+                        item.wrappedValue.unit = new.base
+                    })) {
+                        ForEach(KitchenMeasure.choices(in: system).filter { value.food == nil || $0.base == value.unit }) { Text($0.rawValue).tag($0) }
                     }
                     .labelsHidden()
+                    .accessibilityIdentifier("recipe.unit")
                 } else {
-                    // The numbers behind it are for this unit, so it stays put
-                    // until the nutrition is cleared or another food chosen.
-                    Text(unitName(value)).foregroundStyle(.secondary)
+                    Text(value.note?.hasPrefix("serving") == true ? "serving\(value.quantity == 1 ? "" : "s")" : "count").foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 4)
                 if let n = value.nutrition {
@@ -283,20 +294,14 @@ struct RecipeDraftEditor: View {
         .padding(.vertical, 2)
     }
 
-    private func unitName(_ item: RecipeIngredient) -> String {
-        switch item.unit {
-        case .grams: return "g"
-        case .milliliters: return "ml"
-        case .count: return item.note?.hasPrefix("serving") == true ? "serving\(item.quantity == 1 ? "" : "s")" : "count"
-        }
+    private func measure(_ item: RecipeIngredient) -> KitchenMeasure {
+        if let kept = measures[item.id], kept.base == item.unit { return kept }
+        return .natural(item.quantity, item.unit, in: system)
     }
 
-    /// "about 1 lb · diced"
+    /// "diced"
     private func hint(_ item: RecipeIngredient) -> String? {
-        var parts: [String] = []
-        if system != .metric, item.unit != .count, let q = item.quantity, q > 0 { parts.append("about \(QuantityFormatter.string(q, item.unit, in: system))") }
-        if let note = item.note, note != "serving", !note.isBlank { parts.append(note) }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        item.note.flatMap { $0 == "serving" || $0.isBlank ? nil : $0 }
     }
 
     private var nutritionSection: some View {

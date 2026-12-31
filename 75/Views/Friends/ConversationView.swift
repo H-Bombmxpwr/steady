@@ -154,6 +154,11 @@ struct ConversationView: View {
     @State private var unsending: ThreadLine?
     @State private var viewing: PhotoRef?
     @State private var showingGroup = false
+    @State private var position = ScrollPosition(edge: .bottom)
+    /// At the newest message, and kept there as things arrive or change size.
+    /// Off while someone has scrolled up to read.
+    @State private var following = true
+    @State private var scrolling = false
     @FocusState private var focused: Bool
     @Environment(\.dismiss) private var dismiss
     private var social: SocialService { .shared }
@@ -198,6 +203,22 @@ struct ConversationView: View {
             .padding(.bottom, 8)
         }
         .defaultScrollAnchor(.bottom)
+        .scrollPosition($position)
+        // Rows are only measured as they're drawn, and photos load late, so
+        // the bottom moves after the chat opens.
+        .onScrollGeometryChange(for: [CGFloat].self) { [$0.contentSize.height, $0.containerSize.height, $0.contentInsets.bottom] } action: { _, _ in
+            if following, !scrolling { position.scrollTo(edge: .bottom) }
+        }
+        .onScrollPhaseChange { _, phase, context in
+            switch phase {
+            case .tracking, .interacting, .decelerating: scrolling = true
+            case .idle where scrolling:
+                scrolling = false
+                let g = context.geometry
+                following = g.contentSize.height + g.contentInsets.bottom - g.contentOffset.y - g.containerSize.height < 80
+            default: break
+            }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) { composer(name, answering: lines.last { !$0.isNote }.map { !$0.mine } ?? false) }
         .brandBackground()
         .toolbar {
@@ -215,7 +236,12 @@ struct ConversationView: View {
         .onAppear { social.markRead(chat); social.reading = chat }
         .onDisappear { if social.reading == chat { social.reading = nil } }
         .keepsFriendsFresh()
-        .onChange(of: lines.last?.id) { _, _ in social.markRead(chat) }
+        .onChange(of: lines.last?.id) { _, _ in
+            social.markRead(chat)
+            // Writing something goes to it, wherever you'd scrolled to.
+            if lines.last?.mine == true { following = true }
+            if following { withAnimation { position.scrollTo(edge: .bottom) } }
+        }
         .onChange(of: picked) { _, item in
             guard let item else { return }
             Task {

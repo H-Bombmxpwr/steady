@@ -239,7 +239,7 @@ struct FinishCookingSheet: View {
                     }
                     let factor = session.portions / max(0.25, recipe.servings)
                     Section {
-                        ForEach(recipe.ingredients) { item in
+                        ForEach(recipe.ingredients.measured(in: plan.foodPlanning.unitSystem, from: recipe.notes)) { item in
                             HStack {
                                 Text(item.name)
                                 Spacer()

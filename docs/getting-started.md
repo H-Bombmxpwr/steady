@@ -31,7 +31,7 @@ The first launch walks through a short setup. Every value can be changed later i
 
 A **Finish setting up** card on the dashboard holds the rest: your training plan (athlete mode), water, sleep, and streak goals, blood work, your own key for the optional AI features, a backup PIN, and, where they apply, sweat rate and cycle tracking. Do them in any order, or close the card.
 
-**Units** are under **Settings → Goals & Targets**: weight, water, distance, height, and temperature can each be metric or US. Changing them doesn't change what you've logged.
+**Units** are under **Settings → Goals & Targets**: **Default system** switches everything between US and metric, including recipes and groceries, and you can still change any one on its own. Changing units doesn't change what you've logged.
 
 Coming from Strong, Hevy, or MyFitnessPal? You can [import your history](integrations.md#history-from-other-apps).
 

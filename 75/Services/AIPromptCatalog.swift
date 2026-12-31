@@ -182,7 +182,7 @@ extension AIFoodEstimator {
                 whenUsed: "When you import a recipe from a link or pasted text, or share one to Steady.",
                 sends: "The recipe's text: what you pasted, the page's recipe, or the post's caption. If the answer has gaps it may be sent once more to fix them.",
                 grounded: false,
-                template: RecipeImporter.prompt(.init(text: "‹recipe text›"), mode: .keep, restrictions: .init(avoid: [], allergies: [], diets: []))),
+                template: RecipeImporter.prompt(.init(text: "‹recipe text›"), mode: .keep, restrictions: .init(avoid: [], allergies: [], diets: []), system: SharedSettings.units)),
             PromptInfo(
                 id: "recipe-create",
                 title: "Create with AI",
@@ -190,7 +190,7 @@ extension AIFoodEstimator {
                 sends: "What you typed, and your allergies, diet and foods you avoid.",
                 grounded: false,
                 template: RecipeImporter.prompt(.init(text: "‹your description›"), mode: .create,
-                                                restrictions: .init(avoid: ["‹foods you avoid›"], allergies: ["‹your allergies›"], diets: ["‹your diet›"]))),
+                                                restrictions: .init(avoid: ["‹foods you avoid›"], allergies: ["‹your allergies›"], diets: ["‹your diet›"]), system: SharedSettings.units)),
             PromptInfo(
                 id: "prices",
                 title: "Estimate Grocery Prices",

@@ -311,7 +311,17 @@ struct FoodBackup: Codable {
             context.insert(m)
             added += 1
         }
-        if plan.foodPlanningData == nil { plan.foodPlanning = preferences }
+        // Setting up picks the units, which isn't the same as having chosen
+        // any food preferences of your own.
+        var unset = FoodPlanningPreferences()
+        let units = plan.foodPlanning.unitSystem
+        unset.unitSystem = units
+        if plan.foodPlanningData == nil {
+            plan.foodPlanning = preferences
+        } else if plan.foodPlanning == unset {
+            plan.foodPlanning = preferences
+            plan.updateFoodPlanning { $0.unitSystem = units }
+        }
         plan.preferredStores = FoodPreferences.clean(plan.preferredStores + preferredStores)
         plan.dislikedFoods = FoodPreferences.clean(plan.dislikedFoods + dislikedFoods)
         do {

@@ -520,6 +520,7 @@ struct OnboardingView: View {
                         paceLbsPerWeek: plannedPace,
                         proteinTargetGrams: CalorieEngine.proteinTargetGrams(goalWeightLbs: g))
         plan.eatAtMaintenance = eatAtMaintenance
+        plan.useFoodUnits(UnitSettings.shared.weight == .kg ? .metric : .us)
         if profile.showsGeneralHealth { UserDefaults.standard.set(true, forKey: "labs.enabled") }
         UserDefaults.standard.set((watch ?? .none).rawValue, forKey: Watch.key)
         // Water, blood work, PIN and the rest wait on the dashboard.
