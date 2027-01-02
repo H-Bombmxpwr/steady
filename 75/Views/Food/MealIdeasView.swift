@@ -163,7 +163,7 @@ struct MealIdeasView: View {
             }
             .onChange(of: source) { _, new in Task { await loadIfNeeded(new) } }
             .task { await loadIfNeeded(source) }
-            .alert("Why this suits your blood work", isPresented: Binding(get: { bloodWorkReason != nil }, set: { if !$0 { bloodWorkReason = nil } }),
+            .alert("Why it says blood work", isPresented: Binding(get: { bloodWorkReason != nil }, set: { if !$0 { bloodWorkReason = nil } }),
                    presenting: bloodWorkReason) { _ in
                 Button("Stop using my results") {
                     plan?.updateFoodPlanning { $0.discover.turnOff() }
@@ -380,7 +380,7 @@ struct MealIdeasView: View {
         if let plan, let profile = profiles.first,
            let match = DiscoverContext.bloodWork(plan: plan, profile: profile, labsEnabled: LabCoaching.isOn)?.match(nutrition, ingredients: ingredients) {
             Button { bloodWorkReason = match } label: {
-                Label("Suits your blood work: \(match.label)", systemImage: "drop.fill")
+                Label("Blood work: \(match.label)", icon: "testtube.2")
                     .font(.caption2.weight(.medium)).foregroundStyle(Theme.accent)
                     .multilineTextAlignment(.leading)
             }

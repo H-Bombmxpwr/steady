@@ -2,29 +2,18 @@ import SwiftUI
 import SwiftData
 
 /// One library: quick-log saved meals and full cooking recipes side by side,
-/// plus a Discover shelf of real, sourced recipes people are making.
+/// with a door to Discover for finding more.
 struct RecipeLibraryView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     let plan: Plan
     let profile: UserProfile
 
-    enum Tab: String, CaseIterable, Identifiable {
-        case saved = "Saved", discover = "Discover"
-        var id: String { rawValue }
-    }
-
-    @State private var tab: Tab = .saved
+    @State private var discovering = false
     @State private var search = ""
     @State private var adding: Adding?
     @State private var waiting: [RecipeInbox.Item] = []
     @Environment(\.scenePhase) private var scenePhase
-    @State private var list: RecipeCatalog.List = .trending
-    @State private var catalog: RecipeCatalog? = RecipeCatalog.current()
-    @State private var working: String?
-    @State private var refreshing = false
-    @State private var error: String?
-    @State private var toast: Toast?
     @State private var placing: Placing?
     @State private var naming = false
     @State private var bookName = ""
@@ -36,13 +25,6 @@ struct RecipeLibraryView: View {
         let start: RecipeIntakeView.Start
         /// The shared recipe this came from, taken off the list once saved.
         var inboxID: String?
-    }
-
-    /// What just happened in Discover, and how to take it back.
-    private struct Toast: Identifiable {
-        let id = UUID()
-        let text: String
-        let undo: () -> Void
     }
 
     private struct Placing: Identifiable {
@@ -58,15 +40,24 @@ struct RecipeLibraryView: View {
 
     var body: some View {
         PanelList {
-            TextTabs("Show", selection: $tab, label: \.rawValue)
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
-                .listRowInsets(.tabs)
-            if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger) }
-            switch tab {
-            case .saved: savedList
-            case .discover: discoverList
+            if search.isEmpty {
+                Section {
+                    Button { discovering = true } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "safari.fill").font(.title3).foregroundStyle(Theme.foodTint)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Discover").font(.body.weight(.semibold)).foregroundStyle(Color.primary)
+                                Text("Find healthy recipes, short videos and what's new at your restaurants").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(Theme.textDim)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("library.discover")
+                }
             }
+            savedList
         }
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .automatic))
         .scrollContentBackground(.hidden)
@@ -92,35 +83,20 @@ struct RecipeLibraryView: View {
         .sheet(item: $adding, onDismiss: loadWaiting) { item in
             RecipeSheet(start: item.start, plan: plan) { _ in
                 if let id = item.inboxID { RecipeInbox.shared.remove(id) }
-                tab = .saved
             }
             .themedRoot()
+        }
+        .sheet(isPresented: $discovering) {
+            NavigationStack { DiscoverView(plan: plan, profile: profile) }.themedRoot()
         }
         .sheet(item: $placing) { BookSheet(recipe: $0.recipe, plan: plan).themedRoot() }
         .alert("New book", isPresented: $naming) {
             TextField("Name", text: $bookName).textInputAutocapitalization(.words)
             Button("Create") {
                 plan.addBook(bookName, meals: saved)
-                tab = .saved
             }
             Button("Cancel", role: .cancel) {}
         }
-        .overlay(alignment: .bottom) {
-            if let toast {
-                UndoToast(text: toast.text) {
-                    toast.undo()
-                    self.toast = nil
-                }
-                .padding(.bottom, 8)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-                .task(id: toast.id) {
-                    try? await Task.sleep(for: .seconds(6))
-                    if !Task.isCancelled { self.toast = nil }
-                }
-            }
-        }
-        .animation(.spring(duration: 0.3), value: toast?.id)
-        .onChange(of: tab) { _, _ in error = nil; toast = nil }
         .onAppear(perform: loadWaiting)
         .onChange(of: plan.recipeBooks(saved), initial: true) { _, books in plan.keepBooks(books) }
         .onChange(of: scenePhase) { _, phase in if phase == .active { loadWaiting() } }
@@ -251,120 +227,6 @@ struct RecipeLibraryView: View {
     private func delete(_ items: [SavedMeal]) {
         items.forEach { context.delete($0) }
         try? context.save()
-    }
-
-    @ViewBuilder
-    private var discoverList: some View {
-        Section {
-            TextTabs("List", selection: $list, label: \.label)
-        }
-        .listRowBackground(Color.clear)
-        if let catalog {
-            let fits = RecipeCatalog(fetchedAt: catalog.fetchedAt, ideas: catalog.usable(taste: taste, restrictions: FoodRestrictions(plan: plan)))
-            let ideas = fits.ideas(in: list)
-                .filter { search.isEmpty || $0.title.localizedCaseInsensitiveContains(search) }
-            Section {
-                if ideas.isEmpty { Text("Nothing here fits your preferences right now.").foregroundStyle(.secondary) }
-                ForEach(ideas) { idea in ideaRow(idea) }
-            } footer: {
-                Text("Updated \(catalog.fetchedAt.formatted(.relative(presentation: .named))). Links go to the original recipe. Swipe left on a dish to hide it.")
-            }
-            if list == .trending {
-                Section {
-                    Button {
-                        Task { await refresh() }
-                    } label: {
-                        HStack {
-                            Label("Look for what's new", systemImage: "arrow.clockwise")
-                            if refreshing { Spacer(); ProgressView() }
-                        }
-                    }
-                    .disabled(refreshing)
-                } footer: {
-                    Text("Reads a few public recipe feeds and picks dishes from them — titles and links come from the source.")
-                }
-            }
-        } else {
-            Text("No recipe catalog available.").foregroundStyle(.secondary)
-        }
-    }
-
-    private func ideaRow(_ idea: RecipeIdea) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if idea.imageURL != nil {
-                FoodImage(url: idea.imageURL, cornerRadius: 12).frame(height: 150)
-            }
-            Text(idea.title).font(.headline)
-            if (idea.ingredients ?? []).isEmpty {
-                Text("The post doesn't list ingredients, so saving it estimates them.").font(.caption).foregroundStyle(Theme.warn)
-            }
-            let reason = idea.reason()
-            if !reason.isEmpty { Text(reason).font(.subheadline).foregroundStyle(.secondary) }
-            HStack(spacing: 10) {
-                if let c = idea.calories { Text("~\(c) cal") }
-                if let p = idea.protein { Text("\(p) g protein") }
-                if let m = idea.minutes { Text("\(m) min") }
-                if idea.crockPot == true { Label("Crock pot", icon: "timer") }
-            }
-            .font(.caption).foregroundStyle(Theme.textDim)
-            HStack {
-                if let name = idea.sourceName, let link = idea.sourceURL.flatMap(URL.init(string:)) {
-                    Link("On \(name)", destination: link).font(.caption)
-                }
-                Spacer()
-                Button {
-                    Task { await save(idea) }
-                } label: {
-                    if working == idea.id.uuidString { ProgressView() }
-                    else if isSaved(idea) { Label("Saved", icon: "bookmark.fill") }
-                    else { Label("Save recipe", icon: "bookmark") }
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .tint(Theme.foodTint)
-                .disabled(working != nil || isSaved(idea))
-            }
-        }
-        .padding(.vertical, 4)
-        .swipeActions {
-            Button("Not for me") {
-                plan.hideDish(idea.title)
-                try? context.save()
-                toast = Toast(text: "Hid \(idea.title)") {
-                    plan.showDish(idea.title)
-                    try? context.save()
-                }
-            }
-            .tint(Theme.danger)
-        }
-    }
-
-    private func isSaved(_ idea: RecipeIdea) -> Bool {
-        guard let link = idea.sourceURL else { return false }
-        return saved.contains { $0.inLibrary && $0.sourceURL == link }
-    }
-
-    /// Saves the whole recipe with its source, and stays here.
-    private func save(_ idea: RecipeIdea) async {
-        working = idea.id.uuidString
-        error = nil
-        defer { working = nil }
-        do {
-            let meal = try await RecipeSaver().save(idea, plan: plan, in: context)
-            Haptics.success()
-            toast = Toast(text: meal.books.first.map { "Saved to \($0)" } ?? "Saved") {
-                context.delete(meal)
-                try? context.save()
-            }
-        } catch { self.error = error.localizedDescription }
-    }
-
-    private func refresh() async {
-        refreshing = true
-        error = nil
-        defer { refreshing = false }
-        do { catalog = try await RecipeCatalog.refresh(restrictions: FoodRestrictions(plan: plan)) }
-        catch { self.error = "Couldn't look for new recipes right now — the saved list still works." }
     }
 }
 

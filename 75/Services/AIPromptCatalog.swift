@@ -160,7 +160,7 @@ extension AIFoodEstimator {
                 id: "plan",
                 title: "Plan Meals",
                 whenUsed: "When you tap Plan with AI, or ask for a Cook or Buy idea for one meal.",
-                sends: "Each picked meal's date, label and calorie/macro target; how often you cook; work-lunch setup; your stores, exclusions, allergies and diet; dishes you rated; and recipe titles from the bundled catalog. Never your weight, logs, health data or location.",
+                sends: "Each picked meal's date, label and calorie/macro target; how often you cook; work-lunch setup; your stores, exclusions, allergies and diet; dishes you rated; and recipe titles from Discover. Never your weight, logs, health data or location.",
                 grounded: false,
                 template: """
                 You plan meal prep for someone using a fitness app.

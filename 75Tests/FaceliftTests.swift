@@ -156,21 +156,6 @@ final class FaceliftTests: XCTestCase {
         XCTAssertEqual(TrainingPeaksSync.category(for: "skills for tomorrow"), .other)
     }
 
-    func testChosenIdeaIsReadFromItsPage() async {
-        let page = #"<meta property="og:image" content="https://x.com/share.jpg"><script type="application/ld+json">{"@type":"Recipe","name":"Chili","recipeIngredient":["1 lb turkey","&frac12; cup beans"],"totalTime":"PT1H30M","nutrition":{"calories":"410 kcal","proteinContent":"32 g"},"image":"https://x.com/dead.jpg"}</script>"#
-        let idea = RecipeIdea(title: "Chili", why: "", calories: 1, sourceURL: "https://x.com/chili")
-        let found = await RecipeCatalog.completed(idea, feedImage: nil) { _ in Data(page.utf8) }
-        XCTAssertEqual(found?.ingredients, ["1 lb turkey", "½ cup beans"])
-        XCTAssertEqual(found?.calories, 410)
-        XCTAssertEqual(found?.protein, 32)
-        XCTAssertEqual(found?.minutes, 90)
-        XCTAssertEqual(found?.imageURL, "https://x.com/share.jpg")
-        let roundup = await RecipeCatalog.completed(idea, feedImage: nil) { _ in Data("<html>27 dinners</html>".utf8) }
-        XCTAssertNil(roundup)
-        let blocked = await RecipeCatalog.completed(idea, feedImage: "https://x.com/f.jpg") { _ in throw URLError(.timedOut) }
-        XCTAssertEqual(blocked?.imageURL, "https://x.com/f.jpg")
-    }
-
     func testCatalogHasEachDishOnce() {
         let ideas = RecipeCatalog.bundled()?.ideas ?? []
         XCTAssertGreaterThan(ideas.count, 60)

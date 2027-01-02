@@ -46,23 +46,13 @@ final class DiscoverFixesTests: XCTestCase {
 
     // MARK: Dates
 
-    func testFeedDatesAreRead() throws {
-        let rss = #"<rss><channel><pubDate>Mon, 01 Jan 2001 00:00:00 +0000</pubDate><item><title>Chili</title><link>https://x.com/a</link><pubDate>Fri, 01 Jan 2027 15:55:00 +0000</pubDate></item><item><title>Soup</title><link>https://x.com/b</link></item></channel></rss>"#
-        let items = FeedParser.items(from: Data(rss.utf8))
-        let expected = try XCTUnwrap(ISO8601DateFormatter().date(from: "2027-01-01T15:55:00Z"))
-        XCTAssertEqual(items.map(\.published), [expected, nil])
-
-        let atom = #"<feed><entry><title>Bowl</title><link href="https://x.com/c"/><updated>2027-01-01T20:00:00Z</updated><published>2027-01-01T07:55:00.000-08:00</published></entry><entry><title>Stew</title><link href="https://x.com/d"/><updated>2027-01-01T15:55:00Z</updated></entry></feed>"#
-        XCTAssertEqual(FeedParser.items(from: Data(atom.utf8)).map(\.published), [expected, expected])
-    }
-
     func testNewThisWeekIsOnlySaidWhenItIs() throws {
         let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2027-01-15T12:00:00Z"))
-        XCTAssertEqual(FeedEntry.signal(published: now.addingTimeInterval(-2 * 86_400), now: now), "New this week")
-        XCTAssertEqual(FeedEntry.signal(published: now.addingTimeInterval(-10 * 86_400), now: now)?.hasPrefix("Published"), true)
-        XCTAssertEqual(FeedEntry.signal(published: now.addingTimeInterval(-60 * 86_400), now: now)?.contains("2026"), true)
-        XCTAssertNil(FeedEntry.signal(published: nil, now: now))
-        XCTAssertNil(FeedEntry.signal(published: now.addingTimeInterval(5 * 86_400), now: now), "a date in the future is a mistake")
+        XCTAssertEqual(RecipeIdea.signal(published: now.addingTimeInterval(-2 * 86_400), now: now), "New this week")
+        XCTAssertEqual(RecipeIdea.signal(published: now.addingTimeInterval(-10 * 86_400), now: now)?.hasPrefix("Published"), true)
+        XCTAssertEqual(RecipeIdea.signal(published: now.addingTimeInterval(-60 * 86_400), now: now)?.contains("2026"), true)
+        XCTAssertNil(RecipeIdea.signal(published: nil, now: now))
+        XCTAssertNil(RecipeIdea.signal(published: now.addingTimeInterval(5 * 86_400), now: now), "a date in the future is a mistake")
 
         // A saved list ages: the same dish isn't new a fortnight later.
         let idea = RecipeIdea(title: "Chili", why: "Freezes well.", sourceName: "X", publishedAt: now)

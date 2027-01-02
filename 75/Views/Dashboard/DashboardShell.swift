@@ -7,7 +7,7 @@ import WidgetKit
 /// Every card a dashboard can show. The raw values are saved; don't rename.
 enum DashCard: String, CaseIterable, Codable, Identifiable {
     case today, training, fuel, friends, weight, sleep, hydration, sessionFuel, cycle, health,
-         movement, fasting, weekLoad, milestones, week, form, race
+         movement, fasting, weekLoad, milestones, week, form, race, discover
 
     var id: String { rawValue }
 
@@ -30,6 +30,7 @@ enum DashCard: String, CaseIterable, Codable, Identifiable {
         case .week: "This Week"
         case .form: "Fitness & Form"
         case .race: "Race"
+        case .discover: "Discover"
         }
     }
 
@@ -51,6 +52,7 @@ enum DashCard: String, CaseIterable, Codable, Identifiable {
         case .week: "calendar"
         case .form: "waveform.path.ecg.rectangle.fill"
         case .race: "flag.checkered"
+        case .discover: "safari.fill"
         }
     }
 }

@@ -268,7 +268,7 @@ struct LogPlannedMealSheet: View {
 
 /// Where the food-planning screens hang off Day Plan.
 enum FoodDestination: String, Identifiable {
-    case plan, groceries, prep, library
+    case plan, groceries, prep, library, discover
     var id: String { rawValue }
 }
 
@@ -285,6 +285,7 @@ struct FoodDestinationView: View {
             case .groceries: GroceryListView(plan: plan)
             case .prep: PrepAgendaView(plan: plan, profile: profile)
             case .library: RecipeLibraryView(plan: plan, profile: profile)
+            case .discover: DiscoverView(plan: plan, profile: profile)
             }
         }
         .themedRoot()

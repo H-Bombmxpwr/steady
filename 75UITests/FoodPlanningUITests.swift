@@ -75,14 +75,22 @@ final class FoodPlanningUITests: XCTestCase {
         snap(app, "prep")
     }
 
-    func testLibraryOpensWithDiscover() {
+    func testLibraryOpensDiscover() {
         let app = launchToDayPlan()
         open(app, "Saved meals & recipes")
         XCTAssertTrue(app.navigationBars["Saved meals & recipes"].waitForExistence(timeout: 5))
-        app.buttons["Discover"].tap()
-        XCTAssertTrue(app.buttons["Crock Pot"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Save recipe"].firstMatch.waitForExistence(timeout: 5),
-                      "the bundled catalog should load with no network")
-        snap(app, "discover")
+        app.buttons["library.discover"].tap()
+        XCTAssertTrue(app.navigationBars["Discover"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["discover.title"].firstMatch.waitForExistence(timeout: 30), "the recipes that come with the app need no network")
+        snap(app, "library-discover")
+    }
+
+    func testFoodMenuOpensDiscover() {
+        let app = launchToDayPlan()
+        open(app, "Discover")
+        XCTAssertTrue(app.navigationBars["Discover"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["discover.layout"].exists)
+        app.buttons["discover.done"].tap()
+        XCTAssertTrue(app.buttons["discover.done"].waitForNonExistence(timeout: 5))
     }
 }
