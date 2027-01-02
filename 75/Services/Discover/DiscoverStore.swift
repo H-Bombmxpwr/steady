@@ -143,6 +143,16 @@ final class DiscoverStore {
         return full
     }
 
+    /// Dishes the meal planner may pick from: what's in Discover now, then the
+    /// recipes that come with the app.
+    func ideas(taste: TasteProfile, restrictions: FoodRestrictions) -> [RecipeIdea] {
+        let today = now()
+        var links = Set<String>()
+        let dishes = (feed.items + Self.builtIn.items)
+            .filter { ($0.kind == .recipe || $0.kind == .post) && !$0.isExpired(at: today) && links.insert($0.url).inserted }
+        return RecipeCatalog(fetchedAt: feed.generatedAt, ideas: dishes.map { RecipeIdea($0) }).usable(taste: taste, restrictions: restrictions)
+    }
+
     private func save() {
         guard let saved, let data = FoodJSON.encode(saved) else { return }
         try? data.write(to: feedURL, options: .atomic)

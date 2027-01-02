@@ -51,6 +51,10 @@ struct MealIdeasView: View {
         }
     }
 
+    @Query private var profiles: [UserProfile]
+    /// Why an idea suits the person's blood results, while it's being read.
+    @State private var bloodWorkReason: BloodWorkMatch?
+
     @State private var source: Source = .ready
     @State private var error: String?
     @State private var loading = false
@@ -159,6 +163,14 @@ struct MealIdeasView: View {
             }
             .onChange(of: source) { _, new in Task { await loadIfNeeded(new) } }
             .task { await loadIfNeeded(source) }
+            .alert("Why this suits your blood work", isPresented: Binding(get: { bloodWorkReason != nil }, set: { if !$0 { bloodWorkReason = nil } }),
+                   presenting: bloodWorkReason) { _ in
+                Button("Stop using my results") {
+                    plan?.updateFoodPlanning { $0.discover.turnOff() }
+                    try? context.save()
+                }
+                Button("OK", role: .cancel) {}
+            } message: { Text($0.detail) }
         }
     }
 
@@ -329,6 +341,7 @@ struct MealIdeasView: View {
                 if r.makeFresh { Label("make fresh", icon: "leaf") }
             }
             .font(.caption2).foregroundStyle(Theme.textDim)
+            bloodWorkLabel(n, ingredients: r.ingredients.map(\.name))
             Text("\(QuantityFormatter.servings(servings)) of \(r.servings) portions · Created by Steady's AI")
                 .font(.caption2).foregroundStyle(.tertiary)
             if let fit = PortionFit.describe(PortionFit.fit(calories: n.calories, protein: n.protein,
@@ -358,6 +371,22 @@ struct MealIdeasView: View {
             }
         }
         .padding(.vertical, 4)
+    }
+
+    /// Said only when the person let Discover use their results, and worked
+    /// out here: the AI that wrote the idea isn't told.
+    @ViewBuilder
+    private func bloodWorkLabel(_ nutrition: ServingNutrition, ingredients: [String]) -> some View {
+        if let plan, let profile = profiles.first,
+           let match = DiscoverContext.bloodWork(plan: plan, profile: profile, labsEnabled: LabCoaching.isOn)?.match(nutrition, ingredients: ingredients) {
+            Button { bloodWorkReason = match } label: {
+                Label("Suits your blood work: \(match.label)", systemImage: "drop.fill")
+                    .font(.caption2.weight(.medium)).foregroundStyle(Theme.accent)
+                    .multilineTextAlignment(.leading)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Says which result and why")
+        }
     }
 
     // MARK: Buy
@@ -397,6 +426,7 @@ struct MealIdeasView: View {
             if !o.why.isEmpty { Text(o.why).font(.caption).foregroundStyle(.secondary) }
             ForEach(o.items, id: \.self) { Text("• \($0)").font(.caption).foregroundStyle(.secondary) }
             Label(o.availability, icon: "storefront").font(.caption2).foregroundStyle(Theme.textDim)
+            bloodWorkLabel(o.nutrition, ingredients: o.items)
             actionRow(id: id, save: { saveBuy(o) }, refresh: nil) {
                 let saved = buyRecipe(o, inLibrary: false)
                 context.insert(saved)

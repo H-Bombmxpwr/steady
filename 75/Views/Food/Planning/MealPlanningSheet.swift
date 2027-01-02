@@ -428,7 +428,7 @@ struct MealPlanningSheet: View {
         let restrictions = FoodRestrictions(plan: plan)
         let library = ((try? context.fetch(FetchDescriptor<SavedMeal>())) ?? [])
             .filter { $0.inLibrary && $0.hasRecipeDetails && !taste.rejects($0.name, uid: $0.uidRaw) }
-        let catalog = RecipeCatalog.current()?.usable(taste: taste, restrictions: restrictions) ?? []
+        let catalog = DiscoverStore.shared.ideas(taste: taste, restrictions: restrictions)
         let recent = store.allAssignments().filter { $0.date >= cal.date(byAdding: .day, value: -14, to: today)! }.map(\.title)
         let req = PlanRequest(
             slots: slots,

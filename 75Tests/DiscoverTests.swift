@@ -352,6 +352,20 @@ final class DiscoverTests: XCTestCase {
         XCTAssertEqual(DiscoverStore.filled(long), long)
     }
 
+    @MainActor
+    func testThePlannerPicksFromTheFeedFirst() async throws {
+        let server = Server()
+        await server.set(body: Data(wire.utf8))
+        let store = DiscoverStore(origin: "https://steady.test", folder: try folder(), now: { Date(iso: "2027-01-01T08:00:00Z")! }) { try await server.answer($0) }
+        await store.refresh()
+        let all = store.ideas(taste: TasteProfile(ratings: []), restrictions: FoodRestrictions(avoid: [], allergies: [], diets: []))
+        XCTAssertEqual(all.first?.title, "Chili")
+        XCTAssertGreaterThan(all.count, 60, "and the built-in ones after it")
+        XCTAssertFalse(all.contains { $0.sourceURL?.contains("youtube") == true }, "a video isn't a recipe to plan from")
+        let less = store.ideas(taste: TasteProfile(ratings: [], rejectedIdeas: ["Chili"]), restrictions: FoodRestrictions(avoid: [], allergies: [], diets: []))
+        XCTAssertFalse(less.contains { $0.title == "Chili" })
+    }
+
     private final class Clock: @unchecked Sendable {
         var now: Date
         init(_ now: Date) { self.now = now }
