@@ -54,6 +54,8 @@ enum RestaurantNames {
         "krispykremedoughnuts": "krispykreme",
         "applebeesgrillandbar": "applebees", "applebeesneighborhoodgrillandbar": "applebees",
         "chilisgrillandbar": "chilis",
+        "bww": "buffalowildwings", "cpk": "californiapizzakitchen", "dq": "dairyqueen", "outback": "outbacksteakhouse",
+        "innoutburger": "innout", "churchschicken": "churchstexaschicken", "einsteinbros": "einsteinbrosbagels",
         "redrobingourmetburgersandbrews": "redrobin", "redrobingourmetburgers": "redrobin",
         "elpolloloco": "elpolloloco", "pfchangs": "pfchangs", "pfchangschinabistro": "pfchangs"
     ]

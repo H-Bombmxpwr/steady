@@ -155,4 +155,18 @@ private actor MenuStub: FoodAIClient {
         asked.append((prompt, grounded))
         return AIFoodEstimator.RawReply(text: reply, sources: [], grounded: grounded)
     }
+
+    func testNicknamesAreTheSameChain() throws {
+        for (typed, chain) in [("BWW", "Buffalo Wild Wings"), ("DQ", "Dairy Queen"), ("Outback", "Outback Steakhouse"), ("CPK", "California Pizza Kitchen"), ("Church's Chicken", "Church's Texas Chicken")] {
+            XCTAssertTrue(try XCTUnwrap(Restaurant.named(typed)).isSame(chain: chain), typed)
+        }
+    }
+
+    func testAMutedPlaceShowsNothingNew() throws {
+        var place = try XCTUnwrap(Restaurant.named("Chipotle Mexican Grill"))
+        let item = DiscoverItem(id: "r", kind: .restaurant, title: "New bowl", source: "QSR", platform: "site", url: "https://x.test/", chain: "Chipotle")
+        XCTAssertTrue(DiscoverRanker.isAllowed(item, for: DiscoverContext(restaurants: [place])))
+        place.isMuted = true
+        XCTAssertFalse(DiscoverRanker.isAllowed(item, for: DiscoverContext(restaurants: [place])))
+    }
 }

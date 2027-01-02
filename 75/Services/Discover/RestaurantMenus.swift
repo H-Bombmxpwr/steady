@@ -147,9 +147,7 @@ enum RestaurantMenus {
     }
 
     private static func lookup(_ options: [Option], from reply: AIFoodEstimator.RawReply) -> Lookup {
-        // TO WIRE: pass the reply's search suggestions here once RawReply has
-        // them. `RestaurantSearchSuggestions` shows them.
-        Lookup(options: options, sources: reply.sources, searchSuggestions: nil)
+        Lookup(options: options, sources: reply.sources, searchSuggestions: reply.searchSuggestions)
     }
 }
 

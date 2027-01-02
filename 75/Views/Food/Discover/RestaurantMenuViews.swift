@@ -197,7 +197,7 @@ private struct RestaurantLookupSections: View {
                 ForEach(lookup.sources.prefix(5), id: \.uri) { source in
                     if let url = URL(string: source.uri) { Link(source.title, destination: url).font(.footnote).lineLimit(1) }
                 }
-                if let html = lookup.searchSuggestions { RestaurantSearchSuggestions(html: html) }
+                if let html = lookup.searchSuggestions { SearchSuggestionsView(html: html).frame(height: 62) }
             }
         }
     }
@@ -247,11 +247,4 @@ private struct RestaurantLookupSections: View {
             Haptics.success()
         } catch { self.error = error.localizedDescription }
     }
-}
-
-/// TO WIRE: Google's search suggestions, which its terms want shown with
-/// results. Eat out's view for them goes here.
-private struct RestaurantSearchSuggestions: View {
-    let html: String
-    var body: some View { EmptyView() }
 }

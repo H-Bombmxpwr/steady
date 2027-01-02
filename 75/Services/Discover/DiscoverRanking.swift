@@ -148,7 +148,7 @@ enum DiscoverRanker {
         if item.kind == .restaurant {
             // Chains don't publish ingredients with their news. These stay,
             // and say to check.
-            return context.restaurants.contains { !$0.isMuted && $0.isSamePlace(as: item.chain) }
+            return context.restaurants.contains { !$0.isMuted && $0.isSame(chain: item.chain ?? "") }
         }
         // With an allergy or a diet set, a dish whose ingredients aren't all
         // known can't be vouched for.
@@ -307,21 +307,5 @@ extension DiscoverItem {
     /// "1.2M views", as the platform counts them.
     var viewsText: String? {
         views.map { "\($0.formatted(.number.notation(.compactName).locale(Locale(identifier: "en_US")))) view\($0 == 1 ? "" : "s")" }
-    }
-}
-
-extension Restaurant {
-    private static func words(_ name: String) -> [String] {
-        name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US"))
-            .replacingOccurrences(of: "['’`.]", with: "", options: .regularExpression)
-            .split { !$0.isLetter && !$0.isNumber }.map(String.init)
-    }
-
-    /// "Chipotle" and "Chipotle Mexican Grill" are one place, and so are
-    /// "Wendy's" and "Wendys".
-    func isSamePlace(as other: String?) -> Bool {
-        let a = Self.words(name), b = Self.words(other ?? "")
-        guard !a.isEmpty, !b.isEmpty else { return false }
-        return a == b || (min(a.joined().count, b.joined().count) >= 4 && zip(a, b).allSatisfy(==))
     }
 }
