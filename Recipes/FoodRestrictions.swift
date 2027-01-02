@@ -124,8 +124,12 @@ struct FoodRestrictions {
     /// "ham" isn't in hamburger.
     private static func firstHit(_ terms: [String], in text: String) -> String? {
         var text = text
-        for friend in falseFriends where terms.contains(where: friend.for.contains) {
-            // Only the misleading word goes, and only for the group it misleads.
+        // One food typed in by hand ("butter"), rather than a kind of food.
+        let isOneWord = terms.count <= 2
+        for friend in falseFriends where friend.for.allSatisfy(terms.contains) || (isOneWord && terms.contains(where: friend.for.contains)) {
+            // Only for the whole group it misleads. Pesto is dairy and nuts,
+            // and that once let "peanut butter" pass as "not dairy" for a nut
+            // allergy.
             text = text.replacingOccurrences(of: friend.pattern, with: " ", options: .regularExpression)
         }
         return terms.first {

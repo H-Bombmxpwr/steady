@@ -143,6 +143,14 @@ final class FaceliftTests: XCTestCase {
         XCTAssertTrue(hit("Gluten", "1 cup panko"))
         XCTAssertFalse(hit("Gluten", "rice noodles"))
         XCTAssertTrue(hit("Peanuts", "peanut butter"))
+        // Pesto is dairy and nuts: "not dairy" isn't "not nuts".
+        for food in ["2 tbsp peanut butter", "1 cup almond milk", "almond flour", "cashew cream"] { XCTAssertTrue(hit("Nuts", food), food) }
+        XCTAssertTrue(hit("Tree nuts", "1 cup almond milk"))
+        XCTAssertFalse(hit("Tree nuts", "peanut butter"))
+        XCTAssertFalse(hit("Nuts", "butternut squash, coconut milk"))
+        XCTAssertTrue(hit("Soy", "gluten-free teriyaki sauce"))
+        XCTAssertFalse(hit("Dairy", "dairy-free cheese"))
+        XCTAssertFalse(hit("Butter", "peanut butter"))
         let vegan = FoodRestrictions(avoid: [], allergies: [], diets: ["Vegan"])
         XCTAssertNotNil(vegan.conflict(in: ["Bean bowl", "black beans", "feta"]))
         XCTAssertNil(vegan.conflict(in: ["Bean bowl", "black beans", "rice"]))
