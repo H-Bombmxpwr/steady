@@ -133,6 +133,7 @@ struct DashboardShell<Accessory: View, CardView: View>: View {
                         }
                     FinishSetupCard(plan: plan, profile: profile)
                     NewBudgetNote()
+                    NewYearCard(plan: plan, profile: profile)
                     QuickLogRow(plan: plan, date: today, sheet: $logging)
                     UpNextRow(plan: plan, profile: profile, date: today)
                     ForEach(layout.arranged(cards).filter { !layout.hidden.contains($0) }) { id in
@@ -155,7 +156,7 @@ struct DashboardShell<Accessory: View, CardView: View>: View {
                 withAnimation(.easeInOut(duration: 0.2)) { slim = past }
             }
             .refreshesAllData(plan: plan, profile: profile)
-            .brandBackground(horizon: 216, visitors: true)
+            .brandBackground(horizon: plan.startHistory.event?.countdown(from: today) == nil ? 216 : 240, visitors: true)
             .navigationDestination(for: Date.self) { d in
                 DayDetailView(plan: plan, profile: profile, date: d)
             }
@@ -201,7 +202,10 @@ struct DashboardShell<Accessory: View, CardView: View>: View {
 
     private func rollOver() {
         let now = Calendar.current.startOfDay(for: Date())
-        if now != today { today = now }
+        guard now != today else { return }
+        today = now
+        // A new start may be set for today.
+        PlanCopies.update(plan: plan, profile: profile)
     }
 
     private var header: some View {
@@ -212,6 +216,12 @@ struct DashboardShell<Accessory: View, CardView: View>: View {
                 Text("Day \(max(0, plan.startDate.days(to: today)) + 1) · \(today.formatted(.dateTime.weekday(.wide).month().day()))")
                     .font(.subheadline)
                     .foregroundStyle(Theme.textDim)
+                if let countdown = plan.startHistory.event?.countdown(from: today) {
+                    Label(countdown, systemImage: "flag.fill")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Theme.accent)
+                        .accessibilityIdentifier("dashboard.event")
+                }
                 Text(line(today))
                     .font(.footnote)
                     .foregroundStyle(Theme.textDim)

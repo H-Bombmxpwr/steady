@@ -91,9 +91,9 @@ extension Plan {
     /// Write down the targets of every finished day that has none yet.
     /// `oldBudget` is for days from before the base stopped counting exercise.
     @discardableResult
-    func keepPastTargets(profile: UserProfile, oldBudget: Bool = false, now: Date = Date()) -> Int {
-        let today = Calendar.current.startOfDay(for: now)
-        let open = days.filter { $0.date < today && $0.targetsData == nil && $0.hasActivity }
+    func keepPastTargets(profile: UserProfile, oldBudget: Bool = false, now: Date = Date(), before end: Date? = nil) -> Int {
+        let today = Calendar.current.startOfDay(for: now), end = min(today, end ?? today)
+        let open = days.filter { $0.date < end && $0.targetsData == nil && $0.hasActivity }
         guard !open.isEmpty else { return 0 }
         let book = TargetBook(profile: profile, plan: self, oldBudget: oldBudget)
         for day in open { day.savedTargets = book.saved(for: day.date) }
@@ -110,6 +110,7 @@ enum TargetHistory {
     static let noteKey = "targets.newBudgetNote"
 
     static func update(plan: Plan, profile: UserProfile, defaults: UserDefaults = .standard) {
+        plan.beginNextStart(profile: profile)
         guard defaults.integer(forKey: methodKey) < 2 else {
             plan.keepPastTargets(profile: profile)
             return

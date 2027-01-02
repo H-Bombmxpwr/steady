@@ -31,7 +31,7 @@ You can switch modes at any time without losing history. The [Modes](https://h-b
 ## What it does
 
 - **Food logging.** Barcode and nutrition label scanning, search of about three million products, recent foods, and saved meals. See [Food logging](https://h-bombmxpwr.github.io/steady/food-logging.html).
-- **Calorie budget.** Starts from a standard formula. After two weeks of food and weight logs, it's adjusted using your own results. See [Your calorie budget](https://h-bombmxpwr.github.io/steady/calorie-budget.html).
+- **Calorie budget.** Starts from a standard formula. After two weeks of food and weight logs, it's adjusted using your own results. The calendar shows where your weight could go from here, and you can start over on any date, with an event to be ready for. See [Your calorie budget](https://h-bombmxpwr.github.io/steady/calorie-budget.html).
 - **Meal planning and prep.** Planned meals, batch cooking, leftovers, and a grocery list. See [Meal planning](https://h-bombmxpwr.github.io/steady/meal-planning.html).
 - **Workouts and fueling.** A workout builder with 873 exercises, supersets, a rest timer, charts for each lift, a training calendar, and guidance on eating before, during, and after training. See [Workouts and fueling](https://h-bombmxpwr.github.io/steady/workouts-and-fueling.html).
 - **Other tracking.** Water, weight, fasting, supplements, measurements, blood work, and optional cycle tracking, with charts. See [Tracking and stats](https://h-bombmxpwr.github.io/steady/tracking-and-stats.html).

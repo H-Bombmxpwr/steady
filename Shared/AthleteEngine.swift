@@ -144,7 +144,9 @@ enum AthleteEngine {
                         weather: WeatherContext? = nil,
                         cyclePhase: CyclePhase? = nil,
                         bodyweight: Double? = nil,
-                        race: RaceNeeds? = nil) -> AthleteTargets {
+                        race: RaceNeeds? = nil,
+                        pace: Double? = nil) -> AthleteTargets {
+        let chosenPace = pace ?? plan.paceLbsPerWeek
         let bodyweight = bodyweight ?? plan.currentWeight
         let load = load(for: sessions)
         let kg = max(30, bodyweight * 0.45359237)
@@ -165,11 +167,11 @@ enum AthleteEngine {
         var calories = maintenanceTDEE + Double(burn)
         // The biggest weeks before a race, and the taper, are no time for one.
         let losing = !plan.eatAtMaintenance && race?.noDeficit != true
-        if losing, plan.paceLbsPerWeek > 0 {
+        if losing, chosenPace > 0 {
             // A body-composition block. Athletes lose performance fast in a
             // steep deficit, so this is capped well under the weight-loss
             // pace — about 1 lb/week at most, whatever the plan says.
-            let pace = min(1.0, plan.paceLbsPerWeek)
+            let pace = min(1.0, chosenPace)
             calories -= pace * 3500.0 / 7.0
         }
 

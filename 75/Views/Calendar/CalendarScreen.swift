@@ -36,6 +36,7 @@ struct CalendarScreen: View {
                     .accessibilityIdentifier("calendar.mode")
                     DragTip(text: "Hold a workout with this mark, then drag it to another day.")
                     if byWeek { week } else { month }
+                    if let outlook { OutlookCard(plan: plan, outlook: outlook, selected: selected) }
                     legend
                 }
                 .padding()
@@ -76,6 +77,9 @@ struct CalendarScreen: View {
             }
         }
     }
+
+    /// Weight loss only: the other modes don't aim at a number.
+    private var outlook: Outlook? { profile.mode == .weightLoss ? Outlook.of(profile: profile, plan: plan) : nil }
 
     // MARK: Month
 
@@ -311,7 +315,7 @@ struct CalendarScreen: View {
     /// just "Before you started".
     private func dayNumber(_ date: Date) -> String {
         let n = plan.startDate.days(to: date)
-        return n < 0 ? "Before you started" : "Day \(n + 1)"
+        return n >= 0 ? "Day \(n + 1)" : plan.startHistory.restarted ? "Before your new start" : "Before you started"
     }
 }
 

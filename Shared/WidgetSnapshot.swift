@@ -136,7 +136,7 @@ extension WidgetSnapshot {
         s.waterStep = max(1, plan.waterStepOunces)
         s.waterStepExact = plan.waterStep
         s.streak = CalorieEngine.streakStats(plan: plan, targets: book).current
-        s.goalDate = plan.projectedGoalDate
+        s.goalDate = Outlook.goalDate(profile: profile, plan: plan)
         s.caloriesEaten = today?.totalCalories ?? 0
         s.protein = today?.totalProtein ?? 0
         s.waterOz = today?.waterOunces ?? 0

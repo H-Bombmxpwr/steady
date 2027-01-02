@@ -58,6 +58,8 @@ Each chart opens with its answer in large type, such as your nightly average or 
 
 Longer ranges, such as 90 days, are less affected by one unusual week.
 
+**Calendar** — in weight loss mode, an [Outlook](calorie-budget.md#outlook) under the month shows where your weight could go from here.
+
 ## Patterns
 
 Steady looks for correlations in your last 90 days. This runs on your phone:

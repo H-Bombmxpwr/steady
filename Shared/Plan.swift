@@ -91,6 +91,9 @@ final class Plan {
     /// The race being trained for (`RaceGoal`), as JSON.
     var raceGoalData: Data? = nil
 
+    /// Starting over (`StartHistory`), as JSON.
+    var startHistoryData: Data? = nil
+
     @Relationship(deleteRule: .cascade) var days: [DayLog]
     @Relationship(deleteRule: .cascade) var presets: [WorkoutPreset]
     @Relationship(deleteRule: .cascade) var schedule: [WorkoutScheduleEntry]
@@ -137,13 +140,6 @@ final class Plan {
     }
 
     var weightChange: Double { currentWeight - startingWeight }
-
-    /// Estimated date the goal weight is reached at the chosen pace.
-    var projectedGoalDate: Date? {
-        guard paceLbsPerWeek > 0, currentWeight > goalWeight else { return nil }
-        let weeks = (currentWeight - goalWeight) / paceLbsPerWeek
-        return Calendar.current.date(byAdding: .day, value: Int(weeks * 7), to: Date())
-    }
 
     /// Is any training planned for this date — from a dated plan or from the
     /// recurring weekly schedule? Drives whether a workout counts against the

@@ -42,7 +42,14 @@ The trend uses an exponentially weighted moving average — recent weigh-ins cou
 Other things on the chart:
 
 - **Goal line** with its label, plus a *Hide goal line* toggle. Hiding it re-fits the vertical axis to just your own data, which makes changes easier to see when the goal is far away.
-- **Projected goal date**, extrapolated from your current trend rather than your intended pace.
+- **Projected goal date**, from [the outlook](#outlook) below: what you burn and what your budget lets you eat.
+
+(outlook)=
+## The outlook
+
+In weight loss mode, the **Calendar** tab has an **Outlook**: what you could weigh from now until your goal if you hold your goals. It gives a likely date with a range, a chart, and the end of each month. Tap a day ahead to see that day.
+
+It assumes you eat your budget, and allows for burning less as you get lighter. What you burn comes from the standard formula at first. After about two weeks of food and weigh-ins it comes from your own results, and the range narrows the more days you log. It's an estimate, and real weeks go up and down.
 
 ## Protein, water, and training days
 
@@ -70,6 +77,20 @@ Extra calories on some days slow your weekly progress unless you take them off o
 Everything is editable at any time in **Settings** — goal weight, pace, protein target, water target. A change applies from today. Finished days keep the targets they had, so old scores and your streak stay put. If you add or remove a workout on a past day, that day's calories still follow.
 
 Close to a race, athlete mode puts any deficit aside. See [Race training](race-training.md#food).
+
+(starting-over)=
+## Starting over
+
+**Settings → Goals & Targets → Start date** moves day one, for a new year or a new push, and sets new goals to go with it. Everything you've logged stays.
+
+- **Day one** can be in the past, today, or up to a year ahead. Days before it keep the goals they had. Set one ahead, such as January 1, and your goals stay as they are until that day, then the new ones take over by themselves. Meals you plan past it already use the new goals. Open the same screen to change or cancel it.
+- **Starting weight** is your weigh-in nearest that day, or type one. Progress is measured from there.
+- **Goal weight and pace** show the calories and protein they'd give you before you save. If you typed in your own calorie budget, you choose whether the pace replaces it.
+- **The streak** can start over from day one or keep going. Badges you've earned stay either way.
+
+**Getting ready for something?** Add a wedding, a trip, or a race and its date. Steady picks the gentlest pace that reaches your goal in time. If that isn't realistic, it says so, picks the pace that gets you as far as is sensible (no more than about 1% of your weight a week), and shows what you could weigh by then. You can pick another pace. Your dashboard counts down to the day.
+
+From December 26 to January 15, a card on the dashboard offers to start the new year at day one. **Not this year** puts it away until the next.
 
 ## The streak
 

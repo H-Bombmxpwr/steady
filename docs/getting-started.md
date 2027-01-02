@@ -33,6 +33,8 @@ A **Finish setting up** card on the dashboard holds the rest: your training plan
 
 **Units** are under **Settings → Goals & Targets**: **Default system** switches everything between US and metric, including recipes and groceries, and you can still change any one on its own. Changing units doesn't change what you've logged.
 
+Starting again later, for the new year or after a break? You can [move day one](calorie-budget.md#starting-over) and keep everything you've logged.
+
 Coming from Strong, Hevy, or MyFitnessPal? You can [import your history](integrations.md#history-from-other-apps).
 
 Your week starts empty. When you're ready, build your workouts in the [Workouts tab](workouts-and-fueling.md) and add them to your weekly schedule — the Day Plan only ever shows workouts you've put there, with the same name and time.

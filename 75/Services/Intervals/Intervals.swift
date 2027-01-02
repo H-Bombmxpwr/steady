@@ -243,7 +243,7 @@ final class Intervals {
     private func record(_ activities: [IntervalsAPI.Activity], in plan: Plan) {
         let known = Set(plan.days.flatMap(\.workouts).compactMap(\.healthKitID)).union(plan.ignoredHealthIDs)
         for w in activities.compactMap(Self.read).sorted(by: { $0.start < $1.start })
-        where !known.contains(w.id) && w.start >= plan.startDate && w.start <= Date() {
+        where !known.contains(w.id) && w.start >= plan.importStart && w.start <= Date() {
             _ = plan.record(w)
         }
     }
@@ -253,7 +253,7 @@ final class Intervals {
     private func fillWeights(in plan: Plan, health: [Date: Double]) {
         var seen = defaults.dictionary(forKey: Self.weightsKey) as? [String: Double] ?? [:]
         for (key, day) in days {
-            guard seen[key] == nil, let kg = day.weight, kg > 20, let date = DayKey.date(key), date >= plan.startDate, health[date] == nil else { continue }
+            guard seen[key] == nil, let kg = day.weight, kg > 20, let date = DayKey.date(key), date >= plan.importStart, health[date] == nil else { continue }
             let lbs = (kg * 2.2046226 * 10).rounded() / 10
             if let log = plan.dayLog(on: date), log.weight != nil { continue }
             ensureDay(plan: plan, date: date).weight = lbs

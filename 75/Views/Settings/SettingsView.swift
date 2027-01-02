@@ -286,7 +286,19 @@ struct SettingsView: View {
     private var goalsPage: some View {
         // --- Goal
         Section(profile.mode.includesGeneralHealth ? "Baseline" : "Goal") {
-            HStack { Text("Started"); Spacer(); Text(plan.startDate, style: .date).foregroundStyle(.secondary) }
+            NavigationLink { FreshStartView(plan: plan, profile: profile) } label: {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Start date")
+                        if let next = plan.startHistory.next {
+                            Text("New start on \(next.date.formatted(date: .abbreviated, time: .omitted))").font(.caption).foregroundStyle(Theme.accent)
+                        }
+                    }
+                    Spacer()
+                    Text(plan.startDate, style: .date).foregroundStyle(.secondary)
+                }
+            }
+            .accessibilityIdentifier("settings.startDate")
             if !profile.mode.includesGeneralHealth {
                 HStack {
                     Text("Goal weight")

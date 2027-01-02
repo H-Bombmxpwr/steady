@@ -479,7 +479,7 @@ final class HealthKitService {
         let weights = await externalWeights(days: 90)
         var imported = 0
         for (date, lbs) in weights {
-            guard date >= plan.startDate else { continue }
+            guard date >= plan.importStart else { continue }
             let day = ensureDay(plan: plan, date: date)
             if day.weight == nil {
                 day.weight = (lbs * 10).rounded() / 10
@@ -544,7 +544,7 @@ final class HealthKitService {
                 if log.fill(from: Self.stats(w)) { filledIn = true }
                 continue
             }
-            guard !known.contains(id), w.startDate >= plan.startDate else { continue }
+            guard !known.contains(id), w.startDate >= plan.importStart else { continue }
             let minutes = Int((w.duration / 60).rounded())
             guard minutes >= 1 else { continue }
 
@@ -580,7 +580,7 @@ final class HealthKitService {
     func recentWorkouts(days: Int, plan: Plan) async -> [Seen] {
         guard isEnabled else { return [] }
         let known = Set(plan.days.flatMap(\.workouts).compactMap(\.healthKitID))
-        return await externalWorkouts(days: days).filter { $0.startDate >= plan.startDate && $0.duration >= 60 }
+        return await externalWorkouts(days: days).filter { $0.startDate >= plan.importStart && $0.duration >= 60 }
             .sorted { $0.startDate > $1.startDate }
             .map { w in
                 let id = w.uuid.uuidString

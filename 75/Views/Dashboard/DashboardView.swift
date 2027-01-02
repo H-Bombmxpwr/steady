@@ -276,9 +276,9 @@ struct DashboardView: View {
                           targets: CalorieEngine.targets(profile: profile, plan: plan, on: today), plan: plan)
             case .weight:
                 if hideWeight {
-                    HiddenWeightSection { WeightCard(plan: plan) }
+                    HiddenWeightSection { WeightCard(plan: plan, profile: profile) }
                 } else {
-                    WeightCard(plan: plan)
+                    WeightCard(plan: plan, profile: profile)
                 }
             case .friends: FriendsCard(plan: plan, profile: profile)
             case .discover: DiscoverDashCard(plan: plan, profile: profile)
@@ -309,7 +309,7 @@ struct DashboardView: View {
     /// rotated daily so it doesn't wear out its welcome.
     private var encouragement: String {
         let stats = CalorieEngine.streakStats(plan: plan, targets: targets)
-        let trendDelta = CalorieEngine.trendWeight(plan: plan) - plan.startingWeight
+        let trendDelta = CalorieEngine.progressWeight(plan: plan) - plan.startingWeight
 
         var lines: [String] = []
         if trendDelta <= -1 && !hideWeight {
@@ -338,6 +338,7 @@ struct DashboardView: View {
 /// goal line and explanation, is a tap away in Weight History.
 private struct WeightCard: View {
     let plan: Plan
+    let profile: UserProfile
 
     var body: some View {
         NavigationLink {
@@ -345,7 +346,7 @@ private struct WeightCard: View {
         } label: {
             Card(title: "Weight", icon: "scalemass.fill", tint: Theme.weightTint, opens: true) {
                 let trend = CalorieEngine.weightTrend(plan: plan)
-                let now = trend.last?.trend ?? plan.startingWeight
+                let now = CalorieEngine.progressWeight(plan: plan)
                 let delta = now - plan.startingWeight
                 HStack(alignment: .center, spacing: 16) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -371,9 +372,9 @@ private struct WeightCard: View {
                         HStack {
                             Text("Goal \(Units.weight(plan.goalWeight))")
                             Spacer()
-                            if let date = plan.projectedGoalDate {
-                                Text("Est. \(date.formatted(.dateTime.month(.abbreviated).day()))")
-                            } else {
+                            if let date = Outlook.goalDate(profile: profile, plan: plan) {
+                                Text("Est. \(date.formatted(Calendar.current.isDate(date, equalTo: Date(), toGranularity: .year) ? .dateTime.month(.abbreviated).day() : .dateTime.month(.abbreviated).day().year()))")
+                            } else if now <= plan.goalWeight + 0.05 {
                                 Text("Reached").foregroundStyle(Theme.accent)
                             }
                         }

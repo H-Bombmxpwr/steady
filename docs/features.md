@@ -11,7 +11,7 @@ Everything, as a list. For the main ones in pictures, see [Key features](key-fea
 
 Chosen in setup. See [Modes](modes.md).
 
-- **Weight loss** — a calorie budget, a smoothed weight trend, and a goal date.
+- **Weight loss** — a calorie budget, a smoothed weight trend, a goal date, and an [Outlook](calorie-budget.md#outlook) on the calendar.
 - **Athlete** — today's training session, what to eat around it, and carbs set by the day's load.
 - **General health** — what you ate and how much you moved, with no weight goal.
 
@@ -23,6 +23,7 @@ You can switch modes at any time without losing anything you've logged.
 - **Streak rules** — a day counts when you *meet at least one goal* (the default), *meet all of them*, or *log anything at all*.
 - **Backfill any day** — open the calendar, tap any past day (even from before you installed the app) and log it. Streaks and stats pick it up.
 - **Adaptive calorie budget** — [adjusted](calorie-budget.md) from what you eat and how your weight trend moves.
+- **Start over** — [move day one](calorie-budget.md#starting-over) to any date, with new goals and an event to be ready for. What you've logged stays.
 
 ## Food
 

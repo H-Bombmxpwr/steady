@@ -160,7 +160,7 @@ struct Milestone: Identifiable, Equatable {
         out[UnitSettings.shared.distance == .km ? "km" : "miles"] = Units.shownDistance(miles)
         out[UnitSettings.shared.weight == .kg ? "liftedkg" : "lifted"] = Units.shownWeight(pounds)
         out["records"] = Double(LiftHistory.all(in: plan).reduce(0) { $0 + $1.records })
-        out[UnitSettings.shared.weight == .kg ? "lostkg" : "lost"] = Units.shownWeight(max(0, plan.startingWeight - CalorieEngine.trendWeight(plan: plan)))
+        out[UnitSettings.shared.weight == .kg ? "lostkg" : "lost"] = Units.shownWeight(max(0, plan.startHistory.mostLost ?? 0, plan.startingWeight - CalorieEngine.progressWeight(plan: plan)))
 
         if let context = plan.modelContext {
             let meals = (try? context.fetch(FetchDescriptor<SavedMeal>())) ?? []
