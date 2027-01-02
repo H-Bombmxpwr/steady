@@ -628,6 +628,9 @@ struct SettingsView: View {
         // --- Blood work (opt-in lab-aware coaching)
         Section {
             Toggle("Lab-aware coaching", isOn: $labsEnabled)
+                .onChange(of: labsEnabled) { _, isOn in
+                    plan.updateFoodPlanning { $0.discover.labAwareChanged(to: isOn) }
+                }
             // Listed with the switch off too, so results can always be removed.
             ForEach(plan.labs.sorted { $0.date > $1.date }) { labs in
                 Button { labEntry = LabEntry(panel: labs) } label: {
@@ -1158,6 +1161,7 @@ struct SettingsView: View {
         Backups.eraseOldCopies()
         WorkoutDraft.clear()
         RestTimer.shared.stop()
+        DiscoverStore.shared.clear()
 
         // Delete photos directory
         try? FileManager.default.removeItem(at: photosDir())

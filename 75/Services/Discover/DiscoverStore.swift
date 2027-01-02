@@ -123,8 +123,24 @@ final class DiscoverStore {
             if saved?.feed.items.count != count { save() }
         }
         let next: DiscoverFeed
-        if let mine = saved?.feed, !mine.items.isEmpty { next = mine; isBuiltIn = false } else { next = Self.builtIn; isBuiltIn = true }
+        if let mine = saved?.feed, !mine.items.isEmpty { next = Self.filled(mine); isBuiltIn = false } else { next = Self.builtIn; isBuiltIn = true }
         if next != feed { feed = next }
+    }
+
+    /// A short list, filled out with recipes that come with the app.
+    nonisolated static let enough = 40
+    nonisolated static func filled(_ feed: DiscoverFeed) -> DiscoverFeed {
+        let short = enough - feed.items.count { $0.kind != .restaurant }
+        guard short > 0 else { return feed }
+        let links = Set(feed.items.map(\.url)), titles = Set(feed.items.map { TasteProfile.normalized($0.title) })
+        // They were never checked the way the server checks, so only ones with
+        // a meal's worth of protein.
+        let more = builtIn.items.filter {
+            $0.kind == .recipe && ($0.nutrition?.protein ?? 0) >= 20 && !links.contains($0.url) && !titles.contains(TasteProfile.normalized($0.title))
+        }
+        var full = feed
+        full.items += more.prefix(short)
+        return full
     }
 
     private func save() {
@@ -216,12 +232,5 @@ extension DiscoverItem {
                   ingredients: idea.ingredients, partialIngredients: idea.partialIngredients,
                   nutrition: Nutrition(calories: idea.calories.map(Double.init), protein: idea.protein.map(Double.init)),
                   crockPot: idea.crockPot, tags: idea.tags)
-    }
-
-    /// For the meal planner and the recipe writer, which work from ideas.
-    var idea: RecipeIdea {
-        RecipeIdea(title: title, why: "", calories: nutrition?.calories.map { Int($0.rounded()) }, protein: nutrition?.protein.map { Int($0.rounded()) },
-                   minutes: minutes, sourceName: source, sourceURL: url, imageURL: image, ingredients: ingredients,
-                   partialIngredients: partialIngredients, crockPot: crockPot, tags: tags, list: "trending")
     }
 }

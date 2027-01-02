@@ -23,7 +23,7 @@ extension DiscoverContext {
     /// order shouldn't.
     @MainActor
     static func make(plan: Plan, profile: UserProfile, slot: PlannedMealSlot? = nil, assignments: [MealAssignment] = [],
-                     seen: [String: Date]? = nil, labsEnabled: Bool = UserDefaults.standard.bool(forKey: "labs.enabled"),
+                     seen: [String: Date]? = nil, labsEnabled: Bool = LabCoaching.isOn,
                      now: Date = Date()) -> DiscoverContext {
         let prefs = plan.foodPlanning
         var context = DiscoverContext(restrictions: FoodRestrictions(plan: plan),

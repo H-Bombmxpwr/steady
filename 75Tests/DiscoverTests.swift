@@ -278,7 +278,7 @@ final class DiscoverTests: XCTestCase {
         let plain = ["Accept": "application/json", "Accept-Language": "en", "User-Agent": "Steady"]
         XCTAssertEqual(requests[0].allHTTPHeaderFields, plain)
         XCTAssertEqual(requests[1].allHTTPHeaderFields, plain.merging(["If-None-Match": "\"v1\""]) { a, _ in a })
-        XCTAssertEqual(store.feed.items.map(\.id), ["1", "6"])
+        XCTAssertEqual(downloaded(store), ["1", "6"])
         XCTAssertNil(store.problem)
     }
 
@@ -310,10 +310,10 @@ final class DiscoverTests: XCTestCase {
         await server.set(offline: true)
         clock.now = Date(iso: "2027-02-15T08:00:00Z")!
         let later = DiscoverStore(origin: "https://steady.test", folder: folder, now: { clock.now }) { try await server.answer($0) }
-        XCTAssertEqual(later.feed.items.map(\.id), ["1"])
+        XCTAssertEqual(downloaded(later), ["1"])
         XCTAssertEqual(Array(later.seen.keys), ["1"])
         await later.refresh()
-        XCTAssertEqual(later.feed.items.map(\.id), ["1"])
+        XCTAssertEqual(downloaded(later), ["1"])
         XCTAssertEqual(later.problem, "You're offline. This is the last list it got.")
         let file = try String(contentsOf: folder.appendingPathComponent("discover-feed.json"), encoding: .utf8)
         XCTAssertFalse(file.contains("abcdefghijk"), "an expired video is gone from the phone, not only from the screen")
@@ -333,6 +333,23 @@ final class DiscoverTests: XCTestCase {
         XCTAssertEqual(store.problem, "Couldn't get anything new right now. These are the recipes that come with Steady.")
         XCTAssertFalse(store.isLoading)
         XCTAssertTrue(store.feed.items.contains { $0.isSlowCooker })
+    }
+
+    @MainActor
+    private func downloaded(_ store: DiscoverStore) -> [String] { store.feed.items.map(\.id).filter { !$0.hasPrefix("built-in:") } }
+
+    func testAShortFeedIsFilledOutAndALongOneIsLeftAlone() throws {
+        let own = try XCTUnwrap(DiscoverStore.builtIn.items.first { $0.kind == .recipe && ($0.nutrition?.protein ?? 0) >= 20 })
+        var mine = own
+        mine.id = "mine"
+        let short = DiscoverStore.filled(feed([mine]))
+        XCTAssertEqual(short.items.count, DiscoverStore.enough)
+        XCTAssertEqual(short.items.first?.id, "mine", "what was downloaded comes first")
+        XCTAssertEqual(short.items.count { $0.url == own.url }, 1, "not the same recipe twice")
+        XCTAssertTrue(short.items.dropFirst().allSatisfy { $0.kind == .recipe && ($0.nutrition?.protein ?? 0) >= 20 })
+
+        let long = feed((0..<DiscoverStore.enough).map { var item = own; item.id = "\($0)"; return item })
+        XCTAssertEqual(DiscoverStore.filled(long), long)
     }
 
     private final class Clock: @unchecked Sendable {
