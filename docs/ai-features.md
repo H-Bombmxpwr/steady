@@ -20,7 +20,8 @@ These features are optional. They send a request to Google Gemini, except that d
 | **Missing protein** | Estimates protein when a database entry has none | Enter the food as a custom food |
 | **What should I eat?** (Cook, Buy, Eat out) | Suggests meals | Pick from your saved meals and recipes |
 | **Plan with AI** | Drafts recipes for several meals | **Choose recipes myself** |
-| **Refresh** and **save** in Discover | Picks dishes from public recipe feeds; fills in a recipe whose page leaves something out | Browse the ideas that come with the app, and save any whose page gives the whole recipe |
+| **Save** in Discover | Fills in a recipe whose page leaves something out, and reads the recipe in a video | Browse everything, and save any dish whose page gives the whole recipe |
+| **Your restaurants** | Looks up a menu, or a new item's nutrition and a lighter order | Open the restaurant's own page |
 | **Estimate prices** | Estimates what a grocery list costs | Use the list without prices |
 | **Summarize My Day** and longer reviews | Comments on what you ate | The same totals and charts are in Stats |
 
@@ -65,13 +66,16 @@ See [AI prompts](ai-prompts.md) for the text of each request.
 | Cook, Buy | The meal and its target, your stores, diet, allergies, and exclusions; for Cook, also your time limit, what you typed, and dishes you rated |
 | Eat out | An area name, the meal and its target, the names of foods logged today (workout fuel included), and foods you excluded |
 | Plan with AI | Meal dates and targets, training near a meal, which mode you use, cooking and work-lunch setup, food preferences, and recipes you've planned, saved, or rated |
-| Discover | Titles of public posts, or the recipe you chose if its page is incomplete, with your diet, allergies, and exclusions |
+| Saving from Discover | The recipe you chose if its page is incomplete, with your diet, allergies, and exclusions. For a video, its link |
+| Your restaurants | The restaurant's name and town, or the headline and chain, with the meal and its target, your diet, allergies, and exclusions |
 | Estimate prices | Store names and the items to buy |
 | Day and longer reviews | Calorie and protein targets, dates for longer reviews, food names, which meal or workout they were part of, and nutrition totals |
 
 **If Lab-aware coaching is on** in Settings, Eat out and the reviews also include the values you entered, such as LDL or A1C. It starts off, except that choosing general health in setup turns it on. Nothing is included until you've entered results.
 
 **Never sent to an AI:** your weight or measurements, progress photos, cycle log, Apple Health data, precise location, or name. Your calorie target is worked out from your weight, and Plan with AI says whether you're in weight loss, athlete, or general health mode.
+
+Blood results are never part of a request from Discover, including restaurant lookups. Discover [matches them on your phone](meal-planning.md#blood-work).
 
 A shorter list is in the app, under **Settings → Food → AI & Estimates**. It summarizes some of the longer prompts and lists Cook and Buy with Plan with AI.
 

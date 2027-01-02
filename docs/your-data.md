@@ -32,7 +32,10 @@ It's included in your **normal iPhone backup** (iCloud or Finder) if you have th
 | The shared AI key *(optional)* | A request for the key, with nothing about you or what you're asking | Steady's server | About once a day, when you use an AI feature without a key of your own |
 | AI price estimates *(optional)* | Store names and items to buy | Google (Gemini) | When you tap Estimate prices |
 | Exercise photos | A request for that exercise's photo, like any web image | GitHub (free-exercise-db) | The first time you open an exercise; cached after |
-| Recipe ideas and links | A request for the recipe's page or picture, like any web visit | The recipe's own site, or Instagram, TikTok, or Facebook for a post | When you browse, refresh, or pick an idea, and when you import or share a link |
+| Discover | A request for the list everyone gets, with nothing about you | Steady's server | When you open Discover |
+| Discover's pictures and videos | A request for the picture or video, like any web visit | The recipe's own site; YouTube for videos | As you scroll |
+| Recipe links | A request for the recipe's page, like any web visit | The recipe's own site, or Instagram, TikTok, or Facebook for a post | When you save a dish, and when you import or share a link |
+| Your restaurants' menus *(optional)* | The restaurant's name and town, the meal's target, and your food preferences; never blood results | Google (Gemini) | When you tap to look one up |
 | Training calendars | A request to your private calendar link — nothing you log is uploaded | The app that issued the link | When you sync, at most hourly |
 | Intervals.icu | Requests for your own plan, activities, and recovery; only if you turn them on, the next week of workouts you planned, and each day's calories, carbs, protein, fat, water, and weight | Intervals.icu | Only if you connect it: at most hourly, on refresh, and after you change your plan |
 | Weather | A coarse (kilometre-level) location | Apple WeatherKit | Athlete mode, if weather-aware fueling is on |

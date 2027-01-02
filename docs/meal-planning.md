@@ -49,11 +49,41 @@ One list covers everything still to be made or bought, minus what you have (tap 
 
 ## Recipes
 
-**Food → Saved meals & recipes** holds your quick-log meals and full recipes in one place. **Discover** has real recipes people are making, with links to their sources. Saving one reads the recipe from its own page and keeps it as it's written. [AI](ai-features.md) is used only when the page leaves something out, and to refresh the list. When a post doesn't list its ingredients, Steady says so and estimates them. If you've set an allergy or diet, Discover and your plans only use dishes whose full ingredients are known.
+**Food → Saved meals & recipes** holds your quick-log meals and full recipes in one place. Rate what you cook and future plans lean toward what you liked. To find new ones, open [Discover](#discover).
 
-Swipe left on a dish and tap **Not for me** to hide it. That hides the one dish, not others like it. To bring it back, tap **Undo**, or go to **Settings → Food Preferences → Hidden dishes**.
+## Discover
 
-Rate what you cook and future plans lean toward what you liked.
+Healthy recipes, short cooking videos, and what's new at your restaurants, in one feed. Open it from the **Discover** card on your dashboard, **Food → Discover** on the Day Plan, **Find something in Discover** on a meal with nothing in it, or the top of Saved meals & recipes.
+
+The button in the corner switches between a photo feed and one dish filling the screen. Steady remembers which you chose. The feed ends, and says so.
+
+**What's in it.** Steady's server gathers recipes from recipe sites, short videos from YouTube, and news from restaurant sites a few times a day. It leaves out desserts, drinks, deep-fried dishes, and recipes over 800 calories, 12 g of saturated fat, or 1,000 mg of sodium a portion when the source gives those numbers. New items at your restaurants always show, whatever they are. Until there are enough new dishes, recipes that come with the app fill in.
+
+**What comes first.** Everyone downloads the same list, and your phone puts it in order for you. Dishes move up when they suit your next open meal, use what's in your kitchen, are like something you loved, or are new. Each card says why. A dish with no calories given says so, and isn't guessed at.
+
+**With an allergy or a diet set**, Discover and your plans only use dishes whose full ingredients are known. Videos don't list theirs, so they're left out. Chains rarely publish ingredients for new items, so those stay, marked **Check ingredients**.
+
+On any dish:
+
+- **Save** keeps the recipe as its page gives it, in one of your books. [AI](ai-features.md) is used only when the page leaves something out. A video's recipe is read from the video, for you to check first.
+- **Add to meal** puts it on your plan. If you opened Discover from a meal, it goes straight there.
+- **Not for me** hides that one dish, not others like it. To bring it back, tap **Undo**, or go to **Settings → Food Preferences → Hidden dishes**.
+
+Posts from Instagram and TikTok aren't in the feed. Share one to Steady from the app you found it in, and it waits at the top of Discover for you to review.
+
+### Blood work
+
+If **Lab-aware coaching** is on in Settings and you've entered results that call for something, Discover asks once whether to use them. Nothing is used until you tap **Use them**.
+
+| Result | Dishes that move up, per portion |
+|---|---|
+| LDL 130 or more, or triglycerides 150 or more | 4 g of saturated fat or less, and 5 g of fiber or more |
+| Fasting glucose 100 or more, or A1C 5.7% or more | 8 g of sugar or less, and 5 g of fiber or more |
+| Low iron | An iron-rich ingredient with a source of vitamin C |
+
+Every dish moved up this way has a **Blood work** label. Tap it to see the result, its date, and the rule. Ideas under **What should I eat?** are labeled too, by the same rules. A dish that doesn't give the numbers isn't labeled.
+
+To stop, tap **Turn off** at the top of Discover. It won't ask again until you enter newer results. The matching happens on your phone, and Discover never sends your results anywhere. This is general guidance, not medical advice.
 
 ### Your restaurants
 
