@@ -60,10 +60,10 @@ Today's session comes first, with the food and water to go with it. More in [Wor
 :::
 
 :::{figure} images/athlete-session.jpg
-:alt: The fueling page for a tempo run, with what to eat before, during, and after.
+:alt: The fueling page for a tempo run, with carbs, fluid, and sodium an hour.
 :loading: lazy
 
-**Fueling** What to have before, during, and after. Hold a session to open it.
+**Fueling** What to have during a session, with before and after below. Hold a session to open it.
 :::
 
 :::{figure} images/athlete-fuel.jpg

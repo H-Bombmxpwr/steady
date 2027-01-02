@@ -403,7 +403,7 @@ struct SeventyFiveHardApp: App {
                     case .background:
                         if hasBecomeActive { showPrivacyShield = true }
                         appLock.lockAll()
-                        refreshStreakGuard()   // and the widgets, reminders and calendar
+                        updateCopies()   // widgets, reminders and calendar
                         SharedRecipes.shared.publishSettings(from: sharedModelContainer.mainContext)
                     @unknown default:
                         if hasBecomeActive { showPrivacyShield = true }
@@ -423,21 +423,12 @@ struct SeventyFiveHardApp: App {
         PlanCopies.update(plan: plan, profile: profile)
     }
 
-    /// Re-evaluates the streak-at-risk notification whenever the app backgrounds.
-    private func refreshStreakGuard() {
+    /// Everything drawn from the log outside the app, as it goes to the background.
+    private func updateCopies() {
         let context = ModelContext(PersistenceController.shared.container)
         guard let plan = try? context.fetch(FetchDescriptor<Plan>()).first,
               let profile = try? context.fetch(FetchDescriptor<UserProfile>()).first else { return }
         LiveActivityManager.sync(plan: plan, profile: profile)
-        let targets = TargetBook(profile: profile, plan: plan)
-        let today = Calendar.current.startOfDay(for: Date())
-        let day = plan.days.first { Calendar.current.isDate($0.date, inSameDayAs: today) }
-        let met = day.map {
-            CalorieEngine.dayCounts(day: $0, plan: plan, targets: targets.targets(on: today))
-        } ?? false
-        let streak = CalorieEngine.streakStats(plan: plan, targets: targets).current
-        NotificationManager.updateStreakGuard(todayMet: met, streak: streak)
-
         // Precompute the widget's numbers here, in the app process — the
         // widget's memory cap can't afford opening the store, let alone
         // walking the full plan graph. Includes today's live totals so the
@@ -490,6 +481,7 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
             try? context.save()
             // The widget draws from its cache; a bare reload redrew the old number.
             WidgetSnapshot.refreshTotals(from: day)
+            NotificationManager.updateStreakGuard(plan: plan)
         }
     }
 

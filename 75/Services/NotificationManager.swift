@@ -179,35 +179,69 @@ enum NotificationManager {
         }
     }
 
-    /// Smart streak guard: called when the app goes to background. If today's
-    /// goals are unmet and a streak is on the line, schedule a one-off alert
-    /// at the configured evening time; always keep a fallback for tomorrow.
-    static func updateStreakGuard(todayMet: Bool, streak: Int) {
+    /// Smart streak guard: kept up to date with every change to the plan or
+    /// the day. While today doesn't count yet, a one-off at the configured
+    /// evening time says what's left; there's always a fallback for tomorrow,
+    /// in case the app isn't opened at all.
+    static func updateStreakGuard(plan: Plan) {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: ["streak-today", "streak-tomorrow"])
+        guard let profile = try? plan.modelContext?.fetch(FetchDescriptor<UserProfile>(sortBy: [SortDescriptor(\.createdAt)])).first else { return }
+        let d = UserDefaults.standard, cal = Calendar.current, now = Date()
+        let targets = TargetBook(profile: profile, plan: plan)
+        let today = cal.startOfDay(for: now)
+        let day = plan.dayLog(on: today) ?? DayLog(date: today)
+        let todayMet = CalorieEngine.dayCounts(day: day, plan: plan, targets: targets.targets(on: today))
         if todayMet { center.removeDeliveredNotifications(withIdentifiers: ["streak-today", "streak-tomorrow"]) }
-        let d = UserDefaults.standard
         guard d.object(forKey: Keys.streakEnabled) as? Bool ?? true else { return }
         let hour = d.object(forKey: Keys.streakHour) as? Int ?? 20
         let minute = d.object(forKey: Keys.streakMinute) as? Int ?? 30
-        let cal = Calendar.current
+        let streak = CalorieEngine.streakStats(plan: plan, targets: targets).current
 
-        let title = streak > 0 ? "🔥 \(streak)-day streak on the line" : "Finish the day strong"
-        let body = "A few goals are still open — water, protein, or your photo?"
-
-        if !todayMet {
-            var comps = cal.dateComponents([.year, .month, .day], from: Date())
-            comps.hour = hour; comps.minute = minute
-            if let fire = cal.date(from: comps), fire > Date() {
-                oneOff(id: "streak-today", title: title, body: body, at: fire)
-            }
+        if !todayMet, let fire = cal.date(bySettingHour: hour, minute: minute, second: 0, of: today), fire > now,
+           let body = streakBody(day: day, plan: plan, targets: targets.targets(on: today)) {
+            oneOff(id: "streak-today", title: streak > 0 ? "🔥 \(streak)-day streak on the line" : "Finish the day strong", body: body, at: fire)
         }
-        // Fallback for tomorrow in case the app isn't opened at all.
-        var comps = cal.dateComponents([.year, .month, .day],
-                                       from: cal.date(byAdding: .day, value: 1, to: Date())!)
-        comps.hour = hour; comps.minute = minute
-        if let fire = cal.date(from: comps) {
+        if let tomorrow = cal.date(byAdding: .day, value: 1, to: today),
+           let fire = cal.date(bySettingHour: hour, minute: minute, second: 0, of: tomorrow),
+           let body = streakBody(day: DayLog(date: tomorrow), plan: plan, targets: targets.targets(on: tomorrow)) {
             oneOff(id: "streak-tomorrow", title: "Protect the streak", body: body, at: fire)
+        }
+    }
+
+    /// The person's own goals that are still open, with how much is left.
+    /// Nil when there's nothing left to do about the day: over on calories
+    /// with the rest met, say.
+    static func streakBody(day: DayLog, plan: Plan, targets: DailyTargets) -> String? {
+        let open = CalorieEngine.goalProgress(day: day, plan: plan, targets: targets).filter { !$0.met }
+            .flatMap { left($0.goal, day: day, plan: plan, targets: targets) }
+        switch plan.streakMode {
+        case .anything:
+            return open.isEmpty ? "Log anything today to keep it going." : "Log anything to keep it going. Still open: \(open.formatted(.list(type: .and)))."
+        case .oneGoal:
+            guard let only = open.first else { return nil }
+            return open.count == 1 ? "Still open: \(only)." : "Any one of these does it: \(open.formatted(.list(type: .or)))."
+        case .allGoals:
+            return open.isEmpty ? nil : "Still open: \(open.formatted(.list(type: .and)))."
+        }
+    }
+
+    /// What's left of one goal. Empty for what an evening can't change: last
+    /// night's sleep, or calories already over.
+    private static func left(_ goal: DailyGoal, day: DayLog, plan: Plan, targets: DailyTargets) -> [String] {
+        switch goal {
+        case .calories: return day.totalCalories > 0 ? [] : ["logging your food"]
+        case .protein: return ["\(targets.proteinGrams - day.totalProtein) g of protein"]
+        case .water: return ["\(Units.waterTotal(Double(targets.waterOunces - day.waterOunces))) of water"]
+        case .photo: return ["a progress photo"]
+        case .workout:
+            // Any one of the day's workouts meets it.
+            let names = plan.sessions(on: day.date).filter { !$0.completed }.map(\.name)
+            return [names.count == 1 ? names[0] : "a workout"]
+        case .supplements:
+            let missing = plan.supplementsDue(on: day.date).filter { !day.takenSupplements.contains($0) }
+            return missing.count > 2 ? ["\(missing.count) supplements"] : missing
+        case .sleep: return []
         }
     }
 

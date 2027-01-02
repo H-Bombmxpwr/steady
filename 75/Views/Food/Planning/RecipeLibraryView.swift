@@ -66,7 +66,6 @@ struct RecipeLibraryView: View {
         .brandBackground()
         .navigationTitle("Saved meals & recipes")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(for: SavedMeal.self) { RecipeDetailView(recipe: $0, plan: plan, profile: profile) }
         .navigationDestination(item: $opened) { book in RecipeBookView(name: book.name, plan: plan) { row($0) } }
         .toolbar {
             ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
@@ -190,7 +189,9 @@ struct RecipeLibraryView: View {
     }
 
     private func row(_ recipe: SavedMeal) -> some View {
-        NavigationLink(value: recipe) {
+        // Not a value link: on a stack that also opens books with `item:`, the
+        // book is pushed again over the recipe.
+        NavigationLink { RecipeDetailView(recipe: recipe, plan: plan, profile: profile) } label: {
             HStack(spacing: 12) {
                 FoodImage(url: recipe.imageURL).frame(width: 52, height: 52)
                 VStack(alignment: .leading, spacing: 2) {

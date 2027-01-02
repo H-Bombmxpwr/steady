@@ -149,6 +149,7 @@ enum PlanCopies {
         pending?.cancel()
         TargetHistory.update(plan: plan, profile: profile)
         NotificationManager.rescheduleAll(plan: plan)
+        NotificationManager.updateStreakGuard(plan: plan)
         CalendarSync.refresh(plan: plan, profile: profile)
         Intervals.shared.pushSoon(plan: plan)
         WidgetSnapshot.build(plan: plan, profile: profile, today: plan.dayLog(on: Date())).save()

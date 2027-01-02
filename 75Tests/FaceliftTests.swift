@@ -216,6 +216,42 @@ final class FaceliftTests: XCTestCase {
         XCTAssertTrue(NotificationManager.workoutReminders(plan: plan, lead: 30).isEmpty)
     }
 
+    /// The evening reminder names the person's own goals, and what's left.
+    func testStreakReminderNamesWhatIsLeft() {
+        let plan = makePlan()
+        let day = ensureDay(plan: plan, date: Calendar.current.startOfDay(for: Date()))
+        let targets = DailyTargets(calories: 2000, proteinGrams: 140, waterOunces: 96)
+        func body() -> String? { NotificationManager.streakBody(day: day, plan: plan, targets: targets) }
+        for goal in DailyGoal.allCases { plan.setTracking(goal, [.calories, .protein, .water, .photo].contains(goal)) }
+        plan.streakMode = .oneGoal
+        XCTAssertEqual(body(), "Any one of these does it: logging your food, 140 g of protein, \(Units.waterTotal(96)) of water, or a progress photo.")
+
+        plan.streakMode = .allGoals
+        day.addFood(FoodLog(name: "Chicken", calories: 600, proteinGrams: 100), meal: .lunch, at: Date())
+        day.addWater(64)
+        XCTAssertEqual(body(), "Still open: 40 g of protein, \(Units.waterTotal(32)) of water, and a progress photo.")
+        // Goals that are off aren't mentioned.
+        plan.setTracking(.water, false)
+        plan.setTracking(.photo, false)
+        XCTAssertEqual(body(), "Still open: 40 g of protein.")
+
+        // The workout and the supplements by name.
+        plan.setTracking(.workout, true)
+        plan.setTracking(.supplements, true)
+        plan.plannedWorkouts.append(PlannedWorkout(date: day.date, name: "Tempo Run", minutes: 45, hour: 18, minute: 0, category: .cardio, intensity: .hard))
+        plan.supplements = [Supplement(name: "Vitamin D"), Supplement(name: "Creatine")]
+        day.takenSupplements = ["Creatine"]
+        XCTAssertEqual(body(), "Still open: 40 g of protein, Tempo Run, and Vitamin D.")
+
+        // Over on calories and the rest done: nothing to be done about it.
+        plan.setTracking(.workout, false)
+        plan.setTracking(.supplements, false)
+        day.addFood(FoodLog(name: "Feast", calories: 3000, proteinGrams: 80), meal: .dinner, at: Date())
+        XCTAssertNil(body())
+        plan.streakMode = .anything
+        XCTAssertEqual(body(), "Log anything today to keep it going.")
+    }
+
     func testFinishedRemindersAreCleared() {
         let plan = makePlan()
         let cal = Calendar.current, today = cal.startOfDay(for: Date()), noon = today.addingTimeInterval(12 * 3600)

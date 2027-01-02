@@ -177,6 +177,16 @@ final class RecipeUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Desserts"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Test Pie"].waitForExistence(timeout: 5))
         shot("book")
+        // A recipe opens over its book, not under it.
+        app.staticTexts["Test Pie"].firstMatch.tap()
+        let edit = app.buttons["recipe.edit"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 5), "the recipe didn't open")
+        sleep(1)
+        XCTAssertTrue(edit.isHittable, "the book came up again over the recipe")
+        shot("book-recipe")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Desserts"].waitForExistence(timeout: 5), "back from a recipe goes to its book")
+        XCTAssertTrue(edit.waitForNonExistence(timeout: 3))
         app.buttons["book.addRecipes"].tap()
         XCTAssertTrue(app.buttons["book.fill.done"].waitForExistence(timeout: 5))
         shot("fill")
@@ -191,6 +201,7 @@ final class RecipeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Test Pie"].waitForExistence(timeout: 5), "found by its book")
         XCTAssertTrue(shelf.exists)
         shot("search")
+        app.typeText("\n") // the keyboard covers the recipe
         app.staticTexts["Test Pie"].firstMatch.tap()
         app.buttons["recipe.edit"].tap()
         let delete = app.buttons["recipe.delete"]

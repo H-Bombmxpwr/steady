@@ -70,10 +70,11 @@ final class DocsShots: XCTestCase {
         app.staticTexts.matching(identifier: "Tempo Run").element(boundBy: 1).press(forDuration: 1.2)
         XCTAssertTrue(app.buttons["See the fueling"].waitForExistence(timeout: 5))
         app.buttons["See the fueling"].tap()
-        sleep(1)
-        app.navigationBars["Fueling"].swipeUp()
-        sleep(1)
+        sleep(2)
         picture("athlete-session")
+        start("athlete")
+        bring(any("form.advice"), to: 0.2)
+        picture("athlete-form")
         start("athlete")
         app.buttons["session.fuel"].firstMatch.tap()
         for (name, carbs, sodium) in [("Maple gel", "30", "110"), ("Lemon drink mix", "45", "500")] {
@@ -88,8 +89,6 @@ final class DocsShots: XCTestCase {
         }
         picture("athlete-fuel")
         app.buttons["Done"].firstMatch.tap()
-        bring(any("form.advice"), to: 0.2)
-        picture("athlete-form")
         app.tabBars.buttons["Workouts"].tap()
         app.buttons["workouts.lifts"].tap()
         app.staticTexts["Barbell Squat"].firstMatch.tap()

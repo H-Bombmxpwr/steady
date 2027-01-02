@@ -194,7 +194,7 @@ These are all local, scheduled on your phone. Messages from [friends](friends.md
 | **Hydration nudges** | Through the day, with a *log water* action right in the notification |
 | **Workout reminders** | Before each session on your Day Plan, imported ones included; skipped ones stay quiet |
 | **Bedtime** | 30 minutes before the bedtime above, or whatever you pick |
-| **Streak at risk** | Late in the day, only if you haven't logged anything yet |
+| **Streak at risk** | At an evening time you pick, if the day doesn't count toward your streak yet. It lists your own goals that are still open and how much is left, such as 40 g of protein or a progress photo |
 | **Rest over** | When your rest between sets ends, if you've left the app |
 | **Supplements** | On your daily or weekly schedule |
 

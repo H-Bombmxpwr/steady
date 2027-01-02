@@ -19,6 +19,7 @@ struct QuickLogWaterIntent: AppIntent {
         day.addWater(plan.waterStep)
         try? context.save()
         WidgetSnapshot.refreshTotals(from: day)
+        NotificationManager.updateStreakGuard(plan: plan)
         return .result(dialog: "Added \(Units.water(plan.waterStep)). \(Units.waterTotal(day.water)) today.")
     }
 }
@@ -58,6 +59,7 @@ struct LogMealIntent: AppIntent {
         }
         try? context.save()
         WidgetSnapshot.refreshTotals(from: day)
+        NotificationManager.updateStreakGuard(plan: plan)
         let missed = breakdown.missing.isEmpty ? "" : " No match for \(breakdown.missing.formatted(.list(type: .and)))."
         let cal = breakdown.items.reduce(0) { $0 + $1.calories }
         let protein = breakdown.items.reduce(0) { $0 + $1.proteinGrams }
