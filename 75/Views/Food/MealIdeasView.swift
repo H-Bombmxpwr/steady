@@ -478,6 +478,7 @@ struct MealIdeasView: View {
             }
             .disabled(locating || loading)
             .accessibilityIdentifier("ideas.restaurants")
+            if let plan { RestaurantChoices(plan: plan, target: target) }
         } header: {
             SectionHeader(icon: "fork.knife", title: "Eat out", tint: Theme.accent)
         } footer: {

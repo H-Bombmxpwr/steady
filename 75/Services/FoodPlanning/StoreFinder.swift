@@ -1,7 +1,8 @@
 import CoreLocation
 import MapKit
 
-/// Finds grocery stores near the phone, or near a typed postal code or town.
+/// Finds grocery stores or restaurants near the phone, or near a typed postal
+/// code or town.
 ///
 /// Location is asked for only when "near me" is tapped, used once for an
 /// Apple Maps search, and not stored. What *is* kept is the store you pick —
@@ -37,20 +38,32 @@ final class StoreFinder: NSObject, CLLocationManagerDelegate {
         return try await search(around: location)
     }
 
-    private func search(around location: CLLocation) async throws -> [StoreInfo] {
-        let region = MKCoordinateRegion(center: location.coordinate, latitudinalMeters: 16_000, longitudinalMeters: 16_000)
-        var found: [MKMapItem] = []
-        for text in ["grocery store", "supermarket"] {
-            let request = MKLocalSearch.Request()
-            request.naturalLanguageQuery = text
-            request.region = region
-            request.resultTypes = .pointOfInterest
-            request.pointOfInterestFilter = MKPointOfInterestFilter(including: [.foodMarket])
-            if let response = try? await MKLocalSearch(request: request).start() { found += response.mapItems }
+    /// Restaurants, by name or kind of food, or just whatever's near.
+    func restaurantsNearMe(_ name: String = "") async throws -> [Restaurant] {
+        try await restaurants(name, around: try await currentLocation())
+    }
+
+    func restaurants(_ name: String = "", near place: String) async throws -> [Restaurant] {
+        let placemarks = try? await CLGeocoder().geocodeAddressString(place)
+        guard let location = placemarks?.first?.location else { throw FinderError.notFound }
+        return try await restaurants(name, around: location)
+    }
+
+    private func restaurants(_ name: String, around location: CLLocation) async throws -> [Restaurant] {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let found = await items(around: location, for: [name.isEmpty ? "restaurants" : name], of: [.restaurant, .cafe, .bakery, .brewery])
+        var list = DiscoverPreferences()
+        for item in found {
+            let mark = item.placemark
+            let area = [mark.locality, mark.administrativeArea].compactMap { $0 }.joined(separator: ", ")
+            if let place = Restaurant.named(item.name ?? "", address: mark.title ?? "", area: area) { list.add(place) }
         }
+        return list.restaurants
+    }
+
+    private func search(around location: CLLocation) async throws -> [StoreInfo] {
         var seen = Set<String>()
-        return found
-            .sorted { distance($0, location) < distance($1, location) }
+        return await items(around: location, for: ["grocery store", "supermarket"], of: [.foodMarket])
             .compactMap { item -> StoreInfo? in
                 let name = item.name ?? "Store"
                 let address = item.placemark.title ?? ""
@@ -59,6 +72,21 @@ final class StoreFinder: NSObject, CLLocationManagerDelegate {
                                  latitude: item.placemark.coordinate.latitude,
                                  longitude: item.placemark.coordinate.longitude)
             }
+    }
+
+    /// Nearest first.
+    private func items(around location: CLLocation, for texts: [String], of kinds: [MKPointOfInterestCategory]) async -> [MKMapItem] {
+        let region = MKCoordinateRegion(center: location.coordinate, latitudinalMeters: 16_000, longitudinalMeters: 16_000)
+        var found: [MKMapItem] = []
+        for text in texts {
+            let request = MKLocalSearch.Request()
+            request.naturalLanguageQuery = text
+            request.region = region
+            request.resultTypes = .pointOfInterest
+            request.pointOfInterestFilter = MKPointOfInterestFilter(including: kinds)
+            if let response = try? await MKLocalSearch(request: request).start() { found += response.mapItems }
+        }
+        return found.sorted { distance($0, location) < distance($1, location) }
     }
 
     private func distance(_ item: MKMapItem, _ location: CLLocation) -> CLLocationDistance {

@@ -80,6 +80,25 @@ struct FoodPreferencesView: View {
                 }
             }
 
+            // ===== Restaurants
+            Section {
+                NavigationLink {
+                    RestaurantListView(plan: plan)
+                } label: {
+                    let places = plan.foodPlanning.discover.restaurants
+                    HStack {
+                        Label("Restaurants", icon: "fork.knife")
+                        Spacer()
+                        Text(places.isEmpty ? "None yet" : "\(places.count)").foregroundStyle(.secondary)
+                    }
+                }
+                .accessibilityIdentifier("food.restaurants")
+            } header: {
+                Text("Where you eat out")
+            } footer: {
+                Text("Chains and local places. Discover shows what's new at them, and Eat out can look up what fits on their menus.")
+            }
+
             // ===== Exclusions
             Section {
                 ForEach(plan.dislikedFoods, id: \.self) { food in

@@ -13,7 +13,7 @@ Tap a meal on Day Plan, then **Choose** (or **Change** if something's already pl
 - **Ready** — leftovers you've cooked that aren't promised to another meal, and your saved meals, closest to this meal's target first.
 - **Cook** — full recipes sized to this meal, filtered by how soon you need it and whether it has to be good cold for work.
 - **Buy** — grocery-store meals with little or no prep, from the kinds of things your stores usually sell.
-- **Eat out** — real menu items at restaurants near an area you type, or near you (your location is used once). Each result says whether its numbers are the restaurant's own or an estimate.
+- **Eat out** — real menu items at restaurants near an area you type, or near you (your location is used once). Each result says whether its numbers are the restaurant's own or an estimate. Tap one of your own restaurants to look at just its menu.
 
 **Add to lunch** plans it without counting it as eaten. **Log** records it now.
 
@@ -54,6 +54,15 @@ One list covers everything still to be made or bought, minus what you have (tap 
 Swipe left on a dish and tap **Not for me** to hide it. That hides the one dish, not others like it. To bring it back, tap **Undo**, or go to **Settings → Food Preferences → Hidden dishes**.
 
 Rate what you cook and future plans lean toward what you liked.
+
+### Your restaurants
+
+Add the chains and local places you eat at in **Settings → Food Preferences → Restaurants**, or from the top of **Discover**. Tap a common chain, search Apple Maps near you or a town, or type a name. Your location is used once, only when you tap **Find places near me**.
+
+- **New items at your chains** show in Discover. Tap one, then **Look up nutrition and a lighter order**. Mute a place to keep it on your list and out of Discover.
+- **See what fits** looks up a few dishes on one place's menu for the meal you pick. Local places often publish no numbers, so many are estimates.
+
+Each dish says whether its numbers are published or estimated, links to its source where there is one, and shows when it was looked up. If the menu can't be found, Steady says so. Adding a dish to a meal plans it as eating out, with no groceries or prep. Lookups use [AI](ai-features.md) with Google Search, only when you tap, and never send blood results. Your list is included in [backups](your-data.md).
 
 ### Adding a recipe
 

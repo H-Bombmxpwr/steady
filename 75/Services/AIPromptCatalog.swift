@@ -22,6 +22,10 @@ extension AIFoodEstimator {
         }
     }
 
+    /// Stands in for the meal you pick, where a prompt needs real numbers.
+    private static let exampleLunch = MealBrief(label: "Lunch", calories: 600, carbGrams: 60, proteinGrams: 45, fatGrams: 20,
+                                                role: nil, minutesBeforeSession: nil)
+
     /// Every prompt the app sends, in the order they appear in the app, with
     /// user-entered text replaced by ‹placeholders›.
     static var promptCatalog: [PromptInfo] {
@@ -176,6 +180,22 @@ extension AIFoodEstimator {
                 template: """
                 Find ‹n› good ‹meal› options on the menus of real restaurants in or                 near ‹area›… say how to order each so the numbers hold, whether the                 numbers are the restaurant's published ones or an estimate, and the                 menu page you found it on.
                 """),
+            PromptInfo(
+                id: "restaurant-menu",
+                title: "What Fits at One Restaurant",
+                whenUsed: "When you tap Look up what fits for one of your restaurants.",
+                sends: "The restaurant's name and town, the meal's target, and your diet, allergies and exclusions. Never blood results, its street address or your location.",
+                grounded: true,
+                template: RestaurantMenus.menuPrompt(place: Restaurant(name: "‹restaurant›", area: "‹town›"), brief: exampleLunch,
+                                                     restrictions: .init(avoid: ["‹foods you avoid›"], allergies: ["‹your allergies›"], diets: ["‹your diet›"]))),
+            PromptInfo(
+                id: "restaurant-item",
+                title: "New Menu Item",
+                whenUsed: "When you tap Look up nutrition and a lighter order on something new at a chain.",
+                sends: "The headline and the chain's name, the meal's target, and your diet, allergies and exclusions. Never blood results.",
+                grounded: true,
+                template: RestaurantMenus.orderPrompt(title: "‹headline›", chain: "‹chain›", brief: exampleLunch,
+                                                      restrictions: .init(avoid: ["‹foods you avoid›"], allergies: ["‹your allergies›"], diets: ["‹your diet›"]))),
             PromptInfo(
                 id: "recipe-import",
                 title: "Import recipe",

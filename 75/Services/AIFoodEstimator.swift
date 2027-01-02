@@ -157,7 +157,7 @@ enum AIFoodEstimator {
     """
 
     /// One food item's nutrition panel as Gemini returns it.
-    private struct FoodPayload: Decodable {
+    struct FoodPayload: Decodable {
         let name: String?
         let assumed: String?
         let portion_grams: Double?

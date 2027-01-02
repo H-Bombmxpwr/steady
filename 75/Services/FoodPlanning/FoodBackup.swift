@@ -322,6 +322,7 @@ struct FoodBackup: Codable {
             plan.foodPlanning = preferences
             plan.updateFoodPlanning { $0.unitSystem = units }
         }
+        plan.updateFoodPlanning { mine in preferences.discover.restaurants.forEach { mine.discover.add($0) } }
         plan.preferredStores = FoodPreferences.clean(plan.preferredStores + preferredStores)
         plan.dislikedFoods = FoodPreferences.clean(plan.dislikedFoods + dislikedFoods)
         do {
