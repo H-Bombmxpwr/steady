@@ -626,4 +626,6 @@ struct RecipeIdea: Codable, Hashable, Identifiable {
     var list: String?
     /// A saved recipe this option points at, when it came from the library.
     var recipeUID: String?
+    /// When its source posted it, if the source says.
+    var publishedAt: Date?
 }

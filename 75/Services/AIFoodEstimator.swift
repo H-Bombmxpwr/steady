@@ -630,6 +630,9 @@ enum AIFoodEstimator {
         /// When a nearby result was looked up — it's a snapshot, not a
         /// promise the dish is on today's menu or the place is open.
         var retrievedAt: Date? = nil
+        /// Google's search suggestions for the lookup this came from: HTML to
+        /// be shown as it is beside the results.
+        var searchSuggestions: String? = nil
     }
 
     /// Only http(s) links, and only ones that parse — model output is data.
@@ -804,13 +807,17 @@ enum AIFoodEstimator {
         // search attached and no silent fallback: an unverified restaurant is
         // not a suggestion, it's a fabrication.
         let payload: Payload
+        var searchSuggestions: String?
         if let client {
             let reply = try await client.generate(prompt, grounded: nearby != nil, temperature: 0.4, interactive: true)
             payload = try AIJSONLoose.decode(Payload.self, from: reply.text)
+            searchSuggestions = reply.searchSuggestions
+        } else if nearby == nil {
+            payload = try await generate(prompt: prompt)
         } else {
-            payload = nearby == nil
-                ? try await generate(prompt: prompt)
-                : try decode(try await performGenerate(parts: [["text": prompt]], grounded: true))
+            let reply = try await request(parts: [["text": prompt]], grounded: true)
+            payload = try decode(reply.json)
+            searchSuggestions = reply.searchSuggestions
         }
         let suggestions = (payload.suggestions ?? []).compactMap { s -> MealSuggestion? in
             guard let name = s.name, !name.isEmpty,
@@ -835,7 +842,8 @@ enum AIFoodEstimator {
                                   order: s.order,
                                   menuURL: Self.validLink(s.menu_url),
                                   publishedNutrition: nearby != nil && s.basis?.lowercased() == "published",
-                                  retrievedAt: nearby != nil ? Date() : nil)
+                                  retrievedAt: nearby != nil ? Date() : nil,
+                                  searchSuggestions: searchSuggestions)
         }
         guard !suggestions.isEmpty else { throw EstimatorError.badResponse }
         return suggestions
@@ -848,8 +856,16 @@ enum AIFoodEstimator {
                 let parts: [Part]?
             }
             let content: Content?
+            let groundingMetadata: SearchDetails?
         }
         let candidates: [Candidate]?
+    }
+
+    /// What came with a Google Search answer.
+    private struct SearchDetails: Decodable {
+        struct Entry: Decodable { let renderedContent: String? }
+        let searchEntryPoint: Entry?
+        var suggestions: String? { searchEntryPoint?.renderedContent.flatMap { $0.isEmpty ? nil : $0 } }
     }
 
     /// Why a call failed, told apart rather than lumped together.
@@ -1157,6 +1173,12 @@ enum AIFoodEstimator {
 
     /// One estimate request, returning the model's JSON as text.
     private static func performGenerate(parts: [[String: Any]], grounded: Bool) async throws -> String {
+        try await request(parts: parts, grounded: grounded).json
+    }
+
+    /// The same, with the search suggestions Google wants shown beside a
+    /// searched answer.
+    private static func request(parts: [[String: Any]], grounded: Bool) async throws -> (json: String, searchSuggestions: String?) {
         // Search grounding can't be combined with JSON response mode, so
         // grounded calls ask for raw text and the JSON is extracted below.
         var body: [String: Any] = ["contents": [["parts": parts]]]
@@ -1176,7 +1198,7 @@ enum AIFoodEstimator {
                 // Full Flash thinks before answering, so it gets more room.
                 attemptTimeout: accurate ? 45 : 15, budget: accurate ? 75 : 35)
         }
-        return try replyText(data)
+        return (try replyText(data), searchSuggestions(in: data))
     }
 
     /// The JSON inside a Gemini reply.
@@ -1185,6 +1207,10 @@ enum AIFoodEstimator {
             throw EstimatorError.badResponse
         }
         return extractJSON((decoded.candidates?.first?.content?.parts ?? []).compactMap(\.text).joined())
+    }
+
+    static func searchSuggestions(in data: Data) -> String? {
+        (try? JSONDecoder().decode(GeminiResponse.self, from: data))?.candidates?.first?.groundingMetadata?.suggestions
     }
 
     private static func decode<T: Decodable>(_ json: String) throws -> T {
@@ -1304,6 +1330,8 @@ extension AIFoodEstimator {
         let text: String
         let sources: [CitedSource]
         let grounded: Bool
+        /// Google's search suggestions, as HTML, when the answer was searched for.
+        var searchSuggestions: String? = nil
     }
 
     /// The one Gemini transport the meal planner uses — same key, same
@@ -1371,6 +1399,7 @@ extension AIFoodEstimator {
                         let web: Web?
                     }
                     let groundingChunks: [Chunk]?
+                    let searchEntryPoint: SearchDetails.Entry?
                 }
                 let content: Content?
                 let groundingMetadata: Grounding?
@@ -1386,6 +1415,7 @@ extension AIFoodEstimator {
             guard let web = chunk.web, let uri = web.uri, seen.insert(uri).inserted else { return nil }
             return CitedSource(title: web.title ?? uri, uri: uri)
         }
-        return RawReply(text: text, sources: sources, grounded: grounded)
+        return RawReply(text: text, sources: sources, grounded: grounded,
+                        searchSuggestions: candidate.groundingMetadata?.searchEntryPoint?.renderedContent)
     }
 }

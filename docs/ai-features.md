@@ -20,7 +20,7 @@ These features are optional. They send a request to Google Gemini, except that d
 | **Missing protein** | Estimates protein when a database entry has none | Enter the food as a custom food |
 | **What should I eat?** (Cook, Buy, Eat out) | Suggests meals | Pick from your saved meals and recipes |
 | **Plan with AI** | Drafts recipes for several meals | **Choose recipes myself** |
-| **Refresh** and **save** in Discover | Picks dishes from public recipe feeds; writes one up as a recipe | Browse the ideas that come with the app |
+| **Refresh** and **save** in Discover | Picks dishes from public recipe feeds; fills in a recipe whose page leaves something out | Browse the ideas that come with the app, and save any whose page gives the whole recipe |
 | **Estimate prices** | Estimates what a grocery list costs | Use the list without prices |
 | **Summarize My Day** and longer reviews | Comments on what you ate | The same totals and charts are in Stats |
 
@@ -65,7 +65,7 @@ See [AI prompts](ai-prompts.md) for the text of each request.
 | Cook, Buy | The meal and its target, your stores, diet, allergies, and exclusions; for Cook, also your time limit, what you typed, and dishes you rated |
 | Eat out | An area name, the meal and its target, the names of foods logged today (workout fuel included), and foods you excluded |
 | Plan with AI | Meal dates and targets, training near a meal, which mode you use, cooking and work-lunch setup, food preferences, and recipes you've planned, saved, or rated |
-| Discover | Titles of public posts, or the recipe you chose, with your diet, allergies, and exclusions |
+| Discover | Titles of public posts, or the recipe you chose if its page is incomplete, with your diet, allergies, and exclusions |
 | Estimate prices | Store names and the items to buy |
 | Day and longer reviews | Calorie and protein targets, dates for longer reviews, food names, which meal or workout they were part of, and nutrition totals |
 

@@ -158,6 +158,10 @@ struct DayPlanView: View {
         }
         parts.append(cyclePhase?.rawValue ?? "")
         parts.append(profile.mode.rawValue)
+        // Blood results place the iron meal, and only with the switch on.
+        if labsEnabled, let iron = plan.latestIronLabs {
+            parts.append("iron\(iron.date.timeIntervalSince1970)/\(iron.ferritin ?? -1)/\(iron.hemoglobin ?? -1)/\(iron.transferrinSaturation ?? -1)")
+        }
         // Workout times and starts too, not just the count: a log moved to
         // when it really happened moves the meals around it.
         parts.append(d.workouts.map { "\($0.minutesOfDay)/\($0.recordedCalories ?? 0)/\($0.recordedHeartRate ?? 0)/\($0.recordedMiles ?? 0)" }.sorted().joined(separator: ","))
@@ -192,7 +196,7 @@ struct DayPlanView: View {
     private func computePlan(targets: DailyTargets) -> MealPlanEngine.DayPlan {
         MealPlanEngine.plan(for: date, day: day, plan: plan, profile: profile,
                             targets: targets, weather: isToday ? weather.effective : nil,
-                            cyclePhase: cyclePhase)
+                            cyclePhase: cyclePhase, usesLabs: labsEnabled)
     }
 
     /// Rebuild the cache when — and only when — the day actually changed.

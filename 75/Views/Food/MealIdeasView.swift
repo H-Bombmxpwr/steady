@@ -458,7 +458,22 @@ struct MealIdeasView: View {
             Section {
                 ForEach(restaurantIdeas) { s in restaurantRow(s) }
             }
+            if !searchSuggestions.isEmpty {
+                Section {
+                    ForEach(searchSuggestions, id: \.self) { html in
+                        SearchSuggestionsView(html: html).frame(height: 62)
+                    }
+                } footer: {
+                    Text("Google searches related to these results. Tapping one opens your browser.")
+                }
+                .listRowBackground(Color.clear)
+            }
         }
+    }
+
+    /// One set from each lookup still on screen.
+    private var searchSuggestions: [String] {
+        restaurantIdeas.compactMap(\.searchSuggestions).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
     }
 
     private func restaurantRow(_ s: AIFoodEstimator.MealSuggestion) -> some View {

@@ -211,6 +211,17 @@ extension Plan {
         foodPlanning = prefs
     }
 
+    /// "Not for me" on one dish. Undone by `showDish`.
+    func hideDish(_ title: String) {
+        updateFoodPlanning { p in
+            if !p.rejectedIdeas.contains(title) { p.rejectedIdeas.append(title) }
+        }
+    }
+
+    func showDish(_ title: String) {
+        updateFoodPlanning { $0.rejectedIdeas.removeAll { $0 == title } }
+    }
+
     /// Everything that must never be suggested: the existing exclusion list
     /// plus anything marked as an allergy.
     var hardFoodExclusions: [String] {

@@ -49,7 +49,11 @@ One list covers everything still to be made or bought, minus what you have (tap 
 
 ## Recipes
 
-**Food → Saved meals & recipes** holds your quick-log meals and full recipes in one place. **Discover** has real recipes people are making, with links to their sources. Saving one reads the ingredients from its own page; when a post doesn't list any, Steady says so and estimates them. Saving an idea and refreshing the list use [AI](ai-features.md). If you've set an allergy or diet, plans only draw on ideas whose full ingredients are known. Rate what you cook and future plans lean toward what you liked.
+**Food → Saved meals & recipes** holds your quick-log meals and full recipes in one place. **Discover** has real recipes people are making, with links to their sources. Saving one reads the recipe from its own page and keeps it as it's written. [AI](ai-features.md) is used only when the page leaves something out, and to refresh the list. When a post doesn't list its ingredients, Steady says so and estimates them. If you've set an allergy or diet, Discover and your plans only use dishes whose full ingredients are known.
+
+Swipe left on a dish and tap **Not for me** to hide it. That hides the one dish, not others like it. To bring it back, tap **Undo**, or go to **Settings → Food Preferences → Hidden dishes**.
+
+Rate what you cook and future plans lean toward what you liked.
 
 ### Adding a recipe
 

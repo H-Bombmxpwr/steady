@@ -741,7 +741,7 @@ struct ReviewSwapSheet: View {
             FoodImage(url: idea.imageURL).frame(width: 48, height: 48)
             VStack(alignment: .leading, spacing: 2) {
                 Text(idea.title).foregroundStyle(.primary)
-                Text(idea.why).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Text(idea.reason()).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 Text(idea.sourceName ?? "AI idea").font(.caption2).foregroundStyle(Theme.textDim)
             }
             Spacer()

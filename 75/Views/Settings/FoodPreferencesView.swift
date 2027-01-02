@@ -116,6 +116,30 @@ struct FoodPreferencesView: View {
                 Text("Dislikes, allergies, or anything else you're not eating. These are filtered out of suggestions, including as minor ingredients. You can still log them.")
             }
 
+            // ===== Hidden in Discover
+            let hidden = plan.foodPlanning.rejectedIdeas
+            if !hidden.isEmpty {
+                Section {
+                    ForEach(hidden, id: \.self) { title in
+                        HStack {
+                            Text(title)
+                            Spacer()
+                            Button("Show again") {
+                                plan.showDish(title)
+                                save()
+                            }
+                            .font(.subheadline)
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Show \(title) again")
+                        }
+                    }
+                } header: {
+                    Text("Hidden dishes")
+                } footer: {
+                    Text("Dishes you marked “Not for me”. Each hides that dish only, not others like it.")
+                }
+            }
+
             if !dislikeSuggestions.isEmpty {
                 Section {
                     ChipFlow(items: Array(dislikeSuggestions.prefix(12)), tint: Theme.workoutTint) {
