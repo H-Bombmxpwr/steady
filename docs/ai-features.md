@@ -77,13 +77,15 @@ A shorter list is in the app, under **Settings → Food → AI & Estimates**. It
 
 ## Who receives it
 
-Requests go from your phone to Google. They don't go through Steady's server, and the developer doesn't see them.
+Requests go from your phone to Google. They don't go through Steady's server, and the developer doesn't see them. The server's only part is handing out the [shared key](#which-key-is-used).
 
 Google's terms for its free service allow it to use what's submitted to improve its products, and allow people to review it after it's been separated from the account and key. They ask you not to submit sensitive or personal information. Paid keys have different terms. See the [Gemini API terms](https://ai.google.dev/gemini-api/terms) and Google's [Privacy Policy](https://policies.google.com/privacy).
 
 ## Which key is used
 
-Steady includes a shared key, so these features work without setup. The shared key has limits that everyone using the app counts toward.
+Steady has a shared key, so these features work without setup. Your phone gets it from Steady's server the first time an AI feature needs it, and checks for a new one about once a day when you use AI. That request says nothing about you or what you're asking. The shared key has limits that everyone using the app counts toward.
+
+The key is kept in your phone's Keychain. If the server can't be reached, the last one is used. If your phone has never had one, Steady says so, and you can try again or add your own.
 
 You can use your own instead. Requests then go under your Google account and your own limits.
 

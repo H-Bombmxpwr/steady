@@ -49,7 +49,7 @@ Your log is stored in an on-device container. Progress photos and the cycle log 
 Steady requires iOS 18 or later and Xcode 16 or later. It has no third-party dependencies.
 
 1. Open `75.xcodeproj`. The project keeps its original name so existing installs retain their data.
-2. Optionally, add your own Gemini API key, either at runtime under **Settings > Food > AI & Estimates** or in a git-ignored `75/Resources/Secrets.plist` with a `GeminiAPIKey` entry. Without one, a shared key is used.
+2. Optionally, add your own Gemini API key, under **Settings > Food > AI & Estimates**. Without one, the app gets a shared key from Steady's server.
 3. Build to a device with automatic signing so Xcode can register the App Group and HealthKit capabilities.
 
 ### Common commands

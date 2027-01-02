@@ -283,16 +283,8 @@ final class SocialService {
         set { defaults.set(Array(newValue), forKey: "social.handshakes.pending") }
     }
 
-    /// Where Friends lives. A build run from Xcode can use a server on this Mac.
-    private static var origin: String {
-        #if DEBUG
-        if let local = ProcessInfo.processInfo.environment["FRIENDS_SERVER"] { return local }
-        #endif
-        return "https://steady.hxr.life"
-    }
-
     private init() {
-        server = FriendServer(origin: Self.origin, folder: Self.cacheURL.deletingLastPathComponent().appendingPathComponent("friends"))
+        server = FriendServer(origin: SteadyServer.origin, folder: Self.cacheURL.deletingLastPathComponent().appendingPathComponent("friends"))
         defaults.register(defaults: [
             Keys.shareGoals: true,
             Keys.shareStreak: true,

@@ -110,6 +110,7 @@
 				Services/FoodDensity.swift,
 				Services/FoodPlanning/FoodRecommendationPolicy.swift,
 				Services/GeminiTransport.swift,
+				Services/SharedGeminiKey.swift,
 			);
 			target = AA0000000000000000000040 /* ShareExtension */;
 		};
@@ -130,6 +131,7 @@
 				Services/FoodDensity.swift,
 				Services/FoodPlanning/FoodRecommendationPolicy.swift,
 				Services/GeminiTransport.swift,
+				Services/SharedGeminiKey.swift,
 			);
 			target = AA0000000000000000000050 /* ActionExtension */;
 		};
@@ -313,6 +315,7 @@
 				5A4B204F2E6A64870082C3F0 /* Sources */,
 				5A4B20502E6A64870082C3F0 /* Frameworks */,
 				5A4B20512E6A64870082C3F0 /* Resources */,
+				AA0000000000000000000080 /* No Gemini key in the app */,
 				AA000000000000000000000E /* Embed Foundation Extensions */,
 			);
 			buildRules = (
@@ -578,6 +581,25 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		AA0000000000000000000080 /* No Gemini key in the app */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/75/Resources/Secrets.plist",
+			);
+			name = "No Gemini key in the app";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Everything in Secrets.plist ships inside the app, where it can be read.\nif /usr/bin/plutil -extract GeminiAPIKey raw -o /dev/null \"$SCRIPT_INPUT_FILE_0\" >/dev/null 2>&1; then\n  if [ \"$CONFIGURATION\" = Release ]; then\n    echo \"error: Secrets.plist has a GeminiAPIKey, and would ship it. Remove it: the key comes from Steady's server.\"\n    exit 1\n  fi\n  echo \"warning: Secrets.plist has a GeminiAPIKey. It isn't used, and a Release build won't go through with it.\"\nfi\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		5A4B204F2E6A64870082C3F0 /* Sources */ = {

@@ -173,6 +173,8 @@ extension AIFoodEstimator.EstimatorError {
         }
     }
 
+    var lacksKey: Bool { if case .noKey = self { true } else { false } }
+
     var isOffline: Bool { if case .offline = self { true } else { false } }
 }
 

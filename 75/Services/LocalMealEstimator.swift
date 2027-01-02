@@ -257,7 +257,7 @@ enum MealEstimates {
     static var startsOnPhone: Bool { startsOnPhone(ai: AIFoodEstimator.isOn, model: LocalMealEstimator.hasOnDeviceModel, preferred: prefersPhone) }
     static func startsOnPhone(ai: Bool, model: Bool, preferred: Bool) -> Bool { ai && model && preferred }
     /// Whether there's anything to offer when the phone's answer falls short.
-    static var canAskGemini: Bool { AIFoodEstimator.isOn && !AIFoodEstimator.apiKey.isEmpty }
+    static var canAskGemini: Bool { AIFoodEstimator.isOn }
 
     struct Result {
         let meal: AIFoodEstimator.MealBreakdown
@@ -296,7 +296,7 @@ enum MealEstimates {
                 try Task.checkCancellation()
                 throw error
             }
-            let why = !AIFoodEstimator.isOn ? "AI is off" : error.isOffline ? "You're offline" : "Gemini is busy"
+            let why = !AIFoodEstimator.isOn ? "AI is off" : error.isOffline ? "You're offline" : error.lacksKey ? "Steady's shared Gemini key couldn't be reached" : "Gemini is busy"
             return Result(meal: local, note: photo == nil
                           ? "\(why), so these numbers come from your own foods and public databases. Check the portions."
                           : "\(why), so your photo wasn't read. These numbers match your words to your own foods and public databases. Check the portions.",

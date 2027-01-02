@@ -15,13 +15,14 @@ cd steady
 open 75.xcodeproj
 ```
 
-API keys are optional. To build them in, create `75/Resources/Secrets.plist`, which git ignores:
+API keys are optional. A USDA key gives food search more requests. To build one in, create `75/Resources/Secrets.plist`, which git ignores:
 
 ```bash
 plutil -create xml1 75/Resources/Secrets.plist
-plutil -insert GeminiAPIKey -string "YOUR_GEMINI_KEY" 75/Resources/Secrets.plist
 plutil -insert FDCAPIKey -string "YOUR_USDA_KEY" 75/Resources/Secrets.plist
 ```
+
+Anything in that file ships inside the app, where it can be read, so never put a Gemini key there. The app gets the shared Gemini key from Steady's server, `GET /v1/ai/key`, unless you add your own in **Settings → Food → AI & Estimates**. To use a server on your Mac, set `FRIENDS_SERVER` to its address in the scheme's environment.
 
 ## Pick a simulator
 

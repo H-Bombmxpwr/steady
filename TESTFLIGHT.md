@@ -247,21 +247,14 @@ The API key comes from App Store Connect → **Users and Access → Integrations
 
 ---
 
-## Before you share widely: the bundled Gemini key
+## The shared Gemini key
 
-`75/Resources/Secrets.plist` is git-ignored, but it is **not build-ignored** — it ships inside the app bundle, and the archive that went to App Store Connect contains a live Gemini API key in plaintext. `AIFoodEstimator.apiKey` falls back to it whenever a tester hasn't entered their own.
+The key isn't in the app any more. It's `GEMINI_APP_KEY` on Steady's server, and the app asks for it at `GET /v1/ai/key` when someone without their own key uses AI.
 
-Two consequences:
-
-1. **Every tester's AI usage bills to that one key.** Google's free tier is per-project, so a handful of people logging meals share the same rate limits. Enough concurrent testers and estimates start failing with quota errors — which reads to them as "the AI is broken." If that key's Google project has billing enabled, their usage costs you real money.
-2. **The key is recoverable from the app.** Only the executable is FairPlay-encrypted; resource files like `Secrets.plist` sit in the bundle as plaintext. Assume anyone sufficiently motivated can read it.
-
-This is fine for a handful of friends on internal testing. Before a public link, pick one:
-
-- **Ship without the key** — delete `Secrets.plist` before archiving. Everyone brings their own free key; the in-app guide already walks them through it in about a minute, and the docs site explains it. Safest, at the cost of one setup step per tester.
-- **Keep it, with a spend cap** — set a quota or budget limit on that Google Cloud project so the worst case is capped, and rotate the key if it leaks.
-
-Either way, **rotate the key before any public release**, since the current one is now in a build that left your machine.
+- **`75/Resources/Secrets.plist` still ships inside the app**, in plain text, so only the USDA key belongs there.
+- **Anyone who finds the address can still get the key.** What's better now is that you can change it without an app update: set a new value on the server, and phones pick it up within a day, or as soon as Google rejects the old one.
+- **Every tester shares its limits.** Give it its own Google project with no billing, or a spend cap.
+- **Builds up to 2.1 have the old key inside them.** Make a new key for the server, and delete the old one once testers have updated. Deleting it stops AI in older builds for anyone without their own key.
 
 ---
 
