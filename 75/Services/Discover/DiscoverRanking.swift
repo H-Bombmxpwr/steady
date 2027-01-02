@@ -23,11 +23,13 @@ extension DiscoverContext {
     /// order shouldn't.
     @MainActor
     static func make(plan: Plan, profile: UserProfile, slot: PlannedMealSlot? = nil, assignments: [MealAssignment] = [],
-                     seen: [String: Date]? = nil, now: Date = Date()) -> DiscoverContext {
+                     seen: [String: Date]? = nil, labsEnabled: Bool = UserDefaults.standard.bool(forKey: "labs.enabled"),
+                     now: Date = Date()) -> DiscoverContext {
         let prefs = plan.foodPlanning
         var context = DiscoverContext(restrictions: FoodRestrictions(plan: plan),
                                       taste: TasteProfile(ratings: prefs.ratings, rejectedIdeas: prefs.rejectedIdeas),
                                       restaurants: prefs.discover.restaurants,
+                                      bloodWork: bloodWork(plan: plan, profile: profile, labsEnabled: labsEnabled, now: now),
                                       seen: seen ?? DiscoverStore.shared.seen, now: now)
         context.slot = slot ?? nextOpenMeal(plan: plan, profile: profile, assignments: assignments, now: now)
         // A nil amount means "have enough"; a number is what's left.

@@ -262,17 +262,23 @@ struct NutrientGoals {
     var fiberG = 28.0
     var note: String?
 
+    /// Results at or above these tighten the goals. Discover uses the same ones.
+    static let highLDL = 130.0
+    static let highTriglycerides = 150.0
+    static let highGlucose = 100.0
+    static let highA1C = 5.7
+
     static func adjusted(for labs: LabResult?) -> NutrientGoals {
         var goals = NutrientGoals()
         guard let labs else { return goals }
         var reasons: [String] = []
-        if (labs.ldl ?? 0) >= 130 || (labs.triglycerides ?? 0) >= 150 {
+        if (labs.ldl ?? 0) >= highLDL || (labs.triglycerides ?? 0) >= highTriglycerides {
             goals.satFatG = 13
             goals.cholesterolMg = 200
             goals.fiberG = 35
             reasons.append("cholesterol")
         }
-        if (labs.fastingGlucose ?? 0) >= 100 || (labs.a1c ?? 0) >= 5.7 {
+        if (labs.fastingGlucose ?? 0) >= highGlucose || (labs.a1c ?? 0) >= highA1C {
             goals.addedSugarG = 25
             reasons.append("blood sugar")
         }

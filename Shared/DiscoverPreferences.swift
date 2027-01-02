@@ -37,3 +37,42 @@ struct Restaurant: Codable, Hashable, Identifiable {
     /// Kept in the list, left out of the feed.
     var isMuted = false
 }
+
+// MARK: - May blood results be used?
+
+extension DiscoverPreferences {
+    /// Lab-aware coaching is the switch above this one.
+    func usesBloodWork(labsEnabled: Bool) -> Bool { labsEnabled && bloodWork == .on }
+
+    /// Whether to show the card that asks. `panelDate` is the newest panel that
+    /// would change anything, nil when none would.
+    func shouldAsk(panelDate: Date?, labsEnabled: Bool) -> Bool {
+        guard labsEnabled, bloodWork != .on, let panelDate else { return false }
+        return bloodWorkAnsweredFor.map { panelDate > $0 } ?? true
+    }
+
+    mutating func accept(_ panelDate: Date) {
+        bloodWork = .on
+        bloodWorkAnsweredFor = panelDate
+    }
+
+    /// Stands until there's a newer panel.
+    mutating func decline(_ panelDate: Date) {
+        bloodWork = .off
+        bloodWorkAnsweredFor = panelDate
+    }
+
+    /// Off from now. Not asked about again until there's a newer panel.
+    mutating func turnOff(now: Date = Date()) {
+        bloodWork = .off
+        bloodWorkAnsweredFor = max(bloodWorkAnsweredFor ?? now, now)
+    }
+
+    /// Turning Lab-aware coaching off turns this off too, and turning it back
+    /// on asks again instead of quietly carrying on.
+    mutating func labAwareChanged(to isOn: Bool) {
+        guard !isOn, bloodWork == .on else { return }
+        bloodWork = .notAsked
+        bloodWorkAnsweredFor = nil
+    }
+}

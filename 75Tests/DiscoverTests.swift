@@ -373,3 +373,237 @@ final class DiscoverTests: XCTestCase {
         XCTAssertEqual(DiscoverContext.make(plan: plan, profile: profile, slot: slot(444), now: morning).slot?.calories, 444)
     }
 }
+
+/// Blood results only ever move food up, only after a yes, and always say so.
+final class DiscoverBloodWorkTests: XCTestCase {
+    private let now = Calendar.current.startOfDay(for: Date())
+
+    private func panel(daysAgo: Int = 20, _ set: (LabResult) -> Void) -> LabResult {
+        let labs = LabResult(date: Calendar.current.date(byAdding: .day, value: -daysAgo, to: now)!)
+        set(labs)
+        return labs
+    }
+
+    private func goals(_ set: (LabResult) -> Void) -> BloodWorkGoals? {
+        let labs = panel(set)
+        return BloodWorkGoals(lipids: labs, iron: labs, sex: .male, now: now)
+    }
+
+    private func dish(_ n: DiscoverItem.Nutrition?, _ ingredients: [String] = ["rice"], id: String = "a") -> DiscoverItem {
+        var item = DiscoverItem(id: id, kind: .recipe, title: "Bowl", source: id, platform: id, url: "https://x.com/\(id)")
+        item.nutrition = n
+        item.ingredients = ingredients
+        return item
+    }
+
+    private let lean = DiscoverItem.Nutrition(calories: 450, saturatedFat: 2, fiber: 9, sugar: 5)
+
+    // MARK: Which results count
+
+    func testOnlyResultsSteadyAlreadyActsOnSetAGoal() {
+        XCTAssertNil(goals { _ in })
+        XCTAssertNil(goals { $0.ldl = 129; $0.triglycerides = 149; $0.fastingGlucose = 99; $0.a1c = 5.6; $0.ferritin = 30 })
+        XCTAssertNil(goals { $0.hdl = 25 })
+        XCTAssertNil(goals { $0.ferritin = 400 }, "high iron calls for nothing here")
+        XCTAssertEqual(goals { $0.ldl = 130 }?.goals, [.cholesterol])
+        XCTAssertEqual(goals { $0.triglycerides = 150 }?.goals, [.cholesterol])
+        XCTAssertEqual(goals { $0.fastingGlucose = 100 }?.goals, [.bloodSugar])
+        XCTAssertEqual(goals { $0.a1c = 5.7 }?.goals, [.bloodSugar])
+        XCTAssertEqual(goals { $0.ferritin = 18 }?.goals, [.iron])
+        XCTAssertEqual(goals { $0.ferritin = 80; $0.hemoglobin = 12.1 }?.readings.map(\.text), ["Hemoglobin 12.1"])
+        XCTAssertEqual(goals { $0.ferritin = 80; $0.transferrinSaturation = 14 }?.readings.map(\.text), ["Transferrin saturation 14%"])
+        XCTAssertEqual(goals { $0.ldl = 142; $0.a1c = 6; $0.ferritin = 12 }?.readings.map(\.text), ["LDL 142", "A1C 6%", "Ferritin 12"])
+    }
+
+    /// The same numbers tighten the day's targets and Discover.
+    func testLimitsAreShared() {
+        let labs = panel { $0.ldl = NutrientGoals.highLDL; $0.a1c = NutrientGoals.highA1C }
+        XCTAssertEqual(NutrientGoals.adjusted(for: labs).satFatG, 13)
+        XCTAssertEqual(NutrientGoals.adjusted(for: labs).addedSugarG, 25)
+        XCTAssertEqual(NutrientGoals.adjusted(for: panel { $0.ldl = 129.9 }).satFatG, 20)
+    }
+
+    func testNewestPanelThatMeasuredEachThing() {
+        let plan = Plan(startDate: Date(), startingWeight: 180, goalWeight: 170, paceLbsPerWeek: 1, proteinTargetGrams: 140)
+        plan.labs = [panel(daysAgo: 200) { $0.ldl = 160 }, panel(daysAgo: 90) { $0.ldl = 142 }, panel(daysAgo: 5) { $0.fastingGlucose = 110 }]
+        let found = BloodWorkGoals(plan: plan, sex: .male, now: now)
+        XCTAssertEqual(found?.readings.map(\.text), ["LDL 142", "Fasting glucose 110"])
+        XCTAssertEqual(found?.panelDate, plan.labs[2].date)
+        // A better result since then ends it.
+        plan.labs.append(panel(daysAgo: 1) { $0.ldl = 95; $0.fastingGlucose = 85 })
+        XCTAssertNil(BloodWorkGoals(plan: plan, sex: .male, now: now))
+    }
+
+    func testOldResultsSaySo() {
+        let old = panel(daysAgo: 500) { $0.ldl = 150 }
+        let found = BloodWorkGoals(lipids: old, iron: nil, sex: .male, now: now)
+        XCTAssertEqual(found?.readings.first?.text, "LDL 150 (over a year old)")
+        XCTAssertTrue(found?.question.contains("over a year old") ?? false)
+        XCTAssertTrue(found?.match(dish(lean))?.detail.contains("over a year old") ?? false)
+        XCTAssertEqual(goals { $0.ldl = 150 }?.readings.first?.text, "LDL 150")
+    }
+
+    // MARK: The rules
+
+    func testCholesterol() {
+        let g = goals { $0.ldl = 142 }!
+        XCTAssertEqual(g.match(dish(lean))?.label, "2 g saturated fat, 9 g fiber")
+        XCTAssertNotNil(g.match(dish(.init(calories: 400, saturatedFat: 4, fiber: 5))))
+        XCTAssertNil(g.match(dish(.init(calories: 600, saturatedFat: 4.1, fiber: 9))))
+        XCTAssertNil(g.match(dish(.init(calories: 400, saturatedFat: 2, fiber: 4.9))))
+        XCTAssertNil(g.match(dish(.init(calories: 120, saturatedFat: 3, fiber: 6))), "most of a small snack's calories")
+    }
+
+    func testBloodSugar() {
+        let g = goals { $0.a1c = 6.1 }!
+        XCTAssertEqual(g.match(dish(lean))?.label, "5 g sugar, 9 g fiber")
+        XCTAssertNil(g.match(dish(.init(fiber: 9, sugar: 8.1))))
+        XCTAssertNil(g.match(dish(.init(fiber: 3, sugar: 2))))
+    }
+
+    func testIron() {
+        let g = goals { $0.ferritin = 15 }!
+        XCTAssertEqual(g.match(dish(nil, ["1 cup lentils", "2 red bell peppers"]))?.label, "Iron from lentils, vitamin C from bell peppers")
+        XCTAssertNotNil(g.match(dish(nil, ["1 lb ground beef", "1 can diced tomatoes"])))
+        XCTAssertNil(g.match(dish(nil, ["1 lb ground beef", "1 cup rice"])), "nothing with vitamin C")
+        XCTAssertNil(g.match(dish(nil, ["2 cups beef broth", "1 lemon"])))
+        XCTAssertNil(g.match(dish(nil, ["1 tbsp oyster sauce", "8 oz oyster mushrooms", "1 lime"])))
+        XCTAssertNil(g.match(dish(nil, ["1 cup lentils", "1 tsp red pepper flakes"])))
+        XCTAssertNil(g.match(dish(.init(iron: 1), ["1 cup lentils", "1 lemon"])), "the source says there isn't much")
+    }
+
+    func testIronStaysLeanWhenCholesterolIsHighToo() {
+        let g = goals { $0.ferritin = 15; $0.ldl = 150 }!
+        XCTAssertNil(g.match(dish(.init(calories: 500, saturatedFat: 3, fiber: 2), ["1 lb ground beef", "2 tomatoes"])))
+        XCTAssertNotNil(g.match(dish(.init(calories: 500, saturatedFat: 3, fiber: 2), ["1 lb sirloin", "2 tomatoes"])))
+        XCTAssertNil(g.match(dish(nil, ["1 lb sirloin", "2 tomatoes"])), "lean has to be known")
+        XCTAssertEqual(g.match(dish(lean, ["1 cup lentils", "1 lemon"]))?.label, "2 g saturated fat, 9 g fiber, iron from lentils, vitamin C from lemon")
+    }
+
+    func testGoodForOneAndBadForAnotherIsNotMovedUp() {
+        let g = goals { $0.ldl = 150; $0.fastingGlucose = 120 }!
+        XCTAssertNil(g.match(dish(.init(calories: 500, saturatedFat: 1, fiber: 9, sugar: 40))))
+        XCTAssertEqual(g.match(dish(lean))?.label, "2 g saturated fat, 9 g fiber, 5 g sugar")
+    }
+
+    func testMissingNumbersAreNeverLabelled() {
+        let g = goals { $0.ldl = 142; $0.a1c = 6 }!
+        XCTAssertNil(g.match(dish(nil)))
+        XCTAssertNil(g.match(dish(.init(calories: 400, protein: 30))))
+        XCTAssertNil(g.match(dish(.init(saturatedFat: 1))))
+        XCTAssertNil(g.match(dish(.init(fiber: 12))))
+    }
+
+    func testCookAndBuyIdeasGetTheSameCheck() {
+        let g = goals { $0.ldl = 142 }!
+        var facts = NutritionFacts.macros(carbs: 50, fat: 10, fiber: 9)
+        facts.saturatedFatGrams = 2
+        XCTAssertEqual(g.match(ServingNutrition(calories: 450, protein: 30, facts: facts, partial: false), ingredients: [])?.label, "2 g saturated fat, 9 g fiber")
+        // Only macros known: the zero for saturated fat isn't a real zero.
+        XCTAssertNil(g.match(ServingNutrition(calories: 450, protein: 30, facts: .macros(carbs: 50, fat: 10, fiber: 9), partial: true), ingredients: []))
+    }
+
+    /// The food is described, never the person's health, and never a pill.
+    func testWording() {
+        let g = goals { $0.ldl = 142; $0.a1c = 6; $0.ferritin = 12 }!
+        let match = g.match(dish(lean, ["lentils", "1 lemon"]))!
+        for text in [match.label, match.detail, g.question, g.summary].map({ $0.lowercased() }) {
+            for word in ["supplement", "lowers", "lower your", "treat", "cure", "diagnos", "your cholesterol", "diabet", "anemi", "improve"] {
+                XCTAssertFalse(text.contains(word), "“\(word)” in \(text)")
+            }
+        }
+        XCTAssertTrue(match.detail.contains("not medical advice"))
+        XCTAssertTrue(match.detail.contains("LDL 142"))
+        XCTAssertFalse(match.label.contains("142"), "a label can be seen over a shoulder, so it leaves the result out")
+    }
+
+    func testTheQuestion() {
+        let date = Calendar.current.date(from: DateComponents(year: 2020, month: 10, day: 3))!
+        let labs = LabResult(date: date)
+        labs.ldl = 142
+        let g = BloodWorkGoals(lipids: labs, iron: nil, sex: .male, now: date.addingTimeInterval(86_400))!
+        XCTAssertTrue(g.question.hasPrefix("LDL 142, "), g.question)
+        XCTAssertTrue(g.question.hasSuffix(": would favor less saturated fat and more fiber."), g.question)
+        labs.fastingGlucose = 120
+        XCTAssertEqual(BloodWorkGoals(lipids: labs, iron: nil, sex: .male, now: date)?.favors, "less saturated fat, more fiber, and less sugar")
+    }
+
+    // MARK: Consent
+
+    func testAskingAndAnswering() {
+        let first = now.addingTimeInterval(-40 * 86_400), newer = now
+        var p = DiscoverPreferences()
+        XCTAssertFalse(p.usesBloodWork(labsEnabled: true), "nobody's are used before they say so")
+        XCTAssertTrue(p.shouldAsk(panelDate: first, labsEnabled: true))
+        XCTAssertFalse(p.shouldAsk(panelDate: first, labsEnabled: false))
+        XCTAssertFalse(p.shouldAsk(panelDate: nil, labsEnabled: true))
+
+        p.decline(first)
+        XCTAssertFalse(p.usesBloodWork(labsEnabled: true))
+        XCTAssertFalse(p.shouldAsk(panelDate: first, labsEnabled: true))
+        XCTAssertTrue(p.shouldAsk(panelDate: newer, labsEnabled: true))
+
+        p.accept(newer)
+        XCTAssertTrue(p.usesBloodWork(labsEnabled: true))
+        XCTAssertFalse(p.usesBloodWork(labsEnabled: false))
+        XCTAssertFalse(p.shouldAsk(panelDate: newer, labsEnabled: true))
+
+        p.turnOff()
+        XCTAssertFalse(p.usesBloodWork(labsEnabled: true))
+        XCTAssertFalse(p.shouldAsk(panelDate: newer, labsEnabled: true))
+    }
+
+    /// Results added while it was on were already in use, so turning it off
+    /// isn't met by the same question again.
+    func testTurningOffCoversResultsAddedWhileOn() {
+        var p = DiscoverPreferences()
+        let day = 86_400.0
+        p.accept(now.addingTimeInterval(-90 * day))
+        p.turnOff(now: now)
+        XCTAssertFalse(p.shouldAsk(panelDate: now.addingTimeInterval(-5 * day), labsEnabled: true))
+        XCTAssertTrue(p.shouldAsk(panelDate: now.addingTimeInterval(5 * day), labsEnabled: true))
+    }
+
+    func testTurningLabAwareCoachingOffTurnsThisOff() {
+        var p = DiscoverPreferences()
+        p.accept(now)
+        p.labAwareChanged(to: false)
+        XCTAssertFalse(p.usesBloodWork(labsEnabled: true), "switching it back on doesn't carry on by itself")
+        XCTAssertTrue(p.shouldAsk(panelDate: now, labsEnabled: true))
+        p.decline(now)
+        p.labAwareChanged(to: false)
+        XCTAssertFalse(p.shouldAsk(panelDate: now, labsEnabled: true), "a no still stands")
+    }
+
+    @MainActor
+    func testUsedOnlyWithBothSwitchesAndAResult() {
+        let plan = Plan(startDate: Date(), startingWeight: 180, goalWeight: 170, paceLbsPerWeek: 1, proteinTargetGrams: 140)
+        let profile = UserProfile(birthDate: Calendar.current.date(byAdding: .year, value: -30, to: Date())!, heightInches: 70, sex: .male, activityLevel: .moderate, mode: .weightLoss)
+        func used(_ labs: Bool) -> Bool { DiscoverContext.make(plan: plan, profile: profile, seen: [:], labsEnabled: labs).bloodWork != nil }
+        plan.updateFoodPlanning { $0.discover.accept(self.now) }
+        XCTAssertFalse(used(true), "no results")
+        plan.labs = [panel { $0.ldl = 142 }]
+        XCTAssertTrue(used(true))
+        XCTAssertFalse(used(false))
+        plan.updateFoodPlanning { $0.discover.turnOff() }
+        XCTAssertFalse(used(true))
+    }
+
+    // MARK: In the feed
+
+    func testOnAndOffInTheFeed() {
+        let feed = DiscoverFeed(generatedAt: now, items: [dish(.init(calories: 450, saturatedFat: 9, fiber: 1)), dish(lean, id: "b")])
+        var c = DiscoverContext()
+        c.now = now
+        XCTAssertEqual(DiscoverRanker.cards(from: feed, for: c).map(\.id), ["a", "b"])
+        XCTAssertTrue(DiscoverRanker.cards(from: feed, for: c, filter: .bloodWork).isEmpty)
+        c.bloodWork = goals { $0.ldl = 142 }
+        let cards = DiscoverRanker.cards(from: feed, for: c)
+        XCTAssertEqual(cards.map(\.id), ["b", "a"])
+        XCTAssertEqual(cards.map { $0.bloodWork != nil }, [true, false])
+        XCTAssertEqual(DiscoverRanker.cards(from: feed, for: c, filter: .bloodWork).map(\.id), ["b"])
+        // An allergy still comes first.
+        c.restrictions = .init(avoid: ["rice"], allergies: [], diets: [])
+        XCTAssertTrue(DiscoverRanker.cards(from: feed, for: c).isEmpty)
+    }
+}
