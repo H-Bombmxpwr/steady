@@ -90,7 +90,7 @@ struct SettingsView: View {
 
     // Lab-aware coaching
     @AppStorage("labs.enabled") private var labsEnabled = false
-    @State private var showLabEntry = false
+    @State private var labEntry: LabEntry?
 
     // Fasting window
     @AppStorage(Fasting.enabledKey) private var fastingEnabled = false
@@ -156,7 +156,7 @@ struct SettingsView: View {
         }
         .themedForm()
         // On the form, not in it (see `QuickLogSheet`).
-        .sheet(isPresented: $showLabEntry) { LabEntrySheet(plan: plan).themedRoot() }
+        .sheet(item: $labEntry) { LabEntrySheet(plan: plan, editing: $0.panel).themedRoot() }
         .sheet(isPresented: $presentShare) {
             if let url = exportURL { ActivityView(activityItems: [url]) }
         }
@@ -628,18 +628,32 @@ struct SettingsView: View {
         // --- Blood work (opt-in lab-aware coaching)
         Section {
             Toggle("Lab-aware coaching", isOn: $labsEnabled)
-            if labsEnabled {
-                if let labs = plan.latestLabs {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Latest panel — \(labs.date.formatted(.dateTime.month(.abbreviated).day().year()))")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Text(labSummaryText(labs))
-                            .font(.subheadline)
-                    }
-                    .padding(.vertical, 2)
+                .onChange(of: labsEnabled) { _, isOn in
+                    plan.updateFoodPlanning { $0.discover.labAwareChanged(to: isOn) }
                 }
-                Button { showLabEntry = true } label: {
+            // Listed with the switch off too, so results can always be removed.
+            ForEach(plan.labs.sorted { $0.date > $1.date }) { labs in
+                Button { labEntry = LabEntry(panel: labs) } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("\(labs === plan.latestLabs ? "Latest panel — " : "")\(labs.date.formatted(.dateTime.month(.abbreviated).day().year()))")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Text(labs.isEmpty ? "No results" : labSummaryText(labs))
+                                .font(.subheadline)
+                                .foregroundStyle(Color.primary)
+                                .multilineTextAlignment(.leading)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption2.bold()).foregroundStyle(Theme.textDim)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .padding(.vertical, 2)
+                .accessibilityHint("Edit or delete these results")
+            }
+            if labsEnabled {
+                Button { labEntry = LabEntry() } label: {
                     Label(plan.latestLabs == nil ? "Log Lab Results" : "Log a New Panel",
                           icon: "testtube.2")
                 }
@@ -1147,6 +1161,7 @@ struct SettingsView: View {
         Backups.eraseOldCopies()
         WorkoutDraft.clear()
         RestTimer.shared.stop()
+        DiscoverStore.shared.clear()
 
         // Delete photos directory
         try? FileManager.default.removeItem(at: photosDir())
@@ -1207,11 +1222,19 @@ private func labSummaryText(_ labs: LabResult) -> String {
     return parts.joined(separator: " · ")
 }
 
-/// Log a lab panel — a few numbers off the report, all optional.
+/// The panel being edited, or a new one.
+private struct LabEntry: Identifiable {
+    let id = UUID()
+    var panel: LabResult?
+}
+
+/// Log a lab panel, or fix one — a few numbers off the report, all optional.
 struct LabEntrySheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     var plan: Plan
+    var editing: LabResult?
+    @State private var confirmDelete = false
 
     @State private var date = Date()
     @State private var ldl = ""
@@ -1249,32 +1272,73 @@ struct LabEntrySheet: View {
                     Text("Ferritin measures iron stores, which fall before a blood count does. If you enter it, the app steers meals toward iron. Talk to a doctor before taking a supplement.")
                 }
                 Button("Save") {
-                    let labs = LabResult(date: date)
-                    labs.ldl = Double(ldl)
-                    labs.hdl = Double(hdl)
-                    labs.triglycerides = Double(triglycerides)
-                    labs.fastingGlucose = Double(glucose)
-                    labs.a1c = Double(a1c)
-                    labs.ferritin = Double(ferritin)
-                    labs.hemoglobin = Double(hemoglobin)
-                    labs.transferrinSaturation = Double(transferrin)
-                    if !labs.isEmpty {
-                        plan.labs.append(labs)
-                        try? context.save()
-                    }
+                    let labs = editing ?? LabResult(date: date)
+                    labs.date = Calendar.current.startOfDay(for: date)
+                    labs.ldl = number(ldl)
+                    labs.hdl = number(hdl)
+                    labs.triglycerides = number(triglycerides)
+                    labs.fastingGlucose = number(glucose)
+                    labs.a1c = number(a1c)
+                    labs.ferritin = number(ferritin)
+                    labs.hemoglobin = number(hemoglobin)
+                    labs.transferrinSaturation = number(transferrin)
+                    if editing == nil { plan.labs.append(labs) }
+                    try? context.save()
                     dismiss()
                 }
                 .buttonStyle(.borderedProminent)
+                .disabled([ldl, hdl, triglycerides, glucose, a1c, ferritin, hemoglobin, transferrin].allSatisfy { number($0) == nil })
+
+                if editing != nil {
+                    Section {
+                        Button("Delete these results", role: .destructive) { confirmDelete = true }
+                            .accessibilityIdentifier("labs.delete")
+                    }
+                }
+            }
+            .onAppear(perform: fill)
+            .confirmationDialog("Delete these results?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button("Delete", role: .destructive, action: delete)
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This removes the whole panel from \(date.formatted(date: .abbreviated, time: .omitted)). It can't be undone.")
             }
             .themedForm()
             .keyboardDoneButton()
-            .navigationTitle("Lab Results")
+            .navigationTitle(editing == nil ? "Lab Results" : "Edit Results")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    /// Some keyboards type a comma for the decimal point.
+    private func number(_ text: String) -> Double? {
+        Double(text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: "."))
+    }
+
+    private func fill() {
+        guard let labs = editing else { return }
+        func text(_ value: Double?) -> String { value.map { $0.formatted(.number.grouping(.never).locale(Locale(identifier: "en_US_POSIX"))) } ?? "" }
+        date = labs.date
+        ldl = text(labs.ldl)
+        hdl = text(labs.hdl)
+        triglycerides = text(labs.triglycerides)
+        glucose = text(labs.fastingGlucose)
+        a1c = text(labs.a1c)
+        ferritin = text(labs.ferritin)
+        hemoglobin = text(labs.hemoglobin)
+        transferrin = text(labs.transferrinSaturation)
+    }
+
+    private func delete() {
+        guard let editing else { return }
+        plan.labs.removeAll { $0 === editing }
+        context.delete(editing)
+        try? context.save()
+        dismiss()
     }
 
     private func field(_ label: String, _ text: Binding<String>, unit: String) -> some View {

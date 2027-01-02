@@ -80,6 +80,25 @@ struct FoodPreferencesView: View {
                 }
             }
 
+            // ===== Restaurants
+            Section {
+                NavigationLink {
+                    RestaurantListView(plan: plan)
+                } label: {
+                    let places = plan.foodPlanning.discover.restaurants
+                    HStack {
+                        Label("Restaurants", icon: "fork.knife")
+                        Spacer()
+                        Text(places.isEmpty ? "None yet" : "\(places.count)").foregroundStyle(.secondary)
+                    }
+                }
+                .accessibilityIdentifier("food.restaurants")
+            } header: {
+                Text("Where you eat out")
+            } footer: {
+                Text("Chains and local places. Discover shows what's new at them, and Eat out can look up what fits on their menus.")
+            }
+
             // ===== Exclusions
             Section {
                 ForEach(plan.dislikedFoods, id: \.self) { food in
@@ -114,6 +133,30 @@ struct FoodPreferencesView: View {
                 Text("Never suggest")
             } footer: {
                 Text("Dislikes, allergies, or anything else you're not eating. These are filtered out of suggestions, including as minor ingredients. You can still log them.")
+            }
+
+            // ===== Hidden in Discover
+            let hidden = plan.foodPlanning.rejectedIdeas
+            if !hidden.isEmpty {
+                Section {
+                    ForEach(hidden, id: \.self) { title in
+                        HStack {
+                            Text(title)
+                            Spacer()
+                            Button("Show again") {
+                                plan.showDish(title)
+                                save()
+                            }
+                            .font(.subheadline)
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Show \(title) again")
+                        }
+                    }
+                } header: {
+                    Text("Hidden dishes")
+                } footer: {
+                    Text("Dishes you marked “Not for me”. Each hides that dish only, not others like it.")
+                }
             }
 
             if !dislikeSuggestions.isEmpty {

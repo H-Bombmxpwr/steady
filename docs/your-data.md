@@ -29,9 +29,13 @@ It's included in your **normal iPhone backup** (iCloud or Finder) if you have th
 | AI estimates and recipes *(optional)* | The meal text, food photo, food name, or recipe | Google (Gemini) | When you ask for one, and when a database food has no protein value. A meal you describe goes unless you [keep it on your phone](ai-features.md#described-meals) |
 | AI meal ideas and plans *(optional)* | Meal targets, food preferences, and recipes you've planned, saved, or rated; for Eat out, an area name such as "Ballard, Seattle" (never coordinates) and foods logged today | Google (Gemini) | When you open or refresh ideas, or tap Plan with AI |
 | AI reviews *(optional)* | Your targets, and food names and totals for the days reviewed | Google (Gemini) | When you ask for one |
+| The shared AI key *(optional)* | A request for the key, with nothing about you or what you're asking | Steady's server | About once a day, when you use an AI feature without a key of your own |
 | AI price estimates *(optional)* | Store names and items to buy | Google (Gemini) | When you tap Estimate prices |
 | Exercise photos | A request for that exercise's photo, like any web image | GitHub (free-exercise-db) | The first time you open an exercise; cached after |
-| Recipe ideas and links | A request for the recipe's page or picture, like any web visit | The recipe's own site, or Instagram, TikTok, or Facebook for a post | When you browse, refresh, or pick an idea, and when you import or share a link |
+| Discover | A request for the list everyone gets, with nothing about you | Steady's server | When you open Discover |
+| Discover's pictures and videos | A request for the picture or video, like any web visit | The recipe's own site; YouTube for videos | As you scroll |
+| Recipe links | A request for the recipe's page, like any web visit | The recipe's own site, or Instagram, TikTok, or Facebook for a post | When you save a dish, and when you import or share a link |
+| Your restaurants' menus *(optional)* | The restaurant's name and town, the meal's target, and your food preferences; never blood results | Google (Gemini) | When you tap to look one up |
 | Training calendars | A request to your private calendar link — nothing you log is uploaded | The app that issued the link | When you sync, at most hourly |
 | Intervals.icu | Requests for your own plan, activities, and recovery; only if you turn them on, the next week of workouts you planned, and each day's calories, carbs, protein, fat, water, and weight | Intervals.icu | Only if you connect it: at most hourly, on refresh, and after you change your plan |
 | Weather | A coarse (kilometre-level) location | Apple WeatherKit | Athlete mode, if weather-aware fueling is on |
@@ -40,7 +44,7 @@ It's included in your **normal iPhone backup** (iCloud or Finder) if you have th
 | Backups and exports | Whatever you back up or export | Wherever you save or send it | When you make one, or once a day if you turn on daily backups |
 | Import from another app | Nothing; the file is read on your phone | Nowhere | – |
 
-**AI requests** can be turned off in **Settings → Food → AI & Estimates → Use AI**. They go straight from your phone to Google, using a built-in key or your own. If you turn on *Lab-aware coaching*, Eat out ideas and reviews include the values you entered. Under the terms of Google's free service, it may use what's submitted to improve its products, and people may review it. [AI features](ai-features.md) covers when each request is sent, and [AI prompts](ai-prompts.md) has the full text of all of them.
+**AI requests** can be turned off in **Settings → Food → AI & Estimates → Use AI**. They go straight from your phone to Google, using your own key or a shared one. The shared key comes from Steady's server, which never sees the requests themselves. If you turn on *Lab-aware coaching*, Eat out ideas and reviews include the values you entered. Under the terms of Google's free service, it may use what's submitted to improve its products, and people may review it. [AI features](ai-features.md) covers when each request is sent, and [AI prompts](ai-prompts.md) has the full text of all of them.
 
 **Not sent by any feature:** progress photos, your precise location, or your cycle log. Your **sleep** goes only to a coach, if you turn that on. **Steps and recorded workouts** from Apple Health stay on your phone except for the daily totals in a challenge, finished workouts you choose to share, and what a coach you accept can see. All three are under [Friends](#friends). **Your weight** goes only to Intervals.icu, and only if you turn on *Send food, water and weight*; that includes weigh-ins that came from Apple Health.
 

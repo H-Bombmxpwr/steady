@@ -204,7 +204,7 @@ struct RecipeImporter: Sendable {
         case let e as AIFoodEstimator.EstimatorError:
             switch e {
             case .turnedOff: return "AI is off."
-            case .noKey: return "There's no Gemini key set up."
+            case .noKey: return "Steady's shared Gemini key couldn't be reached."
             case .invalidKey: return "Google didn't accept the Gemini key."
             case .quotaExhausted: return "The free Gemini requests are used up for now."
             case .overloaded: return "Gemini is busy."

@@ -22,6 +22,8 @@ A photo or a recipe's text is sent to Google Gemini, and so is a YouTube link. A
 
 ### Describe Your Meal
 
+If you've added [your restaurants](meal-planning.md#your-restaurants), their names show under the box. Tap one to say where the meal came from.
+
 Type or hit the microphone and say it: *"two eggs, sourdough toast with butter, and a flat white."* You get back separate items, each with its own calories, protein, nutrition panel, and a note about the portion it assumed. Foods that couldn't be matched are listed so you can add them yourself.
 
 Gemini does the estimating. If it can't answer, or you've turned on [**Describe meals on this phone**](ai-features.md#described-meals), the sentence is split up on your phone and the numbers come from your own log, USDA, and Open Food Facts.

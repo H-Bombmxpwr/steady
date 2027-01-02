@@ -80,6 +80,7 @@ struct DescribeMealView: View {
                                     .allowsHitTesting(false)
                             }
                         }
+                    if mealLabel != "recipe" { RestaurantNameChips(text: $text) }
                     Button {
                         if speech.isRecording {
                             speech.stop()

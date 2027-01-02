@@ -51,11 +51,12 @@ enum SharedSettings {
         set { store.set(newValue, forKey: booksKey) }
     }
 
-    /// Called by the app. The key goes to the App Group only while AI is on;
-    /// turning AI off takes the copy away.
+    /// Called by the app. Someone's own key goes to the App Group only while
+    /// AI is on; turning AI off takes the copy away. Without one, the share
+    /// sheet gets the shared key for itself.
     static func publish(restrictions r: FoodRestrictions?, units: FoodUnitSystem? = nil) {
         guard !isExtension else { return }
-        let key = AIFoodEstimator.isOn ? AIFoodEstimator.apiKey : ""
+        let key = AIFoodEstimator.isOn ? AIFoodEstimator.ownKey : ""
         if key.isEmpty { store.removeObject(forKey: AIFoodEstimator.apiKeyKey) } else { store.set(key, forKey: AIFoodEstimator.apiKeyKey) }
         store.set(AIFoodEstimator.isOn, forKey: AIFoodEstimator.onKey)
         store.set(UserDefaults.standard.bool(forKey: AIFoodEstimator.accurateModelKey), forKey: AIFoodEstimator.accurateModelKey)

@@ -107,7 +107,7 @@ struct AISettingsView: View {
             } header: {
                 Text("Model")
             } footer: {
-                Text("The app includes a shared key. Paste your own to use your own quota. If estimates stop being web-checked, the free tier's daily lookups may have run out; “Test it now” shows which. Higher accuracy uses the full Gemini Flash model. It does better on complex meals and takes several seconds instead of about one.")
+                Text("Without a key of your own, Steady uses a shared one it gets from its server. What you ask still goes straight to Google. Paste your own to use your own quota. If estimates stop being web-checked, the free tier's daily lookups may have run out; “Test it now” shows which. Higher accuracy uses the full Gemini Flash model. It does better on complex meals and takes several seconds instead of about one.")
             }
 
             // --- The exact prompts
@@ -158,7 +158,7 @@ struct AISettingsView: View {
     private var keyStatus: (text: String, icon: String, color: Color) {
         let trimmed = geminiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
-            return ("Using the built-in key — paste your own to override it.",
+            return ("Using the shared key. Paste your own to use that instead.",
                     "checkmark.circle", .secondary)
         }
         let knownPrefix = trimmed.hasPrefix("AIza") || trimmed.hasPrefix("AQ.")
@@ -180,7 +180,7 @@ struct GeminiKeyGuideView: View {
     var body: some View {
         PanelForm {
             Section {
-                Text("The app includes a shared key. Add your own free key to use your own quota. No credit card is needed.")
+                Text("Steady has a shared key. Add your own free key to use your own quota. No credit card is needed.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Link(destination: studioURL) {

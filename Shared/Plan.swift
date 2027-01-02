@@ -588,6 +588,15 @@ final class LabResult {
     }
 }
 
+/// Settings → Lab-aware coaching: whether blood results may change anything.
+/// Off, the results stay saved and nothing uses them. Kept in the app's own
+/// settings: a widget can't read it, but iron only adds a card and notes to
+/// the day plan, and widgets show neither.
+enum LabCoaching {
+    static let key = "labs.enabled"
+    static var isOn: Bool { UserDefaults.standard.bool(forKey: key) }
+}
+
 extension Plan {
     /// Most recent non-empty lab panel.
     var latestLabs: LabResult? {

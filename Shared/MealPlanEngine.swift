@@ -1370,6 +1370,7 @@ extension MealPlanEngine {
                      targets: DailyTargets,
                      weather: WeatherContext? = nil,
                      cyclePhase: CyclePhase? = nil,
+                     usesLabs: Bool = LabCoaching.isOn,
                      now: Date = Date()) -> DayPlan {
         planModel.ensureMealSchedule()
 
@@ -1398,9 +1399,8 @@ extension MealPlanEngine {
 
         let fuels = sessions.map(fuel)
 
-        let iron = IronCoach.evaluate(labs: planModel.latestIronLabs,
-                                      sex: profile.sex,
-                                      now: now)
+        // Blood results say nothing here unless Lab-aware coaching is on.
+        let iron = usesLabs ? IronCoach.evaluate(labs: planModel.latestIronLabs, sex: profile.sex, now: now) : nil
 
         return MealPlanEngine.plan(date: date,
                                    day: day,

@@ -35,7 +35,7 @@ struct AthleteDashboardView: View {
         var c: [DashCard] = [.training, .race, .form, .fuel, .hydration, .friends, .sleep]
         if profile.cycleTracking { c.append(.cycle) }
         if fastingEnabled { c.append(.fasting) }
-        c += [.weekLoad, .weight]
+        c += [.discover, .weekLoad, .weight]
         if profile.showsGeneralHealth { c.append(.health) }
         return c + [.milestones]
     }
@@ -58,6 +58,7 @@ struct AthleteDashboardView: View {
                 HydrationCard(plan: plan, day: ensureDay(plan: plan, date: today),
                               target: athleteTargets(today).waterOunces)
             case .friends: FriendsCard(plan: plan, profile: profile)
+            case .discover: DiscoverDashCard(plan: plan, profile: profile)
             case .sleep: SleepCard(plan: plan, profile: profile)
             case .cycle: CycleCard(plan: plan)
             case .fasting: FastingCard(plan: plan)

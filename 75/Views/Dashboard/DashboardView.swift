@@ -104,6 +104,7 @@ struct MainTabView: View {
             case "groceries": tab = 1; foodLink = .groceries; return
             case "prep": tab = 1; foodLink = .prep; return
             case "plan-meals": tab = 1; foodLink = .plan; return
+            case "discover": tab = 1; foodLink = .discover; return
             default: break
             }
             guard let incoming = DeepLink(host: url.host) else { return }
@@ -260,7 +261,7 @@ struct DashboardView: View {
         if profile.cycleTracking { c.append(.cycle) }
         if profile.showsGeneralHealth { c.append(.health) }
         if fastingEnabled { c.append(.fasting) }
-        return c + [.week, .milestones]
+        return c + [.discover, .week, .milestones]
     }
 
     var body: some View {
@@ -280,6 +281,7 @@ struct DashboardView: View {
                     WeightCard(plan: plan)
                 }
             case .friends: FriendsCard(plan: plan, profile: profile)
+            case .discover: DiscoverDashCard(plan: plan, profile: profile)
             case .sessionFuel: FuelCard(plan: plan)
             case .sleep: SleepCard(plan: plan, profile: profile)
             case .form: FormCard(plan: plan, profile: profile)

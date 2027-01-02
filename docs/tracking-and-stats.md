@@ -30,12 +30,15 @@ Opt in from Settings and Steady tracks your eating window from the food you log.
 
 ## Blood work
 
-An opt-in section for logging **LDL, HDL, triglycerides, fasting glucose, and A1C**. Each is charted over time.
+An opt-in section for logging **LDL, HDL, triglycerides, fasting glucose, A1C, and iron** (ferritin, hemoglobin, transferrin saturation). Cholesterol, triglycerides and glucose are charted over time. Tap a set of results in Settings to fix or delete it.
 
-With it enabled, two things change:
+With **Lab-aware coaching** on, these change:
 
 - **Day summaries** weight their food suggestions toward improving those specific markers.
 - **The nutrition report** tightens the relevant limits — saturated fat and fiber targets for cholesterol, added sugar for glucose markers.
+- **Day Plan**, when your iron is low, shows an iron card and picks a meal to carry it.
+
+Turn it off and your results stay saved, but nothing uses them.
 
 The numbers are included in AI reviews and Eat out searches, without your name or age.
 

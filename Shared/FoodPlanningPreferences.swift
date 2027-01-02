@@ -53,6 +53,7 @@ struct FoodPlanningPreferences: Codable, Equatable {
     var rejectedIdeas: [String] = []
     /// Recipe books, in the order they were made. One can be empty.
     var recipeBooks: [String] = []
+    var discover = DiscoverPreferences()
 
     init() {}
 
@@ -86,6 +87,7 @@ struct FoodPlanningPreferences: Codable, Equatable {
         ratings = (try? c.decodeIfPresent([RecipeRating].self, forKey: .ratings)) ?? nil ?? d.ratings
         rejectedIdeas = (try? c.decodeIfPresent([String].self, forKey: .rejectedIdeas)) ?? nil ?? d.rejectedIdeas
         recipeBooks = (try? c.decodeIfPresent([String].self, forKey: .recipeBooks)) ?? nil ?? d.recipeBooks
+        discover = (try? c.decodeIfPresent(DiscoverPreferences.self, forKey: .discover)) ?? nil ?? d.discover
     }
 
     private static let defaults = FoodPlanningPreferences()
@@ -207,6 +209,17 @@ extension Plan {
         var prefs = foodPlanning
         change(&prefs)
         foodPlanning = prefs
+    }
+
+    /// "Not for me" on one dish. Undone by `showDish`.
+    func hideDish(_ title: String) {
+        updateFoodPlanning { p in
+            if !p.rejectedIdeas.contains(title) { p.rejectedIdeas.append(title) }
+        }
+    }
+
+    func showDish(_ title: String) {
+        updateFoodPlanning { $0.rejectedIdeas.removeAll { $0 == title } }
     }
 
     /// Everything that must never be suggested: the existing exclusion list

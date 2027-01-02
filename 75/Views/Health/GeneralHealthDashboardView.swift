@@ -23,7 +23,7 @@ struct GeneralHealthDashboardView: View {
         if !Intervals.shared.load.isEmpty { c.append(.form) }
         if profile.cycleTracking { c.append(.cycle) }
         if fastingEnabled { c.append(.fasting) }
-        return c + [.weight, .week, .milestones]
+        return c + [.discover, .weight, .week, .milestones]
     }
 
     var body: some View {
@@ -36,6 +36,7 @@ struct GeneralHealthDashboardView: View {
                           targets: CalorieEngine.targets(profile: profile, plan: plan, on: today), plan: plan)
             case .health: GeneralHealthCard(plan: plan, day: ensureDay(plan: plan, date: today))
             case .friends: FriendsCard(plan: plan, profile: profile)
+            case .discover: DiscoverDashCard(plan: plan, profile: profile)
             case .sleep: SleepCard(plan: plan, profile: profile)
             case .movement: MovementCard(plan: plan, day: ensureDay(plan: plan, date: today))
             case .form: FormCard(plan: plan, profile: profile)

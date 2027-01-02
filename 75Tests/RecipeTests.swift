@@ -171,7 +171,7 @@ final class RecipeTests: XCTestCase {
     }
 
     func testEveryAIFailureFallsBackAndSaysWhich() async throws {
-        let cases: [(Error, String)] = [(AIFoodEstimator.EstimatorError.turnedOff, "AI is off"), (AIFoodEstimator.EstimatorError.noKey, "no Gemini key"),
+        let cases: [(Error, String)] = [(AIFoodEstimator.EstimatorError.turnedOff, "AI is off"), (AIFoodEstimator.EstimatorError.noKey, "shared Gemini key"),
                                         (AIFoodEstimator.EstimatorError.quotaExhausted(grounded: false), "used up"), (AIFoodEstimator.EstimatorError.offline, "no connection")]
         for (error, words) in cases {
             let (i, _) = importer([.fail(error)])

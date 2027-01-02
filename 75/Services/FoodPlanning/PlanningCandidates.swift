@@ -21,7 +21,19 @@ struct TasteProfile {
     func rejects(_ title: String, uid: String? = nil) -> Bool {
         if let uid, rejected.contains(where: { $0.recipeUID == uid }) { return true }
         return rejected.contains { Self.same($0.recipeName, title) }
-            || rejectedIdeas.contains { Self.same($0, title) }
+            || hides(title)
+    }
+
+    /// "Not for me" was said about this dish by name, so "Chili" hides Chili
+    /// and not every chili. A rating after cooking is broader: see `same`.
+    func hides(_ title: String) -> Bool {
+        let name = Self.normalized(title)
+        return !name.isEmpty && rejectedIdeas.contains { Self.normalized($0) == name }
+    }
+
+    static func normalized(_ title: String) -> String {
+        title.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            .split { !$0.isLetter && !$0.isNumber }.joined(separator: " ")
     }
 
     /// "Turkey Chili" and "Healthy Turkey Chili" are the same dish.

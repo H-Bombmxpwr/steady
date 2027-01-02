@@ -43,6 +43,8 @@ struct DayPlanView: View {
     @Query private var sessions: [PrepSession]
     @Query private var batches: [PreparedBatch]
     @State private var foodDestination: FoodDestination?
+    /// The empty meal Discover was opened to fill.
+    @State private var discovering: MealPickTarget?
     @State private var logging: MealAssignment?
     @State private var detailAssignment: MealAssignment?
     @State private var cooking: PrepSession?
@@ -158,6 +160,10 @@ struct DayPlanView: View {
         }
         parts.append(cyclePhase?.rawValue ?? "")
         parts.append(profile.mode.rawValue)
+        // Blood results place the iron meal, and only with the switch on.
+        if labsEnabled, let iron = plan.latestIronLabs {
+            parts.append("iron\(iron.date.timeIntervalSince1970)/\(iron.ferritin ?? -1)/\(iron.hemoglobin ?? -1)/\(iron.transferrinSaturation ?? -1)")
+        }
         // Workout times and starts too, not just the count: a log moved to
         // when it really happened moves the meals around it.
         parts.append(d.workouts.map { "\($0.minutesOfDay)/\($0.recordedCalories ?? 0)/\($0.recordedHeartRate ?? 0)/\($0.recordedMiles ?? 0)" }.sorted().joined(separator: ","))
@@ -192,7 +198,7 @@ struct DayPlanView: View {
     private func computePlan(targets: DailyTargets) -> MealPlanEngine.DayPlan {
         MealPlanEngine.plan(for: date, day: day, plan: plan, profile: profile,
                             targets: targets, weather: isToday ? weather.effective : nil,
-                            cyclePhase: cyclePhase)
+                            cyclePhase: cyclePhase, usesLabs: labsEnabled)
     }
 
     /// Rebuild the cache when — and only when — the day actually changed.
@@ -277,6 +283,7 @@ struct DayPlanView: View {
                         Button { foodDestination = .plan } label: { Label("Plan meals", systemImage: "calendar.badge.plus") }
                         Button { foodDestination = .groceries } label: { Label("Groceries", icon: "cart") }
                         Button { foodDestination = .prep } label: { Label("Prep & leftovers", icon: "frying.pan") }
+                        Button { foodDestination = .discover } label: { Label("Discover", systemImage: "safari") }
                         Button { foodDestination = .library } label: { Label("Saved meals & recipes", icon: "book.closed") }
                     } label: {
                         Label("Food", icon: "fork.knife.circle")
@@ -307,6 +314,9 @@ struct DayPlanView: View {
                               plan: plan,
                               target: request.pick)
                     .themedRoot()
+            }
+            .sheet(item: $discovering) { target in
+                NavigationStack { DiscoverView(plan: plan, profile: profile, target: target) }.themedRoot()
             }
             .sheet(item: $foodDestination) { destination in
                 FoodDestinationView(destination: destination, plan: plan, profile: profile, startDate: date)
@@ -560,6 +570,7 @@ struct DayPlanView: View {
                                     onToggle: { toggle(target.id) },
                                     onLog: { foodEntry = FoodEntryRequest(meal: target.meal) },
                                     onIdeas: { openIdeas(target, in: p) },
+                                    onDiscover: { discovering = pick(for: target, in: p) },
                                     onSkip: { skip(target) },
                                     onDetails: { mealDetail = MealDetailRequest(meal: target.meal,
                                                                                 label: target.label) })
@@ -782,15 +793,19 @@ struct DayPlanView: View {
     // MARK: - Planned food
 
     private func openIdeas(_ target: MealPlanEngine.MealTarget, in p: MealPlanEngine.DayPlan) {
+        ideasRequest = MealIdeasRequest(target: target, brief: brief(for: target, in: p), pick: pick(for: target, in: p))
+    }
+
+    /// This meal, as somewhere to put food.
+    private func pick(for target: MealPlanEngine.MealTarget, in p: MealPlanEngine.DayPlan) -> MealPickTarget {
         let b = brief(for: target, in: p)
-        let pick = MealPickTarget(slot: PlannedMealSlot(
+        return MealPickTarget(slot: PlannedMealSlot(
             date: date, meal: target.meal, occurrenceKey: FoodOccurrence.key(for: target), label: target.label,
             minutesOfDay: target.minutesOfDay, role: b.role, calories: target.calories,
             proteinGrams: target.proteinGrams, carbGrams: target.carbGrams, fatGrams: target.fatGrams,
             remainingCalories: max(0, target.calories - target.eatenCalories),
             isWorkDay: plan.foodPlanning.isWorkDay(date), isPast: target.isLocked,
             minutesBeforeSession: b.minutesBeforeSession))
-        ideasRequest = MealIdeasRequest(target: target, brief: b, pick: pick)
     }
 
     private func plannedLine(for target: MealPlanEngine.MealTarget, drift: [String: String]) -> AnyView? {
@@ -1320,6 +1335,7 @@ private struct MealPlanRow: View {
     let onToggle: () -> Void
     let onLog: () -> Void
     let onIdeas: () -> Void
+    let onDiscover: () -> Void
     let onSkip: () -> Void
     let onDetails: () -> Void
 
@@ -1478,6 +1494,16 @@ private struct MealPlanRow: View {
                                          tint: Theme.textDim, action: onSkip)
                     }
                     .padding(.top, 4)
+                    if !target.skipped, planned == nil, logged.isEmpty {
+                        Button(action: onDiscover) {
+                            Label("Find something in Discover", systemImage: "safari")
+                                .font(.caption.bold()).foregroundStyle(tint)
+                                .frame(minHeight: 36)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.pressable)
+                        .accessibilityIdentifier("dayplan.discover")
+                    }
                 }
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }

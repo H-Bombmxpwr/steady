@@ -11,6 +11,37 @@ enum RecipePage {
         var protein: Int?
         var minutes: Int?
         var servings: Int?
+        /// The rest of what the page states for a portion. Nil is "not
+        /// stated", never zero.
+        var carbs: Double?
+        var fat: Double?
+        var saturatedFat: Double?
+        var fiber: Double?
+        var sugar: Double?
+        /// Milligrams.
+        var sodium: Double?
+        /// Milligrams.
+        var cholesterol: Double?
+
+        /// Nil without calories. Partial unless the page gives everything a
+        /// nutrition label would, so what's missing isn't read as none.
+        var perPortion: MeasuredNutrition? {
+            guard let calories, calories > 0 else { return nil }
+            var facts = NutritionFacts.macros(carbs: carbs ?? 0, fat: fat ?? 0, fiber: fiber ?? 0)
+            facts.saturatedFatGrams = saturatedFat ?? 0
+            facts.sugarGrams = sugar ?? 0
+            facts.sodiumMg = sodium ?? 0
+            facts.cholesterolMg = cholesterol ?? 0
+            let known = [protein.map(Double.init), carbs, fat, saturatedFat, fiber, sugar, sodium, cholesterol]
+            return MeasuredNutrition(calories: Double(calories), protein: Double(protein ?? 0), facts: facts,
+                                     source: "recipe", partial: known.contains { $0 == nil })
+        }
+
+        /// Everything needed to save it as it's written, with nothing to guess.
+        var isComplete: Bool {
+            ingredients.count > 1 && steps.contains { !$0.isEmpty } && (1...48).contains(servings ?? 0)
+                && (calories ?? 0) > 0 && protein != nil
+        }
     }
 
     /// Reddit and the like: a post about a dish, with no recipe data to read.
@@ -19,7 +50,23 @@ enum RecipePage {
     private static func number(_ value: Any?) -> Int? {
         if let n = value as? NSNumber { return n.intValue }
         let text = (value as? [Any])?.first.map { "\($0)" } ?? value as? String ?? ""
-        return text.firstMatch(of: /\d+(\.\d+)?/).flatMap { Double($0.0) }.map { Int($0.rounded()) }
+        return first(in: text).map { Int($0.rounded()) }
+    }
+
+    /// "1,200 mg" is twelve hundred, not one.
+    private static func first(in text: String) -> Double? {
+        text.replacingOccurrences(of: #"(?<=\d),(?=\d{3}(\D|$))"#, with: "", options: .regularExpression)
+            .firstMatch(of: /\d+(\.\d+)?/).flatMap { Double($0.0) }
+    }
+
+    /// An amount in grams, or in milligrams, whichever way the page wrote it.
+    private static func weight(_ value: Any?, milligrams: Bool = false) -> Double? {
+        if let n = value as? NSNumber { return n.doubleValue }
+        guard let text = value as? String, let amount = first(in: text) else { return nil }
+        let isMilligrams = text.range(of: #"\d\s*(mg|milligram)"#, options: [.regularExpression, .caseInsensitive]) != nil
+        let isGrams = text.range(of: #"\d\s*(g|gram)s?\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+        if milligrams { return isGrams ? amount * 1000 : amount }
+        return isMilligrams ? amount / 1000 : amount
     }
 
     /// "PT1H30M" → 90
@@ -103,7 +150,11 @@ enum RecipePage {
             guard !name.isEmpty || !ingredients.isEmpty else { continue }
             return Found(name: name, ingredients: ingredients, steps: steps(from: recipe["recipeInstructions"]).map(plain),
                          calories: number(nutrition?["calories"]), protein: number(nutrition?["proteinContent"]),
-                         minutes: minutes(iso: recipe["totalTime"] as? String), servings: number(recipe["recipeYield"]))
+                         minutes: minutes(iso: recipe["totalTime"] as? String), servings: number(recipe["recipeYield"]),
+                         carbs: weight(nutrition?["carbohydrateContent"]), fat: weight(nutrition?["fatContent"]),
+                         saturatedFat: weight(nutrition?["saturatedFatContent"]), fiber: weight(nutrition?["fiberContent"]),
+                         sugar: weight(nutrition?["sugarContent"]), sodium: weight(nutrition?["sodiumContent"], milligrams: true),
+                         cholesterol: weight(nutrition?["cholesterolContent"], milligrams: true))
         }
         return nil
     }

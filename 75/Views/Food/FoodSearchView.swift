@@ -50,7 +50,6 @@ struct FoodSearchView: View {
     @State private var resultsPage = 1
     @State private var canLoadMore = false
     @State private var loadingMore = false
-    @State private var showKeySetup = false
     @State private var portionItem: FoodItem?
     @State private var showScanner = false
     @State private var showDescribe = false
@@ -480,16 +479,6 @@ struct FoodSearchView: View {
         }
         .sheet(item: $loggingPlanned) { planned in
             if let plan = plans.first { LogPlannedMealSheet(assignment: planned, plan: plan).themedRoot() }
-        }
-        .sheet(isPresented: $showKeySetup) {
-            NavigationStack {
-                AISettingsView()
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { showKeySetup = false }
-                        }
-                    }
-            }
         }
         .sheet(item: $portionItem) { item in
             PortionSheet(item: item, source: item.src ?? "off", mealLabel: destination) { log in
@@ -1011,21 +1000,15 @@ struct FoodSearchView: View {
 
     /// Sends only the search text to Gemini (search-grounded: it uses the
     /// restaurant's or brand's published nutrition), then opens the usual
-    /// review screen. With no key, goes to key setup instead.
+    /// review screen.
     private var lookupOnlineRow: some View {
         Button {
-            if AIFoodEstimator.apiKey.isEmpty {
-                showKeySetup = true
-            } else {
-                customRequest = CustomFoodRequest(name: query, autoEstimate: true)
-            }
+            customRequest = CustomFoodRequest(name: query, autoEstimate: true)
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Label("Look up “\(query)” online", systemImage: "globe")
                     .lineLimit(1)
-                Text(AIFoodEstimator.apiKey.isEmpty
-                     ? "Add a Gemini key to look up restaurant and brand nutrition"
-                     : "Uses the restaurant's or brand's published nutrition")
+                Text("Uses the restaurant's or brand's published nutrition")
                     .font(.caption)
                     .foregroundStyle(Color.secondary)
             }
@@ -1336,7 +1319,7 @@ struct PortionSheet: View {
                 }
             }
             .task {
-                guard !item.proteinKnown, AIFoodEstimator.isOn, !AIFoodEstimator.apiKey.isEmpty else { return }
+                guard !item.proteinKnown, AIFoodEstimator.isOn else { return }
                 aiFetching = true
                 if let est = try? await AIFoodEstimator.proteinPer100g(food: item.name) {
                     aiProteinPer100g = est.gramsPer100g
@@ -1461,11 +1444,9 @@ private struct CustomFoodSheet: View {
                         }
                     }
                 } footer: {
-                    Text(AIFoodEstimator.apiKey.isEmpty
-                         ? "Add an API key in Settings → Food → AI & Estimates to auto-fill the full nutrition panel from the name."
-                         : estimated
-                            ? "Estimated for one typical serving — if that's not what you meant, refine the name and estimate again."
-                            : "Estimates one typical serving: calories, protein, fats, sodium, and more.")
+                    Text(estimated
+                         ? "Estimated for one typical serving — if that's not what you meant, refine the name and estimate again."
+                         : "Estimates one typical serving: calories, protein, fats, sodium, and more.")
                 }
                 if calories > 0 {
                     Stepper(value: $servings, in: 0.25...10, step: 0.25) {

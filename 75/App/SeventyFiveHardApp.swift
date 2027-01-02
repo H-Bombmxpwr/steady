@@ -506,9 +506,22 @@ struct RootRouterView: View {
     @Query(sort: \Plan.createdAt, order: .forward) private var plans: [Plan]
     @Query(sort: \UserProfile.createdAt, order: .forward) private var profiles: [UserProfile]
 
+    @ViewBuilder
+    private func tabs(_ plan: Plan, _ profile: UserProfile) -> some View {
+        #if DEBUG
+        if DiscoverSample.opens {
+            NavigationStack { DiscoverView(plan: plan, profile: profile) }
+        } else {
+            MainTabView(plan: plan, profile: profile)
+        }
+        #else
+        MainTabView(plan: plan, profile: profile)
+        #endif
+    }
+
     var body: some View {
         if let plan = plans.first, let profile = profiles.first {
-            MainTabView(plan: plan, profile: profile)
+            tabs(plan, profile)
                 .overlay(alignment: .top) {
                     if let note = PersistenceController.shared.recoveryNote {
                         Text(note)

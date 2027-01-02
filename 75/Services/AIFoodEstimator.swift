@@ -2,8 +2,8 @@ import Foundation
 import UIKit
 
 /// Optional AI nutrition estimate for foods that aren't in any database
-/// ("mom's lasagna"). Uses the Gemini API free tier with the user's own key
-/// (Settings → AI Assist). Nothing is sent anywhere unless the user taps
+/// ("mom's lasagna"). Uses the Gemini API free tier, with the user's own key
+/// when they've added one and Steady's shared key otherwise. Nothing is sent anywhere unless the user taps
 /// Estimate, and only the food description goes out.
 enum AIFoodEstimator {
     static let apiKeyKey = "ai.gemini.key"
@@ -24,31 +24,40 @@ enum AIFoodEstimator {
         accurate ? GeminiTransport.accurate : GeminiTransport.fast
     }
 
-    /// A key entered in Settings wins; otherwise the one bundled from
-    /// Resources/Secrets.plist (git-ignored, so it never leaves this machine).
     /// The switch for every AI request. On unless someone turns it off.
     static let onKey = "ai.enabled"
     static var isOn: Bool { settings.object(forKey: onKey) as? Bool ?? true }
 
-    static var apiKey: String {
-        let user = settings.string(forKey: apiKeyKey)?
-            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return user.isEmpty ? bundledKey : user
+    /// The key entered in Settings, or empty.
+    static var ownKey: String {
+        settings.string(forKey: apiKeyKey)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     }
 
-    /// True when the key in play came from Settings rather than the bundle.
-    static var usingUserKey: Bool {
-        let user = settings.string(forKey: apiKeyKey)?
-            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return !user.isEmpty && user != bundledKey
+    /// Runs one request with the person's own key, or else the shared one,
+    /// which is fetched here the first time anything needs it.
+    ///
+    /// A key Google rejects gets one more chance: a pasted key that's been
+    /// revoked falls back to the shared one, and a shared one that's been
+    /// changed is asked for again. That's the difference between "AI stopped
+    /// working" and never noticing.
+    static func withKey<T>(_ work: (String) async throws -> T) async throws -> T {
+        // Before the key, so that turning AI off means no request of any kind.
+        guard isOn else { throw EstimatorError.turnedOff }
+        let own = ownKey
+        var tried = own
+        if own.isEmpty { tried = try await SharedGeminiKey.shared.key() }
+        do {
+            return try await work(tried)
+        } catch EstimatorError.invalidKey(let detail) {
+            if !own.isEmpty {
+                guard let shared = try? await SharedGeminiKey.shared.key(), shared != own else { throw EstimatorError.invalidKey(detail) }
+                tried = shared
+                do { return try await work(shared) } catch EstimatorError.invalidKey {}
+            }
+            guard let newer = await SharedGeminiKey.shared.replacement(for: tried) else { throw EstimatorError.invalidKey(detail) }
+            return try await work(newer)
+        }
     }
-
-    static let bundledKey: String = {
-        guard let url = Bundle.main.url(forResource: "Secrets", withExtension: "plist"),
-              let dict = NSDictionary(contentsOf: url) as? [String: Any] else { return "" }
-        return (dict["GeminiAPIKey"] as? String ?? "")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-    }()
 
     struct Estimate {
         let name: String
@@ -148,7 +157,7 @@ enum AIFoodEstimator {
     """
 
     /// One food item's nutrition panel as Gemini returns it.
-    private struct FoodPayload: Decodable {
+    struct FoodPayload: Decodable {
         let name: String?
         let assumed: String?
         let portion_grams: Double?
@@ -621,6 +630,9 @@ enum AIFoodEstimator {
         /// When a nearby result was looked up — it's a snapshot, not a
         /// promise the dish is on today's menu or the place is open.
         var retrievedAt: Date? = nil
+        /// Google's search suggestions for the lookup this came from: HTML to
+        /// be shown as it is beside the results.
+        var searchSuggestions: String? = nil
     }
 
     /// Only http(s) links, and only ones that parse — model output is data.
@@ -795,13 +807,17 @@ enum AIFoodEstimator {
         // search attached and no silent fallback: an unverified restaurant is
         // not a suggestion, it's a fabrication.
         let payload: Payload
+        var searchSuggestions: String?
         if let client {
             let reply = try await client.generate(prompt, grounded: nearby != nil, temperature: 0.4, interactive: true)
             payload = try AIJSONLoose.decode(Payload.self, from: reply.text)
+            searchSuggestions = reply.searchSuggestions
+        } else if nearby == nil {
+            payload = try await generate(prompt: prompt)
         } else {
-            payload = nearby == nil
-                ? try await generate(prompt: prompt)
-                : try decode(try await performGenerate(parts: [["text": prompt]], grounded: true))
+            let reply = try await request(parts: [["text": prompt]], grounded: true)
+            payload = try decode(reply.json)
+            searchSuggestions = reply.searchSuggestions
         }
         let suggestions = (payload.suggestions ?? []).compactMap { s -> MealSuggestion? in
             guard let name = s.name, !name.isEmpty,
@@ -826,7 +842,8 @@ enum AIFoodEstimator {
                                   order: s.order,
                                   menuURL: Self.validLink(s.menu_url),
                                   publishedNutrition: nearby != nil && s.basis?.lowercased() == "published",
-                                  retrievedAt: nearby != nil ? Date() : nil)
+                                  retrievedAt: nearby != nil ? Date() : nil,
+                                  searchSuggestions: searchSuggestions)
         }
         guard !suggestions.isEmpty else { throw EstimatorError.badResponse }
         return suggestions
@@ -839,8 +856,16 @@ enum AIFoodEstimator {
                 let parts: [Part]?
             }
             let content: Content?
+            let groundingMetadata: SearchDetails?
         }
         let candidates: [Candidate]?
+    }
+
+    /// What came with a Google Search answer.
+    private struct SearchDetails: Decodable {
+        struct Entry: Decodable { let renderedContent: String? }
+        let searchEntryPoint: Entry?
+        var suggestions: String? { searchEntryPoint?.renderedContent.flatMap { $0.isEmpty ? nil : $0 } }
     }
 
     /// Why a call failed, told apart rather than lumped together.
@@ -854,7 +879,9 @@ enum AIFoodEstimator {
     /// one accusing a perfectly good key. These cases exist so each failure can
     /// say what actually happened and what to do about it.
     enum EstimatorError: LocalizedError {
-        case noKey, badResponse, badLink, linkUnread(String?)
+        /// No key of their own, and the shared one couldn't be had.
+        case noKey
+        case badResponse, badLink, linkUnread(String?)
         /// The key was rejected outright — revoked, restricted, or mistyped.
         case invalidKey(String?)
         /// Free-tier quota spent. `grounded` when it was the search/URL tools
@@ -872,7 +899,7 @@ enum AIFoodEstimator {
         var errorDescription: String? {
             switch self {
             case .noKey:
-                return "Add your free Gemini API key in Settings → Food → AI & Estimates first."
+                return "Steady's shared Gemini key couldn't be reached. Try again in a few minutes, or add your own free key in Settings → Food → AI & Estimates."
             case .badResponse:
                 return "Gemini answered, but not with numbers this could read. Try again, or describe the food a little more specifically."
             case .badLink:
@@ -1133,23 +1160,25 @@ enum AIFoodEstimator {
     private static func generateTooled<T: Decodable>(parts: [[String: Any]],
                                                      tools: [[String: Any]],
                                                      models: [String]) async throws -> T {
-        let key = apiKey
-        guard !key.isEmpty else { throw EstimatorError.noKey }
         let body: [String: Any] = ["contents": [["parts": parts]],
                                    "tools": tools,
                                    "generationConfig": ["temperature": 0]]
-        let data = try await GeminiTransport.send(body: try JSONSerialization.data(withJSONObject: body),
-                                                  models: models, key: key, grounded: true,
-                                                  attemptTimeout: 75, budget: 120)
+        let sent = try JSONSerialization.data(withJSONObject: body)
+        let data = try await withKey { key in
+            try await GeminiTransport.send(body: sent, models: models, key: key, grounded: true,
+                                           attemptTimeout: 75, budget: 120)
+        }
         return try decode(try replyText(data))
     }
 
     /// One estimate request, returning the model's JSON as text.
-    private static func performGenerate(parts: [[String: Any]], grounded: Bool,
-                                        keyOverride: String? = nil) async throws -> String {
-        let key = keyOverride ?? apiKey
-        guard !key.isEmpty else { throw EstimatorError.noKey }
+    private static func performGenerate(parts: [[String: Any]], grounded: Bool) async throws -> String {
+        try await request(parts: parts, grounded: grounded).json
+    }
 
+    /// The same, with the search suggestions Google wants shown beside a
+    /// searched answer.
+    private static func request(parts: [[String: Any]], grounded: Bool) async throws -> (json: String, searchSuggestions: String?) {
         // Search grounding can't be combined with JSON response mode, so
         // grounded calls ask for raw text and the JSON is extracted below.
         var body: [String: Any] = ["contents": [["parts": parts]]]
@@ -1160,24 +1189,16 @@ enum AIFoodEstimator {
             body["generationConfig"] = ["responseMimeType": "application/json",
                                         "temperature": 0]
         }
-        do {
-            let data = try await GeminiTransport.send(
-                body: try JSONSerialization.data(withJSONObject: body),
+        let sent = try JSONSerialization.data(withJSONObject: body)
+        let data = try await withKey { key in
+            try await GeminiTransport.send(
+                body: sent,
                 models: grounded ? GeminiTransport.search : models,
                 key: key, grounded: grounded,
                 // Full Flash thinks before answering, so it gets more room.
                 attemptTimeout: accurate ? 45 : 15, budget: accurate ? 75 : 35)
-            return try replyText(data)
-        } catch EstimatorError.invalidKey(let detail) {
-            // A key the user pasted can be revoked or restricted while the
-            // bundled one is fine. Falling back once, and only for a rejected
-            // key, is the difference between "AI stopped working" and never
-            // noticing.
-            if keyOverride == nil, usingUserKey, !bundledKey.isEmpty {
-                return try await performGenerate(parts: parts, grounded: grounded, keyOverride: bundledKey)
-            }
-            throw EstimatorError.invalidKey(detail)
         }
+        return (try replyText(data), searchSuggestions(in: data))
     }
 
     /// The JSON inside a Gemini reply.
@@ -1186,6 +1207,10 @@ enum AIFoodEstimator {
             throw EstimatorError.badResponse
         }
         return extractJSON((decoded.candidates?.first?.content?.parts ?? []).compactMap(\.text).joined())
+    }
+
+    static func searchSuggestions(in data: Data) -> String? {
+        (try? JSONDecoder().decode(GeminiResponse.self, from: data))?.candidates?.first?.groundingMetadata?.suggestions
     }
 
     private static func decode<T: Decodable>(_ json: String) throws -> T {
@@ -1225,10 +1250,11 @@ enum AIFoodEstimator {
     /// turns out to be. Two tiny calls tell those apart in about a second, so
     /// the answer to "has it expired?" is a button rather than a guess.
     static func checkKey() async -> KeyCheck {
-        let mine = usingUserKey
-        guard !apiKey.isEmpty else {
-            return KeyCheck(plainWorks: false, groundedWorks: false, usingUserKey: mine,
-                            notes: ["No key at all — paste one above."])
+        let mine = !ownKey.isEmpty
+        if isOn, !mine {
+            do { _ = try await SharedGeminiKey.shared.key() } catch {
+                return KeyCheck(plainWorks: false, groundedWorks: false, usingUserKey: false, notes: [error.localizedDescription])
+            }
         }
 
         struct Ping: Decodable { let ok: String? }
@@ -1304,6 +1330,8 @@ extension AIFoodEstimator {
         let text: String
         let sources: [CitedSource]
         let grounded: Bool
+        /// Google's search suggestions, as HTML, when the answer was searched for.
+        var searchSuggestions: String? = nil
     }
 
     /// The one Gemini transport the meal planner uses — same key, same
@@ -1316,9 +1344,16 @@ extension AIFoodEstimator {
     /// parse either way.
     static func rawGenerate(prompt: String, grounded: Bool = false, temperature: Double = 0.4,
                             interactive: Bool = false, preferFullModel: Bool = false,
-                            keyOverride: String? = nil, schema: Data? = nil, deadline: Deadline? = nil) async throws -> RawReply {
-        let key = keyOverride ?? apiKey
-        guard !key.isEmpty else { throw EstimatorError.noKey }
+                            schema: Data? = nil, deadline: Deadline? = nil) async throws -> RawReply {
+        try await withKey {
+            try await rawGenerate(key: $0, prompt: prompt, grounded: grounded, temperature: temperature,
+                                  interactive: interactive, preferFullModel: preferFullModel, schema: schema, deadline: deadline)
+        }
+    }
+
+    private static func rawGenerate(key: String, prompt: String, grounded: Bool, temperature: Double,
+                                    interactive: Bool, preferFullModel: Bool,
+                                    schema: Data? = nil, deadline: Deadline? = nil) async throws -> RawReply {
         if grounded && groundingIsCoolingDown { throw EstimatorError.quotaExhausted(grounded: true) }
 
         var body: [String: Any] = ["contents": [["parts": [["text": prompt]]]]]
@@ -1345,15 +1380,10 @@ extension AIFoodEstimator {
             // A model that won't take the shape or the thinking setting can
             // still answer the plain question.
             if case .server(400, _) = error, schema != nil || deadline != nil {
-                return try await rawGenerate(prompt: prompt, grounded: grounded, temperature: temperature, interactive: interactive,
-                                             preferFullModel: preferFullModel, keyOverride: keyOverride)
+                return try await rawGenerate(key: key, prompt: prompt, grounded: grounded, temperature: temperature,
+                                             interactive: interactive, preferFullModel: preferFullModel)
             }
             if case .quotaExhausted = error, grounded { parkGrounding() }
-            if case .invalidKey = error, keyOverride == nil, usingUserKey, !bundledKey.isEmpty {
-                return try await rawGenerate(prompt: prompt, grounded: grounded, temperature: temperature,
-                                             interactive: interactive, preferFullModel: preferFullModel,
-                                             keyOverride: bundledKey, schema: schema, deadline: deadline)
-            }
             throw error
         }
 
@@ -1369,6 +1399,7 @@ extension AIFoodEstimator {
                         let web: Web?
                     }
                     let groundingChunks: [Chunk]?
+                    let searchEntryPoint: SearchDetails.Entry?
                 }
                 let content: Content?
                 let groundingMetadata: Grounding?
@@ -1384,6 +1415,7 @@ extension AIFoodEstimator {
             guard let web = chunk.web, let uri = web.uri, seen.insert(uri).inserted else { return nil }
             return CitedSource(title: web.title ?? uri, uri: uri)
         }
-        return RawReply(text: text, sources: sources, grounded: grounded)
+        return RawReply(text: text, sources: sources, grounded: grounded,
+                        searchSuggestions: candidate.groundingMetadata?.searchEntryPoint?.renderedContent)
     }
 }

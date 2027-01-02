@@ -428,7 +428,7 @@ struct MealPlanningSheet: View {
         let restrictions = FoodRestrictions(plan: plan)
         let library = ((try? context.fetch(FetchDescriptor<SavedMeal>())) ?? [])
             .filter { $0.inLibrary && $0.hasRecipeDetails && !taste.rejects($0.name, uid: $0.uidRaw) }
-        let catalog = RecipeCatalog.current()?.usable(taste: taste, restrictions: restrictions) ?? []
+        let catalog = DiscoverStore.shared.ideas(taste: taste, restrictions: restrictions)
         let recent = store.allAssignments().filter { $0.date >= cal.date(byAdding: .day, value: -14, to: today)! }.map(\.title)
         let req = PlanRequest(
             slots: slots,
@@ -741,7 +741,7 @@ struct ReviewSwapSheet: View {
             FoodImage(url: idea.imageURL).frame(width: 48, height: 48)
             VStack(alignment: .leading, spacing: 2) {
                 Text(idea.title).foregroundStyle(.primary)
-                Text(idea.why).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Text(idea.reason()).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 Text(idea.sourceName ?? "AI idea").font(.caption2).foregroundStyle(Theme.textDim)
             }
             Spacer()
