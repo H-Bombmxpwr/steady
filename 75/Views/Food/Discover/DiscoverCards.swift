@@ -6,13 +6,14 @@ struct DiscoverMedia: View {
     let item: DiscoverItem
     let playback: DiscoverPlayback
     var side: CGFloat = 480
+    @AppStorage(DiscoverSoundButton.key) private var hasSound = true
 
     private var isPlaying: Bool { item.kind == .video && YouTubePlayer.isValid(item.videoID) && playback.active == item.id }
 
     var body: some View {
         ZStack {
             if isPlaying, let id = item.videoID {
-                YouTubePlayer(videoID: id, muted: !playback.isTapped(item.id))
+                YouTubePlayer(videoID: id, muted: !hasSound && !playback.isLoud(item.id))
                     .frame(minWidth: YouTubePlayer.smallest, minHeight: YouTubePlayer.smallest)
             } else if item.kind == .video {
                 Button { playback.play(item.id) } label: {

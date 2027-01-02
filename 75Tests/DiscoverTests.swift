@@ -86,6 +86,23 @@ final class DiscoverTests: XCTestCase {
         XCTAssertNil(card(item("e", "Peanut Chicken", kind: .restaurant, ingredients: nil) { $0.chain = "Chipotle" }, allergic))
     }
 
+    // MARK: Video sound
+
+    @MainActor func testTappingPlayHasSoundUntilItsTurnedOff() {
+        let playback = DiscoverPlayback()
+        playback.show("a", true)
+        XCTAssertEqual(playback.active, "a")
+        XCTAssertFalse(playback.isLoud("a"), "starting by itself follows the setting")
+        playback.play("a")
+        XCTAssertTrue(playback.isLoud("a"))
+        playback.hush()
+        XCTAssertFalse(playback.isLoud("a"))
+        XCTAssertEqual(playback.active, "a", "still playing")
+        playback.play("a")
+        playback.show("a", false)
+        XCTAssertFalse(playback.isLoud("a"), "scrolled away")
+    }
+
     // MARK: Fit and reasons
 
     func testFitInWords() {

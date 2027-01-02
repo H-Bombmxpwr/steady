@@ -57,6 +57,8 @@ Healthy recipes, short cooking videos, and what's new at your restaurants, in on
 
 The button in the corner switches between a photo feed and one dish filling the screen. Steady remembers which you chose. The feed ends, and says so.
 
+**Videos** play as you scroll to them, with sound. The speaker button at the top turns the sound off and on, and Steady remembers. With Reduce Motion or Low Power Mode on, a video waits for you to tap it.
+
 **What's in it.** Steady's server gathers recipes from recipe sites, short videos from YouTube, and news from restaurant sites a few times a day. It leaves out desserts, drinks, deep-fried dishes, and recipes over 800 calories, 12 g of saturated fat, or 1,000 mg of sodium a portion when the source gives those numbers. New items at your restaurants always show, whatever they are. Until there are enough new dishes, recipes that come with the app fill in.
 
 **What comes first.** Everyone downloads the same list, and your phone puts it in order for you. Dishes move up when they suit your next open meal, use what's in your kitchen, are like something you loved, or are new. Each card says why. A dish with no calories given says so, and isn't guessed at.

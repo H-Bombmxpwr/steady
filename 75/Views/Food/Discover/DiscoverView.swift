@@ -69,6 +69,7 @@ struct DiscoverView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("discover.done") }
+            ToolbarItem(placement: .topBarTrailing) { DiscoverSoundButton(playback: playback) }
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     Haptics.selection()

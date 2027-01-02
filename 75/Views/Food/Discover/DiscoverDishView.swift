@@ -67,6 +67,9 @@ struct DiscoverDishView: View {
         .brandBackground()
         .navigationTitle(item.chain ?? "Dish")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if item.kind == .video { ToolbarItem(placement: .topBarTrailing) { DiscoverSoundButton(playback: playback) } }
+        }
         .environment(\.discoverCards, all)
         .onAppear {
             playback.startsAlone = !reduceMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled

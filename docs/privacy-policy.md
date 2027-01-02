@@ -120,7 +120,7 @@ Opening Discover downloads a list of recipes, videos, and restaurant news from o
 
 - **Your restaurants, food preferences, and blood results are not sent to us.** If you let Discover use your blood results, they're compared with each dish on your device. You can turn that off in Discover at any time.
 - **Pictures** load from the site each dish is from, which receives a request like any visit from a browser.
-- **Videos** play in YouTube's own player, in its privacy-enhanced mode, and their details and pictures come from YouTube API Services. YouTube receives your IP address and what you play. Videos are covered by the [YouTube Terms of Service](https://www.youtube.com/t/terms) and the [Google Privacy Policy](https://policies.google.com/privacy). Unless **Reduce Motion** or Low Power Mode is on, a video starts without sound when most of it is on screen.
+- **Videos** play in YouTube's own player, in its privacy-enhanced mode, and their details and pictures come from YouTube API Services. YouTube receives your IP address and what you play. Videos are covered by the [YouTube Terms of Service](https://www.youtube.com/t/terms) and the [Google Privacy Policy](https://policies.google.com/privacy). Unless **Reduce Motion** or Low Power Mode is on, a video starts when most of it is on screen, with sound unless you turn that off in Discover.
 - **Looking up a restaurant's menu or a new item** happens only when you tap, and uses Google Gemini with Google Search. It sends the restaurant's name and the town you entered, or the headline and the chain, along with the meal's target, your exclusions, allergies, and diet. Blood results are not included.
 - **Searching for places near you** uses Apple Maps, with your location once, when you tap.
 

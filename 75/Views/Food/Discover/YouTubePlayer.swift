@@ -13,6 +13,8 @@ final class DiscoverPlayback {
     var isAway = false
     private var visible: [String] = []
     private var tapped: String?
+    /// Plays with sound whatever the setting: tapping Play asks for it.
+    private var loud: String?
 
     var active: String? {
         guard !isCovered, !isAway else { return nil }
@@ -20,7 +22,8 @@ final class DiscoverPlayback {
         return startsAlone ? visible.first : nil
     }
 
-    func isTapped(_ id: String) -> Bool { tapped == id }
+    func isLoud(_ id: String) -> Bool { loud == id }
+    func hush() { loud = nil }
 
     func show(_ id: String, _ isVisible: Bool) {
         if isVisible {
@@ -28,10 +31,32 @@ final class DiscoverPlayback {
         } else {
             visible.removeAll { $0 == id }
             if tapped == id { tapped = nil }
+            if loud == id { loud = nil }
         }
     }
 
-    func play(_ id: String) { tapped = id }
+    func play(_ id: String) { tapped = id; loud = id }
+}
+
+/// Whether videos that start by themselves have sound. On the Discover screen,
+/// where it's heard.
+struct DiscoverSoundButton: View {
+    static let key = "discover.sound"
+    let playback: DiscoverPlayback
+    @AppStorage(key) private var isOn = true
+
+    var body: some View {
+        Button {
+            Haptics.selection()
+            isOn.toggle()
+            playback.hush()
+        } label: {
+            Image(systemName: isOn ? "speaker.wave.2.fill" : "speaker.slash.fill")
+        }
+        .accessibilityLabel("Video sound")
+        .accessibilityValue(isOn ? "On" : "Off")
+        .accessibilityIdentifier("discover.sound")
+    }
 }
 
 /// YouTube's own embedded player, as its rules ask (checked 2027-01-01):
@@ -56,8 +81,11 @@ struct YouTubePlayer: UIViewRepresentable {
         <!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
         <meta name="referrer" content="strict-origin-when-cross-origin">
         <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{width:100%;height:100%;border:0;display:block}</style></head>
-        <body><iframe src="https://www.youtube-nocookie.com/embed/\(id)?playsinline=1&autoplay=1&mute=\(muted ? 1 : 0)&rel=0" \
-        allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></body></html>
+        <body><iframe src="https://www.youtube-nocookie.com/embed/\(id)?playsinline=1&autoplay=1&mute=\(muted ? 1 : 0)&rel=0&enablejsapi=1&origin=\(page.absoluteString)" \
+        allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+        <script>let asking; function sound(muted) { clearInterval(asking); let left = 8; const ask = () => {
+        document.querySelector('iframe').contentWindow.postMessage(JSON.stringify({event: 'command', func: muted ? 'mute' : 'unMute', args: ''}), 'https://www.youtube-nocookie.com');
+        if (--left <= 0) clearInterval(asking) }; ask(); asking = setInterval(ask, 400) }</script></body></html>
         """
     }
 
@@ -83,9 +111,18 @@ struct YouTubePlayer: UIViewRepresentable {
     func updateUIView(_ view: WKWebView, context: Context) { load(view, context) }
 
     private func load(_ view: WKWebView, _ context: Context) {
-        let wanted = "\(videoID)|\(muted)"
-        guard Self.isValid(videoID), context.coordinator.shown != wanted else { return }
-        context.coordinator.shown = wanted
+        guard Self.isValid(videoID) else { return }
+        let was = context.coordinator
+        if was.shown == videoID {
+            guard was.muted != muted else { return }
+            was.muted = muted
+            // Asked of the player, so the video carries on where it is. Asked
+            // a few times, in case it's still loading.
+            view.evaluateJavaScript("sound(\(muted))")
+            return
+        }
+        was.shown = videoID
+        was.muted = muted
         view.loadHTMLString(Self.html(videoID, muted: muted), baseURL: Self.page)
     }
 
@@ -97,6 +134,7 @@ struct YouTubePlayer: UIViewRepresentable {
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         var shown: String?
+        var muted = false
 
         /// The player's own links ("Watch on YouTube") open outside.
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
