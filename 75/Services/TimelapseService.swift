@@ -17,12 +17,18 @@ enum TimelapseService {
         }
     }
 
+    /// The list is read on the main actor, where the plan lives. The video is
+    /// made off it.
+    @MainActor
     static func build(plan: Plan) async throws -> URL {
         let items: [(Date, String)] = plan.days
             .sorted { $0.date < $1.date }
             .flatMap { d in d.photos.sorted { $0.createdAt < $1.createdAt }.map { (d.date, $0.filename) } }
         guard items.count >= 2 else { throw TimelapseError.tooFewPhotos }
+        return try await video(of: items.map(\.1))
+    }
 
+    private static func video(of filenames: [String]) async throws -> URL {
         let size = CGSize(width: 720, height: 1280)
         let fps: Int32 = 30
         let framesPerPhoto: Int64 = 10   // ~1/3 s per photo
@@ -52,7 +58,7 @@ enum TimelapseService {
         writer.startSession(atSourceTime: .zero)
 
         var frame: Int64 = 0
-        for (_, filename) in items {
+        for filename in filenames {
             let url = photosDir().appendingPathComponent(filename)
             guard let image = UIImage(contentsOfFile: url.path),
                   let buffer = pixelBuffer(from: image, size: size, pool: adaptor.pixelBufferPool) else { continue }

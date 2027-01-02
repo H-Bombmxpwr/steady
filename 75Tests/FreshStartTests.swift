@@ -124,6 +124,22 @@ final class FreshStartTests: XCTestCase {
         return (start.pace!, Outlook.forecast(profile: profile, plan: plan, start: start, event: event, options: paces) ?? "")
     }
 
+    func testTheLowestBudgetIsSaid() {
+        let (plan, profile) = setup()
+        func at(_ pace: Double) -> Outlook { Outlook.of(profile: profile, plan: plan, start: FreshStart(date: today, goalWeight: 150, pace: pace, resetsStreak: true))! }
+        XCTAssertNil(at(2).lowest, "still above it")
+        profile.activityLevel = .sedentary
+        profile.heightInches = 64
+        XCTAssertNil(at(0.5).lowest)
+        let a = at(1.5), b = at(2)
+        XCTAssertEqual(a.on(day(90))!.weight, b.on(day(90))!.weight, accuracy: 0.01, "both are the lowest budget, so they come out the same")
+        XCTAssertEqual(a.lowest, b.lowest)
+        XCTAssertEqual(b.lowest?.calories, 1500)
+        XCTAssertTrue(b.lowest?.says.hasPrefix("This is the lowest budget Steady sets, 1,500 calories a day. It loses about 1") ?? false, b.lowest?.says ?? "")
+        plan.calorieBudgetOverride = 1500
+        XCTAssertNil(at(2).lowest, "their own number")
+    }
+
     func testAnEventSetsThePace() {
         let (plan, profile) = setup()
         let near = aim(plan, profile, weeks: 12, goal: 200)

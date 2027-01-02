@@ -17,6 +17,16 @@ struct Outlook {
         var id: Date { date }
     }
 
+    /// The lowest budget Steady sets, and what it really loses in pounds.
+    struct Lowest: Equatable {
+        let calories: Int, perWeek: Double
+        var says: String {
+            "This is the lowest budget Steady sets, \(calories.formatted()) calories a day. "
+                + (perWeek < 0.1 ? "It about holds your weight" : "It loses about \(Units.weight(perWeek, 1...1)) a week")
+                + ", and a faster pace comes out the same."
+        }
+    }
+
     let points: [Point]
     let goal: Double
     /// Food-logged days behind it, of the last 28. nil while it's still the formula.
@@ -24,10 +34,14 @@ struct Outlook {
     let reached: Date?
     let soonest: Date?
     let latest: Date?
+    /// Set when the pace asks for less than the lowest budget, so a quicker
+    /// one comes out the same.
+    let lowest: Lowest?
 
     private static let close = 0.05, window = 28, longest = 730
 
-    private init(points: [Point], goal: Double, learnedDays: Int?) {
+    private init(points: [Point], goal: Double, learnedDays: Int?, lowest: Lowest?) {
+        self.lowest = lowest
         self.points = points
         self.goal = goal
         self.learnedDays = learnedDays
@@ -97,23 +111,23 @@ struct Outlook {
         func resting(_ w: Double) -> Double { CalorieEngine.bmr(sex: profile.sex, weightLbs: w, heightInches: profile.heightInches, ageYears: age) }
         let restingNow = resting(current)
 
-        /// Pounds a day, with workouts left out: what they burn is added to
-        /// the budget.
-        func loss(_ w: Double, on date: Date) -> Double {
-            let goals = start.flatMap { date >= $0.date ? new : nil } ?? now
-            let lighter = (resting(w) - restingNow) * factor
-            let budget: Double
+        func goals(on date: Date) -> PlanGoals { start.flatMap { date >= $0.date ? new : nil } ?? now }
+        func lighter(_ w: Double) -> Double { (resting(w) - restingNow) * factor }
+        func budget(_ w: Double, on date: Date) -> Double {
+            let goals = goals(on: date), lighter = lighter(w)
             if isAthlete {
-                budget = Double(goals.budget ?? AthleteEngine.targets(profile: profile, plan: plan, maintenanceTDEE: assumed + lighter, sessions: [],
+                return Double(goals.budget ?? AthleteEngine.targets(profile: profile, plan: plan, maintenanceTDEE: assumed + lighter, sessions: [],
                                                                       bodyweight: w, pace: goals.pace).calories)
             } else {
                 let usual = DailyTargets(calories: goals.budget ?? CalorieEngine.dailyBudget(tdee: assumed + lighter,
                                                                                              paceLbsPerWeek: profile.mode.deficitByDefault ? goals.pace : 0, sex: profile.sex),
                                          proteinGrams: goals.protein, waterOunces: plan.waterGoalOunces)
-                budget = Double((1...7).reduce(0) { $0 + own.applied(to: usual, weekday: $1, floor: floor).calories }) / 7
+                return Double((1...7).reduce(0) { $0 + own.applied(to: usual, weekday: $1, floor: floor).calories }) / 7
             }
-            return (burned + lighter - budget) / 3500
         }
+        /// Pounds a day, with workouts left out: what they burn is added to
+        /// the budget.
+        func loss(_ w: Double, on date: Date) -> Double { (burned + lighter(w) - budget(w, on: date)) / 3500 }
 
         let doubt = 0.30 - 0.20 * min(1, Double(learned?.loggedDays ?? 0) / Double(window))
         let speed = [1, 1 + doubt, 1 - doubt]
@@ -129,7 +143,11 @@ struct Outlook {
             points.append(Point(date: date, weight: at[0], low: min(at[1], at[0]), high: max(at[2], at[0])))
             if at[2] <= goal { break }
         }
-        return Outlook(points: points, goal: goal, learnedDays: learned?.loggedDays)
+        let first = max(start?.date ?? today, today), held = goals(on: first)
+        let isLowest = profile.mode.deficitByDefault && held.budget == nil && assumed + lighter(weight) - held.pace * 500 < Double(floor)
+            && budget(weight, on: first) == Double(floor)
+        return Outlook(points: points, goal: goal, learnedDays: learned?.loggedDays,
+                       lowest: isLowest ? Lowest(calories: floor, perWeek: loss(weight, on: first) * 7) : nil)
     }
 
     /// When the goal could be reached as things are, for a line beside it. nil

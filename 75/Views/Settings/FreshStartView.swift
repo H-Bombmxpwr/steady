@@ -107,6 +107,9 @@ struct FreshStartView: View {
                     if let event, isValid, let says = Outlook.forecast(profile: profile, plan: plan, start: start, event: event, options: usual) {
                         Text(says).font(.subheadline).accessibilityIdentifier("freshStart.forecast")
                     }
+                    if isValid, let lowest = Outlook.of(profile: profile, plan: plan, start: start)?.lowest {
+                        Text(lowest.says).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("freshStart.lowest")
+                    }
                     if let budget = plan.calorieBudgetOverride {
                         Toggle("Set calories from the pace", isOn: $usesPace)
                         Text("You typed in a budget of \(budget.formatted()) cal. \(usesPace ? "This replaces it." : "It stays, so the pace won't change your calories.")")

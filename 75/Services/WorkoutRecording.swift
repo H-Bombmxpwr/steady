@@ -76,6 +76,7 @@ extension HealthKitService {
     /// The recording behind a logged workout. Looked up by time rather than
     /// by the one copy that was counted: Garmin's may have the heart rate and
     /// another app's the map.
+    @MainActor
     func recording(of log: WorkoutLog, on date: Date) async -> WorkoutRecording? {
         #if DEBUG
         if CommandLine.arguments.contains("-seedRoute") { return .sample(minutes: log.minutes) }
@@ -89,6 +90,7 @@ extension HealthKitService {
         return mine
     }
 
+    @MainActor
     private func healthRecording(of log: WorkoutLog, on date: Date) async -> WorkoutRecording? {
         guard isEnabled, HKHealthStore.isHealthDataAvailable() else { return nil }
         let start = Calendar.current.startOfDay(for: date).addingTimeInterval(TimeInterval(log.minutesOfDay * 60))

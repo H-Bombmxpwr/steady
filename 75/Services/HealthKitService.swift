@@ -8,6 +8,10 @@ import UIKit
 /// Writes (replacing this app's earlier samples for the day, so edits don't
 /// double-count): weight, water, dietary energy, protein, workouts.
 /// Reads: weight from other sources (scale/Garmin), daily steps, sleep.
+///
+/// Anything here that takes a plan, a day or a workout runs on the main actor:
+/// they belong to the screen's context, and reading one from another thread
+/// while the screen does crashes the app.
 final class HealthKitService {
     static let shared = HealthKitService()
     let store = HKHealthStore()
@@ -127,6 +131,7 @@ final class HealthKitService {
 
     /// Push a day's logged totals to Health, replacing whatever this app
     /// wrote for that day earlier.
+    @MainActor
     func syncDay(_ day: DayLog) async {
         guard isEnabled, HKHealthStore.isHealthDataAvailable() else { return }
         let dayStart = Calendar.current.startOfDay(for: day.date)
@@ -322,7 +327,7 @@ final class HealthKitService {
     }
 
     /// Read the last two weeks, and keep them where the daily score looks.
-    @discardableResult
+    @MainActor @discardableResult
     func bringInSleep(for plan: Plan) async -> [Date: Double] {
         let nights = await refreshSleepWeek(typed: plan.typedSleep)
         if plan.keepSleep(nights) { try? plan.modelContext?.save() }
