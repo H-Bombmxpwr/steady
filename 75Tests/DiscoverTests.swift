@@ -91,12 +91,12 @@ final class DiscoverTests: XCTestCase {
     func testFitInWords() {
         let c = context { $0.slot = self.slot(600) }
         XCTAssertEqual(card(item("a", calories: 620), c)?.fit.text, "Fits dinner")
-        XCTAssertEqual(card(item("a", calories: 903), c)?.fit.text, "300 over dinner")
-        XCTAssertEqual(card(item("a", calories: 350), c)?.fit.text, "250 under dinner")
+        XCTAssertEqual(card(item("a", calories: 903), c)?.fit.text, "300 cal over dinner")
+        XCTAssertEqual(card(item("a", calories: 350), c)?.fit.text, "250 cal under dinner")
         XCTAssertEqual(card(item("a"), c)?.fit.text, "Calories not given")
         XCTAssertEqual(card(item("a", calories: 600), context())?.fit.text, "Fits a typical meal")
         // What's left of the meal, not all of it.
-        XCTAssertEqual(card(item("a", calories: 600), context { $0.slot = self.slot(600, remaining: 300) })?.fit.text, "300 over dinner")
+        XCTAssertEqual(card(item("a", calories: 600), context { $0.slot = self.slot(600, remaining: 300) })?.fit.text, "300 cal over dinner")
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: now)!
         XCTAssertEqual(card(item("a", calories: 600), context { $0.slot = self.slot(date: tomorrow) })?.fit.text, "Fits tomorrow's dinner")
     }
@@ -106,6 +106,8 @@ final class DiscoverTests: XCTestCase {
         XCTAssertEqual(ids([item("over", calories: 1_000, protein: 50), item("short", calories: 600, protein: 10), item("fits", calories: 600, protein: 45)], c),
                        ["fits", "short", "over"])
         XCTAssertEqual(card(item("short", calories: 600, protein: 10), c)?.reasons, ["30 g short on protein"])
+        XCTAssertEqual(card(item("short", calories: 600, protein: 10), c)?.fit.text, "Calories fit dinner", "not a full fit when it's badly short on protein")
+        XCTAssertEqual(ids([item("short", calories: 600, protein: 10)], c, .fitsMyDay), [])
         // Protein that isn't given isn't called short.
         XCTAssertEqual(card(item("none", calories: 600), c)?.reasons, [])
     }

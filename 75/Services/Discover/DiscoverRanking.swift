@@ -64,9 +64,11 @@ struct DiscoverCard: Identifiable, Hashable {
     enum Fit: Hashable {
         /// "Fits dinner"
         case fits(String)
-        /// "300 over lunch"
+        /// "Calories fit dinner": the protein doesn't.
+        case caloriesFit(String)
+        /// "300 cal over lunch"
         case over(Int, String)
-        /// "250 under dinner"
+        /// "250 cal under dinner"
         case under(Int, String)
         /// "Calories not given"
         case unknown
@@ -74,8 +76,9 @@ struct DiscoverCard: Identifiable, Hashable {
         var text: String {
             switch self {
             case .fits(let meal): "Fits \(meal)"
-            case .over(let n, let meal): "\(n) over \(meal)"
-            case .under(let n, let meal): "\(n) under \(meal)"
+            case .caloriesFit(let meal): "Calories fit \(meal)"
+            case .over(let n, let meal): "\(n) cal over \(meal)"
+            case .under(let n, let meal): "\(n) cal under \(meal)"
             case .unknown: "Calories not given"
             }
         }
@@ -170,7 +173,7 @@ enum DiscoverRanker {
 
         let (fit, points, short) = self.fit(item, for: context)
         add(points)
-        if let short { score -= 8; reasons.append((3, "\(short) g short on protein")) }
+        if let short { reasons.append((16, "\(short) g short on protein")) }
 
         let n = item.nutrition
         switch context.slot?.role {
@@ -229,7 +232,7 @@ enum DiscoverRanker {
         switch PortionFit.fit(calories: calories, protein: protein ?? 0, targetCalories: target,
                               targetProtein: aim > 0 && protein != nil ? context.slot?.proteinGrams ?? 0 : 0) {
         case .good: return (.fits(name), 30, nil)
-        case .lowProtein(let grams): return (.fits(name), 30, grams)
+        case .lowProtein(let grams): return (.caloriesFit(name), max(0, 24 - Double(grams)), grams)
         case .over(let n): return (.over(round10(n), name), -min(40, Double(n) / 12), nil)
         case .under(let n): return (.under(round10(n), name), -min(20, Double(n) / 25), nil)
         }
